@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.core.ClientRef
 import com.violakrd.workspace.core.Member
 import com.violakrd.workspace.core.PlannedModes
