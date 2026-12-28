@@ -1,6 +1,7 @@
 package com.violakrd.workspace.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -89,7 +90,9 @@ fun ViolaTheme(brand: Brand = Brand(), content: @Composable () -> Unit) {
             motionScheme = MotionScheme.expressive(),
             shapes = shapes,
             typography = remember(brand) { typography(brand.latin) },
-            content = content,
-        )
+        ) {
+            // Without this a text that names no color is black, because no Material surface stands behind these screens.
+            CompositionLocalProvider(LocalContentColor provides Viola.text, content = content)
+        }
     }
 }

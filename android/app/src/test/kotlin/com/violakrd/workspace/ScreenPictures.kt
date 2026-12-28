@@ -64,12 +64,12 @@ class ScreenPictures {
     private fun <T> props(name: String, type: KSerializer<T>): T =
         WorkspaceJson.decodeFromJsonElement(type, WorkspaceJson.parseToJsonElement(text(name)).jsonObject.getValue("props"))
 
-    private fun person(type: AccountType, vararg roles: String, name: String = "Rona Test", permissions: List<String> = emptyList(), clock: String? = "7") =
-        Account(7, "rona@example.com", name, jobTitle = "Graphic designer", attendanceEmployeeId = clock, roles = roles.toList(), permissions = permissions, accountType = type)
+    private fun person(type: AccountType, vararg roles: String, name: String = "Rona Test", permissions: List<String> = emptyList(), clock: String? = "7", job: String? = "Graphic designer") =
+        Account(7, "rona@example.com", name, jobTitle = job, attendanceEmployeeId = clock, roles = roles.toList(), permissions = permissions, accountType = type)
 
     private val admin = person(AccountType.SuperAdmin, "super-admin")
     private val designer = person(AccountType.Employee, "designer")
-    private val client = person(AccountType.Client, "client", name = "Cedar Cafe", permissions = listOf("workspace-reports-view"), clock = null)
+    private val client = person(AccountType.Client, "client", name = "Cedar Cafe", permissions = listOf("workspace-reports-view"), clock = null, job = null)
 
     @get:Rule val rule = createComposeRule()
 
