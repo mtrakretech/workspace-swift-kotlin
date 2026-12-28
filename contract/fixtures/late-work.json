@@ -1,0 +1,143 @@
+{
+ "component": "Reports/LateWork",
+ "version": "v1",
+ "props": {
+  "errors": {},
+  "tasks": [
+   {
+    "id": 61,
+    "due": "2026-11-24",
+    "late": true,
+    "client": {
+     "id": 1,
+     "name": "Cedar Cafe",
+     "image": "/clients-calendar/storage/clients/cedar.png"
+    },
+    "name": "Cedar Cafe",
+    "type": "Design",
+    "color": "#facc15",
+    "notes": "Autumn menu, second page",
+    "people": [
+     {
+      "id": 9,
+      "name": "Lana Test",
+      "image": null
+     }
+    ]
+   },
+   {
+    "id": 62,
+    "due": "2026-11-29",
+    "late": true,
+    "client": {
+     "id": 2,
+     "name": "Blue Door Studio",
+     "image": null
+    },
+    "name": "Blue Door Studio",
+    "type": "Reel",
+    "color": "#ef4444",
+    "notes": "",
+    "people": [
+     {
+      "id": 8,
+      "name": "Karo Test",
+      "image": null
+     },
+     {
+      "id": 9,
+      "name": "Lana Test",
+      "image": null
+     }
+    ]
+   },
+   {
+    "id": 71,
+    "due": "2026-12-20",
+    "late": true,
+    "client": {
+     "id": 1,
+     "name": "Cedar Cafe",
+     "image": "/clients-calendar/storage/clients/cedar.png"
+    },
+    "name": "Cedar Cafe",
+    "type": "Reel",
+    "color": "#ef4444",
+    "notes": "Winter coffee, short cut",
+    "people": [
+     {
+      "id": 8,
+      "name": "Karo Test",
+      "image": null
+     }
+    ]
+   },
+   {
+    "id": 72,
+    "due": "2026-12-26",
+    "late": true,
+    "client": null,
+    "name": "A friend's wedding",
+    "type": "Print",
+    "color": "#8b5cf6",
+    "notes": "Cards for the front desk",
+    "people": [
+     {
+      "id": 7,
+      "name": "Rona Test",
+      "image": null
+     }
+    ]
+   },
+   {
+    "id": 73,
+    "due": "2026-12-30",
+    "late": false,
+    "client": {
+     "id": 1,
+     "name": "Cedar Cafe",
+     "image": "/clients-calendar/storage/clients/cedar.png"
+    },
+    "name": "Cedar Cafe",
+    "type": "Design",
+    "color": "#facc15",
+    "notes": "New year greeting",
+    "people": [
+     {
+      "id": 9,
+      "name": "Lana Test",
+      "image": null
+     }
+    ]
+   },
+   {
+    "id": 74,
+    "due": null,
+    "late": false,
+    "client": null,
+    "name": "Internal task",
+    "type": null,
+    "color": null,
+    "notes": "Clean the archive",
+    "people": []
+   }
+  ],
+  "employees": [
+   {
+    "id": 8,
+    "name": "Karo Test",
+    "image": null
+   },
+   {
+    "id": 9,
+    "name": "Lana Test",
+    "image": null
+   },
+   {
+    "id": 7,
+    "name": "Rona Test",
+    "image": null
+   }
+  ]
+ }
+}

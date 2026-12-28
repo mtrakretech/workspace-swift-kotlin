@@ -168,6 +168,27 @@ public class Workspace(public val http: WorkspaceHttp) {
         http.delete("calendar/reminders/${reminder.id}")
     }
 
+    // Reports
+
+    public suspend fun report(from: LocalDate, through: LocalDate, client: Int?): ReportPage = http.page(
+        "reports", ReportPage.serializer(),
+        mapOf("start_date" to "$from", "end_date" to "$through", "month" to "$from".take(7), "client_id" to client?.toString(), "status" to "all"),
+    )
+
+    public suspend fun lateWork(): LateWorkPage = http.page("reports/late-work", LateWorkPage.serializer())
+
+    /** They count as finished for the people on them. Nobody is notified. */
+    public suspend fun finishLate(tasks: List<Int>) { http.post("reports/late-work/complete", numbers(tasks)) }
+
+    /** The new person takes the place of [from], or of each task's owner. The others on a task stay. Nobody is notified. */
+    public suspend fun giveLate(tasks: List<Int>, to: Int, from: Int?) {
+        http.post("reports/late-work/handover", JsonObject(numbers(tasks) + ("to" to JsonPrimitive(to)) + listOfNotNull(from?.let { "from" to JsonPrimitive(it) })))
+    }
+
+    private fun numbers(tasks: List<Int>) = JsonObject(mapOf("tasks" to JsonArray(tasks.map(::JsonPrimitive))))
+
+    // Production
+
     public suspend fun production(from: LocalDate, to: LocalDate): ProductionBoard =
         http.page("production-team", ProductionBoard.serializer(), mapOf("start_date" to "$from", "end_date" to "$to"))
 

@@ -69,6 +69,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 @Immutable
@@ -320,5 +321,36 @@ fun LinkRows(links: List<String>, onChange: (List<String>) -> Unit) {
             val all = links.toMutableList().also { it[place] = typed.trim() }
             onChange(if (all.last().isNotEmpty() && all.size < WorkLimits.LINKS) all + "" else all)
         }, Modifier.padding(horizontal = 8.dp), hint = "https://", keyboard = KeyboardType.Uri)
+    }
+}
+
+/** The days that Production and Reports look at. */
+data class DayRange(val from: LocalDate, val to: LocalDate) {
+    /** The month these days are, when they are exactly one. */
+    val month: YearMonth? get() = YearMonth.from(from).takeIf { of(it) == this }
+    val words: String get() = month?.format(Clock.month) ?: "${from.format(Clock.shortDay)} to ${to.format(Clock.shortDay)} ${to.year}"
+
+    /** A whole month further or back. */
+    fun step(months: Long): DayRange = of(YearMonth.from(from).plusMonths(months))
+
+    companion object {
+        fun of(month: YearMonth) = DayRange(month.atDay(1), month.atEndOfMonth())
+        fun thisMonth() = of(YearMonth.now(WorkspaceZone))
+    }
+}
+
+@Composable
+fun DaysSheet(range: DayRange, onChoose: (DayRange) -> Unit, onClose: () -> Unit) {
+    var chosen by remember { mutableStateOf(range) }
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 40.dp), Arrangement.spacedBy(8.dp)) {
+            Text("Which days", Modifier.padding(4.dp), style = MaterialTheme.typography.headlineSmall)
+            DayRow("From", chosen.from) { chosen = DayRange(it, maxOf(it, chosen.to)) }
+            DayRow("Through", chosen.to) { chosen = DayRange(minOf(it, chosen.from), it) }
+            Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
+                QuietButton("This month", Modifier.weight(1f)) { onChoose(DayRange.thisMonth()); onClose() }
+                MainButton("Show", Modifier.weight(1f)) { onChoose(chosen); onClose() }
+            }
+        }
     }
 }

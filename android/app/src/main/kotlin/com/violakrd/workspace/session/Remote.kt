@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.data.SavedPages
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 
@@ -20,9 +21,12 @@ class Remote<T : Any>(
     private val saved: Saved<T>? = null,
     private val load: suspend () -> T,
 ) {
-    class Saved<T>(val pages: SavedPages, val name: String, val type: KSerializer<T>)
+    /** The [name] can change with what a screen looks at, such as its month. */
+    class Saved<T>(val pages: SavedPages, val type: KSerializer<T>, val name: () -> String) {
+        constructor(pages: SavedPages, name: String, type: KSerializer<T>) : this(pages, type, { name })
+    }
 
-    var value: T? by mutableStateOf(saved?.let { it.pages.read(it.name, it.type) })
+    var value: T? by mutableStateOf(kept())
         private set
     var loading: Boolean by mutableStateOf(false)
         private set
@@ -36,13 +40,26 @@ class Remote<T : Any>(
         return person.scope.launch { refreshNow() }.also { job = it }
     }
 
+    private fun kept(): T? = saved?.let { it.pages.read(it.name(), it.type) }
+
+    /** The screen now looks at something else, so what is here belongs to the past. */
+    fun startOver() {
+        val running = job
+        value = kept()
+        error = null
+        job = person.scope.launch {
+            running?.cancelAndJoin()
+            refreshNow()
+        }
+    }
+
     suspend fun refreshNow() {
         loading = true
         try {
             val fresh = load()
             value = fresh
             error = null
-            saved?.let { it.pages.write(it.name, it.type, fresh) }
+            saved?.let { it.pages.write(it.name(), it.type, fresh) }
         } catch (_: WorkspaceError.SignedOut) {
             person.expired()
         } catch (problem: WorkspaceError) {

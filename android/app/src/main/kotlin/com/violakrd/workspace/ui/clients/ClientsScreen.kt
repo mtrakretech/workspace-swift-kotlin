@@ -184,14 +184,14 @@ fun ClientFoldersScreen(person: SignedIn, clientId: Int, name: String, onOpen: (
         if (page == null) {
             if (problem != null) Quiet(Icons.Offline, "This client could not be loaded", problem, retry = { model.page.refresh() }) else Waiting()
         } else {
-            ClientFoldersContent(page, problem, person.access.canUploadAssets, onOpen)
+            ClientFoldersContent(page, problem, onOpen)
         }
     }
     if (editing && page != null) ClientForm(ClientDraft(page.client), person) { editing = false; model.page.refresh() }
 }
 
 @Composable
-fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: String?, canUpload: Boolean, onOpen: (ClientSection) -> Unit) {
+fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: String?, onOpen: (ClientSection) -> Unit) {
     val client = page.client
     LazyVerticalGrid(
         GridCells.Adaptive(156.dp), Modifier.fillMaxSize(),
@@ -215,7 +215,6 @@ fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: 
                 }
                 Spacer(Modifier.weight(1f))
                 Text(section.title, style = MaterialTheme.typography.titleMedium)
-                if (count == 0 && canUpload) Text("Nothing yet", style = MaterialTheme.typography.labelSmall, color = Viola.faint)
             }
         }
     }

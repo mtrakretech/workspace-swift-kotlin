@@ -24,17 +24,16 @@ import com.violakrd.workspace.core.ProductionBoard
 import com.violakrd.workspace.core.VideoStep
 import com.violakrd.workspace.core.Video
 import com.violakrd.workspace.core.WaitingVideo
-import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
-import com.violakrd.workspace.ui.planning.DayRow
+import com.violakrd.workspace.ui.planning.DayRange
+import com.violakrd.workspace.ui.planning.DaysSheet
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
-import java.time.YearMonth
 
 @Composable
 fun ProductionScreen(person: SignedIn, onClient: (Int, String?) -> Unit, onBack: () -> Unit) {
@@ -50,15 +49,14 @@ fun ProductionScreen(person: SignedIn, onClient: (Int, String?) -> Unit, onBack:
 
 @Composable
 fun ProductionContent(
-    range: ProductionModel.Range, board: ProductionBoard?, problem: String?,
-    onBack: () -> Unit, onClient: (Int, String?) -> Unit, onRange: (ProductionModel.Range) -> Unit, onDays: () -> Unit, onRetry: () -> Unit,
+    range: DayRange, board: ProductionBoard?, problem: String?,
+    onBack: () -> Unit, onClient: (Int, String?) -> Unit, onRange: (DayRange) -> Unit, onDays: () -> Unit, onRetry: () -> Unit,
 ) {
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Production", onBack = onBack) {
-            val base = range.month ?: YearMonth.from(range.from)
-            RoundButton(Icons.Left, "Month before", size = 42.dp) { onRange(ProductionModel.Range.of(base.minusMonths(1))) }
-            RoundButton(Icons.Right, "Next month", size = 42.dp) { onRange(ProductionModel.Range.of(base.plusMonths(1))) }
+            RoundButton(Icons.Left, "Month before", size = 42.dp) { onRange(range.step(-1)) }
+            RoundButton(Icons.Right, "Next month", size = 42.dp) { onRange(range.step(1)) }
             RoundButton(Icons.Calendar, "Choose the days", size = 42.dp, onClick = onDays)
         }
         LazyVerticalGrid(
@@ -66,7 +64,7 @@ fun ProductionContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Text(range.words(), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium, color = Viola.cream) }
+            item(span = { GridItemSpan(maxLineSpan) }) { Text(range.words, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium, color = Viola.cream) }
             if (problem != null && board != null) item(span = { GridItemSpan(maxLineSpan) }) { OldNews(problem) }
             when {
                 board == null && problem != null -> item(span = { GridItemSpan(maxLineSpan) }) { Quiet(Icons.Offline, "Production could not be loaded", problem, retry = onRetry) }
@@ -87,8 +85,6 @@ fun ProductionContent(
         }
     }
 }
-
-private fun ProductionModel.Range.words(): String = month?.format(Clock.month) ?: "${from.format(Clock.shortDay)} to ${to.format(Clock.shortDay)} ${to.year}"
 
 /** The oldest video stands first, and leads. */
 @Composable
@@ -162,21 +158,5 @@ fun Steps(video: Video, modifier: Modifier = Modifier) {
             Modifier.weight(1f).height(4.dp).clip(CircleShape)
                 .background(if (!video.has(step)) Viola.line else if (step == VideoStep.Posted && video.cancelled) Viola.reel else Viola.done),
         )
-    }
-}
-
-@Composable
-private fun DaysSheet(range: ProductionModel.Range, onChoose: (ProductionModel.Range) -> Unit, onClose: () -> Unit) {
-    var chosen by remember { mutableStateOf(range) }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 40.dp), Arrangement.spacedBy(8.dp)) {
-            Text("Which days", Modifier.padding(4.dp), style = MaterialTheme.typography.headlineSmall)
-            DayRow("From", chosen.from) { chosen = ProductionModel.Range(it, maxOf(it, chosen.to)) }
-            DayRow("Through", chosen.to) { chosen = ProductionModel.Range(minOf(it, chosen.from), it) }
-            Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
-                QuietButton("This month", Modifier.weight(1f)) { onChoose(ProductionModel.Range.of(YearMonth.now(WorkspaceZone))); onClose() }
-                MainButton("Show", Modifier.weight(1f)) { onChoose(chosen); onClose() }
-            }
-        }
     }
 }

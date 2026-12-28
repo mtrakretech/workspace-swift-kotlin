@@ -28,11 +28,13 @@ import com.violakrd.workspace.ui.home.HomeState
 import com.violakrd.workspace.ui.home.ReminderDetails
 import com.violakrd.workspace.ui.home.TaskDetails
 import com.violakrd.workspace.ui.inbox.InboxContent
+import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.production.ClientProductionContent
 import com.violakrd.workspace.ui.production.ProductionContent
-import com.violakrd.workspace.ui.production.ProductionModel
 import com.violakrd.workspace.ui.production.RowCard
 import com.violakrd.workspace.ui.profile.ProfileContent
+import com.violakrd.workspace.ui.reports.LateWorkContent
+import com.violakrd.workspace.ui.reports.ReportsContent
 import com.violakrd.workspace.ui.shell.Dock
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.shell.Tab
@@ -134,20 +136,29 @@ class ScreenPictures {
     @Test fun clients() = picture("5-clients", Tab.Tools) {
         ClientsContent(props("clients", ClientsPage.serializer()), null, Access(admin), mapOf("1" to 3), {}, {}, {}, {}, {}, {})
     }
-    @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null, true) {} }
+    @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null) {} }
     @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
         ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Logos, false, FileActions(onDelete = {}), {}, {}, onLogo = {})
     }
     @Test fun clientNotes() = picture("5-client-notes", Tab.Tools) { ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Notes, false, FileActions(), {}, {}) }
 
     @Test fun production() = picture("4-production", Tab.Calendar) {
-        ProductionContent(ProductionModel.Range.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
+        ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
     }
 
     @Test fun productionOfClient() = picture("4-production-client", Tab.Calendar) {
         ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row ->
             RowCard(row, RowDraft(row), row.canEdit, if (row.version > 0) "Saved" else "Empty", {})
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3000dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun reports() = picture("4-reports", Tab.Calendar) {
+        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {})
+    }
+    @Test fun lateWork() = picture("4-late-work", Tab.Calendar) {
+        LateWorkContent(props("late-work", LateWorkPage.serializer()), null, setOf(61, 62), {}, {}, {}, { _, _ -> }, {})
     }
 
     private fun tools(account: Account) = @Composable {

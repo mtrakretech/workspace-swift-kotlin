@@ -32,12 +32,14 @@ sealed interface Place : NavKey {
     @Serializable data object Inbox : Place
     @Serializable data object Search : Place
     @Serializable data object Production : Place
+    @Serializable data object Reports : Place
+    @Serializable data object LateWork : Place
     @Serializable data object Clients : Place
     @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
     @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
     @Serializable data class ClientProduction(val clientId: Int, val month: String? = null) : Place
-    /** A part that is still the website's own page, shown inside the app. */
-    @Serializable data class Web(val title: String, val path: String) : Place
+    /** A part whose own screen is still being built. It never opens the website instead. */
+    @Serializable data class Later(val title: String) : Place
 }
 
 enum class Tab(val title: String, val root: Place) {
@@ -91,8 +93,8 @@ fun rememberNavigator(): Navigator {
     return remember { Navigator(selected, stacks) }
 }
 
-/** Where an area lives: its tab, and its screen there. The parts without a native screen open as the website's page. */
-fun Area.place(access: Access): Pair<Tab, Place> = when (this) {
+/** Where an area lives: its tab, and its screen there. */
+fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Home -> Tab.Home to Place.Home
     Area.Calendar -> Tab.Calendar to Place.Calendar
     Area.Tools -> Tab.Tools to Place.Tools
@@ -101,37 +103,39 @@ fun Area.place(access: Access): Pair<Tab, Place> = when (this) {
     Area.Inbox -> Tab.Home to Place.Inbox
     Area.Search -> Tab.Home to Place.Search
     Area.Production -> Tab.Calendar to Place.Production
-    Area.Spaces -> Tab.Calendar to Place.Web("Spaces", "/clients-calendar/spaces")
-    Area.Reports -> Tab.Calendar to Place.Web("Reports", "/clients-calendar/reports")
-    Area.LateWork -> Tab.Calendar to Place.Web("Late work", "/clients-calendar/reports/late-work")
-    Area.CalendarSettings -> Tab.Profile to Place.Web("Calendar settings", "/clients-calendar/settings")
+    Area.Spaces -> Tab.Calendar to Place.Later("Spaces")
+    Area.Reports -> Tab.Calendar to Place.Reports
+    Area.LateWork -> Tab.Calendar to Place.LateWork
+    Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
     Area.ClientAssets -> Tab.Tools to Place.Clients
-    Area.Inspiration -> Tab.Tools to Place.Web("Inspiration", "/?tool=inspiration")
-    Area.Passwords -> Tab.Tools to Place.Web("Password Manager", "/?tool=password-manager")
-    Area.Feedback -> Tab.Tools to Place.Web("Feedback", "/?tool=feedback")
-    Area.AttendanceRequests -> Tab.Tools to Place.Web("Talk with Manager", "/?tool=attendance-requests")
-    Area.LogoBrief -> Tab.Tools to Place.Web("Logo Branding Brief", "/?tool=logo-branding-brief")
-    Area.WorkTimer, Area.TeamAttendance -> Tab.Tools to Place.Web("Work Timer", "/")
-    Area.Notes -> Tab.Tools to Place.Web("Notes", "/")
-    Area.Services -> Tab.Tools to Place.Web("Viola Services", "/")
-    Area.Packages -> Tab.Tools to Place.Web("Viola Packages", "/")
-    Area.Support -> Tab.Tools to Place.Web("Support", "/")
-    Area.MonthlyReport -> Tab.Tools to Place.Web("Monthly Report", if (access.isAdmin) "/monthly-report/" else "/")
-    Area.SocialBrief -> Tab.Tools to Place.Web("Social Media Brief", "/")
-    Area.LiveSponsor -> Tab.Tools to Place.Web("Live Sponsor", "/")
-    Area.BrandingPresentation -> Tab.Tools to Place.Web("Branding Presentation", "/branding-presentation/")
-    Area.FontStudio -> Tab.Tools to Place.Web("Font", "/")
-    Area.BioLink -> Tab.Tools to Place.Web("Bio Link", "/bio-link/")
-    Area.Users -> Tab.Profile to Place.Web("Users", "/clients-calendar/users")
-    Area.Roles -> Tab.Profile to Place.Web("Roles", "/clients-calendar/roles")
-    Area.Telegram -> Tab.Profile to Place.Web("Telegram", "/clients-calendar/settings/telegram")
-    Area.ActivityLog -> Tab.Profile to Place.Web("Activity log", "/clients-calendar/activity-logs")
+    Area.Inspiration -> Tab.Tools to Place.Later("Inspiration")
+    Area.Passwords -> Tab.Tools to Place.Later("Password Manager")
+    Area.Feedback -> Tab.Tools to Place.Later("Feedback")
+    Area.AttendanceRequests -> Tab.Tools to Place.Later("Talk with Manager")
+    Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
+    Area.WorkTimer, Area.TeamAttendance -> Tab.Tools to Place.Later("Work Timer")
+    Area.Notes -> Tab.Tools to Place.Later("Notes")
+    Area.Services -> Tab.Tools to Place.Later("Viola Services")
+    Area.Packages -> Tab.Tools to Place.Later("Viola Packages")
+    Area.Support -> Tab.Tools to Place.Later("Support")
+    Area.MonthlyReport -> Tab.Tools to Place.Later("Monthly Report")
+    Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
+    Area.LiveSponsor -> Tab.Tools to Place.Later("Live Sponsor")
+    Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
+    Area.FontStudio -> Tab.Tools to Place.Later("Font")
+    Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
+    Area.Users -> Tab.Profile to Place.Later("Users")
+    Area.Roles -> Tab.Profile to Place.Later("Roles")
+    Area.Telegram -> Tab.Profile to Place.Later("Telegram")
+    Area.ActivityLog -> Tab.Profile to Place.Later("Activity log")
     Area.ScreenTime, Area.StoryArchive, Area.Announcements, Area.StorySettings, Area.Seo, Area.Storage ->
-        Tab.Profile to Place.Web(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "), "/")
+        Tab.Profile to Place.Later(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
 }
 
-fun Navigator.open(area: Area, access: Access) {
-    val (tab, place) = area.place(access)
+val Area.isBuilt: Boolean get() = place().second !is Place.Later && this != Area.Assistant
+
+fun Navigator.open(area: Area) {
+    val (tab, place) = area.place()
     if (place == tab.root) {
         if (this.tab != tab) select(tab)
     } else open(place, tab)
@@ -141,7 +145,7 @@ fun Navigator.open(area: Area, access: Access) {
 fun Navigator.follow(destination: Destination, access: Access, openDay: (String?) -> Unit): Boolean {
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
-        if (place == null) open(area, access) else open(place, area.place(access).first)
+        if (place == null) open(area) else open(place, area.place().first)
         return true
     }
     return when (destination) {
@@ -150,9 +154,9 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         is Destination.Reminders -> go(Area.Home)
         is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
         is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId))
-        is Destination.Story -> go(Area.Home, Place.Web("Story", "/?story=${destination.id}"))
-        is Destination.SupportThread -> go(Area.Support, Place.Web("Support", "/?support=${destination.id}"))
-        Destination.Approvals -> go(Area.Users, Place.Web("Users", "/clients-calendar/users?approvals=1"))
+        is Destination.Story -> go(Area.Home, Place.Later("Story"))
+        is Destination.SupportThread -> go(Area.Support, Place.Later("Support"))
+        Destination.Approvals -> go(Area.Users, Place.Later("Users"))
         Destination.Unknown -> go(Area.Inbox)
     }
 }

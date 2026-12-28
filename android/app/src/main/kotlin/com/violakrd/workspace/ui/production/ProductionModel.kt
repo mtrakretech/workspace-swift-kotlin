@@ -12,6 +12,7 @@ import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
+import com.violakrd.workspace.ui.planning.DayRange
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,18 +22,9 @@ import java.time.YearMonth
 /** What waits for an editor or a post, and how far each client is between two days. */
 @Stable
 class ProductionModel(private val person: SignedIn) {
-    data class Range(val from: LocalDate, val to: LocalDate) {
-        /** The month these days are, when they are exactly one. */
-        val month: YearMonth? get() = YearMonth.from(from).takeIf { of(it) == this }
-
-        companion object {
-            fun of(month: YearMonth) = Range(month.atDay(1), month.atEndOfMonth())
-        }
-    }
-
-    var range: Range by mutableStateOf(Range.of(YearMonth.now(WorkspaceZone)))
+    var range: DayRange by mutableStateOf(DayRange.of(YearMonth.now(WorkspaceZone)))
         private set
-    val board = Remote(person, Remote.Saved(person.graph.pages, "production", ProductionBoard.serializer())) { person.workspace.production(range.from, range.to) }
+    val board = Remote(person, Remote.Saved(person.graph.pages, ProductionBoard.serializer()) { "production-${range.from}-${range.to}" }) { person.workspace.production(range.from, range.to) }
     private var client: ClientProduction? = null
 
     fun open() {
@@ -46,14 +38,10 @@ class ProductionModel(private val person: SignedIn) {
         }
     }
 
-    fun choose(range: Range) {
+    fun choose(range: DayRange) {
         if (range == this.range) return
         this.range = range
-        // The answer for the days before would come back into the new ones.
-        person.scope.launch {
-            if (board.loading) board.refresh().join()
-            board.refresh()
-        }
+        board.startOver()
     }
 
     fun client(id: Int, month: String?): ClientProduction =

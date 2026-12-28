@@ -20,6 +20,7 @@ import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.shell.isBuilt
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 
@@ -71,22 +72,22 @@ fun ToolsContent(access: Access, order: List<String>, updates: SectionUpdates?, 
             items(tools, key = { it.id }) { tool ->
                 val area = tool.area
                 if (tool == Tool.WorkTimer) TimerCard(attendance, attendanceAt) { openArea(Area.WorkTimer) }
-                else ToolCard(tool, updates?.unread(tool) ?: 0, Modifier.animateItem(), if (area == null) null else ({ openArea(area) }))
+                else ToolCard(tool, updates?.unread(tool) ?: 0, Modifier.animateItem(), if (area?.isBuilt == false) "Being built" else if (area == null) "Coming soon" else null, if (area == null) null else ({ openArea(area) }))
             }
         }
     }
 }
 
 @Composable
-private fun ToolCard(tool: Tool, unread: Int, modifier: Modifier, onClick: (() -> Unit)?) {
-    Box(modifier.alpha(if (onClick == null) 0.45f else 1f)) {
+private fun ToolCard(tool: Tool, unread: Int, modifier: Modifier, later: String?, onClick: (() -> Unit)?) {
+    Box(modifier.alpha(if (later == null) 1f else 0.5f)) {
         Panel(Modifier.fillMaxWidth().height(148.dp), onClick = onClick) {
             Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(Viola.cream.copy(alpha = 0.10f)), Alignment.Center) {
                 Icon(tool.icon, null, Modifier.size(23.dp), Viola.cream)
             }
             Spacer(Modifier.weight(1f))
             Text(tool.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-            if (onClick == null) Text("Coming soon", style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
+            if (later != null) Text(later, style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
         }
         Unread(unread, Modifier.align(Alignment.TopEnd).padding(14.dp))
     }

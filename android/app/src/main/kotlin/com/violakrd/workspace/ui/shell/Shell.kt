@@ -47,6 +47,8 @@ import com.violakrd.workspace.ui.inbox.SearchScreen
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.production.ClientProductionScreen
 import com.violakrd.workspace.ui.production.ProductionScreen
+import com.violakrd.workspace.ui.reports.LateWorkScreen
+import com.violakrd.workspace.ui.reports.ReportsScreen
 import com.violakrd.workspace.ui.profile.ProfileScreen
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
@@ -54,8 +56,6 @@ import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaFace
 import com.violakrd.workspace.ui.theme.Words
 import com.violakrd.workspace.ui.tools.ToolsScreen
-import com.violakrd.workspace.ui.web.AssistantScreen
-import com.violakrd.workspace.ui.web.WebScreen
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
@@ -64,7 +64,7 @@ import java.time.LocalDate
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Tools)
-private val withoutDock = { place: NavKey -> place is Place.Web || place == Place.Search }
+private val withoutDock = { place: NavKey -> place == Place.Search }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -136,14 +136,14 @@ fun Shell(person: SignedIn) {
 
 @Composable
 private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
-    val openArea = { area: Area -> navigator.open(area, person.access) }
+    val openArea = { area: Area -> navigator.open(area) }
     val openLink = { link: String? -> person.graph.links.open(link) }
     when (place) {
         Place.Home -> HomeScreen(person)
         Place.Calendar -> CalendarScreen(person, openArea)
         Place.Tools -> ToolsScreen(person, openArea)
         Place.Profile -> ProfileScreen(person, openArea)
-        Place.Assistant -> AssistantScreen(person)
+        Place.Assistant -> LaterScreen("Viola AI", null)
         Place.Inbox -> InboxScreen(person, openLink, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
         Place.Clients -> ClientsScreen(person, { navigator.open(Place.ClientFolders(it.id, it.name)) }, navigator::back)
@@ -151,7 +151,9 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
         is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
-        is Place.Web -> WebScreen(person, place.title, place.path, navigator::back)
+        Place.Reports -> ReportsScreen(person, { navigator.open(Place.LateWork) }, navigator::back)
+        Place.LateWork -> LateWorkScreen(person, navigator::back)
+        is Place.Later -> LaterScreen(place.title, navigator::back)
     }
 }
 
@@ -251,5 +253,14 @@ fun Header(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? =
         if (onBack != null) RoundButton(Icons.Back, "Back", size = 44.dp, onClick = onBack)
         Words(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
         actions()
+    }
+}
+
+/** Stands in for a screen that is still being built. */
+@Composable
+fun LaterScreen(title: String, onBack: (() -> Unit)?) {
+    Column(Modifier.fillMaxSize().padding(top = LocalRoom.current.calculateTopPadding(), bottom = LocalRoom.current.calculateBottomPadding())) {
+        Header(title, onBack = onBack)
+        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) { Quiet(Icons.Sparkles, "This part is being built", "It comes to the app in one of the next test versions.") }
     }
 }
