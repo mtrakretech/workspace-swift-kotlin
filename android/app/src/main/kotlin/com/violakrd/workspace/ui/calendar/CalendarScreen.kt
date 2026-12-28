@@ -29,6 +29,8 @@ import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.*
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.planning.AddForm
+import com.violakrd.workspace.ui.planning.Adding
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
@@ -53,6 +55,7 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
     val pager = rememberPagerState(middle + base.until(model.shown, ChronoUnit.MONTHS).toInt()) { middle * 2 }
     var day by remember { mutableStateOf<LocalDate?>(null) }
     var filtering by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf<Adding?>(null) }
     var task by remember { mutableStateOf<WorkspaceTask?>(null) }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
     fun monthAt(place: Int): YearMonth = base.plusMonths((place - middle).toLong())
@@ -71,11 +74,13 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header(month.format(Clock.month)) {
             if (month != base) RoundButton(Icons.Undo, "This month", size = 42.dp) { scope.launch { pager.animateScrollToPage(middle) } }
-            if (page?.canFilterOverview == true) RoundButton(Icons.Filter, "Filter", size = 42.dp, tint = if (model.filter.isEmpty) Viola.text else Viola.cream) { filtering = true }
             RoundButton(Icons.Left, "Month before", size = 42.dp) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
             RoundButton(Icons.Right, "Next month", size = 42.dp) { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
         }
-        Sections(person.access, person.updates.value?.production ?: 0, openArea)
+        Sections(person.access, person.updates.value?.production ?: 0, openArea) {
+            AddMenu(model.lists, person.access, today) { adding = it }
+            if (page?.canFilterOverview == true) RoundButton(Icons.Filter, "Filter", size = 42.dp, tint = if (model.filter.isEmpty) Viola.text else Viola.cream) { filtering = true }
+        }
         HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 0) { place ->
             val shown = monthAt(place)
             val remote = model.month(shown)
@@ -86,9 +91,13 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
 
     day?.let { chosen ->
         ModalBottomSheet(onDismissRequest = { day = null }, containerColor = Color(0xFF131416)) {
-            DayContent(chosen, model.month(YearMonth.from(chosen)).value, person.access, now, onTask = { task = it }, onReminder = { reminder = it })
+            DayContent(chosen, model.month(YearMonth.from(chosen)).value, person.access, now, onTask = { task = it }, onReminder = { reminder = it }) {
+                AddMenu(model.lists, person.access, chosen) { adding = it }
+            }
         }
     }
+    val lists = model.lists
+    adding?.let { if (lists != null) AddForm(it, lists, person) { adding = null } }
     task?.let { open ->
         val fresh = page?.days?.values?.asSequence()?.flatMap { it.post + it.prepare + it.production }?.firstOrNull { it.id == open.id }
         TaskSheet(fresh ?: open, person, onClose = { task = null })
@@ -97,14 +106,31 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
     if (filtering && page != null) FilterSheet(page, model.filter, onChoose = { model.choose(it) }, onClose = { filtering = false })
 }
 
+/** What this person can add to a day. */
+@Composable
+private fun AddMenu(lists: CalendarPage?, access: Access, day: LocalDate, onAdd: (Adding) -> Unit) {
+    if (lists == null) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        RoundButton(Icons.Plus, "Add", size = 42.dp, tint = Viola.cream) { open = true }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+            fun choose(adding: Adding) { open = false; onAdd(adding) }
+            if (lists.canCreateTasks) DropdownMenuItem({ Text("New work") }, { choose(Adding.Work(day)) }, leadingIcon = { Icon(Icons.Calendar, null, Modifier.size(20.dp)) })
+            if (access.canAddReminders) DropdownMenuItem({ Text("Reminder") }, { choose(Adding.Remind(day)) }, leadingIcon = { Icon(Icons.Alarm, null, Modifier.size(20.dp)) })
+            DropdownMenuItem({ Text("Extra work") }, { choose(Adding.Extra(day)) }, leadingIcon = { Icon(Icons.Sparkles, null, Modifier.size(20.dp)) })
+        }
+    }
+}
+
 /** Production, Spaces and Reports stand beside the calendar, for those who may open them. */
 @Composable
-fun Sections(access: Access, productionBadge: Int, openArea: (Area) -> Unit) {
+fun Sections(access: Access, productionBadge: Int, openArea: (Area) -> Unit, actions: @Composable () -> Unit = {}) {
     val sections = listOf(
         Triple(Area.Production, "Production", Icons.Clapper), Triple(Area.Spaces, "Spaces", Icons.Panels),
         Triple(Area.Reports, "Reports", Icons.Chart), Triple(Area.LateWork, "Late work", Icons.Clock),
     ).filter { access.canOpen(it.first) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        actions()
         for ((area, title, icon) in sections) SectionChip(title, icon, if (area == Area.Production) productionBadge else 0) { openArea(area) }
     }
 }
@@ -230,12 +256,17 @@ private fun SummaryTiles(summary: CalendarSummary, chosen: Summary?, onChoose: (
 }
 
 @Composable
-fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.time.Instant, onTask: (WorkspaceTask) -> Unit, onReminder: (Reminder) -> Unit) {
+fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.time.Instant, onTask: (WorkspaceTask) -> Unit, onReminder: (Reminder) -> Unit, actions: @Composable () -> Unit = {}) {
     val tasks = page?.tasksOn(day) ?: CalendarDay()
     val reminders = page?.calendarReminders.orEmpty().filter { it.day == day }.sortedBy { it.at }
     val groups = listOf(TaskPhase.Post to tasks.post, TaskPhase.Prepare to tasks.prepare, TaskPhase.Production to tasks.production).filter { it.second.isNotEmpty() }
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(day.format(Clock.day), Modifier.padding(horizontal = 4.dp, vertical = 4.dp), style = MaterialTheme.typography.headlineSmall) }
+        item {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(day.format(Clock.day), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                actions()
+            }
+        }
         if (page == null) item { Waiting() }
         else if (groups.isEmpty() && reminders.isEmpty()) item { Quiet(Icons.Calendar, "Nothing on this day") }
         for ((phase, list) in groups) {

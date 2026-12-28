@@ -129,6 +129,7 @@ class SessionHolder(private val graph: AppGraph) {
         state = SessionState.SignedOut(notice)
         graph.cookies.clear()
         graph.pages.clear()
+        graph.downloads.clear()
         graph.pictures.memoryCache?.clear()
         graph.pictures.diskCache?.clear()
         runCatching { CookieManager.getInstance().removeAllCookies(null) }

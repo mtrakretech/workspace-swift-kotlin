@@ -13,10 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
+import com.violakrd.workspace.ui.planning.EditForm
+import com.violakrd.workspace.ui.planning.ReminderEditor
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -82,24 +85,32 @@ fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.
 fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf<TaskPhase?>(null) }
+    var editing by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         TaskDetails(
             task, person.access, busy,
-            onFinish = { phase, notes -> scope.launch { busy = phase; if (person.home.finish(task, phase, notes)) onClose(); busy = null } },
+            onFinish = { phase, notes, tellTeam -> scope.launch { busy = phase; if (person.home.finish(task, phase, notes, tellTeam)) onClose(); busy = null } },
             onReopen = { phase -> scope.launch { busy = phase; person.home.reopen(task, phase); busy = null } },
             onPublish = { published -> scope.launch { person.home.publish(task, published) } },
+            onFile = { address, name -> person.workspace.file(address)?.takeIf { it.host == person.graph.site.host }?.let { person.openFile(it, name) } },
+            onEdit = { editing = true },
+            onDelete = { scope.launch { if (person.home.delete(task)) onClose() } },
         )
     }
+    if (editing) EditForm(task, person.calendar.lists, person) { editing = false }
 }
 
 @Composable
 fun TaskDetails(
     task: WorkspaceTask, access: Access, busy: TaskPhase? = null,
-    onFinish: (TaskPhase, String?) -> Unit = { _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {},
+    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {},
+    onFile: (String, String) -> Unit = { _, _ -> }, onEdit: () -> Unit = {}, onDelete: () -> Unit = {},
 ) {
     val links = LocalUriHandler.current
-    val address = LocalFileAddress.current
-    var notes by remember(task.id) { mutableStateOf("") }
+    // Finishing sends the note back in place of the old one, so it starts as the task's own.
+    var notes by remember(task.id) { mutableStateOf(task.notes.orEmpty()) }
+    var tellTeam by remember(task.id) { mutableStateOf(false) }
+    var asking by remember(task.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Portrait(task.client?.mainLogoUrl, task.clientName, 58.dp, ring = parseColor(task.client?.primaryColor) ?: Viola.line)
@@ -132,16 +143,16 @@ fun TaskDetails(
                     Words(one.name, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            if (!task.notes.isNullOrBlank()) Inset(Modifier.fillMaxWidth()) {
-                Text("Note", style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
-                Spacer(Modifier.height(4.dp))
-                Words(task.notes.orEmpty(), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
+            // While the task can still be finished with a note, the field below shows it.
+            val note = task.notes
+            if (!note.isNullOrBlank() && (task.openSteps.isEmpty() || !access.canNoteWhenFinishing)) Said("Note", note)
+            for (node in task.spaceNodes) {
+                val words = node.content
+                if (node.isText && !words.isNullOrBlank()) Said(node.title?.ifBlank { null } ?: "From the Space", words)
+                if (!node.url.isNullOrBlank()) Opener(node.fileName ?: node.url.orEmpty(), node.url.orEmpty(), node.fileName != null, onFile, links)
+                for (asset in node.assets) Opener(asset.name, asset.url, asset.kind == "file", onFile, links)
             }
-            for (reference in task.references) QuietButton(reference.name.ifBlank { "Link" }, Modifier.fillMaxWidth(), if (reference.kind == "file") Icons.File else Icons.Link) {
-                // A link that someone typed can lead anywhere, so only web addresses open.
-                val target = if (reference.kind == "file") address(reference.url) else reference.url.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                if (target != null) runCatching { links.openUri(target) }
-            }
+            for (reference in task.references) Opener(reference.name, reference.url, reference.kind == "file", onFile, links)
         }
 
         if (task.workType?.kind == WorkKind.Design && task.status(TaskPhase.Post) == TaskStatus.Completed && task.canEdit) Inset(Modifier.fillMaxWidth()) {
@@ -153,14 +164,47 @@ fun TaskDetails(
 
         val steps = task.openSteps
         if (steps.isNotEmpty()) {
-            Field("Note when you finish", notes, { notes = it.take(2000) }, hint = "Optional", lines = 2)
+            if (access.canNoteWhenFinishing) Field("Note", notes, { notes = it.take(2000) }, hint = "Optional", lines = 2)
+            if (TaskPhase.Post in steps) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tell the team it is done", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(tellTeam, { tellTeam = it }, colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
+            }
             for (phase in steps) MainButton(
                 when (phase) { TaskPhase.Prepare -> "Preparing is done"; TaskPhase.Production -> "Production is done"; else -> "Mark as done" },
                 Modifier.fillMaxWidth(), enabled = busy == null || busy == phase, busy = busy == phase, icon = Icons.Check,
-            ) { onFinish(phase, notes.ifBlank { null }) }
+            ) { onFinish(phase, notes.ifBlank { null }, tellTeam && phase == TaskPhase.Post) }
+        }
+
+        val canDelete = access.canDelete(task)
+        if (task.canEdit || canDelete) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (task.canEdit) QuietButton("Edit", Modifier.weight(1f), Icons.Pencil, onClick = onEdit)
+            if (canDelete) QuietButton("Delete", Modifier.weight(1f), Icons.Trash, Viola.late) { asking = true }
         }
     }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        confirmButton = { TextButton(onClick = { asking = false; onDelete() }) { Text("Delete the task", color = Viola.late) } },
+        dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep it", color = Viola.cream) } },
+        title = { Text("Delete this task?") },
+        text = { Text("Its files go with it. This cannot be undone.") },
+        containerColor = Color(0xFF1D1F22),
+    )
 }
+
+@Composable
+private fun Said(title: String, words: String) = Inset(Modifier.fillMaxWidth()) {
+    Text(title, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+    Spacer(Modifier.height(4.dp))
+    Words(words, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
+private fun Opener(name: String, address: String, isFile: Boolean, onFile: (String, String) -> Unit, links: UriHandler) =
+    QuietButton(name.ifBlank { "Link" }, Modifier.fillMaxWidth(), if (isFile) Icons.File else Icons.Link) {
+        // A file is on our own site and needs the session. A link that someone typed can lead anywhere, so only web addresses open.
+        if (isFile) onFile(address, name)
+        else if (address.startsWith("https://") || address.startsWith("http://")) runCatching { links.openUri(address) }
+    }
 
 @Composable
 fun ReminderRow(reminder: Reminder, now: Instant, onClick: () -> Unit) {
@@ -186,17 +230,20 @@ fun ReminderSheet(reminder: Reminder, person: SignedIn, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val now by rememberNow(5_000)
     var busy by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         ReminderDetails(
             reminder, now, busy,
             onDone = { scope.launch { busy = true; if (person.home.finish(reminder)) onClose(); busy = false } },
             onDelete = { scope.launch { if (person.home.delete(reminder)) onClose() } },
+            onEdit = { editing = true },
         )
     }
+    if (editing) ReminderEditor(reminder, person) { editing = false }
 }
 
 @Composable
-fun ReminderDetails(reminder: Reminder, now: Instant, busy: Boolean = false, onDone: () -> Unit = {}, onDelete: () -> Unit = {}) {
+fun ReminderDetails(reminder: Reminder, now: Instant, busy: Boolean = false, onDone: () -> Unit = {}, onDelete: () -> Unit = {}, onEdit: () -> Unit = {}) {
     var asking by remember { mutableStateOf(false) }
     val late = reminder.isOverdue(now)
     val at = Clock.local(reminder.at)
@@ -217,6 +264,7 @@ fun ReminderDetails(reminder: Reminder, now: Instant, busy: Boolean = false, onD
             MainButton("Done", Modifier.fillMaxWidth(), enabled = reminder.canFinish(now), busy = busy, icon = Icons.Check, onClick = onDone)
             if (!late) Text("You can finish it ${Clock.distance(now, reminder.at)}, when its time has come.", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
         }
+        if (reminder.canEdit && !asking) QuietButton("Edit", Modifier.fillMaxWidth(), Icons.Pencil, onClick = onEdit)
         if (reminder.canEdit) QuietButton(if (asking) "Delete it for everyone?" else "Delete", Modifier.fillMaxWidth(), Icons.Trash, Viola.late) {
             if (asking) onDelete() else asking = true
         }

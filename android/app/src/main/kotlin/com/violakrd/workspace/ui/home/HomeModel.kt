@@ -54,8 +54,10 @@ class HomeModel(private val person: SignedIn) {
         weather.refreshNow()
     }
 
-    suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?): Boolean =
-        change("Done. Well done!") { workspace.finish(task, phase, notes) }
+    suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?, tellTeam: Boolean): Boolean =
+        change("Done. Well done!") { workspace.finish(task, phase, notes, tellTeam) }
+
+    suspend fun delete(task: WorkspaceTask): Boolean = change("The task is deleted.") { workspace.delete(task) }
 
     suspend fun reopen(task: WorkspaceTask, phase: TaskPhase): Boolean =
         change("The task is open again.") { workspace.reopen(task, phase) }

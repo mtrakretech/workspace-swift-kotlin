@@ -31,6 +31,7 @@ class AppGraph(val context: Context) {
     val settings = Settings(context)
     val links = Links()
     val fonts = BrandFonts(context, http)
+    val downloads = Downloads(context, http.client)
 
     val pictures: ImageLoader = ImageLoader.Builder(context)
         .components { add(OkHttpNetworkFetcherFactory(callFactory = { http.client })) }

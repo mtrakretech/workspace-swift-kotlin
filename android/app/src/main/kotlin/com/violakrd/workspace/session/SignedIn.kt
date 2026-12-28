@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import okhttp3.HttpUrl
 
 class Notice(val text: String, val isProblem: Boolean)
 
@@ -82,6 +83,18 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     fun tell(text: String, isProblem: Boolean = false) {
         notices.tryEmit(Notice(text, isProblem))
+    }
+
+    /** After a form that sent something itself. */
+    fun changed(words: String) {
+        tell(words)
+        home.page.refresh()
+        calendar.refresh()
+    }
+
+    /** Opens a file of our own site, which needs the session. */
+    fun openFile(address: HttpUrl, name: String) {
+        scope.launch { graph.downloads.open(address, name)?.let { tell(it, isProblem = true) } }
     }
 
     fun expired() = graph.session.expired()

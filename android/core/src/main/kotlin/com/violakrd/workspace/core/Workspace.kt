@@ -107,8 +107,12 @@ public class Workspace(public val http: WorkspaceHttp) {
         mapOf("month" to "${month.monthValue}", "year" to "${month.year}", "client_id" to clientId?.toString(), "user_id" to personId?.toString()),
     )
 
-    public suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?) {
-        val body = buildJsonObject { put("notes", JsonPrimitive(notes?.trim().orEmpty())) }
+    /** [tellTeam] sends the team a notification that the post is done. It exists for the post day only. */
+    public suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?, tellTeam: Boolean = false) {
+        val body = buildJsonObject {
+            put("notes", JsonPrimitive(notes?.trim().orEmpty()))
+            if (phase == TaskPhase.Post) put("notify_roles", JsonPrimitive(tellTeam))
+        }
         when (phase) {
             TaskPhase.Prepare -> http.post("tasks/${task.id}/prepare", body)
             TaskPhase.Production -> http.post("tasks/${task.id}/produce", body)
@@ -123,6 +127,29 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun setPublished(task: WorkspaceTask, published: Boolean) {
         http.put("tasks/${task.id}/published", buildJsonObject { put("published", JsonPrimitive(published)) })
+    }
+
+    public suspend fun add(plan: WorkPlan) {
+        http.write("POST", "tasks/batch", plan.body())
+    }
+
+    public suspend fun save(edit: WorkEdit) {
+        http.write("POST", "tasks/${edit.task.id}", edit.body())
+    }
+
+    public suspend fun delete(task: WorkspaceTask) {
+        http.delete("tasks/${task.id}")
+    }
+
+    public suspend fun add(extra: ExtraWork) {
+        http.write("POST", "workspace/over-tasks", extra.body())
+    }
+
+    public suspend fun reminderDraft(reminder: Reminder): ReminderDraft = http.get("calendar/reminders/${reminder.id}", ReminderDraft.serializer())
+
+    public suspend fun save(plan: ReminderPlan, canAssign: Boolean) {
+        val body = plan.body(canAssign)
+        if (plan.id != null) http.put("calendar/reminders/${plan.id}", body) else http.post("calendar/reminders", body)
     }
 
     public suspend fun finish(reminder: Reminder) {

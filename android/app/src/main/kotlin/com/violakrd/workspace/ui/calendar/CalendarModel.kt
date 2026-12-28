@@ -35,6 +35,9 @@ class CalendarModel(private val person: SignedIn) {
         Remote(person, saved) { person.workspace.calendar(month, filter.clientId, filter.personId) }
     }
 
+    /** Any loaded month: the clients, people and kinds of work are the same in all of them. */
+    val lists: CalendarPage? get() = months[shown]?.value ?: months.values.firstNotNullOfOrNull { it.value }
+
     fun show(month: YearMonth) {
         shown = month
         val remote = month(month)
