@@ -39,6 +39,10 @@ class Settings(context: Context) {
         get() = City.entries.firstOrNull { it.name == store.getString("city", null) } ?: City.Erbil
         set(value) = store.edit { putString("city", value.name) }
 
+    var hasSnow: Boolean
+        get() = store.getBoolean("snow", true)
+        set(value) = store.edit { putBoolean("snow", value) }
+
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)
         set(value) = store.edit { putBoolean("has-used-account", value) }

@@ -40,6 +40,7 @@ public data class DashboardPage(
     val tomorrowTasks: List<WorkspaceTask> = emptyList(),
     val calendarReminders: List<Reminder> = emptyList(),
     val reminderDates: ReminderDates = ReminderDates(),
+    val stories: StoryFeed? = null,
 ) {
     val today: LocalDate? get() = parseWorkspaceDay(dashboardDate)
 }

@@ -168,6 +168,35 @@ public class Workspace(public val http: WorkspaceHttp) {
         http.delete("calendar/reminders/${reminder.id}")
     }
 
+    // Stories
+
+    public suspend fun stories(): StoryFeed? = http.get("workspace/stories", StoryFeedAnswer.serializer()).stories
+
+    /** [again] is the rest of the same viewing, after the app was in the background. */
+    public suspend fun watched(story: Int, milliseconds: Long, finished: Boolean, again: Boolean) {
+        http.post("workspace/stories/$story/view", buildJsonObject {
+            put("watched_ms", JsonPrimitive(milliseconds)); put("finished", JsonPrimitive(finished)); put("again", JsonPrimitive(again))
+        })
+    }
+
+    /** Null takes the reaction back. */
+    public suspend fun react(story: Int, emoji: String?) { http.post("workspace/stories/$story/react", JsonObject(mapOf("emoji" to JsonPrimitive(emoji)))) }
+    public suspend fun reply(story: Int, words: String) { http.post("workspace/stories/$story/reply", texts("body" to words.trim())) }
+
+    public suspend fun answer(story: Int, sticker: String, choice: Int? = null, words: String? = null) {
+        http.post("workspace/stories/$story/answer", buildJsonObject {
+            put("sticker", JsonPrimitive(sticker)); if (choice != null) put("choice", JsonPrimitive(choice)); if (words != null) put("body", JsonPrimitive(words.trim()))
+        })
+    }
+
+    public suspend fun activity(story: Int): StoryActivity = http.get("workspace/stories/$story/seen", StoryActivity.serializer())
+    public suspend fun deleteStory(story: Int) { http.post("workspace/stories/$story/delete") }
+    /** A story that mentions you, copied to your own. */
+    public suspend fun shareStory(story: Int) { http.post("workspace/stories/$story/share") }
+    public suspend fun repostStory(story: Int) { http.post("workspace/stories/$story/repost") }
+    public suspend fun storyArchive(before: Int? = null): StoryArchivePage =
+        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString()))
+
     // Reports
 
     public suspend fun report(from: LocalDate, through: LocalDate, client: Int?): ReportPage = http.page(

@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -36,8 +37,11 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.ui.theme.Icons
+import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
+import com.violakrd.workspace.ui.theme.Winter
 import com.violakrd.workspace.ui.theme.Words
+import com.violakrd.workspace.ui.theme.snowCaps
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -47,9 +51,10 @@ import java.util.Locale
 /** Turns a path from the server into a full address, or null when it is not one of ours. */
 val LocalFileAddress = staticCompositionLocalOf<(String?) -> String?> { { null } }
 
-val PanelShape = RoundedCornerShape(26.dp)
+val PanelShape = RoundedCornerShape(22.dp)
 private val panelFill = Brush.linearGradient(listOf(Viola.raised, Viola.raisedLow))
-private val panelLine = Brush.linearGradient(listOf(Color(0x33FFFFFF), Color(0x0FFFFFFF)))
+private val panelLine = Brush.linearGradient(listOf(Color(0x24FFFFFF), Color(0x0FFFFFFF)))
+private val winterLine = Brush.verticalGradient(listOf(Color(0x59D5ECFF), Winter.line))
 
 /** The raised surface everything sits on. */
 @Composable
@@ -58,9 +63,14 @@ fun Panel(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     shape: Shape = PanelShape,
-    padding: PaddingValues = PaddingValues(18.dp),
+    padding: PaddingValues = PaddingValues(16.dp),
+    /** Which share of snow lies on it in winter. None without a number. */
+    snow: Int? = null,
+    fill: Brush? = null,
+    line: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val isWinter = LocalWinter.current
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed && onClick != null) 0.97f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
@@ -68,9 +78,10 @@ fun Panel(
     Column(
         modifier
             .graphicsLayer { scaleX = size; scaleY = size }
+            .then(if (snow == null) Modifier else Modifier.snowCaps(snow))
             .clip(shape)
-            .background(panelFill)
-            .border(1.dp, panelLine, shape)
+            .background(fill ?: if (isWinter) Winter.panel else panelFill)
+            .border(1.dp, line?.let(::SolidColor) ?: if (isWinter) winterLine else panelLine, shape)
             .then(
                 if (onClick == null) Modifier
                 else Modifier.combinedClickable(touch, ripple(color = Viola.cream), role = Role.Button, onLongClick = onLongClick) { view.tick(); onClick() },
@@ -83,7 +94,7 @@ fun Panel(
 /** A darker field inside a panel. */
 @Composable
 fun Inset(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Viola.inset).padding(horizontal = 14.dp, vertical = 12.dp), content = content)
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(if (LocalWinter.current) Winter.inset else Viola.inset).padding(horizontal = 14.dp, vertical = 12.dp), content = content)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, count: Int? = null) {
@@ -97,6 +108,25 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, count: Int? = null
 fun Counter(count: Int, modifier: Modifier = Modifier) {
     Box(modifier.defaultMinSize(24.dp, 24.dp).clip(CircleShape).background(Viola.line).padding(horizontal = 7.dp), Alignment.Center) {
         Text("$count", style = MaterialTheme.typography.labelMedium, color = Viola.text)
+    }
+}
+
+/** The number beside a day, in the website's gold circle. */
+@Composable
+fun GoldCount(count: Int, modifier: Modifier = Modifier) {
+    Box(modifier.defaultMinSize(30.dp, 30.dp).clip(CircleShape).background(Color(0x26BD9A3B)).border(1.dp, Color(0x59BD9A3B), CircleShape).padding(horizontal = 8.dp), Alignment.Center) {
+        Text("$count", style = MaterialTheme.typography.labelMedium, color = Viola.cream)
+    }
+}
+
+/** A client's logo as it is, without a circle around it. */
+@Composable
+fun Logo(address: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
+    val full = LocalFileAddress.current(address)
+    var loaded by remember(full) { mutableStateOf(false) }
+    Box(modifier.size(size).semantics { contentDescription = name }, Alignment.Center) {
+        if (!loaded) Words(initials(name), color = Viola.cream, style = MaterialTheme.typography.titleSmall.copy(fontSize = (size.value * 0.42f).sp), maxLines = 1)
+        if (full != null) AsyncImage(full, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onSuccess = { loaded = true })
     }
 }
 

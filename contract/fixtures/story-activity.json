@@ -1,0 +1,40 @@
+{
+  "viewers": [
+    {
+      "id": 9,
+      "name": "Karo Test",
+      "avatar": null,
+      "at": "2026-12-28T10:20:00+00:00",
+      "emoji": "❤️"
+    },
+    {
+      "id": 11,
+      "name": "Lana Test",
+      "avatar": null,
+      "at": "2026-12-28T10:11:00+00:00",
+      "emoji": null
+    }
+  ],
+  "replies": [
+    {
+      "id": 9,
+      "name": "Karo Test",
+      "avatar": null,
+      "key": 1,
+      "body": "Great light!",
+      "at": "2026-12-28T10:21:00+00:00"
+    }
+  ],
+  "answers": [
+    {
+      "id": 11,
+      "name": "Lana Test",
+      "avatar": null,
+      "key": 3,
+      "sticker": "p1",
+      "choice": 1,
+      "body": null,
+      "at": "2026-12-28T10:12:00+00:00"
+    }
+  ]
+}

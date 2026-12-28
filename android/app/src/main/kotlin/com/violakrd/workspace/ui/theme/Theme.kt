@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.sp
 
 /** The workspace is dark for everyone, with one cream accent. Designs are yellow and reels are red wherever they appear. */
 object Viola {
-    val night = Color(0xFF0B0B0B)
-    val raised = Color(0xFF17191C)
-    val raisedLow = Color(0xFF101113)
+    val night = Color(0xFF0C0C0C)
+    val raised = Color(0xFF181818)
+    val raisedLow = Color(0xFF111112)
     val inset = Color(0x0DFFFFFF)
     val line = Color(0x24FFFFFF)
     val lineSoft = Color(0x12FFFFFF)
