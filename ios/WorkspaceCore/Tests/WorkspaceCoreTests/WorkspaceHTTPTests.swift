@@ -102,6 +102,16 @@ struct WorkspaceHTTPTests {
         await #expect(throws: WorkspaceError.offline) { try await workspace.session() }
     }
 
+    @Test func aMonthWithoutVideosLeadsToTheOneThatHasThemAndIsNoSignOut() async throws {
+        let onward = text("", 302, to: "https://workspace.violakrd.com/clients-calendar/production-team/1?month=2026-12&page=1#production-row-1")
+        let (workspace, script, _) = make(onward, Answer(status: 200, body: try Fixtures.html("production-month")), onward, onward)
+        #expect(try await workspace.production(client: 1, month: "2027-01").month == "2026-12")
+        #expect(await script.asked.last?.url?.absoluteString == "https://workspace.violakrd.com/clients-calendar/production-team/1?month=2026-12&page=1&workspace_embed=1&moved=1")
+        // Two pages that point at each other end, and do not go round.
+        await #expect(throws: WorkspaceError.unreadable) { try await workspace.production(client: 1, month: "2027-02") }
+        #expect(await script.asked.count == 4)
+    }
+
     @Test func theBootAnswerOpensTheWorkspaceAndBringsTheToken() async throws {
         let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.data("boot")), text("{}"))
         #expect(try await workspace.boot().session?.body?.user?.name == "Rona Test")

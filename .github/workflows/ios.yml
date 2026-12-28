@@ -16,7 +16,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    # The large pool of Macs, with Xcode 26. The app is built with iOS 26 parts only, and the xcode-27 Macs can keep a build waiting.
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

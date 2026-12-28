@@ -1,0 +1,17 @@
+{
+  "component": "ProductionTeam/Index",
+  "version": "v1",
+  "props": {
+    "startDate": "2026-12-01", "endDate": "2026-12-31",
+    "clients": [
+      { "id": 1, "name": "Cedar Cafe", "is_active": true, "logo_url": null, "primary_color": "#1f6f54", "reel_target": 8, "extra_count": 1, "row_count": 9, "saved_count": 5, "posted_count": 3, "recordings": [], "needs_editing": [] },
+      { "id": 2, "name": "Blue Door Studio", "is_active": true, "logo_url": null, "primary_color": null, "reel_target": 4, "extra_count": 0, "row_count": 4, "saved_count": 4, "posted_count": 4, "recordings": [], "needs_editing": [] }
+    ],
+    "pendingEditing": [
+      { "editing": false, "editor_name": "Karo Test", "editor_avatar": null, "recorded_by": { "name": "Lana Test", "avatar": null }, "client_id": 1, "client_name": "Cedar Cafe", "logo_url": null, "month": "2026-12", "position": 4, "date": "2026-12-20", "recording_name": "Winter coffee", "notes": null, "xam_changed_at": "2026-12-20 14:05" }
+    ],
+    "pendingPosting": [
+      { "editing": true, "editor_name": "Karo Test", "editor_avatar": null, "recorded_by": null, "client_id": 1, "client_name": "Cedar Cafe", "logo_url": null, "month": "2026-11", "position": 7, "date": null, "recording_name": "بەفری یەکەم", "notes": "Short cut", "xam_changed_at": null }
+    ]
+  }
+}

@@ -117,7 +117,26 @@ public actor WorkspaceHTTP {
         _ path: String, query: [String: String?] = [:], component: String? = nil, only: [String] = [], keep: String? = nil, as type: Props.Type = Props.self
     ) async throws -> Props {
         // Without it some pages send a browser back to the website's shell.
-        let url = address(path, query.merging(["workspace_embed": "1"]) { $1 })
+        var url = address(path, query.merging(["workspace_embed": "1"]) { $1 })
+        while true {
+            do { return try await page(at: url, component: component, only: only, keep: keep) } catch let moved as Moved { url = moved.url }
+        }
+    }
+
+    /// The server sent the reader on to another page of the calendar, once. Production does it for a month without rows.
+    private struct Moved: Error { var url: URL }
+
+    private func moved(_ answer: Answer, from url: URL) -> Moved? {
+        guard (300 ..< 400).contains(answer.status), !answer.leadsToSignIn, let place = answer.location.flatMap({ URL(string: $0, relativeTo: url)?.absoluteURL }),
+              place.host() == site.host(), place.path().contains("/clients-calendar/"), url.query()?.contains("moved=1") != true,
+              var parts = URLComponents(url: place, resolvingAgainstBaseURL: false) else { return nil }
+        // The mark keeps two pages that point at each other from going round for ever.
+        parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "workspace_embed" } + [URLQueryItem(name: "workspace_embed", value: "1"), URLQueryItem(name: "moved", value: "1")]
+        parts.fragment = nil
+        return parts.url.map(Moved.init)
+    }
+
+    private func page<Props: Decodable & Sendable>(at url: URL, component: String?, only: [String], keep: String?) async throws -> Props {
         if let version = pageVersion {
             var request = URLRequest(url: url)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -129,13 +148,16 @@ public actor WorkspaceHTTP {
                 request.setValue(only.joined(separator: ","), forHTTPHeaderField: "X-Inertia-Partial-Data")
             }
             let answer = try await send(request)
+            if let moved = moved(answer, from: url) { throw moved }
             // The website was published again: its page version is new, so read the page once in full.
-            if answer.status != 409 { return try open(try checked(answer).body, keep: keep) }
+            if answer.status != 409 { return try open(try checked(answer, html: true).body, keep: keep) }
             pageVersion = nil
         }
         var request = URLRequest(url: url)
         request.setValue("text/html", forHTTPHeaderField: "Accept")
-        let answer = try checked(await send(request), html: true)
+        let reply = try await send(request)
+        if let moved = moved(reply, from: url) { throw moved }
+        let answer = try checked(reply, html: true)
         guard let data = Self.embeddedPage(answer.body) else { throw WorkspaceError.browserCheck }
         return try open(data, keep: keep)
     }
@@ -264,7 +286,9 @@ public actor WorkspaceHTTP {
 
     private func checked(_ answer: Answer, html: Bool = false) throws -> Answer {
         if (200 ..< 300).contains(answer.status) { return answer }
-        if answer.status == 401 || ((300 ..< 400).contains(answer.status) && (html || answer.leadsToSignIn)) { throw WorkspaceError.signedOut }
+        if answer.status == 401 || ((300 ..< 400).contains(answer.status) && answer.leadsToSignIn) { throw WorkspaceError.signedOut }
+        // Sent somewhere that is no page of the calendar. The person is still signed in.
+        if html, (300 ..< 400).contains(answer.status) { throw WorkspaceError.unreadable }
         let refusal = try? JSONDecoder().decode(Refusal.self, from: answer.body)
         let fields = (refusal?.errors ?? [:]).compactMapValues(\.first)
         let message = fields.min { $0.key < $1.key }?.value ?? refusal?.message.flatMap { $0.isEmpty ? nil : $0 } ?? "Unable to complete the request."
