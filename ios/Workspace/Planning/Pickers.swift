@@ -275,3 +275,47 @@ struct FormSheet<Content: View>: View {
         }
     }
 }
+
+/// The days that Production and Reports look at: a month, or any two days.
+nonisolated struct DayRange: Equatable, Hashable {
+    var from: Day
+    var to: Day
+    init(_ from: Day, _ to: Day) { (self.from, self.to) = (min(from, to), max(from, to)) }
+    init(_ month: Month) { self.init(month.first, month.last) }
+
+    /// The month these days are, when they are exactly one.
+    var month: Month? {
+        let month = Month(of: from)
+        return DayRange(month) == self ? month : nil
+    }
+
+    func step(_ months: Int) -> DayRange { DayRange((month ?? Month(of: from)).adding(months)) }
+    var words: String { month.map { Clock.month($0.first.start) } ?? "\(Clock.day(from.start)) to \(Clock.day(to.start))" }
+}
+
+struct DaysSheet: View {
+    @State var range: DayRange
+    var choose: (DayRange) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DayRow(title: "From", day: Binding { range.from } set: { range = .init($0, max($0, range.to)) })
+                DayRow(title: "Through", day: Binding { range.to } set: { range = .init(min($0, range.from), $0) })
+                Button("This month") { range = .init(.now) }.font(.text)
+            }
+            .navigationTitle("Which days").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Show", systemImage: "checkmark", role: .confirm) {
+                        choose(range)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}

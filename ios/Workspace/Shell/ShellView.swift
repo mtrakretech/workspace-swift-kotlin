@@ -16,7 +16,7 @@ struct ShellView: View {
             Tab("Tools", systemImage: "square.grid.2x2", value: AppTab.tools) { stack(.tools) { ToolsView() } }
             Tab("Profile", systemImage: "person.crop.circle", value: AppTab.profile) { stack(.profile) { ProfileView() } }
             // The search role gives a tab the separate circle at the end of the dock.
-            Tab(value: AppTab.assistant, role: .search) { stack(.assistant) { AssistantView() } } label: {
+            Tab(value: AppTab.assistant, role: .search) { stack(.assistant) { LaterView(title: "Viola AI") } } label: {
                 Label { Text("Viola AI") } icon: { Image(.violaFace) }
             }
         }
@@ -42,7 +42,9 @@ struct ShellView: View {
                         case .client(let id): ClientView(id: id)
                         case .clientFiles(let id, let section): ClientFilesView(id: id, section: section)
                         case .clientProduction(let id, let month): ClientProductionView(id: id, month: month)
-                        case .web(let title, let path): SitePage(title: title, path: path)
+                        case .reports: ReportsView()
+                        case .lateWork: LateWorkView()
+                        case .later(let title): LaterView(title: title)
                         }
                     }
                     .background(Look.night)
@@ -98,5 +100,15 @@ struct NoticeCard: View {
         }
         .animation(.smooth(duration: 0.3), value: person.notice)
         .sensoryFeedback(trigger: person.notice) { _, now in now.map { $0.isProblem ? .error : .success } }
+    }
+}
+
+/// Stands in for a screen that is still being built.
+struct LaterView: View {
+    var title: String
+
+    var body: some View {
+        Quiet(icon: "hammer", title: "This part is being built", words: "It comes to the app in one of the next test versions.")
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }

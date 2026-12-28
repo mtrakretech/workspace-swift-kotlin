@@ -62,7 +62,7 @@ struct ToolsView: View {
 
     @ViewBuilder private func card(_ tool: Tool) -> some View {
         let unread = person.updates.value?.unread(tool) ?? 0
-        Button { if let area = tool.area { navigator.open(area, person.access) } } label: {
+        Button { if let area = tool.area { navigator.open(area) } } label: {
             Panel {
                 if tool == .workTimer { WorkTimer() } else {
                     Image(systemName: tool.icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Look.cream).frame(width: 46, height: 46).background(Look.cream.opacity(0.1), in: .rect(cornerRadius: 16))

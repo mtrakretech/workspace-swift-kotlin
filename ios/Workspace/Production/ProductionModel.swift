@@ -5,26 +5,14 @@ import WorkspaceCore
 /// What waits for an editor or a post, and how far each client is between two days.
 @Observable
 final class ProductionModel {
-    struct Range: Equatable {
-        var from: Day
-        var to: Day
-        init(_ from: Day, _ to: Day) { (self.from, self.to) = (min(from, to), max(from, to)) }
-        init(_ month: Month) { self.init(month.first, month.last) }
-        /// The month these days are, when they are exactly one.
-        var month: Month? {
-            let month = Month(of: from)
-            return Range(month) == self ? month : nil
-        }
-    }
-
-    private(set) var range = Range(.now)
+    private(set) var range = DayRange(.now)
     private(set) var board: Remote<ProductionBoard>
     @ObservationIgnored private var client: ClientProduction?
     @ObservationIgnored private unowned let person: SignedIn
 
     init(person: SignedIn) {
         self.person = person
-        let workspace = person.workspace, range = Range(.now)
+        let workspace = person.workspace, range = DayRange(.now)
         board = Remote(person.app, kept: workspace.keptProduction) { try await workspace.production(from: range.from, to: range.to) }
     }
 
@@ -38,7 +26,7 @@ final class ProductionModel {
         await board.refresh()
     }
 
-    func choose(_ range: Range) {
+    func choose(_ range: DayRange) {
         guard range != self.range else { return }
         self.range = range
         let workspace = person.workspace

@@ -52,7 +52,7 @@ struct ProfileView: View {
         if !shown.isEmpty {
             Section {
                 ForEach(shown, id: \.area) { one in
-                    Button { navigator.open(one.area, person.access) } label: {
+                    Button { navigator.open(one.area) } label: {
                         HStack(spacing: 14) {
                             Image(systemName: one.icon).foregroundStyle(Look.cream).frame(width: 26)
                             Text(one.title).font(.text).foregroundStyle(.white)

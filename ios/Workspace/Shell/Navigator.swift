@@ -11,8 +11,10 @@ enum Place: Hashable {
     case client(id: Int)
     case clientFiles(id: Int, section: ClientSection)
     case clientProduction(id: Int, month: String?)
-    /// A part that is still the website's own page, shown inside the app.
-    case web(title: String, path: String)
+    case reports
+    case lateWork
+    /// A part whose own screen is still being built. It never opens the website instead.
+    case later(title: String)
 }
 
 enum AppTab: String, Hashable, CaseIterable { case home, calendar, tools, profile, assistant }
@@ -35,8 +37,8 @@ final class Navigator {
 
     func back() { _ = stacks[tab]?.popLast() }
 
-    func open(_ area: Area, _ access: Access) {
-        let (tab, place) = area.place(access)
+    func open(_ area: Area) {
+        let (tab, place) = area.place
         if let place { open(place, on: tab) } else { self.tab = tab }
     }
 
@@ -44,7 +46,7 @@ final class Navigator {
     func follow(_ destination: Destination, _ access: Access, openDay: (Day?) -> Void) -> Bool {
         func go(_ area: Area, _ place: Place? = nil) -> Bool {
             guard access.canOpen(area) else { return false }
-            if let place { open(place, on: area.place(access).tab) } else { open(area, access) }
+            if let place { open(place, on: area.place.tab) } else { open(area) }
             return true
         }
         switch destination {
@@ -57,19 +59,18 @@ final class Navigator {
         case .productionClient(let id, let month):
             return go(.production, .clientProduction(id: id, month: month))
         case .clientAssets(let id): return go(.clientAssets, .client(id: id))
-        case .story(let id): return go(.home, .web(title: "Story", path: "/?story=\(id)"))
-        case .supportThread(let id): return go(.support, .web(title: "Support", path: "/?support=\(id)"))
-        case .approvals: return go(.users, .web(title: "Users", path: "/clients-calendar/users?approvals=1"))
+        case .story: return go(.home)
+        case .supportThread: return go(.support)
+        case .approvals: return go(.users)
         case .unknown: return go(.inbox)
         }
     }
 }
 
 extension Area {
-    /// Where an area lives: its tab, and its screen there. The parts without a native screen open as the website's page.
-    func place(_ access: Access) -> (tab: AppTab, place: Place?) {
-        func web(_ tab: AppTab, _ title: String, _ path: String) -> (AppTab, Place?) { (tab, .web(title: title, path: path)) }
-        return switch self {
+    /// Where an area lives: its tab, and its screen there.
+    var place: (tab: AppTab, place: Place?) {
+        switch self {
         case .home: (.home, nil)
         case .calendar: (.calendar, nil)
         case .tools: (.tools, nil)
@@ -78,37 +79,42 @@ extension Area {
         case .inbox: (.home, .inbox)
         case .search: (.home, .search)
         case .production: (.calendar, .production)
-        case .spaces: web(.calendar, "Spaces", "/clients-calendar/spaces")
-        case .reports: web(.calendar, "Reports", "/clients-calendar/reports")
-        case .lateWork: web(.calendar, "Late work", "/clients-calendar/reports/late-work")
-        case .calendarSettings: web(.profile, "Calendar settings", "/clients-calendar/settings")
+        case .spaces: (.calendar, .later(title: "Spaces"))
+        case .reports: (.calendar, .reports)
+        case .lateWork: (.calendar, .lateWork)
         case .clientAssets: (.tools, .clients)
-        case .inspiration: web(.tools, "Inspiration", "/?tool=inspiration")
-        case .passwords: web(.tools, "Password Manager", "/?tool=password-manager")
-        case .feedback: web(.tools, "Feedback", "/?tool=feedback")
-        case .attendanceRequests: web(.tools, "Talk with Manager", "/?tool=attendance-requests")
-        case .logoBrief: web(.tools, "Logo Branding Brief", "/?tool=logo-branding-brief")
-        case .workTimer, .teamAttendance: web(.tools, "Work Timer", "/")
-        case .notes: web(.tools, "Notes", "/")
-        case .services: web(.tools, "Viola Services", "/")
-        case .packages: web(.tools, "Viola Packages", "/")
-        case .support: web(.tools, "Support", "/")
-        case .monthlyReport: web(.tools, "Monthly Report", access.isAdmin ? "/monthly-report/" : "/")
-        case .socialBrief: web(.tools, "Social Media Brief", "/")
-        case .liveSponsor: web(.tools, "Live Sponsor", "/")
-        case .brandingPresentation: web(.tools, "Branding Presentation", "/branding-presentation/")
-        case .fontStudio: web(.tools, "Font", "/")
-        case .bioLink: web(.tools, "Bio Link", "/bio-link/")
-        case .users: web(.profile, "Users", "/clients-calendar/users")
-        case .roles: web(.profile, "Roles", "/clients-calendar/roles")
-        case .telegram: web(.profile, "Telegram", "/clients-calendar/settings/telegram")
-        case .activityLog: web(.profile, "Activity log", "/clients-calendar/activity-logs")
-        case .screenTime: web(.profile, "Screen time", "/")
-        case .storyArchive: web(.profile, "Story archive", "/")
-        case .announcements: web(.profile, "Announcements", "/")
-        case .storySettings: web(.profile, "Story settings", "/")
-        case .seo: web(.profile, "SEO", "/")
-        case .storage: web(.profile, "Storage", "/")
+        case .inspiration: (.tools, .later(title: "Inspiration"))
+        case .passwords: (.tools, .later(title: "Password Manager"))
+        case .feedback: (.tools, .later(title: "Feedback"))
+        case .attendanceRequests: (.tools, .later(title: "Talk with Manager"))
+        case .logoBrief: (.tools, .later(title: "Logo Branding Brief"))
+        case .workTimer, .teamAttendance: (.tools, .later(title: "Work Timer"))
+        case .notes: (.tools, .later(title: "Notes"))
+        case .services: (.tools, .later(title: "Viola Services"))
+        case .packages: (.tools, .later(title: "Viola Packages"))
+        case .support: (.tools, .later(title: "Support"))
+        case .monthlyReport: (.tools, .later(title: "Monthly Report"))
+        case .socialBrief: (.tools, .later(title: "Social Media Brief"))
+        case .liveSponsor: (.tools, .later(title: "Live Sponsor"))
+        case .brandingPresentation: (.tools, .later(title: "Branding Presentation"))
+        case .fontStudio: (.tools, .later(title: "Font"))
+        case .bioLink: (.tools, .later(title: "Bio Link"))
+        case .calendarSettings: (.profile, .later(title: "Calendar settings"))
+        case .users: (.profile, .later(title: "Users"))
+        case .roles: (.profile, .later(title: "Roles"))
+        case .telegram: (.profile, .later(title: "Telegram"))
+        case .activityLog: (.profile, .later(title: "Activity log"))
+        case .screenTime: (.profile, .later(title: "Screen Time"))
+        case .storyArchive: (.profile, .later(title: "Stories archive"))
+        case .announcements: (.profile, .later(title: "Announcements"))
+        case .storySettings: (.profile, .later(title: "Stories"))
+        case .seo: (.profile, .later(title: "SEO Viola"))
+        case .storage: (.profile, .later(title: "Storage"))
         }
+    }
+
+    var isBuilt: Bool {
+        if case .later = place.place { return false }
+        return self != .assistant
     }
 }

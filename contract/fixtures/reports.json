@@ -1,0 +1,618 @@
+{
+ "component": "Reports/Index",
+ "version": "v1",
+ "props": {
+  "errors": {},
+  "lateWork": 7,
+  "reelSummary": {
+   "scheduled": 20,
+   "extra": 2,
+   "completed": 9,
+   "edited": 3,
+   "pending": 11
+  },
+  "designSummary": {
+   "scheduled": 23,
+   "completed": 17,
+   "pending": 6
+  },
+  "productionReport": {
+   "filters": {
+    "month": "2026-12",
+    "client_id": "",
+    "status": "all"
+   },
+   "clients": [
+    {
+     "id": 2,
+     "name": "Blue Door Studio",
+     "logo_url": null
+    },
+    {
+     "id": 1,
+     "name": "Cedar Cafe",
+     "logo_url": "/clients-calendar/storage/clients/cedar.png"
+    },
+    {
+     "id": 4,
+     "name": "North Star Gym",
+     "logo_url": null
+    }
+   ],
+   "summary": [
+    {
+     "id": 2,
+     "name": "Blue Door Studio",
+     "logo_url": null,
+     "planned": 4,
+     "extra": 0,
+     "saved": 4,
+     "editing": 4,
+     "posted": 4,
+     "edited_unposted": 0,
+     "unsaved": 0,
+     "pending": 0,
+     "archived": 0
+    },
+    {
+     "id": 1,
+     "name": "Cedar Cafe",
+     "logo_url": "/clients-calendar/storage/clients/cedar.png",
+     "planned": 8,
+     "extra": 2,
+     "saved": 9,
+     "editing": 7,
+     "posted": 5,
+     "edited_unposted": 2,
+     "unsaved": 1,
+     "pending": 2,
+     "archived": 0
+    },
+    {
+     "id": 4,
+     "name": "North Star Gym",
+     "logo_url": null,
+     "planned": 6,
+     "extra": 0,
+     "saved": 2,
+     "editing": 1,
+     "posted": 0,
+     "edited_unposted": 1,
+     "unsaved": 4,
+     "pending": 1,
+     "archived": 0
+    }
+   ],
+   "totals": {
+    "planned": 18,
+    "extra": 2,
+    "saved": 15,
+    "editing": 12,
+    "posted": 9,
+    "edited_unposted": 3,
+    "unsaved": 5,
+    "pending": 3,
+    "archived": 0
+   },
+   "entries": null,
+   "timezone": "Asia/Baghdad"
+  },
+  "packageProgress": [
+   {
+    "id": 2,
+    "name": "Blue Door Studio",
+    "logo": null,
+    "counts": {
+     "posts": {
+      "quota": 8,
+      "scheduled": 8
+     },
+     "reels": {
+      "quota": 4,
+      "scheduled": 4
+     },
+     "stories": {
+      "quota": 0,
+      "scheduled": 0
+     }
+    },
+    "progress": 100,
+    "hasPackage": true
+   },
+   {
+    "id": 1,
+    "name": "Cedar Cafe",
+    "logo": "/clients-calendar/storage/clients/cedar.png",
+    "counts": {
+     "posts": {
+      "quota": 12,
+      "scheduled": 10
+     },
+     "reels": {
+      "quota": 10,
+      "scheduled": 9
+     },
+     "stories": {
+      "quota": 20,
+      "scheduled": 14
+     }
+    },
+    "progress": 78,
+    "hasPackage": true
+   },
+   {
+    "id": 4,
+    "name": "North Star Gym",
+    "logo": null,
+    "counts": {
+     "posts": {
+      "quota": 10,
+      "scheduled": 3
+     },
+     "reels": {
+      "quota": 6,
+      "scheduled": 2
+     },
+     "stories": {
+      "quota": 10,
+      "scheduled": 4
+     }
+    },
+    "progress": 34,
+    "hasPackage": true
+   },
+   {
+    "id": 5,
+    "name": "Quiet Corner Books",
+    "logo": null,
+    "counts": {
+     "posts": {
+      "quota": 0,
+      "scheduled": 0
+     },
+     "reels": {
+      "quota": 0,
+      "scheduled": 0
+     },
+     "stories": {
+      "quota": 0,
+      "scheduled": 0
+     }
+    },
+    "progress": 0,
+    "hasPackage": false
+   }
+  ],
+  "packageMonth": "01 Dec 2026 – 31 Dec 2026",
+  "topClients": [
+   {
+    "id": 1,
+    "name": "Cedar Cafe",
+    "logo": "/clients-calendar/storage/clients/cedar.png",
+    "posts": 12,
+    "reels": 10,
+    "stories": 20
+   },
+   {
+    "id": 4,
+    "name": "North Star Gym",
+    "logo": null,
+    "posts": 10,
+    "reels": 6,
+    "stories": 10
+   },
+   {
+    "id": 2,
+    "name": "Blue Door Studio",
+    "logo": null,
+    "posts": 8,
+    "reels": 4,
+    "stories": 0
+   },
+   {
+    "id": 5,
+    "name": "Quiet Corner Books",
+    "logo": null,
+    "posts": 0,
+    "reels": 0,
+    "stories": 0
+   }
+  ],
+  "startDate": "2026-12-01",
+  "endDate": "2026-12-31",
+  "stats": {
+   "employees": [
+    {
+     "name": "Lana Test",
+     "avatar_url": null,
+     "count": 18,
+     "design": 12,
+     "video": 6
+    },
+    {
+     "name": "Karo Test",
+     "avatar_url": null,
+     "count": 11,
+     "design": 1,
+     "video": 10
+    },
+    {
+     "name": "Rona Test",
+     "avatar_url": null,
+     "count": 7,
+     "design": 7,
+     "video": 0
+    },
+    {
+     "name": "Former Test",
+     "avatar_url": null,
+     "count": 3,
+     "design": 3,
+     "video": 0
+    }
+   ],
+   "clients": [
+    {
+     "name": "Cedar Cafe",
+     "primary_color": "#1F6F54",
+     "count": 21,
+     "design": 12,
+     "video": 9
+    },
+    {
+     "name": "Blue Door Studio",
+     "primary_color": "#1D4ED8",
+     "count": 12,
+     "design": 8,
+     "video": 4
+    },
+    {
+     "name": "A friend's wedding",
+     "primary_color": null,
+     "count": 6,
+     "design": 3,
+     "video": 3
+    }
+   ],
+   "workTypes": [
+    {
+     "name": "Design",
+     "color": "#facc15",
+     "count": 23,
+     "design": 23,
+     "video": 0
+    },
+    {
+     "name": "Reel",
+     "color": "#ef4444",
+     "count": 14,
+     "design": 0,
+     "video": 14
+    },
+    {
+     "name": "Print",
+     "color": "#8b5cf6",
+     "count": 2,
+     "design": 0,
+     "video": 0
+    }
+   ],
+   "phases": [
+    {
+     "name": "Prepare Only",
+     "count": 0
+    },
+    {
+     "name": "Post Only",
+     "count": 23
+    },
+    {
+     "name": "Both Phases",
+     "count": 2
+    },
+    {
+     "name": "Production Only",
+     "count": 14
+    }
+   ],
+   "completion": [
+    {
+     "name": "Lana Test",
+     "avatar_url": null,
+     "completed": 14,
+     "pending": 4
+    },
+    {
+     "name": "Karo Test",
+     "avatar_url": null,
+     "completed": 6,
+     "pending": 5
+    },
+    {
+     "name": "Rona Test",
+     "avatar_url": null,
+     "completed": 7,
+     "pending": 0
+    },
+    {
+     "name": "Former Test",
+     "avatar_url": null,
+     "completed": 3,
+     "pending": 0
+    }
+   ],
+   "timeline": [
+    {
+     "date": "Dec 01",
+     "raw_date": "2026-12-01",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 2,
+     "total": 5
+    },
+    {
+     "date": "Dec 02",
+     "raw_date": "2026-12-02",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 1,
+     "total": 3
+    },
+    {
+     "date": "Dec 03",
+     "raw_date": "2026-12-03",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 0,
+     "total": 1
+    },
+    {
+     "date": "Dec 04",
+     "raw_date": "2026-12-04",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 05",
+     "raw_date": "2026-12-05",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 1,
+     "total": 4
+    },
+    {
+     "date": "Dec 06",
+     "raw_date": "2026-12-06",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 0,
+     "total": 2
+    },
+    {
+     "date": "Dec 07",
+     "raw_date": "2026-12-07",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 2,
+     "total": 3
+    },
+    {
+     "date": "Dec 08",
+     "raw_date": "2026-12-08",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 1,
+     "total": 1
+    },
+    {
+     "date": "Dec 09",
+     "raw_date": "2026-12-09",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 0,
+     "total": 3
+    },
+    {
+     "date": "Dec 10",
+     "raw_date": "2026-12-10",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 2,
+     "total": 4
+    },
+    {
+     "date": "Dec 11",
+     "raw_date": "2026-12-11",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 12",
+     "raw_date": "2026-12-12",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 13",
+     "raw_date": "2026-12-13",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 2,
+     "total": 5
+    },
+    {
+     "date": "Dec 14",
+     "raw_date": "2026-12-14",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 1,
+     "total": 3
+    },
+    {
+     "date": "Dec 15",
+     "raw_date": "2026-12-15",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 0,
+     "total": 1
+    },
+    {
+     "date": "Dec 16",
+     "raw_date": "2026-12-16",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 2,
+     "total": 2
+    },
+    {
+     "date": "Dec 17",
+     "raw_date": "2026-12-17",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 1,
+     "total": 4
+    },
+    {
+     "date": "Dec 18",
+     "raw_date": "2026-12-18",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 19",
+     "raw_date": "2026-12-19",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 2,
+     "total": 3
+    },
+    {
+     "date": "Dec 20",
+     "raw_date": "2026-12-20",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 1,
+     "total": 1
+    },
+    {
+     "date": "Dec 21",
+     "raw_date": "2026-12-21",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 0,
+     "total": 3
+    },
+    {
+     "date": "Dec 22",
+     "raw_date": "2026-12-22",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 2,
+     "total": 4
+    },
+    {
+     "date": "Dec 23",
+     "raw_date": "2026-12-23",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 1,
+     "total": 2
+    },
+    {
+     "date": "Dec 24",
+     "raw_date": "2026-12-24",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 25",
+     "raw_date": "2026-12-25",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 0,
+     "total": 0
+    },
+    {
+     "date": "Dec 26",
+     "raw_date": "2026-12-26",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 1,
+     "total": 3
+    },
+    {
+     "date": "Dec 27",
+     "raw_date": "2026-12-27",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 0,
+     "total": 1
+    },
+    {
+     "date": "Dec 28",
+     "raw_date": "2026-12-28",
+     "posts": 0,
+     "prepares": 0,
+     "productions": 2,
+     "total": 2
+    },
+    {
+     "date": "Dec 29",
+     "raw_date": "2026-12-29",
+     "posts": 3,
+     "prepares": 0,
+     "productions": 1,
+     "total": 4
+    },
+    {
+     "date": "Dec 30",
+     "raw_date": "2026-12-30",
+     "posts": 2,
+     "prepares": 0,
+     "productions": 0,
+     "total": 2
+    },
+    {
+     "date": "Dec 31",
+     "raw_date": "2026-12-31",
+     "posts": 1,
+     "prepares": 0,
+     "productions": 2,
+     "total": 3
+    }
+   ],
+   "recordings": [
+    {
+     "name": "Blue Door Studio",
+     "total": 4,
+     "edited": 4,
+     "posted": 4
+    },
+    {
+     "name": "Cedar Cafe",
+     "total": 9,
+     "edited": 7,
+     "posted": 5
+    },
+    {
+     "name": "North Star Gym",
+     "total": 2,
+     "edited": 1,
+     "posted": 0
+    }
+   ]
+  },
+  "totalTasks": 39,
+  "completedTasks": 30
+ }
+}

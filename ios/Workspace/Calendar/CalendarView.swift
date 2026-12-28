@@ -117,7 +117,7 @@ private struct Sections: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(shown, id: \.area) { one in
-                        Button { navigator.open(one.area, person.access) } label: {
+                        Button { navigator.open(one.area) } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: one.icon).foregroundStyle(Look.cream)
                                 Text(one.title)

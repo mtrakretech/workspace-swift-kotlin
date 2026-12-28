@@ -49,7 +49,7 @@ nonisolated final class SavedAnswers: AnswerStore {
 
 /// The web view's side of the session.
 enum Browser {
-    /// The host's browser check gives its pass to one browser name, so the app and its web views share theirs.
+    /// The host's browser check gives its pass to one browser name, so the app and the check out of sight share theirs.
     static let userAgent: String = {
         let info = Bundle.main.infoDictionary
         let version = [info?["CFBundleShortVersionString"], info?["CFBundleVersion"]].compactMap { $0 as? String }.joined(separator: ".")
@@ -70,11 +70,6 @@ enum Browser {
         for cookie in await WKWebsiteDataStore.default().httpCookieStore.allCookies() where site.host()?.hasSuffix(cookie.domain.trimmingPrefix(".")) == true && !known.contains(cookie.name) {
             HTTPCookieStorage.shared.setCookie(cookie)
         }
-    }
-
-    /// The other way: a page shown inside the app opens with the person's session.
-    static func lend(to store: WKHTTPCookieStore, for site: URL) async {
-        for cookie in HTTPCookieStorage.shared.cookies(for: site) ?? [] { await store.setCookie(cookie) }
     }
 
     static func forget(_ site: URL) {

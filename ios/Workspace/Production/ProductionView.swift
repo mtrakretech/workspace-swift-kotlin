@@ -37,21 +37,16 @@ struct ProductionView: View {
         .navigationTitle("Production")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                let base = model.range.month ?? Month(of: model.range.from)
-                Button("Month before", systemImage: "chevron.left") { model.choose(.init(base.adding(-1))) }
-                Button("Next month", systemImage: "chevron.right") { model.choose(.init(base.adding(1))) }
+                Button("Month before", systemImage: "chevron.left") { model.choose(model.range.step(-1)) }
+                Button("Next month", systemImage: "chevron.right") { model.choose(model.range.step(1)) }
             }
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) { Button("Choose the days", systemImage: "calendar") { isChoosing = true } }
         }
-        .sheet(isPresented: $isChoosing) { DaysSheet(range: model.range) }
+        .sheet(isPresented: $isChoosing) { DaysSheet(range: model.range, choose: model.choose) }
         .task { await model.open() }
         .sensoryFeedback(.selection, trigger: model.range)
     }
-}
-
-private extension ProductionModel.Range {
-    var words: String { month.map { Clock.month($0.first.start) } ?? "\(Clock.day(from.start)) to \(Clock.day(to.start))" }
 }
 
 /// The oldest video stands first, and leads.
@@ -148,32 +143,5 @@ struct Steps: View {
             }
         }
         .accessibilityElement().accessibilityLabel("\(VideoStep.allCases.count(where: video.has)) of 4 steps done")
-    }
-}
-
-private struct DaysSheet: View {
-    @State var range: ProductionModel.Range
-    @Environment(SignedIn.self) private var person
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                DayRow(title: "From", day: Binding { range.from } set: { range = .init($0, max($0, range.to)) })
-                DayRow(title: "Through", day: Binding { range.to } set: { range = .init(min($0, range.from), $0) })
-                Button("This month") { range = .init(.now) }.font(.text)
-            }
-            .navigationTitle("Which days").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Show", systemImage: "checkmark", role: .confirm) {
-                        person.production.choose(range)
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 }
