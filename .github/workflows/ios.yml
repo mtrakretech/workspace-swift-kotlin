@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build:
-    # The large pool of Macs, with Xcode 26. The app is built with iOS 26 parts only, and the xcode-27 Macs can keep a build waiting.
-    runs-on: macos-26
-    timeout-minutes: 40
+    # Built with Xcode 26, which has all the parts of iOS 26 that the app uses. The newer Macs can keep a build waiting for long.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,7 +28,7 @@ jobs:
           set -o pipefail
           xcodebuild -version
           xcodebuild build -project ios/Viola.xcodeproj -scheme Viola -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build.log | grep -E "error:|warning:|\*\* BUILD" | sort -u
       - name: Draw the screens
         run: ios/tools/pictures.sh build/ios/Build/Products/Debug-iphonesimulator/Viola.app build/pictures
