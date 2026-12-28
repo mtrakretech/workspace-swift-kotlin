@@ -30,6 +30,13 @@ jobs:
           xcodebuild build -project ios/Viola.xcodeproj -scheme Viola -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee build.log | grep -E "error:|warning:|\*\* BUILD" | sort -u
+      - name: Say what went wrong
+        if: failure()
+        run: |
+          test -f build.log || exit 0
+          grep -nE "Stack dump|Assertion|Please submit a bug|fatal error|failed with|Command .* failed|crash" build.log | cut -c1-400 | head -20
+          grep -A12 "build commands failed" build.log | cut -c1-300
+          grep -A14 "Stack dump" build.log | cut -c1-500 | head -60
       - name: Draw the screens
         run: ios/tools/pictures.sh build/ios/Build/Products/Debug-iphonesimulator/Viola.app build/pictures
       - uses: actions/upload-artifact@v7
