@@ -48,6 +48,7 @@ class SessionHolder(private val graph: AppGraph) {
         if (known != null) enter(known)
         check()
         lookForUpdate()
+        scope.launch { graph.fonts.fetchMissing() }
     }
 
     fun check() {

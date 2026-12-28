@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    paths: ["android/**", "contract/**", ".github/workflows/android.yml", "tools/fetch-fonts.sh"]
+    paths: ["android/**", "contract/**", ".github/workflows/android.yml"]
   pull_request:
     paths: ["android/**", "contract/**"]
   workflow_dispatch:
@@ -27,8 +27,6 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - name: Brand fonts
-        run: tools/fetch-fonts.sh || echo "::warning::Built with the phone's own fonts"
       # One key for all previews, so a new one installs over the last. It is made here and is not a release key.
       - uses: actions/cache@v5
         with:

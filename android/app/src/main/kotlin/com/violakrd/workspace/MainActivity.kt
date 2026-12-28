@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         graph.session.start()
         // After a rotation the same link must not open a second time.
         if (savedInstanceState == null) open(intent)
-        setContent { ViolaTheme { Root(graph) } }
+        setContent { ViolaTheme(graph.fonts.brand) { Root(graph) } }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -1,6 +1,5 @@
 package com.violakrd.workspace.ui.theme
 
-import android.content.Context
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -13,10 +12,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -61,29 +58,11 @@ private val shapes = Shapes(
     large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(34.dp),
 )
 
-/**
- * Viola Eng for Latin and Viola Krd for Kurdish and Arabic. tools/fetch-fonts.sh puts the files into the app before a
- * build; without them the phone's own fonts stand in.
- */
+/** Viola Eng for Latin and Viola Krd for Kurdish and Arabic. Until they are on the phone its own fonts stand in. */
 @Immutable
-class Brand(val latin: FontFamily, val arabic: FontFamily)
+class Brand(val latin: FontFamily = FontFamily.Default, val arabic: FontFamily = FontFamily.Default)
 
-val LocalBrand = staticCompositionLocalOf { Brand(FontFamily.Default, FontFamily.Default) }
-
-private fun brandOf(context: Context): Brand {
-    val here = context.assets.list("fonts").orEmpty().toSet()
-    fun family(vararg files: Pair<String, FontWeight>): FontFamily {
-        val fonts = files.filter { "${it.first}.ttf" in here }.map { (name, weight) -> Font("fonts/$name.ttf", context.assets, weight) }
-        return if (fonts.size == files.size) FontFamily(fonts) else FontFamily.Default
-    }
-    return Brand(
-        latin = family(
-            "ViolaEng-Light" to FontWeight.Light, "ViolaEng-Regular" to FontWeight.Normal, "ViolaEng-Medium" to FontWeight.Medium,
-            "ViolaEng-SemiBold" to FontWeight.SemiBold, "ViolaEng-Bold" to FontWeight.Bold,
-        ),
-        arabic = family("ViolaKrd-Regular" to FontWeight.Normal, "ViolaKrd-Bold" to FontWeight.Bold),
-    )
-}
+val LocalBrand = staticCompositionLocalOf { Brand() }
 
 private fun typography(family: FontFamily): Typography {
     fun style(size: Int, line: Int, weight: FontWeight, spacing: Double = 0.0) = TextStyle(
@@ -103,9 +82,7 @@ private fun typography(family: FontFamily): Typography {
 }
 
 @Composable
-fun ViolaTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val brand = remember { brandOf(context) }
+fun ViolaTheme(brand: Brand = Brand(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalBrand provides brand) {
         MaterialExpressiveTheme(
             colorScheme = colors,

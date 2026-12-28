@@ -10,7 +10,7 @@ Android. Both talk to the same server as the website and follow the same rules a
 | `android/app` | The Android screens, notifications, camera |
 | `ios/WorkspaceCore` | The same data, rules, roles and network in Swift |
 | `ios/Workspace` | The iPhone screens, notifications, camera |
-| `tools/` | The check for private data, and the brand font download |
+| `tools/` | The check for private data, and the script that writes the Android icons |
 
 ## Working on it
 
@@ -30,4 +30,4 @@ tools/check-private.sh --history
 - No keys, service files, real people, real clients or notes about the server. Examples use invented names.
 - Who may open what is decided in one place per app (`Access`), never inside a screen.
 - A write is never sent twice on its own.
-- The brand fonts are downloaded when the app is built and are not stored here.
+- The brand fonts are not stored here. The app gets them once from the website it belongs to.
