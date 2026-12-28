@@ -340,15 +340,23 @@ public struct FormBody: Sendable {
     }
 }
 
-/// A value in a change sent to the server.
-public enum JSON: Encodable, Sendable, Equatable {
-    case string(String), int(Int), bool(Bool), list([JSON]), object([String: JSON]), null
+/// A value in a change sent to the server, or one read from it whose shape is not known before.
+public enum JSON: Codable, Sendable, Equatable {
+    case string(String), int(Int), number(Double), bool(Bool), list([JSON]), object([String: JSON]), null
+
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.singleValueContainer()
+        self = if box.decodeNil() { .null } else if let value = try? box.decode(Bool.self) { .bool(value) } else if let value = try? box.decode(Int.self) { .int(value) }
+        else if let value = try? box.decode(Double.self) { .number(value) } else if let value = try? box.decode(String.self) { .string(value) }
+        else if let value = try? box.decode([JSON].self) { .list(value) } else { try .object(box.decode([String: JSON].self)) }
+    }
 
     public func encode(to encoder: any Encoder) throws {
         var box = encoder.singleValueContainer()
         switch self {
         case .string(let value): try box.encode(value)
         case .int(let value): try box.encode(value)
+        case .number(let value): try box.encode(value)
         case .bool(let value): try box.encode(value)
         case .list(let value): try box.encode(value)
         case .object(let value): try box.encode(value)

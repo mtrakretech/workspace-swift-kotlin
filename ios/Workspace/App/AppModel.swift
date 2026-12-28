@@ -89,7 +89,7 @@ final class AppModel {
     /// The server ends the session and stops this phone's alerts. The phone forgets the person even when it is offline.
     func signOut() {
         Task {
-            try? await workspace.signOut(pushEndpoint: nil)
+            try? await workspace.signOut(pushEndpoint: Alerts.shared.address)
             leave(nil)
         }
     }
@@ -125,6 +125,7 @@ final class AppModel {
             person.account = account
         } else {
             state = .signedIn(SignedIn(app: self, account: account))
+            Alerts.shared.entered(account)
         }
     }
 

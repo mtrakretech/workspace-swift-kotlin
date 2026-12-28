@@ -73,6 +73,8 @@ final class SignedIn {
 
     /// Runs while the app is on screen. Push does the rest.
     func follow() async {
+        let minutes = Task { await countMinutes() }
+        defer { minutes.cancel() }
         await refreshAll()
         var known: LiveMarks?
         var failures = 0
@@ -101,6 +103,18 @@ final class SignedIn {
         }
     }
 
+    /// The time in the app for Screen Time. Leaving the screen ends the count.
+    private func countMinutes() async {
+        let phone = UserDefaults.standard.string(forKey: "phone") ?? UUID().uuidString.lowercased()
+        UserDefaults.standard.set(phone, forKey: "phone")
+        while !Task.isCancelled {
+            try? await workspace.stillHere(true, device: phone)
+            try? await Task.sleep(for: .seconds(60))
+        }
+        let workspace = workspace
+        Task { try? await workspace.stillHere(false, device: phone, isLast: true) }
+    }
+
     func refreshAll() async {
         async let home: Void = refreshHome()
         async let inbox: Void = inbox.refresh()
@@ -123,7 +137,12 @@ final class SignedIn {
         attendanceAt = .now
     }
 
+    /// How often something changed on the server in these areas, for the screens that ask for their own data.
+    private(set) var changes: [String: Int] = [:]
+    func moves(of areas: [String]) -> Int { areas.reduce(0) { $0 + (changes[$1] ?? 0) } }
+
     private func refresh(_ areas: Set<String>) async {
+        for area in areas { changes[area, default: 0] += 1 }
         if !areas.isDisjoint(with: ["tasks", "clients", "people", "stories"]) {
             await home.refresh()
             await calendar.refresh()

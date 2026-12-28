@@ -7,7 +7,7 @@ struct WeatherGlyph: View {
     var isDay = true
     var size: CGFloat
 
-    private static let cloud = Outline("M14 37a9 9 0 0 1-1.2-17.9A12 12 0 0 1 36 17.5 9.8 9.8 0 0 1 35 37Z")
+    private nonisolated static let cloud = Outline("M14 37a9 9 0 0 1-1.2-17.9A12 12 0 0 1 36 17.5 9.8 9.8 0 0 1 35 37Z")
     private static let moon = Outline("M22 8a16.5 16.5 0 1 0 18 22A14 14 0 0 1 22 8Z")
     private static let bolt = Outline("m26 25-7 10.5h5L21.5 45l9-12.5H25l3.5-7.5Z")
     private static let mist = Outline("M10 37h24M16 42.5h22")

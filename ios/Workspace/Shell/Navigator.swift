@@ -14,6 +14,13 @@ enum Place: Hashable {
     case clientProduction(id: Int, month: String?)
     case reports
     case lateWork
+    case personal
+    case security
+    case myReminders
+    case alerts
+    case storyArchive
+    case screenTime
+    case activityLog
     /// A part whose own screen is still being built. It never opens the website instead.
     case later(title: String)
 }
@@ -177,9 +184,9 @@ extension Area {
         case .users: (.profile, .later(title: "Users"))
         case .roles: (.profile, .later(title: "Roles"))
         case .telegram: (.profile, .later(title: "Telegram"))
-        case .activityLog: (.profile, .later(title: "Activity log"))
-        case .screenTime: (.profile, .later(title: "Screen Time"))
-        case .storyArchive: (.profile, .later(title: "Stories archive"))
+        case .activityLog: (.profile, .activityLog)
+        case .screenTime: (.profile, .screenTime)
+        case .storyArchive: (.profile, .storyArchive)
         case .announcements: (.profile, .later(title: "Announcements"))
         case .storySettings: (.profile, .later(title: "Stories"))
         case .seo: (.profile, .later(title: "SEO Viola"))

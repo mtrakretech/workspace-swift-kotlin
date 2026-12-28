@@ -16,14 +16,14 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 head
                 if Winter.isSeason() { winter }
-                ProfileRow(icon: "person", title: "Personal Information", words: "Your name and contact details", place: 2) { navigator.open(.later(title: "Personal Information")) }
-                ProfileRow(icon: "alarm", title: "Reminders", words: "History, status and who set them", place: 0) { navigator.open(.later(title: "Reminders")) }
+                ProfileRow(icon: "person", title: "Personal Information", words: "Your name and contact details", place: 2) { navigator.open(.personal) }
+                ProfileRow(icon: "alarm", title: "Reminders", words: "History, status and who set them", place: 0) { navigator.open(.myReminders) }
                 if access.canOpen(.storyArchive) { row(.storyArchive, "clock.arrow.circlepath", "Stories archive", "Your old stories, only you can see them", 1) }
 
                 title("Account preferences")
                 ProfileRow(icon: "globe", title: "Language", words: "English", place: 2)
-                ProfileRow(icon: "lock", title: "Security", words: "Account password", place: 1) { navigator.open(.later(title: "Security")) }
-                ProfileRow(icon: "bell", title: "Notifications", words: "Device alerts and permissions", place: 0) { navigator.open(.later(title: "Notifications")) }
+                ProfileRow(icon: "lock", title: "Security", words: "Account password", place: 1) { navigator.open(.security) }
+                ProfileRow(icon: "bell", title: "Notifications", words: "Device alerts and permissions", place: 0) { navigator.open(.alerts) }
 
                 title("Advanced Features")
                 row(.activityLog, "clock", "Activity log", "Your workspace actions", 1)
@@ -57,7 +57,7 @@ struct ProfileView: View {
     private var head: some View {
         let account = person.account
         return VStack(spacing: 0) {
-            Button { navigator.open(.later(title: "Personal Information")) } label: {
+            Button { navigator.open(.personal) } label: {
                 Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear)
                     .overlay(alignment: .bottom) {
                         Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(.black.opacity(0.45))

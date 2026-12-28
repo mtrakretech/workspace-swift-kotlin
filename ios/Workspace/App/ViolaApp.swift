@@ -3,6 +3,7 @@ import WorkspaceCore
 
 @main
 struct ViolaApp: App {
+    @UIApplicationDelegateAdaptor(PhoneEvents.self) private var events
     @State private var app = AppModel.start()
 
     var body: some Scene {
@@ -12,6 +13,7 @@ struct ViolaApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Look.cream)
                 .onOpenURL { app.open(link: $0.absoluteString) }
+                .task { Alerts.shared.begin(app) }
         }
     }
 }

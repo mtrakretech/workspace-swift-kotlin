@@ -30,6 +30,7 @@ struct ShellView: View {
         .environment(\.isWinter, isWinter)
         .environment(navigator)
         .overlay(alignment: .top) { NoticeCard() }
+        .overlay { AlertsInvite() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isWriting = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isWriting = false }
         .task(id: phase == .active) { if phase == .active { await person.follow() } }
@@ -67,6 +68,13 @@ struct ShellView: View {
                         case .clientProduction(let id, let month): ClientProductionView(id: id, month: month)
                         case .reports: ReportsView()
                         case .lateWork: LateWorkView()
+                        case .personal: PersonalView()
+                        case .security: SecurityView()
+                        case .myReminders: MyRemindersView()
+                        case .alerts: AlertsView()
+                        case .storyArchive: StoryArchiveView()
+                        case .screenTime: ScreenTimeView()
+                        case .activityLog: ActivityLogView()
                         case .later(let title): LaterView(title: title)
                         }
                     }

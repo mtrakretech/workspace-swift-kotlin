@@ -25,7 +25,7 @@ final class WinterMusic {
             made.connect(player, to: made.mainMixerNode, format: format)
             try AVAudioSession.sharedInstance().setCategory(.ambient)
             try made.start()
-            player.scheduleBuffer(buffer, at: nil, options: .loops)
+            player.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
             player.play()
             (engine, state) = (made, .playing)
         } catch {

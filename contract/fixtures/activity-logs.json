@@ -1,0 +1,18 @@
+{
+  "component": "ActivityLogs/Index", "url": "/clients-calendar/activity-logs", "version": "test",
+  "props": {
+    "users": [{"id": 7, "name": "Karo Test"}, {"id": 9, "name": "Lana Test"}],
+    "categories": ["authentication", "production", "clients", "tasks", "profile", "other"],
+    "filters": {"from": "2026-10-28T00:00", "to": "2026-12-28T23:59"},
+    "logs": {
+      "hasMore": true,
+      "items": [
+        {"id": 903, "user_id": 9, "user_name": "Lana Test", "user_avatar": null, "action": "tasks.complete", "category": "tasks", "description": "Completed Design for Cedar Cafe", "route_name": "tasks.complete", "status_code": 302, "ip_address": "192.0.2.10", "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) Safari/604.1", "created_at": "2026-12-28T11:05:00.000000Z",
+         "metadata": {"method": "PUT", "context": {"client": {"id": 1, "name": "Cedar Cafe", "logo_url": null}, "task": {"id": 101, "name": "Design", "date": "2026-12-28", "assignees": ["Rona Test"]}}, "events": [{"type": "updated", "resource": "Task", "id": 101, "name": "Design", "before": {"status": "pending", "completed_at": null}, "after": {"status": "completed", "completed_at": "2026-12-28 14:05:00"}}]}},
+        {"id": 902, "user_id": 7, "user_name": "Karo Test", "user_avatar": null, "action": "production.update", "category": "production", "description": "Updated clients-calendar/production-team/1/entries/3", "route_name": "production-team.entries.update", "status_code": 302, "ip_address": "192.0.2.11", "user_agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0", "created_at": "2026-12-28T09:40:00.000000Z",
+         "metadata": {"method": "PUT", "events": [{"type": "updated", "resource": "ProductionEntry", "id": 3, "name": null, "before": {"editing": false}, "after": {"editing": true}}], "submitted": {"notes": "Second cut"}}},
+        {"id": 901, "user_id": 9, "user_name": "Lana Test", "user_avatar": null, "action": "login", "category": "authentication", "description": "Signed in", "route_name": null, "status_code": 200, "ip_address": "192.0.2.10", "user_agent": null, "created_at": "2026-12-28T06:12:00.000000Z", "metadata": []}
+      ]
+    }
+  }
+}

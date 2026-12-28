@@ -297,7 +297,7 @@ struct Field<Input: View>: View {
     }
 }
 
-private struct SecretInput: View {
+struct SecretInput: View {
     @Binding var text: String
     @State private var isShown = false
 
@@ -309,7 +309,7 @@ private struct SecretInput: View {
     }
 }
 
-private struct Message: View {
+struct Message: View {
     var text: String
     var isProblem: Bool
 
@@ -323,19 +323,20 @@ private struct Message: View {
     }
 }
 
-/// Four boxes over one field, so pasting and filling in from the email work.
+/// A box for each digit over one field, so pasting and filling in from the email work.
 struct CodeBoxes: View {
     @Binding var code: String
+    var count = 4
     @FocusState private var isActive: Bool
 
     var body: some View {
         ZStack {
-            TextField("", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($isActive).opacity(0.02).accessibilityLabel("Four digit code")
-                .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(4)) }
-            HStack(spacing: 12) {
-                ForEach(0 ..< 4, id: \.self) { place in
+            TextField("", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).focused($isActive).opacity(0.02).accessibilityLabel("Code of \(count) digits")
+                .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(count)) }
+            HStack(spacing: count > 4 ? 8 : 12) {
+                ForEach(0 ..< count, id: \.self) { place in
                     let digits = Array(code)
-                    Text(place < digits.count ? String(digits[place]) : "").font(.hero).frame(maxWidth: .infinity, minHeight: 72)
+                    Text(place < digits.count ? String(digits[place]) : "").font(.hero).frame(maxWidth: .infinity, minHeight: count > 4 ? 58 : 72)
                         .background(Color(hex: 0x141517), in: .rect(cornerRadius: 20))
                         .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(place == digits.count && isActive ? Look.cream : Look.line, lineWidth: place == digits.count && isActive ? 2 : 1) }
                 }

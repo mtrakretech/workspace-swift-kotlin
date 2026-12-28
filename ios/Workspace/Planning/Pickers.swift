@@ -120,8 +120,9 @@ struct UploadRows: View {
         if files.count < most {
             HStack(spacing: 18) {
                 PhotosPicker(selection: $photos, maxSelectionCount: most - files.count, matching: picturesOnly ? .images : .any(of: [.images, .videos])) {
-                    Label(picturesOnly ? "Add pictures" : "Photos", systemImage: "photo").font(.text)
+                    Label(picturesOnly ? "Add pictures" : "Photos", systemImage: "photo")
                 }
+                .font(.text)
                 if !picturesOnly { Button("Files", systemImage: "folder") { isChoosing = true }.font(.text) }
                 Spacer()
                 if isReading { ProgressView() }

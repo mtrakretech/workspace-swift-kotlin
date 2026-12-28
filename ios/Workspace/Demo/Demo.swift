@@ -24,6 +24,8 @@ enum Demo {
         case "client": .clientAssets(1)
         case "reports": .open(.reports)
         case "late-work": .open(.lateWork)
+        case "screen-time": .open(.screenTime)
+        case "activity-log": .open(.activityLog)
         case "production-client": .productionClient(1, month: "2026-12")
         default: nil
         }
@@ -60,6 +62,13 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")
         case _ where path.hasSuffix("section-updates"): return try file("section-updates")
         case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
+        case _ where path.hasSuffix("workspace/reminders"): return try file("reminder-history")
+        case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")
+        case _ where path.hasSuffix("activity-logs/feed"):
+            struct Page: Decodable { struct Props: Decodable { var logs: JSON }; var props: Props }
+            let logs = try JSONDecoder().decode(Page.self, from: try file("activity-logs").body).props.logs
+            return Answer(status: 200, body: try JSONEncoder().encode(["logs": logs]))
+        case _ where path.hasSuffix("/activity-logs"): return try page("activity-logs")
         case _ where path.hasSuffix("workspace-live"): return text(#"{"areas":{}}"#)
         default: return Answer(status: 404, body: Data())
         }
