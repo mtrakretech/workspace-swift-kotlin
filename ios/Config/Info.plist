@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.violakrd.workspace</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>viola</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Viola uses the camera when you take a photo or video for a story, a client's files or your profile.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Viola uses the microphone when you record a video with sound or a voice message.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Viola saves the pictures and videos you download to your photo library.</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Night</string>
+	</dict>
+	<key>UIUserInterfaceStyle</key>
+	<string>Dark</string>
+</dict>
+</plist>

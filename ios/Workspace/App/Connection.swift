@@ -1,0 +1,122 @@
+import Foundation
+import os
+import UIKit
+import WebKit
+import WorkspaceCore
+
+/// Sends requests with the phone's own cookie storage, which keeps the session between two starts.
+nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegate {
+    func send(_ request: URLRequest) async throws -> Answer {
+        let (data, response) = try await Self.session.data(for: request, delegate: self)
+        let answer = response as? HTTPURLResponse
+        return Answer(status: answer?.statusCode ?? 0, body: data, location: answer?.value(forHTTPHeaderField: "Location"))
+    }
+
+    // Writes and pages answer with a redirect that says nothing new, so it is not followed.
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest) async -> URLRequest? { nil }
+
+    /// Pages hold clients' names and people's numbers, so the system keeps no copy of them.
+    private static let session: URLSession = {
+        let settings = URLSessionConfiguration.default
+        settings.httpCookieStorage = .shared
+        settings.urlCache = nil
+        settings.requestCachePolicy = .reloadIgnoringLocalCacheData
+        settings.timeoutIntervalForResource = 60
+        return URLSession(configuration: settings)
+    }()
+}
+
+/// The last answer of each main screen, in a folder no backup reads.
+nonisolated final class SavedAnswers: AnswerStore {
+    private let folder = URL.applicationSupportDirectory.appending(path: "pages", directoryHint: .isDirectory)
+
+    func save(_ data: Data, as name: String) {
+        var folder = folder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        try? data.write(to: folder.appending(path: name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func data(_ name: String) -> Data? { try? Data(contentsOf: folder.appending(path: name)) }
+    /// At sign out. A phone can be shared, so nothing of the last person stays.
+    func clear() { try? FileManager.default.removeItem(at: folder) }
+}
+
+/// The web view's side of the session.
+enum Browser {
+    /// The host's browser check gives its pass to one browser name, so the app and its web views share theirs.
+    static let userAgent: String = {
+        let info = Bundle.main.infoDictionary
+        let version = [info?["CFBundleShortVersionString"], info?["CFBundleVersion"]].compactMap { $0 as? String }.joined(separator: ".")
+        let system = UIDevice.current.systemVersion.replacingOccurrences(of: ".", with: "_")
+        return "Mozilla/5.0 (iPhone; CPU iPhone OS \(system) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ViolaNative/\(version)"
+    }()
+
+    static func hasSession(for site: URL) -> Bool { HTTPCookieStorage.shared.cookies(for: site)?.isEmpty == false }
+
+    /// The first start after the update: the app before this one kept its login in the web view.
+    static func takeOverOldLogin(for site: URL) async {
+        if !hasSession(for: site) { await share(for: site) }
+    }
+
+    /// Gives the app's connection what the web view was given. The person's own session is never replaced by it.
+    static func share(for site: URL) async {
+        let known = Set((HTTPCookieStorage.shared.cookies(for: site) ?? []).map(\.name))
+        for cookie in await WKWebsiteDataStore.default().httpCookieStore.allCookies() where site.host()?.hasSuffix(cookie.domain.trimmingPrefix(".")) == true && !known.contains(cookie.name) {
+            HTTPCookieStorage.shared.setCookie(cookie)
+        }
+    }
+
+    /// The other way: a page shown inside the app opens with the person's session.
+    static func lend(to store: WKHTTPCookieStore, for site: URL) async {
+        for cookie in HTTPCookieStorage.shared.cookies(for: site) ?? [] { await store.setCookie(cookie) }
+    }
+
+    static func forget(_ site: URL) {
+        for cookie in HTTPCookieStorage.shared.cookies(for: site) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
+        let store = WKWebsiteDataStore.default()
+        Task { await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) }
+    }
+}
+
+/// The host sometimes answers with a page that wants to see a real browser. This opens the site once, out of sight, the
+/// way the old app did all the time, and shares what the browser was given with the app's own connection.
+final class HiddenBrowserCheck: BrowserCheckSolver {
+    private var running: Task<Bool, Never>?
+
+    func solve(_ site: URL) async -> Bool {
+        // Several requests meet the page at the same moment. The first one solves it for all.
+        if let running { return await running.value }
+        let work = Task { await self.open(site) }
+        running = work
+        let passed = await work.value
+        running = nil
+        return passed
+    }
+
+    private func open(_ site: URL) async -> Bool {
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        view.customUserAgent = Browser.userAgent
+        view.alpha = 0.01
+        view.isUserInteractionEnabled = false
+        // A web view outside every window is slowed down by the system.
+        let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+        window?.addSubview(view)
+        defer {
+            view.stopLoading()
+            view.removeFromSuperview()
+        }
+        view.load(URLRequest(url: site))
+        for _ in 0 ..< 60 {
+            try? await Task.sleep(for: .milliseconds(400))
+            // The website's own page has this element. The check's page does not.
+            if let found = try? await view.evaluateJavaScript("document.getElementById('root') !== null") as? Bool, found {
+                await Browser.share(for: site)
+                return true
+            }
+        }
+        return false
+    }
+}

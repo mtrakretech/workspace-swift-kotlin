@@ -47,6 +47,12 @@ public protocol BrowserCheckSolver: Sendable {
     func solve(_ site: URL) async -> Bool
 }
 
+/// Keeps the last answer of the main screens, so the app opens at once and still shows something without internet.
+public protocol AnswerStore: Sendable {
+    func save(_ data: Data, as name: String)
+    func data(_ name: String) -> Data?
+}
+
 /// Talks to the workspace server the way its own website does: a cookie session, a CSRF token on every write,
 /// and pages read as data. Nothing on the server has to change for it.
 public actor WorkspaceHTTP {
@@ -55,11 +61,12 @@ public actor WorkspaceHTTP {
     private let transport: any Transport
     private let userAgent: String
     private let browserCheck: (any BrowserCheckSolver)?
+    private let store: (any AnswerStore)?
     private var token: String?
     private var pageVersion: String?
 
-    public init(site: URL, transport: any Transport, userAgent: String, browserCheck: (any BrowserCheckSolver)? = nil) {
-        (self.site, self.transport, self.userAgent, self.browserCheck) = (site, transport, userAgent, browserCheck)
+    public init(site: URL, transport: any Transport, userAgent: String, browserCheck: (any BrowserCheckSolver)? = nil, store: (any AnswerStore)? = nil) {
+        (self.site, self.transport, self.userAgent, self.browserCheck, self.store) = (site, transport, userAgent, browserCheck, store)
     }
 
     /// A full address for a path or address from the server. Nil when it leaves our site and is not https.
@@ -70,9 +77,23 @@ public actor WorkspaceHTTP {
 
     // MARK: Reading
 
-    /// Reads `/clients-calendar/{path}` as JSON.
-    public func get<Value: Decodable & Sendable>(_ path: String, query: [String: String?] = [:], as type: Value.Type = Value.self) async throws -> Value {
-        try Self.decode(try checked(await send(json(path, query))).body)
+    /// Reads `/clients-calendar/{path}` as JSON. With `keep`, the answer is saved under that name for ``kept(_:as:)``.
+    public func get<Value: Decodable & Sendable>(
+        _ path: String, query: [String: String?] = [:], keep: String? = nil, as type: Value.Type = Value.self
+    ) async throws -> Value {
+        let body = try checked(await send(json(path, query))).body
+        let value: Value = try Self.decode(body)
+        if let keep { store?.save(body, as: keep) }
+        return value
+    }
+
+    /// The answer saved the last time, when this version of the app can still read it.
+    public nonisolated func kept<Value: Decodable>(_ name: String, as type: Value.Type = Value.self) -> Value? {
+        store?.data(name).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    public nonisolated func keptPage<Props: Decodable>(_ name: String, as type: Props.Type = Props.self) -> Props? {
+        kept(name, as: Page<Props>.self)?.props
     }
 
     /// Reads an address from the site's root, such as the live marks and the app versions.
@@ -93,7 +114,7 @@ public actor WorkspaceHTTP {
     /// Reads a page's data. `only` asks for some parts, which is how a screen refreshes without loading everything.
     /// The page component's name is needed for that, for example `Dashboard`.
     public func page<Props: Decodable & Sendable>(
-        _ path: String, query: [String: String?] = [:], component: String? = nil, only: [String] = [], as type: Props.Type = Props.self
+        _ path: String, query: [String: String?] = [:], component: String? = nil, only: [String] = [], keep: String? = nil, as type: Props.Type = Props.self
     ) async throws -> Props {
         // Without it some pages send a browser back to the website's shell.
         let url = address(path, query.merging(["workspace_embed": "1"]) { $1 })
@@ -109,22 +130,23 @@ public actor WorkspaceHTTP {
             }
             let answer = try await send(request)
             // The website was published again: its page version is new, so read the page once in full.
-            if answer.status != 409 { return try open(try checked(answer).body) }
+            if answer.status != 409 { return try open(try checked(answer).body, keep: keep) }
             pageVersion = nil
         }
         var request = URLRequest(url: url)
         request.setValue("text/html", forHTTPHeaderField: "Accept")
         let answer = try checked(await send(request), html: true)
         guard let data = Self.embeddedPage(answer.body) else { throw WorkspaceError.browserCheck }
-        return try open(data)
+        return try open(data, keep: keep)
     }
 
-    private func open<Props: Decodable>(_ data: Data) throws -> Props {
+    private func open<Props: Decodable>(_ data: Data, keep: String?) throws -> Props {
         if let head = try? JSONDecoder().decode(PageHead.self, from: data), head.component?.hasPrefix("Auth/") == true {
             throw WorkspaceError.signedOut
         }
         let page: Page<Props> = try Self.decode(data)
         pageVersion = page.version
+        if let keep { store?.save(data, as: keep) }
         return page.props
     }
 
@@ -140,10 +162,20 @@ public actor WorkspaceHTTP {
     /// Sends a change. A 419 means the server refused the token before doing anything, so it is sent once more with a
     /// fresh one. No other failure is repeated: the change may already have been saved.
     private func write(_ method: String, _ path: String, _ body: [String: JSON]) async throws -> Data {
+        try await write(method, path, body: JSONEncoder().encode(body), type: "application/json")
+    }
+
+    /// Sends a form with files.
+    @discardableResult
+    public func post(_ path: String, form: FormBody) async throws -> Data {
+        try await write("POST", path, body: form.data, type: "multipart/form-data; boundary=\(form.boundary)")
+    }
+
+    private func write(_ method: String, _ path: String, body: Data, type: String) async throws -> Data {
         var request = json(path, [:])
         request.httpMethod = method
-        request.httpBody = try JSONEncoder().encode(body)
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
         request.setValue(try await csrf(), forHTTPHeaderField: "X-CSRF-TOKEN")
         var answer = try await send(request)
         if answer.status == 419 {
@@ -257,6 +289,30 @@ public actor WorkspaceHTTP {
             plain = plain.replacingOccurrences(of: code, with: letter)
         }
         return Data(plain.utf8)
+    }
+}
+
+/// Fields and files as a browser's form sends them.
+public struct FormBody: Sendable {
+    let boundary: String
+    private var parts = Data()
+    public init(boundary: String = "viola-\(UUID().uuidString)") { self.boundary = boundary }
+
+    public mutating func add(_ name: String, _ value: String) {
+        parts.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(Self.quoted(name))\"\r\n\r\n\(value)\r\n".utf8))
+    }
+
+    public mutating func add(_ name: String, file: Data, named fileName: String, type: String) {
+        parts.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(Self.quoted(name))\"; filename=\"\(Self.quoted(fileName))\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
+        parts.append(file)
+        parts.append(Data("\r\n".utf8))
+    }
+
+    var data: Data { parts + Data("--\(boundary)--\r\n".utf8) }
+
+    /// A quote or a line break in a file's name must not end the header.
+    private static func quoted(_ text: String) -> String {
+        text.replacingOccurrences(of: "\"", with: "%22").replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
     }
 }
 

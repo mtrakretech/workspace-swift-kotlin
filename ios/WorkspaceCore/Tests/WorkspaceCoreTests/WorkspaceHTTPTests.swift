@@ -23,6 +23,13 @@ private actor Solver: BrowserCheckSolver {
     func solve(_ site: URL) async -> Bool { count += 1; return true }
 }
 
+private final class Shelf: AnswerStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var saved: [String: Data] = [:]
+    func save(_ data: Data, as name: String) { lock.withLock { saved[name] = data } }
+    func data(_ name: String) -> Data? { lock.withLock { saved[name] } }
+}
+
 private func text(_ body: String, _ status: Int = 200, to location: String? = nil) -> Answer { Answer(status: status, body: Data(body.utf8), location: location) }
 private let site = URL(string: "https://workspace.violakrd.com/")!
 private let checkPage = "<html>Checking your browser</html>"
@@ -107,5 +114,33 @@ struct WorkspaceHTTPTests {
         #expect(http.resolve("/clients-calendar/a.webp")?.absoluteString == "https://workspace.violakrd.com/clients-calendar/a.webp")
         #expect(http.resolve("https://weatherkit.apple.com/logo.png") != nil)
         #expect(http.resolve("http://example.com/a.png") == nil && http.resolve("file:///etc/passwd") == nil && http.resolve("") == nil)
+    }
+
+    @Test func theLastHomeIsThereWithoutInternet() async throws {
+        let shelf = Shelf()
+        let first = Workspace(WorkspaceHTTP(site: site, transport: Script([Answer(status: 200, body: try Fixtures.html("dashboard"))]), userAgent: "", store: shelf))
+        #expect(first.keptDashboard == nil)
+        _ = try await first.dashboard()
+        let later = Workspace(WorkspaceHTTP(site: site, transport: Script([]), userAgent: "", store: shelf))
+        #expect(later.keptDashboard?.todayTasks.count == 3)
+        await #expect(throws: WorkspaceError.offline) { try await later.dashboard() }
+    }
+
+    @Test func signingUpSendsThePhotoWithTheCode() async throws {
+        let (workspace, script, _) = make(text(#"{"token":"t1"}"#), text(#"{"message":"sent"}"#), text(#"{"ok":true}"#))
+        try await workspace.signUp(name: " Rona Test ", email: " Rona@Example.com ", password: "a long password")
+        try await workspace.confirmSignUp(code: "1234", photo: Data([1, 2, 3]))
+        let asked = await script.asked
+        let first = try JSONDecoder().decode([String: String].self, from: asked[1].httpBody ?? Data())
+        #expect(first == ["name": "Rona Test", "email": "rona@example.com", "password": "a long password", "password_confirmation": "a long password"])
+        #expect(asked[2].value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=viola-") == true)
+        let form = String(decoding: asked[2].httpBody ?? Data(), as: UTF8.self)
+        #expect(form.contains("name=\"code\"\r\n\r\n1234\r\n") && form.contains("filename=\"profile-photo.jpg\"") && form.hasSuffix("--\r\n"))
+    }
+
+    @Test func searchReadsTheItems() async throws {
+        let (workspace, script, _) = make(text(#"{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","category":"Client Assets","url":"/clients-calendar/clients/1"}]}"#))
+        #expect(try await workspace.search(" cedar ").map(\.title) == ["Cedar Cafe"])
+        #expect(await script.asked[0].url?.query() == "q=cedar")
     }
 }

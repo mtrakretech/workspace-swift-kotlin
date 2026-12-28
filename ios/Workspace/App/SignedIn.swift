@@ -1,0 +1,171 @@
+import Foundation
+import Observation
+import WorkspaceCore
+
+struct Notice: Equatable, Identifiable {
+    let id = UUID()
+    var text: String
+    var isProblem: Bool
+}
+
+/// One signed-in person: what they may do, and the data of every screen. It ends with the sign-out, data and all.
+@Observable
+final class SignedIn {
+    @ObservationIgnored let app: AppModel
+    @ObservationIgnored let workspace: Workspace
+    var account: Account
+    var access: Access { Access(account) }
+    private(set) var notice: Notice?
+
+    let home: Remote<DashboardPage>
+    let attendance: Remote<Attendance>
+    let weather: Remote<Weather>
+    let updates: Remote<SectionUpdates>
+    let toolOrder: Remote<[String]>
+    let inbox: Remote<Inbox>
+    @ObservationIgnored private(set) var calendar: CalendarModel!
+    /// When the attendance answer came, so the time at work can go on counting between two answers.
+    private(set) var attendanceAt: Date?
+
+    var city: City {
+        didSet { UserDefaults.standard.set(city.rawValue, forKey: "city") }
+    }
+
+    init(app: AppModel, account: Account) {
+        let workspace = app.workspace
+        (self.app, self.workspace, self.account) = (app, workspace, account)
+        city = Self.savedCity
+        home = Remote(app, kept: workspace.keptDashboard) { try await workspace.dashboard() }
+        attendance = Remote(app, kept: workspace.keptAttendance) { try await workspace.attendanceToday() }
+        weather = Remote(app, kept: workspace.keptWeather) { try await workspace.weather(in: Self.savedCity) }
+        updates = Remote(app, kept: workspace.keptSectionUpdates) { try await workspace.sectionUpdates() }
+        toolOrder = Remote(app) { try await workspace.toolOrder() }
+        inbox = Remote(app) { try await workspace.inbox() }
+        calendar = CalendarModel(app: app, workspace: workspace)
+    }
+
+    private static var savedCity: City { UserDefaults.standard.string(forKey: "city").flatMap(City.init) ?? .erbil }
+
+    // MARK: Staying up to date
+
+    /// Runs while the app is on screen. Push does the rest.
+    func follow() async {
+        await refreshAll()
+        var known: LiveMarks?
+        var failures = 0
+        var slow = Date.now
+        while !Task.isCancelled {
+            do {
+                let marks = try await workspace.liveMarks()
+                let changed = marks.changed(since: known)
+                (known, failures) = (marks, 0)
+                if !changed.isEmpty {
+                    // A short wait of its own for each phone, so the whole team does not ask in the same moment.
+                    try await Task.sleep(for: .milliseconds(Int.random(in: 0 ..< 1200)))
+                    await refresh(changed)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                failures += 1
+            }
+            // A slow second way, for a change that the marks missed.
+            if Date.now.timeIntervalSince(slow) > 60 {
+                slow = .now
+                await refreshAll()
+            }
+            try? await Task.sleep(for: .seconds(min(60, 3 << min(failures, 5))))
+        }
+    }
+
+    func refreshAll() async {
+        async let home: Void = refreshHome()
+        async let inbox: Void = inbox.refresh()
+        async let updates: Void = updates.refresh()
+        async let order: Void = toolOrder.refresh()
+        async let month: Void = calendar.refresh()
+        _ = await (home, inbox, updates, order, month)
+    }
+
+    func refreshHome() async {
+        async let page: Void = home.refresh()
+        async let weather: Void = weather.refresh()
+        async let attendance: Void = refreshAttendance()
+        _ = await (page, weather, attendance)
+    }
+
+    func refreshAttendance() async {
+        guard access.hasAttendance else { return }
+        await attendance.refresh()
+        attendanceAt = .now
+    }
+
+    private func refresh(_ areas: Set<String>) async {
+        if !areas.isDisjoint(with: ["tasks", "clients", "people"]) {
+            await home.refresh()
+            await calendar.refresh()
+        }
+        if areas.contains("attendance") { await refreshAttendance() }
+        if areas.contains("inbox") { await inbox.refresh() }
+        if !areas.isDisjoint(with: ["updates", "production", "inspiration"]) { await updates.refresh() }
+        if areas.contains("settings") { await toolOrder.refresh() }
+        if areas.contains("people") { await app.checkNow() }
+        if areas.contains("app") { await app.lookForUpdate() }
+    }
+
+    // MARK: Changes
+
+    func tell(_ text: String, isProblem: Bool = false) { notice = Notice(text: text, isProblem: isProblem) }
+    func dismiss(_ shown: Notice) { if notice == shown { notice = nil } }
+
+    /// Sends a change, says how it went, and asks for fresh pages. Also after a failure: somebody else may have been first.
+    @discardableResult
+    func change(_ words: String, _ work: () async throws -> Void) async -> Bool {
+        var worked = false
+        do {
+            try await work()
+            tell(words)
+            worked = true
+        } catch WorkspaceError.signedOut {
+            app.expired()
+            return false
+        } catch {
+            tell(error.localizedDescription, isProblem: true)
+        }
+        home.refreshSoon()
+        calendar.refreshSoon()
+        return worked
+    }
+
+    func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String) async -> Bool {
+        await change("Done. Well done!") { try await workspace.finish(task, phase, notes: notes) }
+    }
+    func reopen(_ task: WorkspaceTask, _ phase: TaskPhase) async { await change("The task is open again.") { try await workspace.reopen(task, phase) } }
+    func publish(_ task: WorkspaceTask, _ published: Bool) async {
+        await change(published ? "Marked as published." : "Marked as not published.") { try await workspace.setPublished(task, published) }
+    }
+    func finish(_ reminder: Reminder) async -> Bool { await change("Reminder done.") { try await workspace.finish(reminder) } }
+    func delete(_ reminder: Reminder) async -> Bool { await change("Reminder deleted.") { try await workspace.delete(reminder) } }
+
+    func read(_ item: InboxItem) {
+        guard item.isUnread else { return }
+        let now = Date.now.ISO8601Format()
+        inbox.change { page in
+            if let place = page.items.firstIndex(where: { $0.id == item.id }) { page.items[place].readRaw = now }
+            page.unreadCount = max(0, page.unreadCount - 1)
+        }
+        Task { try? await workspace.markRead(item) }
+    }
+
+    func readAll() {
+        let now = Date.now.ISO8601Format()
+        inbox.change { page in
+            for place in page.items.indices where page.items[place].isUnread { page.items[place].readRaw = now }
+            page.unreadCount = 0
+        }
+        Task {
+            try? await workspace.markAllRead()
+            await inbox.refresh()
+        }
+    }
+}

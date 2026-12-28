@@ -1,0 +1,46 @@
+name: iPhone
+
+on:
+  push:
+    paths: ["ios/**", "contract/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "contract/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project ios/Viola.xcodeproj -scheme Viola -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee build.log | grep -E "error:|warning:|\*\* BUILD" | sort -u
+      - name: Draw the screens
+        run: ios/tools/pictures.sh build/ios/Build/Products/Debug-iphonesimulator/Viola.app build/pictures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-pictures
+          path: build/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7

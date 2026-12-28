@@ -1,0 +1,72 @@
+#if DEBUG
+import SwiftUI
+import WorkspaceCore
+
+/// Runs the app on the invented answers of `contract/fixtures`, for pictures of every screen without a server:
+/// `VIOLA_FIXTURES=<folder> VIOLA_DEMO=<designer|admin|client|out|waiting> VIOLA_SCREEN=<screen>`. Release builds do not contain it.
+enum Demo {
+    static let settings = ProcessInfo.processInfo.environment
+    static var screen: String? { settings["VIOLA_SCREEN"] }
+
+    static var app: AppModel? {
+        guard let folder = settings["VIOLA_FIXTURES"], let person = settings["VIOLA_DEMO"] else { return nil }
+        let app = AppModel(transport: DemoTransport(folder: URL(filePath: folder), person: person), answers: SavedAnswers(), check: nil)
+        app.hasUsedAccount = false
+        app.waitingLink = switch screen {
+        case "inbox": .open(.inbox)
+        case "search": .open(.search)
+        case "calendar": .open(.calendar)
+        case "day": .calendarDay("2026-12-01")
+        case "tools": .open(.tools)
+        case "profile": .open(.profile)
+        default: nil
+        }
+        return app
+    }
+}
+
+private nonisolated struct DemoTransport: Transport {
+    var folder: URL
+    var person: String
+
+    func send(_ request: URLRequest) async throws -> Answer {
+        let path = request.url?.path() ?? ""
+        func file(_ name: String) throws -> Answer { Answer(status: 200, body: try Data(contentsOf: folder.appending(path: "\(name).json"))) }
+        func text(_ text: String) -> Answer { Answer(status: 200, body: Data(text.utf8)) }
+        /// The first read of a page is a web page with the data inside.
+        func page(_ name: String) throws -> Answer {
+            let data = String(decoding: try file(name).body, as: UTF8.self)
+            return text("<div id=\"app\" data-page=\"\(data.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;"))\"></div>")
+        }
+        guard request.httpMethod == "GET" else { return text("{}") }
+        switch path {
+        case _ where path.hasSuffix("workspace/session"): return text(session)
+        case _ where path.hasSuffix("/dashboard"): return try page("dashboard")
+        case _ where path.hasSuffix("/calendar"): return try page("calendar")
+        case _ where path.hasSuffix("attendance/today"): return try file("attendance")
+        case _ where path.contains("/weather/"): return try file("weather")
+        case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")
+        case _ where path.hasSuffix("section-updates"): return try file("section-updates")
+        case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
+        case _ where path.hasSuffix("workspace-live"): return text(#"{"areas":{}}"#)
+        default: return Answer(status: 404, body: Data())
+        }
+    }
+
+    private var session: String {
+        func user(_ type: String, _ role: String, _ name: String, clock: String = "\"7\"", permissions: String = "") -> String {
+            """
+            {"user":{"id":7,"email":"rona@example.com","name":"\(name)","jobTitle":"Graphic designer","attendanceEmployeeId":\(clock),
+             "roles":["\(role)"],"permissions":[\(permissions)],"accountType":"\(type)"},"pending":false}
+            """
+        }
+        return switch person {
+        case "admin": user("super-admin", "super-admin", "Karo Test")
+        case "client": user("client", "client", "Cedar Cafe", clock: "null", permissions: "\"workspace-reports-view\"")
+        case "waiting": #"{"user":null,"pending":true,"pendingUser":{"name":"Lana Test"},"administrator":{"name":"Karo Test"}}"#
+        case "out": #"{"user":null,"pending":false}"#
+        default: user("employee", "designer", "Rona Test")
+        }
+    }
+}
+#endif
