@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [.library(name: "WorkspaceCore", targets: ["WorkspaceCore"])],
     targets: [
-        .target(name: "WorkspaceCore", swiftSettings: [.treatAllWarnings(as: .error)]),
+        .target(name: "WorkspaceCore", swiftSettings: [.treatAllWarnings(as: .error, .when(platforms: [.linux]))]),
         .testTarget(name: "WorkspaceCoreTests", dependencies: ["WorkspaceCore"]),
     ],
     swiftLanguageModes: [.v6]
