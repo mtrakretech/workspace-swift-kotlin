@@ -77,6 +77,31 @@ class WorkspaceHttpTest {
         assertEquals(listOf("Shorter", "3", "false"), listOf("notes", "version", "posted").map { sent.getValue(it).jsonPrimitive.content })
     }
 
+    @Test fun `a file goes in parts and a lost part is sent again`() = runBlocking {
+        http.useToken("t1")
+        val file = ByteArray((1 shl 20) + 10) { (it % 251).toByte() }
+        answer("""{"received":${1 shl 20},"asset":null}""")
+        answer("busy", 503)
+        answer("""{"received":${file.size},"asset":{"id":77}}""")
+        val progress = mutableListOf<Float>()
+        val id = Workspace(http).upload(Upload("outro.mp4", "video/mp4", file.size.toLong()) { file.inputStream() }, 1, ClientSection.VideoOutro, onProgress = progress::add)
+        assertEquals(77, id)
+        assertEquals(1f, progress.last())
+        val parts = List(3) { server.takeRequest().body!!.toByteArray().toString(Charsets.ISO_8859_1) }
+        fun field(part: String, name: String) = Regex("name=\"$name\"\r\n(?:Content-Length: \\d+\r\n)?\r\n([^\r]*)").find(part)!!.groupValues[1]
+        assertEquals(listOf("0", "${1 shl 20}", "${1 shl 20}"), parts.map { field(it, "offset") })
+        assertEquals(1, parts.map { field(it, "transfer") }.toSet().size)
+        assertEquals("Video Outro", field(parts[0], "category"))
+    }
+
+    @Test fun `a file that the server refuses is not sent again`() = runBlocking {
+        http.useToken("t1")
+        answer("""{"message":"The folder path is invalid.","errors":{"relative_path":["The folder path is invalid."]}}""", 422)
+        val refused = fails<WorkspaceError.Invalid> { Workspace(http).upload(Upload("a.pdf", "application/pdf", 3) { byteArrayOf(1, 2, 3).inputStream() }, 1, ClientSection.Brief, "x") }
+        assertEquals("The folder path is invalid.", refused.message)
+        assertEquals(1, server.requestCount)
+    }
+
     @Test fun `a page is read in full once, then as data`() = runBlocking {
         answer(html("dashboard"))
         answer(Fixtures.text("dashboard"))

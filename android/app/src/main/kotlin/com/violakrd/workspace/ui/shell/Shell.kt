@@ -38,6 +38,9 @@ import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.session.Notice
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.calendar.CalendarScreen
+import com.violakrd.workspace.ui.clients.ClientFilesScreen
+import com.violakrd.workspace.ui.clients.ClientFoldersScreen
+import com.violakrd.workspace.ui.clients.ClientsScreen
 import com.violakrd.workspace.ui.home.HomeScreen
 import com.violakrd.workspace.ui.inbox.InboxScreen
 import com.violakrd.workspace.ui.inbox.SearchScreen
@@ -143,6 +146,9 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Assistant -> AssistantScreen(person)
         Place.Inbox -> InboxScreen(person, openLink, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
+        Place.Clients -> ClientsScreen(person, { navigator.open(Place.ClientFolders(it.id, it.name)) }, navigator::back)
+        is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
+        is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
         is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
         is Place.Web -> WebScreen(person, place.title, place.path, navigator::back)

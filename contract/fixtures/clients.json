@@ -1,0 +1,13 @@
+{
+  "component": "Clients/Index",
+  "version": "v1",
+  "props": {
+    "clients": [
+      { "id": 1, "name": "Cedar Cafe", "description": "Warm, simple, winter coffee first.", "is_active": true, "monthly_reels": 8, "monthly_posts": 12, "monthly_stories": 20, "main_logo_path": "clients/cedar.png", "main_logo_url": "/clients-calendar/storage/clients/cedar.png", "print_primary_color": "#1F6F54", "print_accent_color": "#FFD22E", "print_reel_color": "#FF3366", "print_text_color": "#FFFFFF" },
+      { "id": 2, "name": "Blue Door Studio", "description": null, "is_active": true, "monthly_reels": 4, "monthly_posts": 8, "monthly_stories": 0, "main_logo_path": null, "main_logo_url": null, "print_primary_color": "#1D4ED8", "print_accent_color": null, "print_reel_color": null, "print_text_color": null },
+      { "id": 3, "name": "Sample Bakery", "description": null, "is_active": false, "monthly_reels": 0, "monthly_posts": 0, "monthly_stories": 0, "main_logo_path": null, "main_logo_url": null, "print_primary_color": null, "print_accent_color": null, "print_reel_color": null, "print_text_color": null }
+    ],
+    "folderAssets": { "1": [{ "id": 11, "client_id": 1, "category": "Fonts", "name": "Cedar Sans.otf" }, { "id": 10, "client_id": 1, "category": "Links", "name": "Menu" }] },
+    "canDownloadFolderAssets": true
+  }
+}

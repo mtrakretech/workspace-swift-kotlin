@@ -17,6 +17,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.ClientSection
 import com.violakrd.workspace.core.Destination
 import kotlinx.serialization.Serializable
 
@@ -31,6 +32,9 @@ sealed interface Place : NavKey {
     @Serializable data object Inbox : Place
     @Serializable data object Search : Place
     @Serializable data object Production : Place
+    @Serializable data object Clients : Place
+    @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
+    @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
     @Serializable data class ClientProduction(val clientId: Int, val month: String? = null) : Place
     /** A part that is still the website's own page, shown inside the app. */
     @Serializable data class Web(val title: String, val path: String) : Place
@@ -101,7 +105,7 @@ fun Area.place(access: Access): Pair<Tab, Place> = when (this) {
     Area.Reports -> Tab.Calendar to Place.Web("Reports", "/clients-calendar/reports")
     Area.LateWork -> Tab.Calendar to Place.Web("Late work", "/clients-calendar/reports/late-work")
     Area.CalendarSettings -> Tab.Profile to Place.Web("Calendar settings", "/clients-calendar/settings")
-    Area.ClientAssets -> Tab.Tools to Place.Web("Client Assets", "/clients-calendar/clients?workspace_embed=1")
+    Area.ClientAssets -> Tab.Tools to Place.Clients
     Area.Inspiration -> Tab.Tools to Place.Web("Inspiration", "/?tool=inspiration")
     Area.Passwords -> Tab.Tools to Place.Web("Password Manager", "/?tool=password-manager")
     Area.Feedback -> Tab.Tools to Place.Web("Feedback", "/?tool=feedback")
@@ -145,7 +149,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         is Destination.CalendarDay -> go(Area.Calendar).also { if (it) openDay(destination.date) }
         is Destination.Reminders -> go(Area.Home)
         is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
-        is Destination.ClientAssets -> go(Area.ClientAssets, Place.Web("Client Assets", "/clients-calendar/clients/${destination.clientId}?workspace_embed=1"))
+        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId))
         is Destination.Story -> go(Area.Home, Place.Web("Story", "/?story=${destination.id}"))
         is Destination.SupportThread -> go(Area.Support, Place.Web("Support", "/?support=${destination.id}"))
         Destination.Approvals -> go(Area.Users, Place.Web("Users", "/clients-calendar/users?approvals=1"))

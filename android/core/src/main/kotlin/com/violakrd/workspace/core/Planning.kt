@@ -23,7 +23,7 @@ import java.time.LocalTime
 import java.time.YearMonth
 
 /** A file chosen on the phone. It is read only while it is sent, so a video never has to fit in the memory. */
-public class Upload(public val name: String, public val type: String, public val size: Long, private val open: () -> InputStream) {
+public class Upload(public val name: String, public val type: String, public val size: Long, internal val open: () -> InputStream) {
     public val isImage: Boolean get() = type.startsWith("image/")
 
     internal fun body(): RequestBody = object : RequestBody() {

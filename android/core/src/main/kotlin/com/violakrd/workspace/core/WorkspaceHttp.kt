@@ -1,5 +1,9 @@
 package com.violakrd.workspace.core
 
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -21,15 +25,12 @@ import okhttp3.Callback
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.io.IOException
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Everything that can go wrong, in the words a screen needs. */
 public sealed class WorkspaceError(message: String) : IOException(message) {
@@ -79,6 +80,9 @@ public class WorkspaceHttp(
 
     /** Writes and pages answer with a redirect that says nothing new, so it is not followed. */
     private val direct = this.client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+    /** A file on a slow connection takes its time, so only a standstill ends it. */
+    private val patient = direct.newBuilder().callTimeout(0, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
 
     private val tokenLock = Mutex()
     private var token: String? = null
@@ -207,7 +211,8 @@ public class WorkspaceHttp(
         fun leadsToSignIn(): Boolean = location?.substringBefore('?')?.trimEnd('/')?.endsWith("/login") == true
     }
 
-    private fun address(path: String, query: Map<String, String?>): HttpUrl =
+    /** The address of something inside the calendar, for pictures, films and files. */
+    public fun address(path: String, query: Map<String, String?> = emptyMap()): HttpUrl =
         app.newBuilder().addPathSegments(path).apply {
             query.forEach { (name, value) -> if (value != null) addQueryParameter(name, value) }
         }.build()
@@ -220,7 +225,7 @@ public class WorkspaceHttp(
 
     private suspend fun send(request: Request, afterCheck: Boolean = false): Answer {
         val answer = try {
-            direct.newCall(request).await().use { Answer(it.code, it.body.string(), it.header("Location")) }
+            (if (request.body is MultipartBody) patient else direct).newCall(request).await().use { Answer(it.code, it.body.string(), it.header("Location")) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: WorkspaceError) {

@@ -18,6 +18,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.ui.calendar.DayContent
 import com.violakrd.workspace.ui.calendar.MonthContent
+import com.violakrd.workspace.ui.clients.ClientFilesContent
+import com.violakrd.workspace.ui.clients.ClientFoldersContent
+import com.violakrd.workspace.ui.clients.ClientsContent
+import com.violakrd.workspace.ui.clients.FileActions
 import com.violakrd.workspace.ui.home.HomeActions
 import com.violakrd.workspace.ui.home.HomeContent
 import com.violakrd.workspace.ui.home.HomeState
@@ -126,6 +130,15 @@ class ScreenPictures {
         val page = props("calendar", CalendarPage.serializer())
         DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
     }
+
+    @Test fun clients() = picture("5-clients", Tab.Tools) {
+        ClientsContent(props("clients", ClientsPage.serializer()), null, Access(admin), mapOf("1" to 3), {}, {}, {}, {}, {}, {})
+    }
+    @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null, true) {} }
+    @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
+        ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Logos, false, FileActions(onDelete = {}), {}, {}, onLogo = {})
+    }
+    @Test fun clientNotes() = picture("5-client-notes", Tab.Tools) { ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Notes, false, FileActions(), {}, {}) }
 
     @Test fun production() = picture("4-production", Tab.Calendar) {
         ProductionContent(ProductionModel.Range.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})

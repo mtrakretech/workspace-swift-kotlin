@@ -1,5 +1,8 @@
 package com.violakrd.workspace.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -7,13 +10,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.InputStream
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.UUID
 
 @Serializable
 public data class BootPart<T>(val status: Int = 0, val body: T? = null)
@@ -185,6 +192,88 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun addExtraVideo(client: Int, month: String) {
         http.post("production-team/$client/extra", texts("month" to month))
+    }
+
+    public suspend fun clients(): ClientsPage = http.page("clients", ClientsPage.serializer())
+
+    /** Reading a client's page also takes its red number off. */
+    public suspend fun client(id: Int): ClientPage = http.page("clients/$id", ClientPage.serializer())
+
+    /**
+     * Sends a file in parts of one megabyte. The server knows each part by its place, so a part whose answer got lost is
+     * sent again without harm, and a weak connection does not cost the whole file.
+     */
+    public suspend fun upload(file: Upload, client: Int, section: ClientSection, relativePath: String? = null, onProgress: (Float) -> Unit = {}): Int {
+        if (file.size <= 0) throw WorkspaceError.Invalid("This file is empty.", emptyMap())
+        val transfer = UUID.randomUUID().toString()
+        val bytes = ByteArray(1 shl 20)
+        var asset: Int? = null
+        withContext(Dispatchers.IO) { file.open() }.use { stream ->
+            var sent = 0L
+            while (sent < file.size) {
+                val count = withContext(Dispatchers.IO) { stream.fill(bytes, minOf(bytes.size.toLong(), file.size - sent).toInt()) }
+                if (count <= 0) throw WorkspaceError.Invalid("This file changed while it was sent.", emptyMap())
+                val part = MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("transfer", transfer).addFormDataPart("category", section.title).addFormDataPart("name", file.name.take(255))
+                    .addFormDataPart("size", "${file.size}").addFormDataPart("offset", "$sent")
+                    .apply { if (relativePath != null) addFormDataPart("relative_path", relativePath) }
+                    .addFormDataPart("file", "part.bin", bytes.toRequestBody("application/octet-stream".toMediaType(), 0, count)).build()
+                val answer = again { http.write("POST", "clients/$client/assets", part) } as? JsonObject
+                sent += count
+                if (answer?.get("received")?.jsonPrimitive?.longOrNull != sent) throw WorkspaceError.Unreadable()
+                asset = (answer["asset"] as? JsonObject)?.get("id")?.jsonPrimitive?.intOrNull
+                onProgress(sent.toFloat() / file.size)
+            }
+        }
+        return asset ?: throw WorkspaceError.Unreadable()
+    }
+
+    private fun InputStream.fill(bytes: ByteArray, wanted: Int): Int {
+        var filled = 0
+        while (filled < wanted) {
+            val count = read(bytes, filled, wanted - filled)
+            if (count < 0) break
+            filled += count
+        }
+        return filled
+    }
+
+    /** Three tries for something that may be sent twice. */
+    private suspend fun <T> again(work: suspend () -> T): T {
+        for (wait in listOf(500L, 1500L)) {
+            try {
+                return work()
+            } catch (problem: WorkspaceError) {
+                val passes = problem is WorkspaceError.Offline || problem is WorkspaceError.BrowserCheck || problem is WorkspaceError.TooMany ||
+                    problem is WorkspaceError.Server && problem.status in setOf(408, 500, 502, 503, 504)
+                if (!passes) throw problem
+                delay(wait)
+                // Only a read gets past the host's check, so one goes ahead of the next try.
+                if (problem is WorkspaceError.BrowserCheck) try { liveMarks() } catch (_: WorkspaceError) {}
+            }
+        }
+        return work()
+    }
+
+    /** A note with a title, or a link whose title is optional. */
+    public suspend fun addEntry(client: Int, section: ClientSection, name: String, content: String) {
+        http.post("clients/$client/assets/entries", texts("category" to section.title, "name" to name.trim(), "content" to content.trim()))
+    }
+
+    public suspend fun delete(asset: ClientAsset, client: Int) {
+        http.delete("clients/$client/assets/${asset.id}")
+    }
+
+    public suspend fun save(client: ClientDraft) {
+        http.write("POST", if (client.id == null) "clients" else "clients/${client.id}", client.body())
+    }
+
+    /** The server answers a refusal the same way as a success here, so the list says which one it was. */
+    public suspend fun delete(client: Client): ClientsPage {
+        http.delete("clients/${client.id}")
+        val page = clients()
+        if (page.clients.any { it.id == client.id }) throw WorkspaceError.NotAllowed("This client still has sign-in accounts. Take those away first.")
+        return page
     }
 
     /** Takes the red number off a section. [through] is the last update the person has seen. */
