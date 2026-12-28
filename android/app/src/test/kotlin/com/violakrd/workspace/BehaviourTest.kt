@@ -3,10 +3,16 @@ package com.violakrd.workspace
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.violakrd.workspace.core.*
@@ -18,7 +24,9 @@ import com.violakrd.workspace.ui.shell.Place
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.calendarSections
 import com.violakrd.workspace.ui.shell.follow
+import com.violakrd.workspace.ui.profile.ProfileContent
 import com.violakrd.workspace.ui.theme.ViolaTheme
+import com.violakrd.workspace.ui.tools.ToolsContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -143,5 +151,46 @@ class BehaviourTest {
         rule.onNodeWithText("At 3:00", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Edit", useUnmergedTree = true).assertDoesNotExist()
         rule.onNodeWithText("Delete", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun tools(access: Access, onOrder: ((List<String>) -> Unit)?, onOpen: (Area) -> Unit) =
+        rule.setContent { ViolaTheme { ToolsContent(access, emptyList(), null, null, 0L, onOrder, onOpen) } }
+
+    @Test fun `an administrator holds a card and drops it on another place, and nothing opens`() {
+        var order: List<String>? = null
+        val opened = mutableListOf<Area>()
+        tools(admin, { order = it }) { opened += it }
+        val from = rule.onNodeWithText("Password Manager").fetchSemanticsNode().boundsInRoot.center
+        val to = rule.onNodeWithText("Notes").fetchSemanticsNode().boundsInRoot.center
+        rule.onRoot().performTouchInput {
+            down(from)
+            advanceEventTime(900)
+            moveTo(from + (to - from) / 2f)
+            moveTo(to)
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(movedToolOrder(emptyList(), Tool.Passwords, Tool.Notes), order)
+        assertEquals(emptyList<Area>(), opened)
+        rule.onNodeWithText("Notes").performClick()
+        assertEquals(listOf(Area.Notes), opened)
+    }
+
+    @Test fun `nobody else can move a card`() {
+        tools(client, null) {}
+        rule.onNodeWithText("Notes").assertIsDisplayed()
+        val actions = rule.onNodeWithText("Notes", useUnmergedTree = false).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)
+        assertTrue(actions.isNullOrEmpty())
+    }
+
+    @Test fun `the profile shows administration to an administrator only, and asks before the log out`() {
+        var out = 0
+        rule.setContent { ViolaTheme { ProfileContent(client.account, client, emptyMap(), null, {}, {}, { out++ }) } }
+        for (hidden in listOf("Users", "Roles", "Announcements", "SEO Viola", "Telegram", "Calendar settings", "Stories archive", "Snow Mode")) rule.onNodeWithText(hidden).assertDoesNotExist()
+        rule.onNodeWithText("Log Out").performScrollTo().performClick()
+        assertEquals(0, out)
+        rule.onNodeWithText("Log out of Viola?").assertIsDisplayed()
+        rule.onAllNodesWithText("Log Out")[1].performClick()
+        assertEquals(1, out)
     }
 }

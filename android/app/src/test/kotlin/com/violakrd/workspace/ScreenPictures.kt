@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.violakrd.workspace.core.*
+import com.violakrd.workspace.ui.calendar.CalendarHeader
+import com.violakrd.workspace.ui.calendar.CalendarModel
 import com.violakrd.workspace.ui.calendar.DayContent
 import com.violakrd.workspace.ui.calendar.MonthContent
 import com.violakrd.workspace.ui.clients.ClientFilesContent
@@ -34,7 +36,9 @@ import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.production.ClientProductionContent
 import com.violakrd.workspace.ui.production.ProductionContent
 import com.violakrd.workspace.ui.production.RowCard
+import com.violakrd.workspace.data.WinterMusic
 import com.violakrd.workspace.ui.profile.ProfileContent
+import com.violakrd.workspace.ui.profile.SnowChoices
 import com.violakrd.workspace.ui.reports.LateWorkContent
 import com.violakrd.workspace.ui.reports.ReportsContent
 import com.violakrd.workspace.ui.shell.Dock
@@ -168,7 +172,30 @@ class ScreenPictures {
         Box(Modifier.fillMaxWidth().padding(top = 40.dp)) { ReminderDetails(props("dashboard", DashboardPage.serializer()).calendarReminders.first(), now) }
     }
 
-    @Test fun month() = picture("4-calendar", Tab.Calendar) { MonthContent(YearMonth.of(2026, 12), today, props("calendar", CalendarPage.serializer()), null, 110.dp, {}, {}) }
+    @Test
+    @Config(qualifiers = "w411dp-h1150dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun month() = picture("4-calendar", Tab.Calendar, topBar = true) { Month(busyMonth(), CalendarModel.Filter()) }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1300dp-normal-long-notround-any-420dpi-keyshidden-nonav", fontScale = 1.3f)
+    fun monthLargeText() = picture("4-calendar-large-text", Tab.Calendar, topBar = true) { Month(busyMonth(), CalendarModel.Filter(clientId = busyMonth().clientPreviewClients.first().id)) }
+
+    @Test fun monthOfClient() = picture("4-calendar-client", Tab.Calendar, topBar = true) { Month(busyMonth().copy(canCreateTasks = false), CalendarModel.Filter(), isClient = true) }
+
+    @Composable
+    private fun Month(page: CalendarPage, filter: CalendarModel.Filter, isClient: Boolean = false) {
+        val month = YearMonth.of(2026, 12)
+        MonthContent(month, today, page, null, isClient, {}, {}) { CalendarHeader(month, page, filter, isClient, true, {}, {}, {}, {}, {}) }
+    }
+
+    /** One day with one piece of work, others with two to seven, as in a real month. */
+    private fun busyMonth(): CalendarPage {
+        val page = props("calendar", CalendarPage.serializer())
+        val some = page.entries.values.flatten()
+        return page.copy(entries = page.entries + listOf(7 to 3, 9 to 4, 14 to 7, 18 to 2, 28 to 1).associate { (day, count) ->
+            "2026-12-%02d".format(day) to List(count) { some[it % some.size].copy(key = "$day-$it", taskId = day * 100 + it) }
+        })
+    }
     @Test fun day() = picture("4-day") {
         val page = props("calendar", CalendarPage.serializer())
         DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
@@ -206,9 +233,30 @@ class ScreenPictures {
         ToolsContent(Access(account), emptyList(), read("section-updates", SectionUpdates.serializer()), read("attendance", Attendance.serializer()), 0L) {}
     }
 
-    @Test fun toolsOfAdmin() = picture("5-tools-admin", Tab.Tools, topBar = true, content = tools(admin))
-    @Test fun toolsOfClient() = picture("5-tools-client", Tab.Tools, topBar = true, content = tools(client))
-    @Test fun profileOfAdmin() = picture("6-profile-admin", Tab.Profile) { ProfileContent(admin, Access(admin), {}, {}) }
-    @Test fun profileOfClient() = picture("6-profile-client", Tab.Profile) { ProfileContent(client, Access(client), {}, {}) }
+    @Test
+    @Config(qualifiers = tall)
+    fun toolsOfAdmin() = picture("5-tools-admin", Tab.Tools, topBar = true, content = tools(admin))
+    @Test
+    @Config(qualifiers = tall)
+    fun toolsInWinter() = picture("5-tools-winter", Tab.Tools, topBar = true, winter = true, content = tools(designer))
+    @Test
+    @Config(qualifiers = tall, fontScale = 1.3f)
+    fun toolsOfClient() = picture("5-tools-client-large-text", Tab.Tools, topBar = true, content = tools(client))
+
+    private fun profile(account: Account, isWinter: Boolean = false) = @Composable {
+        ProfileContent(account, Access(account), mapOf("users" to 2, "activity-log" to 14), SnowChoices(isWinter, WinterMusic.State.Off), {}, {}, {})
+    }
+
+    @Test
+    @Config(qualifiers = tall)
+    fun profileOfAdmin() = picture("6-profile-admin", Tab.Profile, topBar = true, content = profile(admin))
+    @Test
+    @Config(qualifiers = tall)
+    fun profileInWinter() = picture("6-profile-winter", Tab.Profile, topBar = true, winter = true, content = profile(designer, isWinter = true))
+    @Test
+    @Config(qualifiers = tall, fontScale = 1.3f)
+    fun profileOfClient() = picture("6-profile-client-large-text", Tab.Profile, topBar = true, content = profile(client))
     @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now) {} }
 }
+
+private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -93,6 +94,8 @@ fun Shell(person: SignedIn) {
             snackbars.showSnackbar(NoticeVisuals(notice))
         }
     }
+    // The winter music rests while the app is away, and ends with the season or the switch.
+    LifecycleStartEffect(person) { person.graph.music.goOn(); onStopOrDispose { person.graph.music.rest() } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
         val destination = person.graph.links.take() ?: return@LaunchedEffect
@@ -180,7 +183,7 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
-        Place.Profile -> ProfileScreen(person, openArea)
+        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(Place.Later(it)) }
         Place.Assistant -> LaterScreen("Viola AI", null)
         Place.Inbox -> InboxScreen(person, openLink, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)

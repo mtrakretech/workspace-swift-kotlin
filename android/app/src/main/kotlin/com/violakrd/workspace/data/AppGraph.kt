@@ -29,6 +29,7 @@ class AppGraph(val context: Context) {
     val workspace = Workspace(http)
     val pages = SavedPages(context)
     val settings = Settings(context)
+    val music by lazy { WinterMusic(context) }
     val links = Links()
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)

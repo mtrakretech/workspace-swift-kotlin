@@ -108,5 +108,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     fun expired() = graph.session.expired()
 
-    fun close() = scope.cancel()
+    fun close() {
+        graph.music.stop()
+        scope.cancel()
+    }
 }

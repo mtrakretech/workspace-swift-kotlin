@@ -1,21 +1,38 @@
 package com.violakrd.workspace.ui.tools
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.zIndex
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
@@ -23,6 +40,8 @@ import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.shell.isBuilt
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 val Tool.icon: ImageVector get() = when (this) {
     Tool.WorkTimer -> Icons.Timer
@@ -48,7 +67,26 @@ val Tool.icon: ImageVector get() = when (this) {
 
 @Composable
 fun ToolsScreen(person: SignedIn, openArea: (Area) -> Unit) {
-    ToolsContent(person.access, person.toolOrder.value.orEmpty(), person.updates.value, person.home.attendance.value, person.home.attendanceAt, openArea)
+    // What this administrator just moved, until the server's own list comes back.
+    var moved by remember { mutableStateOf<List<String>?>(null) }
+    ToolsContent(
+        person.access, moved ?: person.toolOrder.value.orEmpty(), person.updates.value, person.home.attendance.value, person.home.attendanceAt,
+        onOrder = if (!person.access.isAdmin) null else { order ->
+            val before = moved
+            moved = order
+            person.scope.launch {
+                try {
+                    person.workspace.saveToolOrder(order)
+                } catch (stopped: CancellationException) {
+                    throw stopped
+                } catch (_: Exception) {
+                    moved = before
+                    person.tell("The new order could not be saved.", isProblem = true)
+                }
+            }
+        },
+        openArea = openArea,
+    )
 }
 
 private val ToolGroup.title: String? get() = when (this) {
@@ -58,59 +96,140 @@ private val ToolGroup.title: String? get() = when (this) {
     ToolGroup.ComingSoon -> "Coming soon"
 }
 
+/** Work Timer and Inspiration always stand first, and only everyday cards can change places. */
+private val Tool.canMove: Boolean get() = this != Tool.WorkTimer && this != Tool.Inspiration
+
 @Composable
-fun ToolsContent(access: Access, order: List<String>, updates: SectionUpdates?, attendance: Attendance?, attendanceAt: Long, openArea: (Area) -> Unit) {
+fun ToolsContent(
+    access: Access, order: List<String>, updates: SectionUpdates?, attendance: Attendance?, attendanceAt: Long, onOrder: ((List<String>) -> Unit)? = null, openArea: (Area) -> Unit,
+) {
     val room = LocalRoom.current
-    val groups = remember(access.account, order) { toolsFor(access, order) }
+    val view = LocalView.current
+    val grid = rememberLazyGridState()
+    var held by remember { mutableStateOf<Tool?>(null) }
+    var finger by remember { mutableStateOf(Offset.Zero) }
+    var grip by remember { mutableStateOf(Offset.Zero) }
+    var trial by remember { mutableStateOf<List<String>?>(null) }
+    val shown = trial ?: order
+    val groups = remember(access.account, shown) { toolsFor(access, shown) }
+    val now by rememberUpdatedState(groups)
+    val current by rememberUpdatedState(order)
+    val save by rememberUpdatedState(onOrder)
+    fun groupOf(tool: Tool) = now.entries.firstOrNull { tool in it.value }?.key
+    fun cardAt(place: Offset): Pair<Tool, Offset>? {
+        val y = place.y + grid.layoutInfo.viewportStartOffset
+        val one = grid.layoutInfo.visibleItemsInfo.firstOrNull { place.x.toInt() in it.offset.x..it.offset.x + it.size.width && y.toInt() in it.offset.y..it.offset.y + it.size.height } ?: return null
+        return Tool.entries.firstOrNull { it.id == one.key }?.takeIf { it.canMove && groupOf(it) in movable }?.let { it to one.offset.toOffset() }
+    }
+    fun follow() {
+        val tool = held ?: return
+        val target = cardAt(finger)?.first ?: return
+        if (target != tool && groupOf(target) == groupOf(tool)) { trial = movedToolOrder(trial ?: current, tool, target); view.tick() }
+    }
+    // Near an end the list moves on under the finger.
+    LaunchedEffect(held) {
+        while (held != null) {
+            withFrameNanos {}
+            val height = grid.layoutInfo.viewportSize.height
+            val by = if (finger.y < height * 0.14f) -14f else if (finger.y > height * 0.86f) 14f else continue
+            grid.scrollBy(by)
+            follow()
+        }
+    }
+    val open = { area: Area -> if (held == null) openArea(area) }
     LazyVerticalGrid(
-        GridCells.Adaptive(152.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, room.calculateTopPadding() + 12.dp, 16.dp, room.calculateBottomPadding() + 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        GridCells.Adaptive(152.dp),
+        Modifier.fillMaxSize().then(
+            if (onOrder == null) Modifier else Modifier.pointerInput(Unit) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { place -> cardAt(place)?.let { (tool, corner) -> finger = place; grip = place - corner; held = tool; view.tick() } },
+                    onDrag = { change, by -> if (held != null) { change.consume(); finger += by; follow() } },
+                    onDragEnd = { trial?.let { if (it != current) save?.invoke(it) }; held = null; trial = null },
+                    onDragCancel = { held = null; trial = null },
+                )
+            },
+        ),
+        grid, contentPadding = PaddingValues(16.dp, room.calculateTopPadding() + 12.dp, 16.dp, room.calculateBottomPadding() + 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = held == null,
     ) {
         for ((group, tools) in groups) {
             group.title?.let { title -> item("title$group", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(title, Modifier.padding(top = 14.dp)) } }
-            items(tools, key = { it.id }) { tool ->
+            itemsIndexed(tools, key = { _, tool -> tool.id }) { index, tool ->
                 val area = tool.area
-                if (tool == Tool.WorkTimer) TimerCard(attendance, attendanceAt) { openArea(Area.WorkTimer) }
-                else ToolCard(tool, updates?.unread(tool) ?: 0, Modifier.animateItem(), if (area?.isBuilt == false) "Being built" else if (area == null) "Coming soon" else null, if (area == null) null else ({ openArea(area) }))
+                val isHeld = held == tool
+                val place = if (!isHeld) Modifier.animateItem() else Modifier.zIndex(1f).graphicsLayer {
+                    val corner = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == tool.id }?.offset?.toOffset() ?: return@graphicsLayer
+                    val away = finger - grip - corner
+                    translationX = away.x
+                    translationY = away.y
+                    scaleX = 1.04f
+                    scaleY = 1.04f
+                }
+                // The same for someone who cannot drag.
+                val moves = if (onOrder == null || group !in movable || !tool.canMove) emptyList() else listOfNotNull(
+                    tools.getOrNull(index - 1)?.takeIf { it.canMove }?.let { before -> CustomAccessibilityAction("Move earlier") { onOrder(movedToolOrder(order, tool, before)); true } },
+                    tools.getOrNull(index + 1)?.let { after -> CustomAccessibilityAction("Move later") { onOrder(movedToolOrder(order, tool, after)); true } },
+                )
+                Box(if (moves.isEmpty()) place else place.semantics { customActions = moves }) {
+                    if (tool == Tool.WorkTimer) TimerCard(attendance, attendanceAt, if (access.canOpen(Area.AttendanceRequests)) ({ open(Area.AttendanceRequests) }) else null) { open(Area.WorkTimer) }
+                    else ToolCard(tool, group, index, updates?.unread(tool) ?: 0, area?.isBuilt == false, if (area == null) null else ({ open(area) }))
+                }
             }
         }
     }
 }
 
+private val movable = setOf(ToolGroup.Workspace, ToolGroup.Clients)
+private val adminFill = Brush.linearGradient(listOf(Color(0xFF321B22), Color(0xFF211519)))
+private val cardShape = RoundedCornerShape(18.dp)
+
 @Composable
-private fun ToolCard(tool: Tool, unread: Int, modifier: Modifier, later: String?, onClick: (() -> Unit)?) {
-    Box(modifier.alpha(if (later == null) 1f else 0.5f)) {
-        Panel(Modifier.fillMaxWidth().height(148.dp), onClick = onClick) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(Viola.cream.copy(alpha = 0.10f)), Alignment.Center) {
-                Icon(tool.icon, null, Modifier.size(23.dp), Viola.cream)
+private fun ToolCard(tool: Tool, group: ToolGroup, index: Int, unread: Int, isLater: Boolean, onClick: (() -> Unit)?) {
+    val isAdmin = group == ToolGroup.Admin
+    val isSoon = group == ToolGroup.ComingSoon
+    val color = when { isSoon -> Color(0xFF62656D); isAdmin -> Color(0xFFE7A4B1); else -> Viola.cream }
+    Box {
+        Panel(
+            Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp), snow = index,
+            fill = if (isAdmin) adminFill else if (isSoon) SolidColor(Color(0xFF101113)) else null, line = if (isAdmin) Color(0x4DA34B57) else if (isSoon) Color(0x0FFFFFFF) else null,
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                val tile = RoundedCornerShape(12.dp)
+                Box(Modifier.size(44.dp).clip(tile).background(if (isAdmin) Color(0x299E4053) else color.copy(alpha = if (isSoon) 0.03f else 0.10f)).border(1.dp, color.copy(alpha = if (isSoon) 0.10f else 0.20f), tile), Alignment.Center) {
+                    Icon(tool.icon, null, Modifier.size(24.dp), color)
+                }
+                Text(tool.title, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, color = if (isSoon) Color(0xFF8C8F98) else Viola.text)
+                val words = when { isSoon -> "Coming soon"; isLater -> "Not ready yet"; isAdmin -> "Super Admin only"; else -> null }
+                if (words != null) Text(words, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, color = if (isAdmin) Color(0xFFD69AA7) else Color(0xFF8C8F98))
             }
-            Spacer(Modifier.weight(1f))
-            Text(tool.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-            if (later != null) Text(later, style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
         }
-        Unread(unread, Modifier.align(Alignment.TopEnd).padding(14.dp))
+        Unread(unread, Modifier.align(Alignment.TopEnd).padding(10.dp))
     }
 }
 
 /** Today's time at work on an eight hour ring. It goes on counting between two answers while the person is there. */
 @Composable
-private fun TimerCard(attendance: Attendance?, at: Long, onClick: () -> Unit) {
+private fun TimerCard(attendance: Attendance?, at: Long, onTalk: (() -> Unit)?, onClick: () -> Unit) {
     val now by rememberNow()
     val base = attendance?.takeIf { it.state == AttendanceState.Ready }
     val counts = base != null && base.estimated && at > 0
     val seconds = (base?.seconds ?: 0) + if (counts) ((now.toEpochMilli() - at) / 1000).coerceAtLeast(0).toInt() else 0
     val overtime = seconds >= 8.5 * 3600
-    val color = if (overtime) Viola.reel else Viola.cream
-    Panel(Modifier.fillMaxWidth().height(148.dp), onClick = onClick) {
-        Box(Modifier.size(46.dp), Alignment.Center) {
-            val part = (seconds / (8f * 3600)).coerceIn(0f, 1f)
-            CircularWavyProgressIndicator(progress = { part }, modifier = Modifier.fillMaxSize(), color = color, trackColor = color.copy(alpha = 0.16f))
-            Icon(Icons.Timer, null, Modifier.size(18.dp), color)
+    val color = if (overtime) Color(0xFFF07171) else Viola.cream
+    Box {
+        Panel(Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp), snow = 0) {
+            Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Box(Modifier.size(54.dp), Alignment.Center) {
+                    val part = (seconds / (8f * 3600)).coerceIn(0f, 1f)
+                    CircularProgressIndicator({ part }, Modifier.fillMaxSize(), color, 5.dp, color.copy(alpha = 0.16f), StrokeCap.Round, 0.dp)
+                    Icon(Icons.Timer, null, Modifier.size(18.dp), color)
+                }
+                val time = if (attendance?.state == AttendanceState.Unlinked) "Link attendance" else workTime(seconds)
+                Text(time, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, color = if (overtime) color else Viola.text)
+                Text("Work Timer", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Viola.text)
+            }
         }
-        Spacer(Modifier.weight(1f))
-        if (base != null) Text(workTime(seconds), style = MaterialTheme.typography.titleLarge, color = if (overtime) Viola.reel else Viola.text)
-        Text("Work Timer", style = if (base == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall, color = if (base == null) Viola.text else Viola.quiet)
+        if (onTalk != null) RoundButton(Icons.Message, "Talk with Manager", Modifier.align(Alignment.TopEnd).padding(4.dp), 44.dp, Viola.cream, onClick = onTalk)
     }
 }
 

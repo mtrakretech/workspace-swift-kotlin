@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -125,7 +126,7 @@ fun Logo(address: String?, name: String, size: Dp, modifier: Modifier = Modifier
     val full = LocalFileAddress.current(address)
     var loaded by remember(full) { mutableStateOf(false) }
     Box(modifier.size(size).semantics { contentDescription = name }, Alignment.Center) {
-        if (!loaded) Words(initials(name), color = Viola.cream, style = MaterialTheme.typography.titleSmall.copy(fontSize = (size.value * 0.42f).sp), maxLines = 1)
+        if (!loaded) Words(initials(name), color = Viola.cream, style = MaterialTheme.typography.titleSmall.copy(fontSize = with(LocalDensity.current) { (size * 0.42f).toSp() }, lineHeight = with(LocalDensity.current) { (size * 0.6f).toSp() }), maxLines = 1)
         if (full != null) AsyncImage(full, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, onSuccess = { loaded = true })
     }
 }
