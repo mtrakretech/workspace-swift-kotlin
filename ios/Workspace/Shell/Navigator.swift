@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SwiftUI
 import WorkspaceCore
@@ -17,20 +18,93 @@ enum Place: Hashable {
     case later(title: String)
 }
 
-enum AppTab: String, Hashable, CaseIterable { case home, calendar, tools, profile, assistant }
+enum AppTab: String, Hashable, CaseIterable {
+    case home, calendar, tools, profile, assistant
+    static let capsule: [AppTab] = [.home, .calendar, .tools, .profile]
+
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .calendar: "Calendar"
+        case .tools: "Tools"
+        case .profile: "Profile"
+        case .assistant: "Viola AI"
+        }
+    }
+}
 
 /// One stack for each tab, so a tab is where the person left it.
 @Observable
 final class Navigator {
     var tab = AppTab.home
     var stacks: [AppTab: [Place]] = [:]
+    /// Calendar's small menu of the parts beside it.
+    var isMenuOpen = false
+    private(set) var isDockSmall = false
+    /// Goes up with every press in the dock, for the light tap under it.
+    private(set) var presses = 0
+    /// False while the circles of the stories are scrolled away.
+    var areStoriesSeen = true
+    /// Goes up when the reminders on Home are asked for.
+    private(set) var reminderCalls = 0
+    @ObservationIgnored private var way: CGFloat = 0
+    @ObservationIgnored private var lastPress: (tab: AppTab, at: Date)?
 
     func stack(_ tab: AppTab) -> Binding<[Place]> {
         Binding { self.stacks[tab] ?? [] } set: { self.stacks[tab] = $0 }
     }
 
+    // MARK: The dock
+
+    /// A small dock only grows with the first press. Pressing a tab twice goes back to its first screen.
+    func press(_ tab: AppTab, hasMenu: Bool) {
+        presses += 1
+        if isDockSmall, !isMenuOpen { return grow() }
+        let isSecond = lastPress.map { $0.tab == tab && Date.now.timeIntervalSince($0.at) < 0.35 } ?? false
+        lastPress = (tab, .now)
+        if isSecond {
+            stacks[tab] = []
+            (self.tab, isMenuOpen) = (tab, false)
+        } else if tab == .calendar, hasMenu {
+            isMenuOpen.toggle()
+        } else {
+            if self.tab == tab { stacks[tab] = [] }
+            (self.tab, isMenuOpen) = (tab, false)
+        }
+        grow()
+    }
+
+    /// The parts beside the calendar stand in its place, not on top of what was open there.
+    func openPart(_ area: Area) {
+        presses += 1
+        isMenuOpen = false
+        stacks[.calendar] = area.place.place.map { [$0] } ?? []
+        tab = .calendar
+        grow()
+    }
+
+    func showReminders() {
+        presses += 1
+        stacks[.home] = []
+        (tab, isMenuOpen) = (.home, false)
+        reminderCalls += 1
+    }
+
+    func grow() { (isDockSmall, way) = (false, 0) }
+
+    /// Down past 80 and 24 further makes the dock small; up 16, or near the top, brings it back.
+    func scrolled(from old: CGFloat, to new: CGFloat) {
+        let step = new - old
+        guard abs(step) >= 1, abs(step) < 400 else { return }
+        way = (way < 0) == (step < 0) ? way + step : step
+        if new < 32 || way < -16 { if isDockSmall { isDockSmall = false } }
+        else if new > 80, way > 24, !isMenuOpen, !isDockSmall { isDockSmall = true }
+    }
+
     func open(_ place: Place, on tab: AppTab? = nil) {
         let tab = tab ?? self.tab
+        isMenuOpen = false
+        grow()
         self.tab = tab
         if stacks[tab]?.last != place { stacks[tab, default: []].append(place) }
     }

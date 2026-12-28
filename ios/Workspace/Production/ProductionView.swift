@@ -84,7 +84,7 @@ private struct Queue: View {
             Steps(video: video).padding(.top, 10)
         }
         .foregroundStyle(.white).frame(width: 236)
-        .overlay { if leads { RoundedRectangle(cornerRadius: 26).strokeBorder(Look.reel, lineWidth: 1.5) } }
+        .overlay { if leads { RoundedRectangle(cornerRadius: 22).strokeBorder(Look.reel, lineWidth: 1.5) } }
     }
 }
 

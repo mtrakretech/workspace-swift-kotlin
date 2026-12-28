@@ -2,7 +2,7 @@ import SwiftUI
 import WorkspaceCore
 
 enum WorkFilter: String, CaseIterable {
-    case designs = "Designs", reels = "Reels", stories = "Stories"
+    case designs, reels, stories
 
     func fits(_ type: WorkType?) -> Bool {
         let slugs = switch self {
@@ -12,33 +12,18 @@ enum WorkFilter: String, CaseIterable {
         }
         return slugs.contains(type?.slug ?? "")
     }
-
-    var color: Color {
-        switch self {
-        case .designs: Look.design
-        case .reels: Look.reel
-        case .stories: .white
-        }
-    }
-
-    func count(_ summary: CalendarSummary) -> Int {
-        switch self {
-        case .designs: summary.designs
-        case .reels: summary.reels
-        case .stories: summary.stories
-        }
-    }
 }
 
 extension Day: @retroactive Identifiable {
     public var id: String { description }
 }
 
+/// The calendar never has the winter's colours, as on the website.
 struct CalendarView: View {
     @Environment(SignedIn.self) private var person
     @State private var day: Day?
     @State private var kind: WorkFilter?
-    @State private var isFiltering = false
+    @State private var choosing: Narrowing?
     @State private var adding: Adding?
     @State private var goesForward = true
 
@@ -47,47 +32,30 @@ struct CalendarView: View {
         let remote = model.page(model.shown)
         ScrollView {
             VStack(spacing: 14) {
-                Sections()
+                CalendarHead(page: remote?.value, choosing: $choosing, adding: $adding, go: go)
                 if let problem = remote?.error, remote?.value != nil { OldNews(problem: problem) }
                 MonthGrid(month: model.shown, page: remote?.value, kind: kind) { day = $0 }
                     .id(model.shown)
                     .transition(.asymmetric(insertion: .move(edge: goesForward ? .trailing : .leading), removal: .move(edge: goesForward ? .leading : .trailing)).combined(with: .opacity))
                     .gesture(DragGesture(minimumDistance: 30).onEnded { drag in
                         guard abs(drag.translation.width) > 60, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
-                        go(drag.translation.width < 0 ? 1 : -1)
+                        go(to: model.shown.adding(drag.translation.width < 0 ? 1 : -1))
                     })
                 if let page = remote?.value {
-                    SummaryTiles(summary: page.summary, kind: $kind)
+                    Summary(page: page, kind: $kind)
                 } else if let problem = remote?.error {
                     Quiet(icon: "wifi.slash", title: "This month could not be loaded", words: problem, retry: remote?.refreshSoon)
                 } else {
                     ProgressView().controlSize(.large).frame(minHeight: 120)
                 }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8).frame(maxWidth: 860).frame(maxWidth: .infinity)
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: 860).frame(maxWidth: .infinity)
         }
         .refreshable { await model.refresh() }
-        .navigationTitle(Clock.month(model.shown.first.start))
-        .toolbar {
-            if model.shown != .now {
-                ToolbarItem(placement: .topBarLeading) { Button("Today") { go(to: .now) }.font(.strong) }
-            }
-            if remote?.value?.canFilterOverview == true {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Filter", systemImage: "line.3.horizontal.decrease") { isFiltering = true }.tint(model.filter.isEmpty ? .white : Look.cream)
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
-            ToolbarItem(placement: .topBarTrailing) { AddMenu(day: Day(at: .now), adding: $adding) }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Month before", systemImage: "chevron.left") { go(-1) }
-                Button("Next month", systemImage: "chevron.right") { go(1) }
-            }
-        }
+        .navigationTitle("Calendar")
         .sheet(item: $day) { DaySheet(day: $0) }
         .sheet(item: $adding) { $0.form(person.calendar.lists) }
-        .sheet(isPresented: $isFiltering) { if let page = remote?.value { FilterSheet(page: page) } }
+        .sheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
         .onChange(of: model.dayToOpen, initial: true) {
             guard let wanted = model.dayToOpen else { return }
             model.dayToOpen = nil
@@ -96,42 +64,78 @@ struct CalendarView: View {
         .sensoryFeedback(.selection, trigger: model.shown)
     }
 
-    private func go(_ months: Int) { go(to: person.calendar.shown.adding(months)) }
     private func go(to month: Month) {
         goesForward = month.first > person.calendar.shown.first
         withAnimation(.smooth(duration: 0.35)) { person.calendar.show(month) }
     }
 }
 
-/// Production, Spaces and Reports stand beside the calendar, for those who may open them.
-private struct Sections: View {
+/// What the month is narrowed to: one client, or one person.
+enum Narrowing: String, Identifiable {
+    case clients = "Clients", people = "Employees"
+    var id: String { rawValue }
+}
+
+/// The dark button of the calendar's header.
+private struct HeadButton: ButtonStyle {
+    var isMain = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.small).fontWeight(.semibold).foregroundStyle(isMain ? Look.onCream : .white).frame(maxWidth: .infinity, minHeight: 40)
+            .background(isMain ? AnyShapeStyle(Look.cream) : AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x323232), Color(hex: 0x1C1C1C)], startPoint: .top, endPoint: .bottom)), in: .rect(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(isMain ? 0 : 0.1)) }
+            .scaleEffect(configuration.isPressed ? 0.97 : 1).animation(.snappy(duration: 0.2), value: configuration.isPressed)
+    }
+}
+
+private struct CalendarHead: View {
+    var page: CalendarPage?
+    @Binding var choosing: Narrowing?
+    @Binding var adding: Adding?
+    var go: (Month) -> Void
     @Environment(SignedIn.self) private var person
-    @Environment(Navigator.self) private var navigator
-    private static let all: [(area: Area, title: String, icon: String)] = [
-        (.production, "Production", "movieclapper"), (.spaces, "Spaces", "square.split.2x1"), (.reports, "Reports", "chart.bar"), (.lateWork, "Late work", "clock.badge.exclamationmark"),
-    ]
 
     var body: some View {
-        let shown = Self.all.filter { person.access.canOpen($0.area) }
-        if !shown.isEmpty {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(shown, id: \.area) { one in
-                        Button { navigator.open(one.area) } label: {
-                            HStack(spacing: 8) {
-                                Image(systemName: one.icon).foregroundStyle(Look.cream)
-                                Text(one.title)
-                                if one.area == .production { Unread(count: person.updates.value?.production ?? 0) }
-                            }
-                            .font(.strong).foregroundStyle(.white).padding(.horizontal, 4).frame(minHeight: 28)
-                        }
-                        .buttonStyle(.glass).buttonBorderShape(.capsule)
+        let model = person.calendar!
+        let month = Clock.month(model.shown.first.start).split(separator: " ")
+        Panel(padding: 10, radius: 20) {
+            VStack(spacing: 16) {
+                HStack {
+                    arrow("Month before", "arrow.left") { go(model.shown.adding(-1)) }
+                    Spacer()
+                    Button { go(.now) } label: {
+                        Text("\(Text(month.first ?? "").font(.heading).foregroundStyle(Look.cream)) \(Text(month.last ?? "").font(.text).foregroundStyle(Look.quiet))").contentTransition(.numericText())
+                    }
+                    .buttonStyle(.plain).disabled(model.shown == .now).accessibilityHint("Goes back to this month")
+                    Spacer()
+                    arrow("Next month", "arrow.right") { go(model.shown.adding(1)) }
+                }
+                if model.lists != nil { AddMenu(day: Day(at: .now), adding: $adding, isWide: true) }
+                if let page, page.canFilterOverview {
+                    HStack(spacing: 8) {
+                        let clients = page.clientPreviewClients.isEmpty ? page.clients : page.clientPreviewClients
+                        field(.clients, clients.first { $0.id == model.filter.clientId }?.name)
+                        field(.people, page.employees.first { $0.id == model.filter.personId }?.name)
                     }
                 }
-                .padding(.vertical, 4)
             }
-            .scrollIndicators(.hidden).scrollClipDisabled()
         }
+    }
+
+    private func arrow(_ name: String, _ icon: String, _ press: @escaping () -> Void) -> some View {
+        Button(name, systemImage: icon, action: press).labelStyle(.iconOnly).font(.system(size: 14, weight: .semibold)).buttonStyle(HeadButton()).frame(width: 40)
+    }
+
+    private func field(_ what: Narrowing, _ chosen: String?) -> some View {
+        Button { choosing = what } label: {
+            HStack {
+                Words(chosen ?? what.rawValue).lineLimit(1).foregroundStyle(chosen == nil ? .white : Look.cream)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10)).foregroundStyle(Look.faint)
+            }
+            .padding(.horizontal, 12)
+        }
+        .buttonStyle(HeadButton()).accessibilityLabel(what.rawValue).accessibilityValue(chosen ?? "All")
     }
 }
 
@@ -140,99 +144,112 @@ struct MonthGrid: View {
     var page: CalendarPage?
     var kind: WorkFilter?
     var open: (Day) -> Void
-    private static let week = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let week = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
 
     var body: some View {
         let lead = month.first.weekday - 1
-        let days = (0 ..< (lead + month.count + 6) / 7 * 7).map { month.first.adding(days: $0 - lead) }
         let today = Day(at: .now)
         let reminders = Dictionary(grouping: page?.calendarReminders ?? [], by: \.day).mapValues(\.count)
-        Panel(padding: 8) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
-                ForEach(Self.week, id: \.self) { name in
-                    Text(name).font(.small).foregroundStyle(name == "Fri" ? Look.reel : Look.quiet).padding(.vertical, 6).lineLimit(1).minimumScaleFactor(0.6)
-                }
-                ForEach(days) { day in
-                    let entries = page?.entries(on: day).filter { $0.phase == .post && (kind?.fits($0.workType) ?? true) } ?? []
-                    Button { open(day) } label: { DayCell(day: day, isInMonth: day.month == month.month, isToday: day == today, entries: entries, reminders: reminders[day] ?? 0) }.buttonStyle(.press)
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 6) {
+            ForEach(Self.week, id: \.self) { name in
+                let isFriday = name == "FRI"
+                Text(name).font(.viola(11, .bold, .caption2)).foregroundStyle(isFriday ? Color(hex: 0xFCA5A5) : Look.cream).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 32)
+                    .background(isFriday ? Color(hex: 0x3A1518) : Look.cream.opacity(0.1), in: .rect(cornerRadius: 11))
+                    .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(isFriday ? Color(hex: 0xF87171).opacity(0.35) : Look.cream.opacity(0.4)) }
+            }
+            ForEach(0 ..< lead, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
+            ForEach((0 ..< month.count).map { month.first.adding(days: $0) }) { day in
+                let entries = page?.entries(on: day).filter { $0.phase == .post && (kind?.fits($0.workType) ?? true) } ?? []
+                Button { open(day) } label: { DayCell(day: day, isToday: day == today, entries: entries, reminders: reminders[day] ?? 0) }.buttonStyle(.press)
             }
         }
+        .padding(.horizontal, 2)
     }
 }
 
 private struct DayCell: View {
     var day: Day
-    var isInMonth: Bool
     var isToday: Bool
     var entries: [CalendarEntry]
     var reminders: Int
 
     var body: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 3) {
-                Text("\(day.day)").font(.viola(13, isToday ? .bold : .medium, .caption1)).foregroundStyle(color)
-                if reminders > 0 { Circle().fill(Look.cream).frame(width: 5, height: 5) }
+        let isFriday = day.weekday == 6
+        RoundedRectangle(cornerRadius: 9).fill(isToday ? AnyShapeStyle(LinearGradient(colors: [Look.cream.opacity(0.34), Look.cream.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(isFriday ? Color(hex: 0x211114) : Color(hex: 0x151515)))
+            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(isToday ? Look.cream.opacity(0.75) : isFriday ? Color(hex: 0xF87171).opacity(0.28) : .white.opacity(0.09)) }
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { GeometryReader { space in logos(space.size.width) } }
+            .overlay(alignment: .topLeading) {
+                Text("\(day.day)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
+                    .frame(width: 17, height: 17).background(isToday ? Look.cream : isFriday ? Color(hex: 0x4A2024) : Color(hex: 0x333333), in: .circle).padding(3)
             }
-            // Two by two logos. A fourth place says how many more there are.
-            let shown = entries.count > 4 ? Array(entries.prefix(3)) : entries
-            LazyVGrid(columns: [GridItem(.fixed(19), spacing: 2), GridItem(.fixed(19), spacing: 2)], spacing: 2) {
-                ForEach(shown) { entry in
-                    Portrait(address: entry.logoUrl ?? entry.client?.mainLogoUrl, name: entry.client?.name ?? "", size: 19, ring: entry.workType?.kind.color ?? Look.line)
-                        .opacity(entry.status == .completed ? 0.45 : 1)
-                }
-                if entries.count > 4 { Text("+\(entries.count - 3)").font(.system(size: 9, weight: .bold)).frame(width: 19, height: 19).background(Look.line, in: .circle) }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.top, 5).frame(maxWidth: .infinity, minHeight: 74, maxHeight: 74)
-        .background(isToday ? Look.cream.opacity(0.12) : isInMonth ? Look.inset : .clear, in: .rect(cornerRadius: 14))
-        .overlay { if isToday { RoundedRectangle(cornerRadius: 14).strokeBorder(Look.cream) } }
-        .contentShape(.rect(cornerRadius: 14))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Clock.day(day.start)), \(entries.count) tasks" + (reminders > 0 ? ", \(reminders) reminders" : ""))
+            .overlay(alignment: .topTrailing) { if reminders > 0 { Circle().fill(Color(hex: 0xFF8790)).frame(width: 5, height: 5).padding(6) } }
+            .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(Clock.day(day.start)), \(entries.count) tasks" + (reminders > 0 ? ", \(reminders) reminders" : "")).accessibilityAddTraits(isToday ? .isSelected : [])
     }
 
-    private var color: Color {
-        if !isInMonth { return Look.faint.opacity(0.5) }
-        if isToday { return Look.cream }
-        return day.weekday == 6 ? Look.reel : .white
+    /// The clients' logos in as many columns as they need. Finished work is grey.
+    private func logos(_ side: CGFloat) -> some View {
+        let shown = Array(entries.prefix(9))
+        let columns = shown.count <= 1 ? 1 : shown.count <= 4 ? 2 : 3
+        let size = shown.count == 1 ? side * 0.5 : (side - 8) / CGFloat(columns) * (columns == 2 ? 0.56 : 0.78)
+        return VStack(spacing: 2) {
+            ForEach(Array(stride(from: 0, to: shown.count, by: columns)), id: \.self) { start in
+                HStack(spacing: columns == 2 ? side * 0.12 : 2) {
+                    ForEach(shown[start ..< min(start + columns, shown.count)]) { entry in
+                        let isDone = entry.status == .completed
+                        Logo(address: entry.logoUrl ?? entry.client?.mainLogoUrl, name: entry.client?.name ?? "", size: size).grayscale(isDone ? 1 : 0).opacity(isDone ? 0.38 : 1)
+                    }
+                }
+            }
+        }
+        .frame(width: side, height: side).padding(.top, shown.count > 3 ? 4 : 0)
     }
 }
 
-private struct SummaryTiles: View {
-    var summary: CalendarSummary
+/// The figures of the month in two columns of small boxes. Designs, Reels and Stories also narrow the month to themselves.
+private struct Summary: View {
+    var page: CalendarPage
     @Binding var kind: WorkFilter?
+    @Environment(SignedIn.self) private var person
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                ForEach(WorkFilter.allCases, id: \.self) { one in
-                    let isOn = kind == one
-                    Button { withAnimation(.smooth(duration: 0.25)) { kind = isOn ? nil : one } } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(one.count(summary))").font(.heading).foregroundStyle(one.color)
-                            Text(one.rawValue).font(.note).foregroundStyle(Look.quiet)
-                        }
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(isOn ? one.color.opacity(0.18) : Look.raised, in: .rect(cornerRadius: 20))
-                        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(isOn ? one.color : .white.opacity(0.08)) }
-                    }
-                    .buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : [])
-                }
-            }
-            Panel {
-                HStack {
-                    Text("\(summary.completed) of \(summary.total) done").font(.title)
-                    Spacer()
-                    Text(summary.clients == 1 ? "1 client" : "\(summary.clients) clients").font(.note).foregroundStyle(Look.quiet)
-                }
-                ProgressView(value: summary.total == 0 ? 0 : Double(summary.completed) / Double(summary.total)).tint(Look.done).padding(.top, 12)
-                if summary.extraDesigns + summary.extraReels > 0 {
-                    Text("Extra: \(summary.extraDesigns) designs, \(summary.extraReels) reels").font(.note).foregroundStyle(Look.quiet).padding(.top, 10)
-                }
+        let sum = page.summary, filter = person.calendar.filter
+        let clients = page.clientPreviewClients.isEmpty ? page.clients : page.clientPreviewClients
+        let who = clients.first { $0.id == filter.clientId }?.name ?? page.employees.first { $0.id == filter.personId }?.name
+        Panel(padding: 18, radius: 20) {
+            Words(who ?? (person.access.isClient ? "This month" : "All clients")).font(.title).padding(.bottom, 14)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
+                box("Clients scheduled", sum.clients, "person")
+                box("Total scheduled", sum.total, "calendar")
+                box("Designs", sum.designs, "paintpalette", .designs, Look.design)
+                box("Reels", sum.reels, "video", .reels, Look.reel)
+                box("Stories", sum.stories, "square.stack.3d.up", .stories, .white)
+                box("Extra Design", sum.extraDesigns, "plus")
+                box("Extra Reel", sum.extraReels, "video.badge.plus")
+                box("Completed", sum.completed, "checkmark", tint: Look.done)
+                box("Pending", sum.pending, "clock")
             }
         }
+    }
+
+    @ViewBuilder private func box(_ name: String, _ value: Int, _ icon: String, _ one: WorkFilter, _ color: Color) -> some View {
+        let isOn = kind == one
+        Button { withAnimation(.smooth(duration: 0.25)) { kind = isOn ? nil : one } } label: { box(name, value, icon, tint: one == .stories ? nil : color, isOn: isOn) }
+            .buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint("Shows only these in the month")
+    }
+
+    private func box(_ name: String, _ value: Int, _ icon: String, tint: Color? = nil, isOn: Bool = false) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(tint ?? Look.cream).frame(width: 28, height: 28).background((tint ?? .white).opacity(0.08), in: .rect(cornerRadius: 9))
+            Text(name).font(.viola(13, .regular, .footnote)).foregroundStyle(Color(hex: 0xC5C5CB)).lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 2)
+            Text("\(value)").font(.viola(14, .bold, .subheadline)).foregroundStyle(tint ?? .white).monospacedDigit().contentTransition(.numericText())
+        }
+        .padding(.horizontal, 10).frame(minHeight: 48).background((tint ?? .white).opacity(tint == nil ? 0.03 : 0.1), in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(isOn ? (tint ?? .white) : (tint ?? .white).opacity(tint == nil ? 0.08 : 0.28), lineWidth: isOn ? 1.5 : 1) }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -255,14 +272,22 @@ enum Adding: Identifiable {
 struct AddMenu: View {
     var day: Day
     @Binding var adding: Adding?
+    /// The cream button of the calendar's header instead of a plus.
+    var isWide = false
     @Environment(SignedIn.self) private var person
 
     var body: some View {
         if let lists = person.calendar.lists {
-            Menu("Add", systemImage: "plus") {
+            Menu {
                 if lists.canCreateTasks { Button("New work", systemImage: "calendar.badge.plus") { adding = .work(day) } }
                 if person.access.canAddReminders { Button("Reminder", systemImage: "alarm") { adding = .reminder(day) } }
                 Button("Extra work", systemImage: "sparkles") { adding = .extra(day) }
+            } label: {
+                if isWide {
+                    Text("+ Add Task").font(.small).fontWeight(.semibold).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 40).background(Look.cream, in: .rect(cornerRadius: 12))
+                } else {
+                    Label("Add", systemImage: "plus")
+                }
             }
         }
     }
@@ -324,8 +349,10 @@ private struct FilterSheet: View {
     @State private var clients: [ClientRef]
     @State private var people: [Member]
     @State private var search = ""
+    private var what: Narrowing
 
-    init(page: CalendarPage) {
+    init(page: CalendarPage, what: Narrowing) {
+        self.what = what
         clients = page.clientPreviewClients.isEmpty ? page.clients : page.clientPreviewClients
         people = page.employees
     }
@@ -337,8 +364,8 @@ private struct FilterSheet: View {
         NavigationStack {
             List {
                 let clients = clients.filter { fits($0.name) }
-                if !clients.isEmpty {
-                    Section("Client") {
+                if what == .clients {
+                    Section {
                         ForEach(clients, id: \.id) { one in
                             choice(one.name, one.mainLogoUrl, one.id == model.filter.clientId) {
                                 var filter = model.filter
@@ -349,8 +376,8 @@ private struct FilterSheet: View {
                     }
                 }
                 let people = people.filter { fits($0.name) }
-                if !people.isEmpty {
-                    Section("Person") {
+                if what == .people {
+                    Section {
                         ForEach(people) { one in
                             choice(one.name, one.avatarUrl, one.id == model.filter.personId) {
                                 var filter = model.filter
@@ -361,7 +388,7 @@ private struct FilterSheet: View {
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Name").navigationTitle("Show only").navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, prompt: "Name").navigationTitle(what.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !model.filter.isEmpty {
                     ToolbarItem(placement: .topBarLeading) { Button("Show all") { model.choose(.init()); dismiss() } }

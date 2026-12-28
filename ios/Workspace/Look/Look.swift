@@ -5,9 +5,9 @@ import WorkspaceCore
 
 /// The workspace is dark for everyone, with one cream accent. Designs are yellow and reels are red wherever they appear.
 nonisolated enum Look {
-    static let night = Color(hex: 0x0B0B0B)
-    static let raised = Color(hex: 0x17191C)
-    static let raisedLow = Color(hex: 0x101113)
+    static let night = Color(hex: 0x0C0C0C)
+    static let raised = Color(hex: 0x181818)
+    static let raisedLow = Color(hex: 0x111112)
     static let inset = Color.white.opacity(0.05)
     static let line = Color.white.opacity(0.14)
     static let quiet = Color(hex: 0xA6A6A6)
@@ -18,6 +18,7 @@ nonisolated enum Look {
     static let reel = Color(hex: 0xFB4B55)
     static let done = Color(hex: 0x10B981)
     static let late = Color(hex: 0xFF6B5C)
+    static let gold = Color(hex: 0xBD9A3B)
 }
 
 nonisolated extension Color {

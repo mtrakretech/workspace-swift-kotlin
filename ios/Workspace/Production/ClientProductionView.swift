@@ -193,7 +193,7 @@ private struct RowCard: View {
                 .padding(.top, 14)
             }
         }
-        .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(draft.cancelled ? Look.reel.opacity(0.5) : draft.posted ? Look.done.opacity(0.5) : .clear) }
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(draft.cancelled ? Look.reel.opacity(0.5) : draft.posted ? Look.done.opacity(0.5) : .clear) }
         .animation(.smooth(duration: 0.25), value: draft)
         .sensoryFeedback(.success, trigger: draft.posted) { _, posted in posted }
         .sheet(isPresented: $isPicking) { DaySheet(day: draft.day) { day in editor.change { $0.day = day } } }

@@ -207,6 +207,7 @@ public struct DashboardPage: Decodable, Sendable {
     @Fallback<Empty<WorkspaceTask>> public var todayTasks: [WorkspaceTask]
     @Fallback<Empty<WorkspaceTask>> public var tomorrowTasks: [WorkspaceTask]
     @Fallback<Empty<Reminder>> public var calendarReminders: [Reminder]
+    public var stories: StoryFeed?
     public var today: Day? { Day(dashboardDate) }
 }
 

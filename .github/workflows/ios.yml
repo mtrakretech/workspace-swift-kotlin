@@ -53,3 +53,25 @@ jobs:
           name: build-log
           path: build.log
           retention-days: 7
+
+  # The pictures of every build go to a branch, to be looked at before the app goes anywhere. They show invented data.
+  pictures:
+    if: always() && github.event_name != 'pull_request' && needs.build.result != 'cancelled'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n iphone-pictures -D built || exit 0
+          cd built
+          git init -q -b pictures-iphone
+          git add -- *.png
+          git -c user.name="github-actions[bot]" -c user.email="github-actions@localhost" commit -qm "Screens of iPhone build ${{ github.run_number }}, with invented data"
+          gh auth setup-git
+          git push -qf "https://github.com/$GITHUB_REPOSITORY" pictures-iphone

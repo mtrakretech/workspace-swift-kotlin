@@ -30,9 +30,7 @@ final class SignedIn {
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
 
-    var city: City {
-        didSet { UserDefaults.standard.set(city.rawValue, forKey: "city") }
-    }
+    private(set) var city: City
 
     init(app: AppModel, account: Account) {
         let workspace = app.workspace
@@ -51,6 +49,25 @@ final class SignedIn {
     }
 
     private static var savedCity: City { UserDefaults.standard.string(forKey: "city").flatMap(City.init) ?? .erbil }
+
+    func choose(_ city: City) {
+        self.city = city
+        UserDefaults.standard.set(city.rawValue, forKey: "city")
+        weather.refreshSoon()
+    }
+
+    /// The card moves at once and goes back when the server says no.
+    func move(_ tool: Tool, to target: Tool) {
+        guard let before = toolOrder.value else { return }
+        let after = Tool.order(before, moving: tool, to: target)
+        toolOrder.change { $0 = after }
+        Task {
+            do { try await workspace.saveToolOrder(after) } catch {
+                toolOrder.change { $0 = before }
+                tell(error.localizedDescription, isProblem: true)
+            }
+        }
+    }
 
     // MARK: Staying up to date
 
@@ -107,7 +124,7 @@ final class SignedIn {
     }
 
     private func refresh(_ areas: Set<String>) async {
-        if !areas.isDisjoint(with: ["tasks", "clients", "people"]) {
+        if !areas.isDisjoint(with: ["tasks", "clients", "people", "stories"]) {
             await home.refresh()
             await calendar.refresh()
         }

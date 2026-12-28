@@ -1,0 +1,115 @@
+import SwiftUI
+import WorkspaceCore
+
+/// Which circle was pressed, and with which stories the player starts.
+struct StoryStart: Identifiable {
+    var feed: StoryFeed
+    var person: Int
+    var story: Int?
+    /// Your own expired stories. Nothing is counted there and nobody can answer.
+    var isArchive = false
+    var id: String { "\(person)-\(story ?? 0)" }
+}
+
+/// The circles at the top of Home: your own story first, then the people with something new.
+struct StoriesRow: View {
+    var feed: StoryFeed
+    var open: (StoryStart) -> Void
+    @Environment(SignedIn.self) private var person
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 4) {
+                if feed.can.post || feed.mine != nil { own }
+                ForEach(feed.others) { one in
+                    circle(one.name, one.avatar, one, caption: one.name.split(separator: " ").first.map(String.init) ?? one.name) { open(StoryStart(feed: feed, person: one.id)) }
+                        .accessibilityLabel("\(one.name), \(one.stories.count) \(one.stories.count == 1 ? "story" : "stories")\(one.hasNew ? ", new" : ", seen")")
+                }
+            }
+            .padding(.horizontal, 2).padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden).scrollClipDisabled()
+        .onScrollVisibilityChange(threshold: 0.25) { navigator.areStoriesSeen = $0 }
+        // While a new video is being prepared, the row asks for it itself.
+        .task(id: feed.hasPreparing) {
+            while feed.hasPreparing, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled, let fresh = try? await person.workspace.stories() else { continue }
+                person.home.change { $0.stories = fresh }
+            }
+        }
+    }
+
+    private var own: some View {
+        let mine = feed.mine
+        let isPreparing = mine?.stories.contains { $0.status == .preparing } ?? false
+        return circle(feed.me.name, feed.me.avatar, mine, caption: isPreparing ? "Preparing…" : "Your story") {
+            if let mine { open(StoryStart(feed: feed, person: mine.id)) } else { navigator.open(.later(title: "New story")) }
+        }
+        .overlay(alignment: .topTrailing) { Unread(count: mine?.unread ?? 0) }
+        .overlay(alignment: .top) {
+            if feed.can.post {
+                Button { navigator.open(.later(title: "New story")) } label: {
+                    Image(systemName: "plus").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black).frame(width: 22, height: 22).background(.white, in: .circle)
+                        .overlay { Circle().stroke(Look.night, lineWidth: 2) }.frame(width: 40, height: 40).contentShape(.circle)
+                }
+                .buttonStyle(.plain).offset(x: 26, y: 45).accessibilityLabel("Add a story")
+            }
+        }
+    }
+
+    private func circle(_ name: String, _ avatar: String?, _ one: StoryPerson?, caption: String, press: @escaping () -> Void) -> some View {
+        Button(action: press) {
+            VStack(spacing: 6) {
+                ZStack {
+                    if let one { StoryRing(colors: feed.ring(one), isWatched: one.hasReady, hasFailed: one.hasFailed) }
+                    Portrait(address: avatar, name: name, size: 66, ring: .clear)
+                }
+                .frame(width: 76, height: 76)
+                Words(caption).font(.small).foregroundStyle(.white).lineLimit(1)
+            }
+            .frame(width: 84).contentShape(.rect)
+        }
+        .buttonStyle(.press)
+    }
+}
+
+/// Coloured while something is new, one quiet line once everything is watched.
+struct StoryRing: View {
+    var colors: [String]?
+    var isWatched: Bool
+    var hasFailed = false
+
+    var body: some View {
+        if hasFailed { Circle().strokeBorder(Color(hex: 0xEF4444), lineWidth: 2.5) }
+        else if let colors { Circle().strokeBorder(LinearGradient(colors: colors.compactMap(Color.init(server:)), startPoint: .bottomLeading, endPoint: .topTrailing), lineWidth: 2.5) }
+        else if isWatched { Circle().strokeBorder(Color(hex: 0x6F6F79), lineWidth: 1.5) }
+    }
+}
+
+/// Further down the page: who has something new. It leads back up to the circles.
+struct NewStoriesPill: View {
+    var feed: StoryFeed?
+    var goUp: () -> Void
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        let people = feed?.others.filter(\.hasNew) ?? []
+        ZStack {
+            if !navigator.areStoriesSeen, !people.isEmpty {
+                Button(action: goUp) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
+                        Faces(people: people.map { ($0.name, $0.avatar) }, size: 26, most: 3)
+                    }
+                    .foregroundStyle(.white).padding(.leading, 12).padding(.trailing, 6).frame(height: 38)
+                }
+                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).padding(.top, 8)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .accessibilityLabel("New stories from \(people.map(\.name).joined(separator: ", ")). Go up")
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: navigator.areStoriesSeen)
+    }
+}

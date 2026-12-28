@@ -5,17 +5,27 @@ import WorkspaceCore
 /// The raised surface everything sits on.
 struct Panel<Content: View>: View {
     var padding: CGFloat = 16
-    var radius: CGFloat = 26
+    var radius: CGFloat = 22
+    /// Which share of snow lies on it in winter. None without a number.
+    var snow: Int?
+    var fill: AnyShapeStyle?
+    var line: Color?
     @ViewBuilder var content: Content
+    @Environment(\.isWinter) private var isWinter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: [Look.raised, Look.raisedLow], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: radius))
-            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+            .background(fill ?? (isWinter ? AnyShapeStyle(Winter.panel) : Self.plain), in: .rect(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(line.map(AnyShapeStyle.init) ?? (isWinter ? Self.winterLine : Self.line)) }
+            .overlay { if let snow, isWinter { SnowCaps(place: snow) } }
             .contentShape(.rect(cornerRadius: radius))
     }
+
+    private static var plain: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Look.raised, Look.raisedLow], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+    private static var line: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+    private static var winterLine: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xD5ECFF).opacity(0.34), Winter.line], startPoint: .top, endPoint: .bottom)) }
 }
 
 /// A panel that gives way under the finger.
@@ -208,10 +218,40 @@ struct SectionTitle: View {
 
 /// A darker field inside a panel.
 struct Inset<Content: View>: View {
+    var radius: CGFloat = 16
     @ViewBuilder var content: Content
+    @Environment(\.isWinter) private var isWinter
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) { content }.padding(.horizontal, 14).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading).background(Look.inset, in: .rect(cornerRadius: 18))
+            .frame(maxWidth: .infinity, alignment: .leading).background(isWinter ? Winter.inset : Look.inset, in: .rect(cornerRadius: radius))
+    }
+}
+
+/// The number beside a day, in the website's gold circle.
+struct GoldCount: View {
+    var count: Int
+    var body: some View {
+        Text("\(count)").font(.small).foregroundStyle(Look.cream).monospacedDigit().padding(.horizontal, 8).frame(minWidth: 30, minHeight: 30)
+            .background(Look.gold.opacity(0.15), in: .capsule).overlay { Capsule().strokeBorder(Look.gold.opacity(0.35)) }
+    }
+}
+
+/// A client's logo as it is, without a circle around it.
+struct Logo: View {
+    var address: String?
+    var name: String
+    var size: CGFloat
+    @State private var picture: UIImage?
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        ZStack {
+            if let picture { Image(uiImage: picture).resizable().scaledToFit() }
+            else { Text(name.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5) }
+        }
+        .frame(width: size, height: size).accessibilityElement().accessibilityLabel(name)
+        .task(id: address) { picture = await Pictures.shared.picture(address, side: size * scale) }
     }
 }
 

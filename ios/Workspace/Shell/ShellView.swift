@@ -7,31 +7,54 @@ struct ShellView: View {
     @Environment(SignedIn.self) private var person
     @Environment(\.scenePhase) private var phase
     @State private var navigator = Navigator()
+    @State private var isWriting = false
+    @AppStorage(Winter.key) private var hasSnow = true
 
     var body: some View {
+        let isWinter = hasSnow && Winter.isSeason() && navigator.tab != .calendar
         TabView(selection: $navigator.tab) {
-            Tab("Home", systemImage: "house", value: AppTab.home) { stack(.home) { HomeView() } }
-            Tab("Calendar", systemImage: "calendar", value: AppTab.calendar) { stack(.calendar) { CalendarView() } }
-                .badge(person.access.canOpen(.production) ? person.updates.value?.production ?? 0 : 0)
-            Tab("Tools", systemImage: "square.grid.2x2", value: AppTab.tools) { stack(.tools) { ToolsView() } }
-            Tab("Profile", systemImage: "person.crop.circle", value: AppTab.profile) { stack(.profile) { ProfileView() } }
-            // The search role gives a tab the separate circle at the end of the dock.
-            Tab(value: AppTab.assistant, role: .search) { stack(.assistant) { LaterView(title: "Viola AI") } } label: {
-                Label { Text("Viola AI") } icon: { Image(.violaFace) }
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                Tab(value: tab) {
+                    stack(tab).toolbarVisibility(.hidden, for: .tabBar).environment(\.isWinter, tab != .calendar && isWinter)
+                }
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .overlay { if isWinter { Snowfall().ignoresSafeArea().accessibilityHidden(true) } }
+        .overlay {
+            if navigator.isMenuOpen { Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { navigator.isMenuOpen = false }.accessibilityLabel("Close the menu") }
+        }
+        .overlay(alignment: .top) { if hasTopBar { TopBar().transition(.move(edge: .top).combined(with: .opacity)) } }
+        .overlay(alignment: .bottom) { if hasDock { Dock().transition(.move(edge: .bottom).combined(with: .opacity)) } }
+        .animation(.smooth(duration: 0.28), value: hasTopBar)
+        .animation(.smooth(duration: 0.28), value: hasDock)
+        .environment(\.isWinter, isWinter)
         .environment(navigator)
         .overlay(alignment: .top) { NoticeCard() }
-        .sensoryFeedback(.selection, trigger: navigator.tab)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isWriting = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isWriting = false }
         .task(id: phase == .active) { if phase == .active { await person.follow() } }
         .onChange(of: app.waitingLink, initial: true) { followLink() }
+        .onChange(of: navigator.tab) { navigator.grow() }
     }
 
-    private func stack(_ tab: AppTab, @ViewBuilder root: () -> some View) -> some View {
+    private var top: Place? { navigator.stacks[navigator.tab]?.last }
+    private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
+    private var hasDock: Bool { top != .search && !isWriting }
+
+    @ViewBuilder private func root(_ tab: AppTab) -> some View {
+        switch tab {
+        case .home: HomeView()
+        case .calendar: CalendarView()
+        case .tools: ToolsView()
+        case .profile: ProfileView()
+        case .assistant: LaterView(title: "Viola AI")
+        }
+    }
+
+    private func stack(_ tab: AppTab) -> some View {
         NavigationStack(path: navigator.stack(tab)) {
-            root()
-                .background(Look.night)
+            root(tab)
+                .page(hasTopBar: tab != .assistant)
                 .navigationDestination(for: Place.self) { place in
                     Group {
                         switch place {
@@ -47,7 +70,7 @@ struct ShellView: View {
                         case .later(let title): LaterView(title: title)
                         }
                     }
-                    .background(Look.night)
+                    .page()
                 }
         }
     }
@@ -57,23 +80,6 @@ struct ShellView: View {
         app.waitingLink = nil
         let opened = navigator.follow(destination, person.access) { day in if let day { person.calendar.open(day) } }
         if !opened { person.tell("Your account cannot open this.", isProblem: true) }
-    }
-}
-
-/// The search field and the bell at the top of Home and Tools.
-struct TopItems: ToolbarContent {
-    @Environment(SignedIn.self) private var person
-    @Environment(Navigator.self) private var navigator
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Search", systemImage: "magnifyingglass") { navigator.open(.search) }
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Notifications", systemImage: "bell") { navigator.open(.inbox) }
-                .badge(person.inbox.value?.unreadCount ?? 0)
-        }
     }
 }
 
