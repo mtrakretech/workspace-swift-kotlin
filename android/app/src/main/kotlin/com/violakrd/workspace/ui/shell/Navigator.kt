@@ -30,6 +30,8 @@ sealed interface Place : NavKey {
     @Serializable data object Assistant : Place
     @Serializable data object Inbox : Place
     @Serializable data object Search : Place
+    @Serializable data object Production : Place
+    @Serializable data class ClientProduction(val clientId: Int, val month: String? = null) : Place
     /** A part that is still the website's own page, shown inside the app. */
     @Serializable data class Web(val title: String, val path: String) : Place
 }
@@ -94,7 +96,7 @@ fun Area.place(access: Access): Pair<Tab, Place> = when (this) {
     Area.Assistant -> Tab.Assistant to Place.Assistant
     Area.Inbox -> Tab.Home to Place.Inbox
     Area.Search -> Tab.Home to Place.Search
-    Area.Production -> Tab.Calendar to Place.Web("Production", "/clients-calendar/production-team?workspace_embed=1")
+    Area.Production -> Tab.Calendar to Place.Production
     Area.Spaces -> Tab.Calendar to Place.Web("Spaces", "/clients-calendar/spaces")
     Area.Reports -> Tab.Calendar to Place.Web("Reports", "/clients-calendar/reports")
     Area.LateWork -> Tab.Calendar to Place.Web("Late work", "/clients-calendar/reports/late-work")
@@ -142,10 +144,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         is Destination.Open -> go(destination.area)
         is Destination.CalendarDay -> go(Area.Calendar).also { if (it) openDay(destination.date) }
         is Destination.Reminders -> go(Area.Home)
-        is Destination.ProductionClient -> go(
-            Area.Production,
-            Place.Web("Production", "/clients-calendar/production-team/${destination.clientId}?workspace_embed=1" + destination.month?.let { "&month=$it" }.orEmpty()),
-        )
+        is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
         is Destination.ClientAssets -> go(Area.ClientAssets, Place.Web("Client Assets", "/clients-calendar/clients/${destination.clientId}?workspace_embed=1"))
         is Destination.Story -> go(Area.Home, Place.Web("Story", "/?story=${destination.id}"))
         is Destination.SupportThread -> go(Area.Support, Place.Web("Support", "/?support=${destination.id}"))

@@ -10,6 +10,8 @@ import kotlinx.serialization.json.buildJsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -44,6 +46,36 @@ class WorkspaceHttpTest {
         Fixtures.text(name).replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace("'", "&#039;") + "\"></div>"
 
     private inline fun <reified E : Throwable> fails(noinline block: suspend () -> Unit): E = assertThrows(E::class.java) { runBlocking { block() } }
+
+    @Test fun `a month without videos leads to the one that has them and is no sign out`() = runBlocking {
+        val onward = "Location" to server.url("/clients-calendar/production-team/1?month=2026-12&page=1#production-row-1").toString()
+        answer("", 302, onward)
+        answer(html("production-month"))
+        assertEquals("2026-12", Workspace(http).production(1, "2027-01").month)
+        server.takeRequest()
+        assertEquals("/clients-calendar/production-team/1?month=2026-12&page=1&workspace_embed=1", server.takeRequest().target)
+        // Two pages that point at each other end, and do not go round.
+        answer("", 302, onward)
+        answer("", 302, onward)
+        fails<WorkspaceError.Unreadable> { Workspace(http).production(1, "2027-02") }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
+        answer(html("production-month"))
+        http.useToken("t1")
+        val workspace = Workspace(http)
+        val month = workspace.production(1, "2026-12")
+        val start = RowDraft(month.rows[0].copy(version = 2, posted = true))
+        answer("""{"message":"x","errors":{"version":["Someone else updated this row. Refresh the page before saving."]}}""", 422)
+        repeat(3) { answer(Fixtures.text("production-month")) }
+        assertEquals(3, workspace.save(start.copy(notes = "Shorter"), start, 1, month).rows[0].version)
+        repeat(3) { server.takeRequest() }
+        val second = server.takeRequest()
+        assertEquals("PUT", second.method)
+        val sent = WorkspaceJson.parseToJsonElement(second.body!!.utf8()).jsonObject
+        assertEquals(listOf("Shorter", "3", "false"), listOf("notes", "version", "posted").map { sent.getValue(it).jsonPrimitive.content })
+    }
 
     @Test fun `a page is read in full once, then as data`() = runBlocking {
         answer(html("dashboard"))

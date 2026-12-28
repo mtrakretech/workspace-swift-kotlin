@@ -24,6 +24,10 @@ import com.violakrd.workspace.ui.home.HomeState
 import com.violakrd.workspace.ui.home.ReminderDetails
 import com.violakrd.workspace.ui.home.TaskDetails
 import com.violakrd.workspace.ui.inbox.InboxContent
+import com.violakrd.workspace.ui.production.ClientProductionContent
+import com.violakrd.workspace.ui.production.ProductionContent
+import com.violakrd.workspace.ui.production.ProductionModel
+import com.violakrd.workspace.ui.production.RowCard
 import com.violakrd.workspace.ui.profile.ProfileContent
 import com.violakrd.workspace.ui.shell.Dock
 import com.violakrd.workspace.ui.shell.LocalRoom
@@ -121,6 +125,16 @@ class ScreenPictures {
     @Test fun day() = picture("4-day") {
         val page = props("calendar", CalendarPage.serializer())
         DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
+    }
+
+    @Test fun production() = picture("4-production", Tab.Calendar) {
+        ProductionContent(ProductionModel.Range.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
+    }
+
+    @Test fun productionOfClient() = picture("4-production-client", Tab.Calendar) {
+        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row ->
+            RowCard(row, RowDraft(row), row.canEdit, if (row.version > 0) "Saved" else "Empty", {})
+        }
     }
 
     private fun tools(account: Account) = @Composable {

@@ -164,20 +164,26 @@ fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = FormRow
 fun DayRow(title: String, day: LocalDate, onChange: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
     FormRow(title, onClick = { open = true }) { Text(day.format(Clock.day), style = MaterialTheme.typography.titleSmall, color = Viola.cream) }
-    if (open) {
-        // The picker counts in UTC days, whatever the phone's zone is.
-        val state = rememberDatePickerState(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                    open = false
-                }) { Text("Choose", color = Viola.cream) }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel", color = Viola.quiet) } },
-        ) { DatePicker(state, showModeToggle = false) }
-    }
+    if (open) DayDialog(day, onChange) { open = false }
+}
+
+@Composable
+fun DayDialog(day: LocalDate, onChoose: (LocalDate) -> Unit, onRemove: (() -> Unit)? = null, onClose: () -> Unit) {
+    // The picker counts in UTC days, whatever the phone's zone is.
+    val state = rememberDatePickerState(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onChoose(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                onClose()
+            }) { Text("Choose", color = Viola.cream) }
+        },
+        dismissButton = {
+            if (onRemove == null) TextButton(onClick = onClose) { Text("Cancel", color = Viola.quiet) }
+            else TextButton(onClick = { onRemove(); onClose() }) { Text("Remove the day", color = Viola.quiet) }
+        },
+    ) { DatePicker(state, showModeToggle = false) }
 }
 
 @Composable

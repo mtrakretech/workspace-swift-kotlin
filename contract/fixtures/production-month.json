@@ -1,0 +1,23 @@
+{
+  "component": "ProductionTeam/Show",
+  "version": "v1",
+  "props": {
+    "client": { "id": 1, "name": "Cedar Cafe", "is_active": true, "logo_url": null, "monthly_reels": 2, "long_term_monthly_reels": 8 },
+    "month": "2026-12", "rowCount": 3, "overrideCount": null, "extraCount": 1, "sourceCount": 2, "page": 1, "pageCount": 1, "canFill": true,
+    "rows": [
+      { "can_edit": true, "position": 1, "recording_name": "Winter coffee", "recorded_at": "2026-12-20", "editing": true, "posted": false, "cancelled": false, "editing_at": "2026-12-21 10:00:00", "posted_at": null, "cancelled_at": null, "notes": "", "version": 3, "archived": false, "extra": false, "editor_name": "Karo Test", "editor_avatar": null, "saved_at": "2026-12-21 10:00",
+        "activity": [
+          { "actor_id": 9, "actor": "Karo Test", "avatar": null, "changes": { "posted": { "before": true, "after": false } } },
+          { "actor_id": 9, "actor": "Karo Test", "avatar": null, "changes": { "editing": { "before": false, "after": true }, "posted": { "before": false, "after": true } } },
+          { "actor_id": 7, "actor": "Rona Test", "avatar": null, "changes": { "recording_name": { "before": "", "after": "Winter coffee" }, "recorded_at": { "before": "", "after": "2026-12-20" } } }
+        ] },
+      { "can_edit": true, "position": 2, "recording_name": "", "recorded_at": "", "editing": false, "posted": false, "cancelled": false, "editing_at": null, "posted_at": null, "cancelled_at": null, "notes": "", "version": 0, "archived": false, "extra": false, "editor_name": null, "editor_avatar": null, "activity": [], "saved_at": null },
+      { "can_edit": false, "position": 3, "recording_name": "Opening night", "recorded_at": "2026-12-05", "editing": true, "posted": true, "cancelled": false, "editing_at": null, "posted_at": null, "cancelled_at": null, "notes": "With music", "version": 5, "archived": false, "extra": true, "editor_name": "Lana Test", "editor_avatar": null, "activity": [], "saved_at": "2026-12-06 09:00" }
+    ],
+    "allXams": [
+      { "month": "2026-11", "position": 7, "page": 1, "recording_name": "First snow", "recorded_at": null, "editing": true, "posted": false, "cancelled": false, "archived": false, "editor_name": null, "recorded_by": null },
+      { "month": "2026-12", "position": 1, "page": 1, "recording_name": "Winter coffee", "recorded_at": "2026-12-20", "editing": true, "posted": false, "cancelled": false, "archived": false, "editor_name": null, "recorded_by": null },
+      { "month": "2026-12", "position": 3, "page": 1, "recording_name": "Opening night", "recorded_at": "2026-12-05", "editing": true, "posted": true, "cancelled": false, "archived": false, "editor_name": null, "recorded_by": null }
+    ]
+  }
+}

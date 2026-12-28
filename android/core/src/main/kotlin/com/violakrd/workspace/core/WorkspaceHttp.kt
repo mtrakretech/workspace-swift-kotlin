@@ -111,6 +111,13 @@ public class WorkspaceHttp(
     ): T {
         // Without it some pages send a browser back to the website's shell.
         val url = address(path, query + ("workspace_embed" to "1"))
+        val (onward, value) = pageAt(url, type, component, only)
+        if (onward == null) return value!!
+        return pageAt(onward, type, component, only).second ?: throw WorkspaceError.Unreadable()
+    }
+
+    /** The page's data, or the address that the server sent the reader on to. Production does that for a month without rows. */
+    private suspend fun <T> pageAt(url: HttpUrl, type: DeserializationStrategy<T>, component: String?, only: List<String>): Pair<HttpUrl?, T?> {
         pageVersion?.let { version ->
             val request = Request.Builder().url(url)
                 .header("Accept", "application/json").header("X-Requested-With", "XMLHttpRequest")
@@ -120,12 +127,21 @@ public class WorkspaceHttp(
             }
             val answer = send(request.build())
             // The website was published again: its page version is new, so read the page once in full.
-            if (answer.status != 409) return decode(type, pageData(parse(checked(answer).body)))
+            onward(answer, url)?.let { return it to null }
+            if (answer.status != 409) return null to decode(type, pageData(parse(checked(answer, html = true).body)))
             pageVersion = null
         }
-        val answer = checked(send(Request.Builder().url(url).header("Accept", "text/html").build()), html = true)
-        val data = embeddedPage(answer.body) ?: throw WorkspaceError.BrowserCheck()
-        return decode(type, pageData(data))
+        val answer = send(Request.Builder().url(url).header("Accept", "text/html").build())
+        onward(answer, url)?.let { return it to null }
+        val data = embeddedPage(checked(answer, html = true).body) ?: throw WorkspaceError.BrowserCheck()
+        return null to decode(type, pageData(data))
+    }
+
+    private fun onward(answer: Answer, from: HttpUrl): HttpUrl? {
+        if (answer.status !in 300..399 || answer.leadsToSignIn()) return null
+        val place = answer.location?.let(from::resolve) ?: return null
+        if (place.host != site.host || "/clients-calendar/" !in place.encodedPath) return null
+        return place.newBuilder().fragment(null).setQueryParameter("workspace_embed", "1").build()
     }
 
     private fun pageData(page: JsonElement): JsonObject {
@@ -223,7 +239,9 @@ public class WorkspaceHttp(
 
     private fun checked(answer: Answer, html: Boolean = false): Answer {
         if (answer.status in 200..299) return answer
-        if (answer.status == 401 || answer.status in 300..399 && (html || answer.leadsToSignIn())) throw WorkspaceError.SignedOut()
+        if (answer.status == 401 || answer.status in 300..399 && answer.leadsToSignIn()) throw WorkspaceError.SignedOut()
+        // Sent somewhere that is no page of the calendar. The person is still signed in.
+        if (html && answer.status in 300..399) throw WorkspaceError.Unreadable()
         val body = runCatching { WorkspaceJson.parseToJsonElement(answer.body) as? JsonObject }.getOrNull()
         val fields = (body?.get("errors") as? JsonObject).orEmpty().mapNotNull { (name, value) ->
             val text = (value as? JsonArray)?.firstOrNull() ?: value

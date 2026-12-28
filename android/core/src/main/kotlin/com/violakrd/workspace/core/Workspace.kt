@@ -12,6 +12,7 @@ import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.LocalDate
 import java.time.YearMonth
 
 @Serializable
@@ -158,6 +159,41 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun deleteReminder(reminder: Reminder) {
         http.delete("calendar/reminders/${reminder.id}")
+    }
+
+    public suspend fun production(from: LocalDate, to: LocalDate): ProductionBoard =
+        http.page("production-team", ProductionBoard.serializer(), mapOf("start_date" to "$from", "end_date" to "$to"))
+
+    public suspend fun production(client: Int, month: String, page: Int = 1): ProductionMonth =
+        http.page("production-team/$client", ProductionMonth.serializer(), mapOf("month" to month, "page" to "$page"))
+
+    /**
+     * Saves what was typed into the row that looked like [from], and answers the month as it is now. When somebody else
+     * saved that row first, their change stays and this one goes on top of it.
+     */
+    public suspend fun save(draft: RowDraft, from: RowDraft, position: Int, month: ProductionMonth): ProductionMonth {
+        suspend fun read() = production(month.client.id, month.month, month.page)
+        suspend fun write(draft: RowDraft) = http.put("production-team/${month.client.id}/entries/$position", draft.body(month.month))
+        try {
+            write(draft)
+        } catch (refused: WorkspaceError.Invalid) {
+            val theirs = if ("version" in refused.fields) read().rows.firstOrNull { it.position == position } else null
+            write(draft.rebased(from, RowDraft(theirs ?: throw refused)))
+        }
+        return read()
+    }
+
+    public suspend fun addExtraVideo(client: Int, month: String) {
+        http.post("production-team/$client/extra", texts("month" to month))
+    }
+
+    /** Takes the red number off a section. [through] is the last update the person has seen. */
+    public suspend fun markSeen(section: String, through: Int, clientId: Int? = null) {
+        http.post("workspace/section-updates", buildJsonObject {
+            put("section", JsonPrimitive(section))
+            put("through", JsonPrimitive(through))
+            if (clientId != null) put("clientId", JsonPrimitive(clientId))
+        })
     }
 
     /** Pass the last [version] to be told `unchanged` instead of getting the whole list again. */

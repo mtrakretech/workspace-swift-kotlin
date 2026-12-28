@@ -14,6 +14,7 @@ import com.violakrd.workspace.data.AppGraph
 import com.violakrd.workspace.ui.calendar.CalendarModel
 import com.violakrd.workspace.ui.home.HomeModel
 import com.violakrd.workspace.ui.inbox.InboxModel
+import com.violakrd.workspace.ui.production.ProductionModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -41,6 +42,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     val home = HomeModel(this)
     val calendar = CalendarModel(this)
+    val production = ProductionModel(this)
     val inbox = InboxModel(this)
     val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
     val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
@@ -56,6 +58,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 }
                 if ("attendance" in areas) home.refreshAttendance()
                 if ("inbox" in areas) inbox.refresh()
+                if ("production" in areas) production.refresh()
                 if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
                 if ("settings" in areas) toolOrder.refresh()
                 if ("people" in areas) graph.session.checkNow()

@@ -42,6 +42,8 @@ import com.violakrd.workspace.ui.home.HomeScreen
 import com.violakrd.workspace.ui.inbox.InboxScreen
 import com.violakrd.workspace.ui.inbox.SearchScreen
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.production.ClientProductionScreen
+import com.violakrd.workspace.ui.production.ProductionScreen
 import com.violakrd.workspace.ui.profile.ProfileScreen
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
@@ -141,6 +143,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Assistant -> AssistantScreen(person)
         Place.Inbox -> InboxScreen(person, openLink, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
+        Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
+        is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
         is Place.Web -> WebScreen(person, place.title, place.path, navigator::back)
     }
 }
