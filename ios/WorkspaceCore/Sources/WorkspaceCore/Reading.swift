@@ -21,7 +21,14 @@ public enum ErbilTime {
         return calendar.date(from: parts)
     }
 
-    /// Reads `2026-12-28`, `2026-12-28 15:00[:00]` and `2026-12-28T12:00:00[.000000][Z|+03:00]`.
+    /// `2026-12-28T15:00` in Erbil, as the website's date fields send it.
+    public static func minute(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        func two(_ number: Int?) -> String { let number = number ?? 0; return number < 10 ? "0\(number)" : "\(number)" }
+        return "\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day))T\(two(parts.hour)):\(two(parts.minute))"
+    }
+
+    /// Reads `2026-12-28`, `2026-12-28 15:00[:00]` and `2026-12-28T12:00:00[.000000][Z|+03:00|+0300]`.
     private struct Pieces {
         var year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0
         var offset: Int?
@@ -47,9 +54,10 @@ public enum ErbilTime {
             if tail.hasSuffix("Z") {
                 offset = 0
             } else if let sign = tail.lastIndex(where: { $0 == "+" || $0 == "-" }) {
-                let zone = tail[tail.index(after: sign)...].split(separator: ":").compactMap { Int($0) }
-                guard zone.count == 2 else { return nil }
-                offset = (tail[sign] == "-" ? -1 : 1) * (zone[0] * 3600 + zone[1] * 60)
+                // Meta writes +0300, everybody else +03:00.
+                let zone = tail[tail.index(after: sign)...].filter { $0 != ":" }
+                guard zone.count == 4, let number = Int(zone) else { return nil }
+                offset = (tail[sign] == "-" ? -1 : 1) * (number / 100 * 3600 + number % 100 * 60)
             }
         }
     }

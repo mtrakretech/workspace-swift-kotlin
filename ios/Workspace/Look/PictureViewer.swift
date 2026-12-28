@@ -3,7 +3,8 @@ import WorkspaceCore
 
 /// Pictures over the whole screen: swipe from one to the next, pinch or press twice to come closer, pull down to close.
 struct PictureViewer: View {
-    var addresses: [String]
+    enum Picture: Hashable { case address(String), image(UIImage) }
+    var pictures: [Picture]
     @State var shown: Int
     @Environment(\.dismiss) private var dismiss
     @State private var pull: CGFloat = 0
@@ -11,9 +12,9 @@ struct PictureViewer: View {
 
     var body: some View {
         TabView(selection: $shown) {
-            ForEach(Array(addresses.enumerated()), id: \.offset) { index, address in ZoomPicture(address: address, isClose: $isClose).tag(index).ignoresSafeArea() }
+            ForEach(Array(pictures.enumerated()), id: \.offset) { index, one in ZoomPicture(source: one, isClose: $isClose).tag(index).ignoresSafeArea() }
         }
-        .tabViewStyle(.page(indexDisplayMode: addresses.count > 1 ? .automatic : .never)).ignoresSafeArea()
+        .tabViewStyle(.page(indexDisplayMode: pictures.count > 1 ? .automatic : .never)).ignoresSafeArea()
         .offset(y: pull).scaleEffect(1 - min(0.15, abs(pull) / 2000))
         .background(Color.black.opacity(1 - min(0.6, abs(pull) / 500)).ignoresSafeArea())
         .overlay(alignment: .topTrailing) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30).buttonStyle(.glass).buttonBorderShape(.circle).padding(18) }
@@ -27,7 +28,7 @@ struct PictureViewer: View {
 }
 
 private struct ZoomPicture: View {
-    var address: String
+    var source: PictureViewer.Picture
     @Binding var isClose: Bool
     @State private var picture: UIImage?
     @State private var failed = false
@@ -39,8 +40,11 @@ private struct ZoomPicture: View {
             else { ProgressView().controlSize(.large) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: address) {
-            picture = await Pictures.shared.picture(address, side: 2200)
+        .task(id: source) {
+            switch source {
+            case .address(let address): picture = await Pictures.shared.picture(address, side: 2200)
+            case .image(let image): picture = image
+            }
             failed = picture == nil
         }
     }

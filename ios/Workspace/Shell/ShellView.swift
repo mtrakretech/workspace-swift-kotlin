@@ -88,6 +88,16 @@ struct ShellView: View {
                         case .note(let id): NoteView(id: id)
                         case .inspiration: InspirationView()
                         case .ideas(let category): IdeasView(category: category)
+                        case .logoBriefs: LogoBriefsView()
+                        case .logoBrief(let id): LogoBriefView(id: id)
+                        case .logoForm: LogoFormView()
+                        case .logoLinks: FormLinksView()
+                        case .socialBriefs: SocialBriefsView()
+                        case .socialBrief(let id): SocialBriefView(id: id)
+                        case .socialForm: SocialFormView()
+                        case .sponsor: SponsorView()
+                        case .campaign(let id, let days): CampaignView(id: id, days: days)
+                        case .sponsorSettings: SponsorSettingsView()
                         case .later(let title): LaterView(title: title)
                         }
                     }

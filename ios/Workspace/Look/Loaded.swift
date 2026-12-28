@@ -9,13 +9,15 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
     var spacing: CGFloat
     var width: CGFloat
     var load: () async throws -> Value
+    /// Said before the person's own pull asks again, for answers the server otherwise keeps for a while.
+    var pulled: (() -> Void)?
     @ViewBuilder var content: (Value, Remote<Value>) -> Content
     @Environment(SignedIn.self) private var person
     @State private var remote: Remote<Value>?
     @State private var made: Key?
 
-    init(_ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content) {
-        (self.key, self.areas, self.spacing, self.width, self.load, self.content) = (key, areas, spacing, width, load, content)
+    init(_ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil, @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content) {
+        (self.key, self.areas, self.spacing, self.width, self.load, self.pulled, self.content) = (key, areas, spacing, width, load, pulled, content)
     }
 
     private struct Wish: Equatable {
@@ -38,7 +40,10 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
             .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: width).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { await remote?.refresh() }
+        .refreshable {
+            pulled?()
+            await remote?.refresh()
+        }
         .task(id: Wish(key: key, moves: person.moves(of: areas))) {
             if remote == nil || made != key { (remote, made) = (Remote(person.app, kept: remote?.value, load: load), key) }
             await remote?.refresh()

@@ -53,6 +53,9 @@ picture 5-talk admin talk
 picture 5-passwords admin passwords
 picture 5-notes admin notes
 picture 5-inspiration admin inspiration
+picture 5-logo-brief admin logo-brief
+picture 5-social-brief client social-brief
+picture 5-sponsor admin sponsor
 picture 5-support client support
 picture 5-feedback client feedback
 picture 5-services client services

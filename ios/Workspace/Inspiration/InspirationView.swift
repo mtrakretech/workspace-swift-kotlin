@@ -97,7 +97,7 @@ struct IdeasView: View {
     @State private var name = ""
     @State private var shown: Shown?
 
-    private struct Shown: Identifiable { var addresses: [String]; var place: Int; var id: Int { place } }
+    private struct Shown: Identifiable { var pictures: [PictureViewer.Picture]; var place: Int; var id: Int { place } }
 
     var body: some View {
         let team = person.access.sharesInspiration
@@ -151,13 +151,13 @@ struct IdeasView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Add inspiration", systemImage: "plus") { isAdding = true } }
         }
-        .fullScreenCover(item: $shown) { PictureViewer(addresses: $0.addresses, shown: $0.place) }
+        .fullScreenCover(item: $shown) { PictureViewer(pictures: $0.pictures, shown: $0.place) }
     }
 
     private func open(_ idea: Idea, in ideas: [Idea]) {
         if let link = idea.link, idea.opensSource || idea.picture == nil { return openURL(link) }
         let withPictures = ideas.filter { $0.picture != nil && !$0.opensSource }
-        if let place = withPictures.firstIndex(where: { $0.id == idea.id }) { shown = Shown(addresses: withPictures.compactMap(\.picture), place: place) }
+        if let place = withPictures.firstIndex(where: { $0.id == idea.id }) { shown = Shown(pictures: withPictures.compactMap { $0.picture.map(PictureViewer.Picture.address) }, place: place) }
     }
 
     private func change(_ remote: Remote<InspirationBoard>, then finish: (() -> Void)? = nil, _ how: @escaping @Sendable (inout InspirationBoard) -> Void) {

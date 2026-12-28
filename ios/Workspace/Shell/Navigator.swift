@@ -35,6 +35,16 @@ enum Place: Hashable {
     case note(id: String?)
     case inspiration
     case ideas(IdeaCategory)
+    case logoBriefs
+    case logoBrief(id: String)
+    case logoForm
+    case logoLinks
+    case socialBriefs
+    case socialBrief(id: Int)
+    case socialForm
+    case sponsor
+    case campaign(id: String, days: SponsorDays)
+    case sponsorSettings
     /// A part whose own screen is still being built. It never opens the website instead.
     case later(title: String)
 }
@@ -182,15 +192,15 @@ extension Area {
         case .passwords: (.tools, .passwords)
         case .feedback: (.tools, .feedback)
         case .attendanceRequests: (.tools, .talk)
-        case .logoBrief: (.tools, .later(title: "Logo Branding Brief"))
+        case .logoBrief: (.tools, .logoBriefs)
         case .workTimer, .teamAttendance: (.tools, .workTime)
         case .notes: (.tools, .notes)
         case .services: (.tools, .services)
         case .packages: (.tools, .packages)
         case .support: (.tools, .support)
         case .monthlyReport: (.tools, .later(title: "Monthly Report"))
-        case .socialBrief: (.tools, .later(title: "Social Media Brief"))
-        case .liveSponsor: (.tools, .later(title: "Live Sponsor"))
+        case .socialBrief: (.tools, .socialBriefs)
+        case .liveSponsor: (.tools, .sponsor)
         case .brandingPresentation: (.tools, .later(title: "Branding Presentation"))
         case .fontStudio: (.tools, .later(title: "Font"))
         case .bioLink: (.tools, .later(title: "Bio Link"))

@@ -1,0 +1,1809 @@
+{
+ "pages": [
+  {
+   "id": "business_foundation",
+   "questions": [
+    {
+     "key": "business_name",
+     "kind": "line",
+     "isRequired": true
+    },
+    {
+     "key": "industry",
+     "kind": "line",
+     "isRequired": true
+    },
+    {
+     "key": "website",
+     "kind": "url"
+    },
+    {
+     "key": "phone",
+     "kind": "phone"
+    },
+    {
+     "key": "email",
+     "kind": "email"
+    },
+    {
+     "key": "social_media_accounts",
+     "kind": "links"
+    }
+   ]
+  },
+  {
+   "id": "understanding_business",
+   "questions": [
+    {
+     "key": "business_one_liner",
+     "kind": "paragraph"
+    },
+    {
+     "key": "customer_problem",
+     "kind": "paragraph"
+    },
+    {
+     "key": "business_differentiator",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "business_goals",
+   "questions": [
+    {
+     "key": "top_priorities",
+     "kind": "three"
+    },
+    {
+     "key": "success_definition",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "audience",
+   "questions": [
+    {
+     "key": "ideal_customer",
+     "kind": "paragraph"
+    },
+    {
+     "key": "age_groups",
+     "kind": "many",
+     "options": [
+      "Under 18",
+      "18-24",
+      "25-34",
+      "35-44",
+      "45-54",
+      "55+",
+      "Other"
+     ]
+    },
+    {
+     "key": "target_genders",
+     "kind": "many",
+     "options": [
+      "Male",
+      "Female",
+      "Both"
+     ]
+    },
+    {
+     "key": "audience_locations",
+     "kind": "paragraph"
+    },
+    {
+     "key": "audience_interests",
+     "kind": "paragraph"
+    },
+    {
+     "key": "audience_frustrations",
+     "kind": "paragraph"
+    },
+    {
+     "key": "why_customers_choose_you",
+     "kind": "paragraph"
+    },
+    {
+     "key": "purchase_objections",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "competitive_landscape",
+   "questions": [
+    {
+     "key": "direct_competitors",
+     "kind": "list"
+    },
+    {
+     "key": "admired_competitors",
+     "kind": "list"
+    },
+    {
+     "key": "why_admire_competitors",
+     "kind": "paragraph"
+    },
+    {
+     "key": "attention_brands",
+     "kind": "paragraph"
+    },
+    {
+     "key": "social_pages_loved",
+     "kind": "list"
+    },
+    {
+     "key": "liked_reference_traits",
+     "kind": "many",
+     "options": [
+      "Editing style",
+      "Photography",
+      "Branding",
+      "Colors",
+      "Storytelling",
+      "Humor",
+      "Simplicity",
+      "Luxury feel",
+      "Motion graphics",
+      "Other"
+     ]
+    },
+    {
+     "key": "disliked_brand_styles",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "brand_identity",
+   "questions": [
+    {
+     "key": "existing_brand_assets",
+     "kind": "many",
+     "options": [
+      "Logo",
+      "Brand Guidelines",
+      "Color Palette",
+      "Typography/Fonts",
+      "Brand Manual",
+      "Tagline/Slogan"
+     ]
+    },
+    {
+     "key": "brand_files",
+     "kind": "files"
+    },
+    {
+     "key": "colors_never_use",
+     "kind": "paragraph"
+    },
+    {
+     "key": "design_styles_avoid",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "content_direction",
+   "questions": [
+    {
+     "key": "content_priorities",
+     "kind": "ratings",
+     "options": [
+      "Educational",
+      "Promotional",
+      "Entertaining",
+      "Inspirational",
+      "Behind-the-scenes",
+      "Trending Content",
+      "Customer Testimonials",
+      "Product Demonstrations",
+      "Founder Content",
+      "Lifestyle Content",
+      "Community Content"
+     ]
+    },
+    {
+     "key": "content_tone",
+     "kind": "many",
+     "options": [
+      "Professional",
+      "Friendly",
+      "Luxury",
+      "Conversational",
+      "Humorous",
+      "Inspirational",
+      "Bold",
+      "Educational",
+      "Corporate",
+      "Trendy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video_strategy",
+   "questions": [
+    {
+     "key": "video_style",
+     "kind": "many",
+     "options": [
+      "Fast-paced edits",
+      "Cinematic storytelling",
+      "Trend-driven",
+      "Educational",
+      "Luxury aesthetic",
+      "Raw and authentic",
+      "Corporate",
+      "Minimal",
+      "Humorous"
+     ]
+    },
+    {
+     "key": "preferred_video_length",
+     "kind": "one",
+     "options": [
+      "Under 15 sec",
+      "15-30 sec",
+      "30-60 sec",
+      "1-3 min",
+      "3-10 min",
+      "10+ min"
+     ]
+    },
+    {
+     "key": "staff_on_camera",
+     "kind": "one",
+     "options": [
+      "Yes",
+      "No",
+      "Case-by-case"
+     ]
+    },
+    {
+     "key": "actors_models",
+     "kind": "one",
+     "options": [
+      "Yes",
+      "No"
+     ]
+    },
+    {
+     "key": "people_not_appear",
+     "kind": "paragraph"
+    },
+    {
+     "key": "video_topics_avoid",
+     "kind": "paragraph"
+    },
+    {
+     "key": "video_examples",
+     "kind": "list"
+    }
+   ]
+  },
+  {
+   "id": "photography_direction",
+   "questions": [
+    {
+     "key": "photography_types",
+     "kind": "many",
+     "options": [
+      "Product Photography",
+      "Lifestyle Photography",
+      "Corporate Photography",
+      "Team Portraits",
+      "Event Coverage",
+      "Editorial Style",
+      "Behind-the-scenes"
+     ]
+    },
+    {
+     "key": "photography_reference_links",
+     "kind": "list"
+    },
+    {
+     "key": "photography_references",
+     "kind": "files"
+    }
+   ]
+  },
+  {
+   "id": "design_direction",
+   "questions": [
+    {
+     "key": "design_styles",
+     "kind": "many",
+     "options": [
+      "Graphic-heavy designs",
+      "Photography-based layouts",
+      "Minimal static posts",
+      "Motion graphics",
+      "Modern clean layouts",
+      "Luxury aesthetics",
+      "Bold and dynamic visuals",
+      "Corporate layouts",
+      "Illustrative designs",
+      "Mixed approach"
+     ]
+    },
+    {
+     "key": "feed_feel",
+     "kind": "one",
+     "options": [
+      "Consistent and uniform",
+      "Flexible and trend-based"
+     ]
+    },
+    {
+     "key": "post_preference",
+     "kind": "one",
+     "options": [
+      "Static Posts",
+      "Carousel Posts",
+      "Animated Posts",
+      "Mixed Approach"
+     ]
+    },
+    {
+     "key": "always_appear_elements",
+     "kind": "paragraph"
+    },
+    {
+     "key": "design_example_links",
+     "kind": "list"
+    },
+    {
+     "key": "design_examples",
+     "kind": "files"
+    }
+   ]
+  },
+  {
+   "id": "social_media_strategy",
+   "questions": [
+    {
+     "key": "platform_rankings",
+     "kind": "ranking",
+     "options": [
+      "Instagram",
+      "TikTok",
+      "Facebook",
+      "LinkedIn",
+      "YouTube",
+      "Snapchat",
+      "X/Twitter",
+      "Other"
+     ]
+    },
+    {
+     "key": "content_worked_best",
+     "kind": "paragraph"
+    },
+    {
+     "key": "content_performed_poorly",
+     "kind": "paragraph"
+    },
+    {
+     "key": "paid_ads_before",
+     "kind": "one",
+     "options": [
+      "Yes",
+      "No"
+     ]
+    },
+    {
+     "key": "monthly_ad_budget",
+     "kind": "line"
+    }
+   ]
+  },
+  {
+   "id": "approval_process",
+   "questions": [
+    {
+     "key": "final_approval",
+     "kind": "line"
+    },
+    {
+     "key": "other_stakeholders",
+     "kind": "paragraph"
+    },
+    {
+     "key": "communication_methods",
+     "kind": "many",
+     "options": [
+      "WhatsApp",
+      "Email",
+      "Meetings",
+      "Phone Calls"
+     ]
+    },
+    {
+     "key": "approval_turnaround",
+     "kind": "one",
+     "options": [
+      "Same Day",
+      "24 Hours",
+      "48 Hours",
+      "72 Hours"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "red_flags",
+   "questions": [
+    {
+     "key": "never_do",
+     "kind": "paragraph"
+    },
+    {
+     "key": "avoid_words_visuals_concepts",
+     "kind": "paragraph"
+    },
+    {
+     "key": "restrictions",
+     "kind": "paragraph"
+    }
+   ]
+  },
+  {
+   "id": "creative_freedom",
+   "questions": [
+    {
+     "key": "creative_freedom_level",
+     "kind": "one",
+     "options": [
+      "Strictly follow our instructions",
+      "Follow our direction with some recommendations",
+      "We trust Viola Agency to lead creatively"
+     ]
+    },
+    {
+     "key": "open_to_experimenting",
+     "kind": "one",
+     "options": [
+      "Yes",
+      "No"
+     ]
+    },
+    {
+     "key": "additional_notes",
+     "kind": "paragraph"
+    },
+    {
+     "key": "final_attachments",
+     "kind": "files"
+    },
+    {
+     "key": "final_review_confirmed",
+     "kind": "confirm"
+    }
+   ]
+  }
+ ],
+ "languages": {
+  "en": {
+   "name": "English",
+   "fromRight": false,
+   "words": {
+    "agency": "Viola Agency",
+    "title": "Client Creative Brief",
+    "savedNow": "Saved just now",
+    "localReady": "Local draft ready",
+    "creating": "Creating draft...",
+    "draftCreated": "Draft created",
+    "unsaved": "Unsaved changes",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "offlineOnly": "Offline - local draft only",
+    "offlineSaved": "Offline - local draft saved",
+    "uploadSaved": "Upload saved",
+    "uploadFailed": "Upload failed",
+    "removeFailed": "Remove failed",
+    "removing": "Removing file...",
+    "removed": "File removed",
+    "copied": "Resume link copied",
+    "submitting": "Submitting...",
+    "submitted": "Submitted",
+    "needsAttention": "Submission needs attention",
+    "allChangesSaved": "All changes saved",
+    "resumeButton": "Resume link",
+    "resumeTitle": "Private resume link",
+    "copy": "Copy",
+    "requiredNote": "Essentials required only",
+    "complete": "complete",
+    "step": "Step",
+    "of": "of",
+    "previous": "Previous",
+    "next": "Next section",
+    "submit": "Submit brief",
+    "addAnother": "Add another",
+    "addAccount": "Add another account",
+    "remove": "Remove",
+    "uploadButton": "Choose files",
+    "noFiles": "No files uploaded yet.",
+    "uploadHelp": "Accepted: JPG, PNG, WebP, PDF, DOC, DOCX, ZIP. Max 10 MB each.",
+    "contactNote": "Please provide at least one contact method: Phone, Email, or Social Media.",
+    "submittedTitle": "Brief submitted",
+    "submittedText": "Thank you. Viola Agency has received your client brief.",
+    "submittedSubtext": "You may submit another brief for a different business at any time.",
+    "newBriefButton": "Submit another brief",
+    "footer": "Client brief information is used only to prepare your strategy and creative work.",
+    "language": "Language",
+    "rankDown": "Decrease rank",
+    "rankUp": "Increase rank",
+    "ratingPlaceholder": "Rate",
+    "priority": "Priority",
+    "file": "File"
+   },
+   "pages": {
+    "business_foundation": [
+     "Business Foundation",
+     "Let us start with the essentials about your business."
+    ],
+    "understanding_business": [
+     "Understanding Your Business",
+     "Give us the core context behind what you do and why it matters."
+    ],
+    "business_goals": [
+     "Business Goals",
+     "Define the business outcomes Viola should help move forward."
+    ],
+    "audience": [
+     "Knowing Your Audience",
+     "Describe the people we need to understand before we create."
+    ],
+    "competitive_landscape": [
+     "Competitive Landscape",
+     "Share the brands, competitors, and references shaping your taste."
+    ],
+    "brand_identity": [
+     "Brand Identity",
+     "Tell us what already exists and what should never be used."
+    ],
+    "content_direction": [
+     "Content Direction",
+     "Set the content priorities and voice for the work."
+    ],
+    "video_strategy": [
+     "Video Strategy",
+     "Shape the visual rhythm, people, and topics for video."
+    ],
+    "photography_direction": [
+     "Photography Direction",
+     "Guide the image style and references for shoots."
+    ],
+    "design_direction": [
+     "Design Direction",
+     "Define how the feed, posts, and visuals should feel."
+    ],
+    "social_media_strategy": [
+     "Social Media Strategy",
+     "Rank the platforms and share what has worked before."
+    ],
+    "approval_process": [
+     "Approval Process",
+     "Clarify communication and approval timing."
+    ],
+    "red_flags": [
+     "Red Flags & Non-Negotiables",
+     "Name the limits, risks, and sensitive areas."
+    ],
+    "creative_freedom": [
+     "Creative Freedom & Final Review",
+     "Set the creative lane and confirm the brief is ready."
+    ]
+   },
+   "questions": {
+    "business_name": [
+     "Business Name",
+     "e.g. Trading Co."
+    ],
+    "industry": [
+     "Industry",
+     "e.g. Real estate, education, beauty"
+    ],
+    "website": [
+     "Website",
+     "https://yourwebsite.com"
+    ],
+    "phone": [
+     "Phone Number",
+     "e.g. +964 770 123 4567"
+    ],
+    "email": [
+     "Email Address",
+     "you@example.com"
+    ],
+    "social_media_accounts": [
+     "Social Media Accounts",
+     "Add any social profiles that represent your business."
+    ],
+    "business_one_liner": [
+     "In one sentence, what does your business do?",
+     "We help..."
+    ],
+    "customer_problem": [
+     "What problem do you solve for customers?",
+     "Describe the customer pain point."
+    ],
+    "business_differentiator": [
+     "What makes your business different from competitors?",
+     "Tell us the practical difference."
+    ],
+    "top_priorities": [
+     "What are your top 3 priorities over the next 6 months?",
+     ""
+    ],
+    "success_definition": [
+     "What would make you say this partnership was a success?",
+     "Define what success should look like."
+    ],
+    "ideal_customer": [
+     "Describe your ideal customer.",
+     "Age, lifestyle, role, buying behavior..."
+    ],
+    "age_groups": [
+     "What age group do they belong to?",
+     ""
+    ],
+    "target_genders": [
+     "What gender(s) do you target?",
+     ""
+    ],
+    "audience_locations": [
+     "Where are they located?",
+     "Cities, regions, or countries."
+    ],
+    "audience_interests": [
+     "What are their interests?",
+     "Lifestyle, hobbies, communities, values..."
+    ],
+    "audience_frustrations": [
+     "What frustrations or problems do they face?",
+     "What makes buying difficult for them?"
+    ],
+    "why_customers_choose_you": [
+     "Why do customers choose you?",
+     "Quality, speed, service, trust, price..."
+    ],
+    "purchase_objections": [
+     "What objections prevent people from buying from you?",
+     "Price, confidence, timing, comparison..."
+    ],
+    "direct_competitors": [
+     "Who are your direct competitors?",
+     "Competitor name or link"
+    ],
+    "admired_competitors": [
+     "Which competitors do you admire?",
+     "Competitor name or link"
+    ],
+    "why_admire_competitors": [
+     "Why do you admire them?",
+     "What exactly works in their brand or content?"
+    ],
+    "attention_brands": [
+     "Which brands, even outside your industry, catch your attention?",
+     "Share brands and what you notice."
+    ],
+    "social_pages_loved": [
+     "Share links to social media pages you love.",
+     "https://instagram.com/example"
+    ],
+    "liked_reference_traits": [
+     "What specifically do you like about them?",
+     ""
+    ],
+    "disliked_brand_styles": [
+     "Are there any brands or styles you absolutely dislike, and why?",
+     "Describe what to avoid."
+    ],
+    "existing_brand_assets": [
+     "Do you currently have these brand assets?",
+     ""
+    ],
+    "brand_files": [
+     "Please provide all available files.",
+     ""
+    ],
+    "colors_never_use": [
+     "Are there any colors that should never be used?",
+     "List colors and the reason."
+    ],
+    "design_styles_avoid": [
+     "Are there any design styles you want to avoid?",
+     "Describe styles, patterns, or moods."
+    ],
+    "content_priorities": [
+     "What type of content do you want us to prioritize?",
+     ""
+    ],
+    "content_tone": [
+     "Which tone should your content have?",
+     ""
+    ],
+    "video_style": [
+     "Which style best represents your brand?",
+     ""
+    ],
+    "preferred_video_length": [
+     "Average preferred video length",
+     ""
+    ],
+    "staff_on_camera": [
+     "Can your employees/staff appear on camera?",
+     ""
+    ],
+    "actors_models": [
+     "Are you open to using actors/models if needed?",
+     ""
+    ],
+    "people_not_appear": [
+     "Are there any people who should not appear?",
+     "Names, roles, or situations to avoid."
+    ],
+    "video_topics_avoid": [
+     "Are there any topics, jokes, references, or trends we should avoid?",
+     "Sensitive topics, humor boundaries, trends..."
+    ],
+    "video_examples": [
+     "Share examples of videos you love.",
+     "https://..."
+    ],
+    "photography_types": [
+     "Which type of photography best fits your brand?",
+     ""
+    ],
+    "photography_reference_links": [
+     "Share references for photography styles you like.",
+     "https://..."
+    ],
+    "photography_references": [
+     "Upload photography references.",
+     ""
+    ],
+    "design_styles": [
+     "Which style should our designers prioritize?",
+     ""
+    ],
+    "feed_feel": [
+     "Should your feed feel:",
+     ""
+    ],
+    "post_preference": [
+     "Which do you prefer?",
+     ""
+    ],
+    "always_appear_elements": [
+     "Are there any design elements that should always appear?",
+     "Logo placement, product angles, colors, patterns..."
+    ],
+    "design_example_links": [
+     "Share examples of designs you admire.",
+     "https://..."
+    ],
+    "design_examples": [
+     "Upload design examples.",
+     ""
+    ],
+    "platform_rankings": [
+     "Which platforms matter most?",
+     ""
+    ],
+    "content_worked_best": [
+     "What content has worked best in the past?",
+     "Campaigns, posts, reels, stories, ads..."
+    ],
+    "content_performed_poorly": [
+     "What content performed poorly?",
+     "Tell us what did not connect."
+    ],
+    "paid_ads_before": [
+     "Have you run paid ads before?",
+     ""
+    ],
+    "monthly_ad_budget": [
+     "Monthly advertising budget",
+     "e.g. $500, 750,000 IQD"
+    ],
+    "final_approval": [
+     "Who has final approval?",
+     "Name or role"
+    ],
+    "other_stakeholders": [
+     "Who else is involved?",
+     "Names, roles, or departments."
+    ],
+    "communication_methods": [
+     "Preferred communication method",
+     ""
+    ],
+    "approval_turnaround": [
+     "Expected approval turnaround",
+     ""
+    ],
+    "never_do": [
+     "What should we never do with your brand?",
+     "Non-negotiable boundaries."
+    ],
+    "avoid_words_visuals_concepts": [
+     "Are there words, visuals, colors, or concepts we should avoid?",
+     "List anything sensitive or off-brand."
+    ],
+    "restrictions": [
+     "Are there any cultural, legal, or industry restrictions?",
+     "Regulations, cultural requirements, disclaimers..."
+    ],
+    "creative_freedom_level": [
+     "How much creative freedom would you like Viola Agency to have?",
+     ""
+    ],
+    "open_to_experimenting": [
+     "Are you open to experimenting with new ideas and trends?",
+     ""
+    ],
+    "additional_notes": [
+     "Is there anything else our team should know to represent your brand successfully?",
+     "Final notes, context, or requests."
+    ],
+    "final_attachments": [
+     "Optional final attachments",
+     ""
+    ],
+    "final_review_confirmed": [
+     "I reviewed the brief and confirm it is ready to submit.",
+     ""
+    ]
+   },
+   "options": {}
+  },
+  "ar": {
+   "name": "العربية",
+   "fromRight": true,
+   "words": {
+    "agency": "فيولا أجنسي",
+    "title": "موجز العميل الإبداعي",
+    "savedNow": "تم الحفظ الآن",
+    "localReady": "المسودة المحلية جاهزة",
+    "creating": "جار إنشاء المسودة...",
+    "draftCreated": "تم إنشاء المسودة",
+    "unsaved": "تغييرات غير محفوظة",
+    "saving": "جار الحفظ...",
+    "saved": "تم الحفظ",
+    "offlineOnly": "غير متصل - المسودة محلية فقط",
+    "offlineSaved": "غير متصل - تم حفظ المسودة محليا",
+    "uploadSaved": "تم حفظ الملف",
+    "uploadFailed": "فشل رفع الملف",
+    "removeFailed": "فشل الحذف",
+    "removing": "جار حذف الملف...",
+    "removed": "تم حذف الملف",
+    "copied": "تم نسخ رابط المتابعة",
+    "submitting": "جار الإرسال...",
+    "submitted": "تم الإرسال",
+    "needsAttention": "الإرسال يحتاج مراجعة",
+    "allChangesSaved": "كل التغييرات محفوظة",
+    "resumeButton": "رابط المتابعة",
+    "resumeTitle": "رابط متابعة خاص",
+    "copy": "نسخ",
+    "requiredNote": "المطلوب الأساسي فقط",
+    "complete": "مكتمل",
+    "step": "الخطوة",
+    "of": "من",
+    "previous": "السابق",
+    "next": "القسم التالي",
+    "submit": "إرسال الموجز",
+    "addAnother": "إضافة آخر",
+    "addAccount": "إضافة حساب آخر",
+    "remove": "حذف",
+    "uploadButton": "اختيار الملفات",
+    "noFiles": "لم يتم رفع ملفات بعد.",
+    "uploadHelp": "المسموح: JPG، PNG، WebP، PDF، DOC، DOCX، ZIP. الحد الأقصى 10 MB لكل ملف.",
+    "contactNote": "يرجى توفير وسيلة تواصل واحدة على الأقل: الهاتف أو البريد الإلكتروني أو حساب اجتماعي.",
+    "submittedTitle": "تم إرسال الموجز",
+    "submittedText": "شكرا لك. استلمت فيولا أجنسي موجز العميل.",
+    "submittedSubtext": "يمكنك إرسال موجز آخر لنشاط تجاري مختلف في أي وقت.",
+    "newBriefButton": "إرسال موجز آخر",
+    "footer": "تستخدم معلومات الموجز فقط لتحضير الاستراتيجية والعمل الإبداعي.",
+    "language": "اللغة",
+    "rankDown": "إنقاص الترتيب",
+    "rankUp": "زيادة الترتيب",
+    "ratingPlaceholder": "قيّم",
+    "priority": "الأولوية",
+    "file": "ملف"
+   },
+   "pages": {
+    "business_foundation": [
+     "أساسيات العمل",
+     "لنبدأ بالمعلومات الأساسية عن نشاطك التجاري."
+    ],
+    "understanding_business": [
+     "فهم نشاطك التجاري",
+     "امنحنا السياق الأساسي لما تقدمه ولماذا هو مهم."
+    ],
+    "business_goals": [
+     "أهداف العمل",
+     "حدد النتائج التي تريد أن تساعد فيولا على تحقيقها."
+    ],
+    "audience": [
+     "معرفة جمهورك",
+     "صف الأشخاص الذين نحتاج إلى فهمهم قبل صناعة المحتوى."
+    ],
+    "competitive_landscape": [
+     "المشهد التنافسي",
+     "شارك العلامات والمنافسين والمراجع التي تشكل ذوقك."
+    ],
+    "brand_identity": [
+     "هوية العلامة",
+     "أخبرنا بما هو موجود وما يجب تجنبه تماما."
+    ],
+    "content_direction": [
+     "اتجاه المحتوى",
+     "حدد أولويات المحتوى ونبرة العلامة."
+    ],
+    "video_strategy": [
+     "استراتيجية الفيديو",
+     "حدد إيقاع الفيديو والأشخاص والموضوعات المناسبة."
+    ],
+    "photography_direction": [
+     "اتجاه التصوير",
+     "وجّه أسلوب الصور والمراجع الخاصة بالتصوير."
+    ],
+    "design_direction": [
+     "اتجاه التصميم",
+     "حدد إحساس المنشورات والهوية البصرية."
+    ],
+    "social_media_strategy": [
+     "استراتيجية السوشيال ميديا",
+     "رتب المنصات وشارك ما نجح سابقا."
+    ],
+    "approval_process": [
+     "عملية الموافقة",
+     "وضح طرق التواصل ووقت الموافقة."
+    ],
+    "red_flags": [
+     "المحاذير والثوابت",
+     "اذكر الحدود والمخاطر والنقاط الحساسة."
+    ],
+    "creative_freedom": [
+     "الحرية الإبداعية والمراجعة النهائية",
+     "حدد مساحة الإبداع وأكد جاهزية الموجز."
+    ]
+   },
+   "questions": {
+    "business_name": [
+     "اسم النشاط التجاري",
+     "مثال: شركة التجارة"
+    ],
+    "industry": [
+     "المجال",
+     "مثال: عقارات، تعليم، تجميل"
+    ],
+    "website": [
+     "الموقع الإلكتروني",
+     "https://yourwebsite.com"
+    ],
+    "phone": [
+     "رقم الهاتف",
+     "مثال: +964 770 123 4567"
+    ],
+    "email": [
+     "البريد الإلكتروني",
+     "you@example.com"
+    ],
+    "social_media_accounts": [
+     "حسابات السوشيال ميديا",
+     "أضف الحسابات التي تمثل نشاطك."
+    ],
+    "business_one_liner": [
+     "بجملة واحدة، ماذا يفعل نشاطك؟",
+     "نحن نساعد..."
+    ],
+    "customer_problem": [
+     "ما المشكلة التي تحلها للعملاء؟",
+     "صف ألم العميل أو احتياجه."
+    ],
+    "business_differentiator": [
+     "ما الذي يميزك عن المنافسين؟",
+     "اذكر الفرق العملي والواضح."
+    ],
+    "top_priorities": [
+     "ما أهم 3 أولويات خلال الأشهر الستة القادمة؟",
+     ""
+    ],
+    "success_definition": [
+     "ما الذي سيجعلك تعتبر الشراكة ناجحة؟",
+     "صف شكل النجاح المطلوب."
+    ],
+    "ideal_customer": [
+     "صف عميلك المثالي.",
+     "العمر، نمط الحياة، السلوك الشرائي..."
+    ],
+    "age_groups": [
+     "ما الفئة العمرية؟",
+     ""
+    ],
+    "target_genders": [
+     "أي جنس تستهدف؟",
+     ""
+    ],
+    "audience_locations": [
+     "أين يوجد جمهورك؟",
+     "المدن أو المناطق أو الدول."
+    ],
+    "audience_interests": [
+     "ما اهتماماتهم؟",
+     "نمط الحياة، الهوايات، القيم..."
+    ],
+    "audience_frustrations": [
+     "ما المشكلات أو الإحباطات التي يواجهونها؟",
+     "ما الذي يجعل الشراء صعبا؟"
+    ],
+    "why_customers_choose_you": [
+     "لماذا يختارك العملاء؟",
+     "الجودة، السرعة، الخدمة، الثقة، السعر..."
+    ],
+    "purchase_objections": [
+     "ما الاعتراضات التي تمنع الشراء؟",
+     "السعر، الثقة، التوقيت، المقارنة..."
+    ],
+    "direct_competitors": [
+     "من منافسوك المباشرون؟",
+     "اسم المنافس أو الرابط"
+    ],
+    "admired_competitors": [
+     "أي منافسين تعجب بهم؟",
+     "اسم المنافس أو الرابط"
+    ],
+    "why_admire_competitors": [
+     "لماذا تعجب بهم؟",
+     "ما الذي يعمل في هويتهم أو محتواهم؟"
+    ],
+    "attention_brands": [
+     "ما العلامات التي تجذب انتباهك حتى خارج مجالك؟",
+     "اذكر العلامات وما الذي لاحظته."
+    ],
+    "social_pages_loved": [
+     "شارك روابط صفحات اجتماعية تعجبك.",
+     "https://instagram.com/example"
+    ],
+    "liked_reference_traits": [
+     "ما الذي يعجبك تحديدا؟",
+     ""
+    ],
+    "disliked_brand_styles": [
+     "هل توجد علامات أو أساليب تكرهها ولماذا؟",
+     "صف ما يجب تجنبه."
+    ],
+    "existing_brand_assets": [
+     "هل لديك هذه أصول العلامة؟",
+     ""
+    ],
+    "brand_files": [
+     "يرجى تزويدنا بكل الملفات المتوفرة.",
+     ""
+    ],
+    "colors_never_use": [
+     "هل هناك ألوان يجب عدم استخدامها؟",
+     "اذكر الألوان والسبب."
+    ],
+    "design_styles_avoid": [
+     "هل هناك أساليب تصميم تريد تجنبها؟",
+     "صف الأساليب أو الأجواء."
+    ],
+    "content_priorities": [
+     "ما أنواع المحتوى التي تريد إعطاءها الأولوية؟",
+     ""
+    ],
+    "content_tone": [
+     "ما نبرة المحتوى المطلوبة؟",
+     ""
+    ],
+    "video_style": [
+     "أي أسلوب فيديو يمثل علامتك؟",
+     ""
+    ],
+    "preferred_video_length": [
+     "متوسط طول الفيديو المفضل",
+     ""
+    ],
+    "staff_on_camera": [
+     "هل يمكن ظهور الموظفين أمام الكاميرا؟",
+     ""
+    ],
+    "actors_models": [
+     "هل تقبل استخدام ممثلين أو مودلز عند الحاجة؟",
+     ""
+    ],
+    "people_not_appear": [
+     "هل هناك أشخاص لا يجب أن يظهروا؟",
+     "أسماء أو أدوار أو حالات يجب تجنبها."
+    ],
+    "video_topics_avoid": [
+     "هل هناك مواضيع أو نكات أو ترندات يجب تجنبها؟",
+     "مواضيع حساسة أو حدود المزاح أو الترندات..."
+    ],
+    "video_examples": [
+     "شارك أمثلة فيديو تحبها.",
+     "https://..."
+    ],
+    "photography_types": [
+     "أي نوع تصوير يناسب علامتك؟",
+     ""
+    ],
+    "photography_reference_links": [
+     "شارك مراجع لأساليب تصوير تعجبك.",
+     "https://..."
+    ],
+    "photography_references": [
+     "ارفع مراجع التصوير.",
+     ""
+    ],
+    "design_styles": [
+     "أي أسلوب تصميم يجب أن يركز عليه الفريق؟",
+     ""
+    ],
+    "feed_feel": [
+     "كيف يجب أن يبدو الفيد؟",
+     ""
+    ],
+    "post_preference": [
+     "أي نوع منشورات تفضل؟",
+     ""
+    ],
+    "always_appear_elements": [
+     "هل هناك عناصر تصميم يجب أن تظهر دائما؟",
+     "مكان الشعار، زوايا المنتج، ألوان، أنماط..."
+    ],
+    "design_example_links": [
+     "شارك أمثلة تصاميم تعجبك.",
+     "https://..."
+    ],
+    "design_examples": [
+     "ارفع أمثلة التصميم.",
+     ""
+    ],
+    "platform_rankings": [
+     "أي المنصات أهم؟",
+     ""
+    ],
+    "content_worked_best": [
+     "ما المحتوى الذي نجح سابقا؟",
+     "حملات، منشورات، ريلز، ستوري، إعلانات..."
+    ],
+    "content_performed_poorly": [
+     "ما المحتوى الذي كان أداؤه ضعيفا؟",
+     "أخبرنا ما الذي لم يتفاعل معه الجمهور."
+    ],
+    "paid_ads_before": [
+     "هل استخدمت إعلانات مدفوعة سابقا؟",
+     ""
+    ],
+    "monthly_ad_budget": [
+     "ميزانية الإعلانات الشهرية",
+     "مثال: 500$ أو 750,000 دينار"
+    ],
+    "final_approval": [
+     "من صاحب الموافقة النهائية؟",
+     "الاسم أو المنصب"
+    ],
+    "other_stakeholders": [
+     "من أيضا مشارك؟",
+     "أسماء أو أدوار أو أقسام."
+    ],
+    "communication_methods": [
+     "طريقة التواصل المفضلة",
+     ""
+    ],
+    "approval_turnaround": [
+     "مدة الموافقة المتوقعة",
+     ""
+    ],
+    "never_do": [
+     "ما الذي يجب ألا نفعله أبدا مع علامتك؟",
+     "حدود غير قابلة للتفاوض."
+    ],
+    "avoid_words_visuals_concepts": [
+     "هل هناك كلمات أو صور أو ألوان أو مفاهيم يجب تجنبها؟",
+     "اذكر أي شيء حساس أو غير مناسب."
+    ],
+    "restrictions": [
+     "هل توجد قيود ثقافية أو قانونية أو خاصة بالمجال؟",
+     "لوائح، متطلبات ثقافية، تنبيهات..."
+    ],
+    "creative_freedom_level": [
+     "ما مقدار الحرية الإبداعية التي تمنحها لفيولا أجنسي؟",
+     ""
+    ],
+    "open_to_experimenting": [
+     "هل أنت منفتح على تجربة أفكار وترندات جديدة؟",
+     ""
+    ],
+    "additional_notes": [
+     "هل هناك أي شيء آخر يجب أن نعرفه لتمثيل علامتك بنجاح؟",
+     "ملاحظات أو سياق أو طلبات نهائية."
+    ],
+    "final_attachments": [
+     "مرفقات نهائية اختيارية",
+     ""
+    ],
+    "final_review_confirmed": [
+     "راجعت الموجز وأؤكد أنه جاهز للإرسال.",
+     ""
+    ]
+   },
+   "options": {
+    "Under 18": "أقل من 18",
+    "Other": "أخرى",
+    "Male": "ذكر",
+    "Female": "أنثى",
+    "Both": "كلاهما",
+    "Editing style": "أسلوب المونتاج",
+    "Photography": "التصوير",
+    "Branding": "الهوية",
+    "Colors": "الألوان",
+    "Storytelling": "السرد",
+    "Humor": "الكوميديا",
+    "Simplicity": "البساطة",
+    "Luxury feel": "إحساس فاخر",
+    "Motion graphics": "موشن جرافيك",
+    "Logo": "الشعار",
+    "Brand Guidelines": "إرشادات الهوية",
+    "Color Palette": "لوحة الألوان",
+    "Typography/Fonts": "الخطوط",
+    "Brand Manual": "دليل العلامة",
+    "Tagline/Slogan": "الشعار النصي",
+    "Educational": "تعليمي",
+    "Promotional": "ترويجي",
+    "Entertaining": "ترفيهي",
+    "Inspirational": "ملهم",
+    "Behind-the-scenes": "خلف الكواليس",
+    "Trending Content": "محتوى ترند",
+    "Customer Testimonials": "آراء العملاء",
+    "Product Demonstrations": "عرض المنتجات",
+    "Founder Content": "محتوى المؤسس",
+    "Lifestyle Content": "محتوى لايف ستايل",
+    "Community Content": "محتوى المجتمع",
+    "Professional": "احترافي",
+    "Friendly": "ودود",
+    "Luxury": "فاخر",
+    "Conversational": "حواري",
+    "Humorous": "كوميدي",
+    "Bold": "جريء",
+    "Corporate": "شركاتي",
+    "Trendy": "ترندي",
+    "Fast-paced edits": "مونتاج سريع",
+    "Cinematic storytelling": "سرد سينمائي",
+    "Trend-driven": "مدفوع بالترند",
+    "Luxury aesthetic": "ستايل فاخر",
+    "Raw and authentic": "طبيعي وحقيقي",
+    "Minimal": "مينيمال",
+    "Under 15 sec": "أقل من 15 ثانية",
+    "15-30 sec": "15-30 ثانية",
+    "30-60 sec": "30-60 ثانية",
+    "1-3 min": "1-3 دقائق",
+    "3-10 min": "3-10 دقائق",
+    "10+ min": "10+ دقائق",
+    "Yes": "نعم",
+    "No": "لا",
+    "Case-by-case": "حسب الحالة",
+    "Product Photography": "تصوير منتجات",
+    "Lifestyle Photography": "تصوير لايف ستايل",
+    "Corporate Photography": "تصوير مؤسسي",
+    "Team Portraits": "صور الفريق",
+    "Event Coverage": "تغطية فعاليات",
+    "Editorial Style": "أسلوب تحريري",
+    "Graphic-heavy designs": "تصاميم جرافيك قوية",
+    "Photography-based layouts": "تصاميم تعتمد على الصور",
+    "Minimal static posts": "منشورات ثابتة بسيطة",
+    "Modern clean layouts": "تخطيطات حديثة ونظيفة",
+    "Luxury aesthetics": "جماليات فاخرة",
+    "Bold and dynamic visuals": "مرئيات جريئة وحيوية",
+    "Corporate layouts": "تخطيطات مؤسسية",
+    "Illustrative designs": "تصاميم توضيحية",
+    "Mixed approach": "نهج مختلط",
+    "Consistent and uniform": "متناسق وموحد",
+    "Flexible and trend-based": "مرن ومبني على الترند",
+    "Static Posts": "منشورات ثابتة",
+    "Carousel Posts": "كاروسيل",
+    "Animated Posts": "منشورات متحركة",
+    "Mixed Approach": "نهج مختلط",
+    "Website": "الموقع",
+    "Instagram": "إنستغرام",
+    "TikTok": "تيك توك",
+    "Facebook": "فيسبوك",
+    "LinkedIn": "لينكدإن",
+    "YouTube": "يوتيوب",
+    "Snapchat": "سناب شات",
+    "X/Twitter": "إكس/تويتر",
+    "WhatsApp": "واتساب",
+    "Email": "البريد الإلكتروني",
+    "Meetings": "اجتماعات",
+    "Phone Calls": "مكالمات هاتفية",
+    "Same Day": "نفس اليوم",
+    "24 Hours": "24 ساعة",
+    "48 Hours": "48 ساعة",
+    "72 Hours": "72 ساعة",
+    "Strictly follow our instructions": "اتباع تعليماتنا بدقة",
+    "Follow our direction with some recommendations": "اتباع التوجيه مع تقديم توصيات",
+    "We trust Viola Agency to lead creatively": "نثق بفيولا أجنسي لقيادة الجانب الإبداعي"
+   }
+  },
+  "ku": {
+   "name": "کوردی",
+   "fromRight": true,
+   "words": {
+    "agency": "ئاژانسی ڤیۆلا",
+    "title": "پوختەی داهێنەرانەی کڕیار",
+    "savedNow": "ئێستا پاشەکەوت کرا",
+    "localReady": "ڕەشنووسی ناوخۆیی ئامادەیە",
+    "creating": "ڕەشنووس دروست دەکرێت...",
+    "draftCreated": "ڕەشنووس دروست کرا",
+    "unsaved": "گۆڕانکاری پاشەکەوت نەکراو",
+    "saving": "پاشەکەوت دەکرێت...",
+    "saved": "پاشەکەوت کرا",
+    "offlineOnly": "ئۆفلاین - تەنها ڕەشنووسی ناوخۆیی",
+    "offlineSaved": "ئۆفلاین - ڕەشنووس ناوخۆیی پاشەکەوت کرا",
+    "uploadSaved": "فایل پاشەکەوت کرا",
+    "uploadFailed": "بارکردنی فایل سەرکەوتوو نەبوو",
+    "removeFailed": "سڕینەوە سەرکەوتوو نەبوو",
+    "removing": "فایل دەسڕدرێتەوە...",
+    "removed": "فایل سڕایەوە",
+    "copied": "لینکی گەڕانەوە کۆپی کرا",
+    "submitting": "ناردن...",
+    "submitted": "نێردرا",
+    "needsAttention": "ناردن پێویستی بە پشکنینە",
+    "allChangesSaved": "هەموو گۆڕانکارییەکان پاشەکەوت کراون",
+    "resumeButton": "لینکی گەڕانەوە",
+    "resumeTitle": "لینکی تایبەتی گەڕانەوە",
+    "copy": "کۆپی",
+    "requiredNote": "تەنها زانیاری بنەڕەتی پێویستە",
+    "complete": "تەواو",
+    "step": "هەنگاو",
+    "of": "لە",
+    "previous": "پێشوو",
+    "next": "بەشی داهاتوو",
+    "submit": "ناردنی پوختە",
+    "addAnother": "یەکێکی تر زیاد بکە",
+    "addAccount": "هەژمارێكی تر زیاد بکە",
+    "remove": "سڕینەوە",
+    "uploadButton": "هەڵبژاردنی فایل",
+    "noFiles": "هێشتا هیچ فایلێک بار نەکراوە.",
+    "uploadHelp": "ڕێگەپێدراو: JPG، PNG، WebP، PDF، DOC، DOCX، ZIP. زۆرترین 10 MB بۆ هەر فایلێک.",
+    "contactNote": "تکایە لانیکەم یەک ڕێگای پەیوەندی دابنێ: تەلەفۆن، ئیمەیڵ، یان سۆشیال میدیا.",
+    "submittedTitle": "پوختە نێردرا",
+    "submittedText": "سوپاس. ئاژانسی ڤیۆلا پوختەی کڕیارەکەی وەرگرت.",
+    "submittedSubtext": "دەتوانیت پوختەێکی تر بۆ کارێکی جیاواز بنێریت لە هەر کاتێکدا.",
+    "newBriefButton": "ناردنی پوختەێکی تر",
+    "footer": "زانیارییەکانی پوختە تەنها بۆ ئامادەکردنی ستراتیژی و کاری داهێنەرانە بەکاردێت.",
+    "language": "زمان",
+    "rankDown": "کەمکردنی ڕیزبەندی",
+    "rankUp": "زیادکردنی ڕیزبەندی",
+    "ratingPlaceholder": "هەڵسەنگاندن",
+    "priority": "پێشینە",
+    "file": "فایل"
+   },
+   "pages": {
+    "business_foundation": [
+     "بنەمای کار",
+     "با بە زانیاری بنەڕەتی دەربارەی کارەکەت دەست پێ بکەین."
+    ],
+    "understanding_business": [
+     "تێگەیشتن لە کارەکەت",
+     "ئەو کۆنتێکستە بنەڕەتییە بدە کە پێویستە بیزانین."
+    ],
+    "business_goals": [
+     "ئامانجەکانی کار",
+     "ئەو ئەنجامانە دیاری بکە کە ڤیۆلا دەبێ یارمەتیت بدات."
+    ],
+    "audience": [
+     "ناسینی جەماوەر",
+     "ئەو کەسانە وەسف بکە کە دەبێ پێش داهێنان تێیان بگەین."
+    ],
+    "competitive_landscape": [
+     "دیمەنی کێبڕکێ",
+     "براندەکان، ڕکابەرەکان و سەرچاوەکانەی کە سەلیقەی تۆ پێکدەهێنن هاوبەش بکە."
+    ],
+    "brand_identity": [
+     "ناسنامەی براند",
+     "بڵێ چی هەیە و چی نابێ بەکاربهێنرێت."
+    ],
+    "content_direction": [
+     "ئاڕاستەی ناوەڕۆک",
+     "پێشینە و دەنگی ناوەڕۆک دیاری بکە."
+    ],
+    "video_strategy": [
+     "ستراتیژی ڤیدیۆ",
+     "ڕیتم، کەسەکان، و بابەتەکانی ڤیدیۆ دیاری بکە."
+    ],
+    "photography_direction": [
+     "ئاڕاستەی وێنەگرتن",
+     "ستایلی وێنە و سەرچاوەکانی بۆ وێنەگرتن دیاری بکە."
+    ],
+    "design_direction": [
+     "ئاڕاستەی دیزاین",
+     "هەستی فید و پۆست و بینراوەکان دیاری بکە."
+    ],
+    "social_media_strategy": [
+     "ستراتیژی سۆشیال میدیا",
+     "پلاتفۆرمەکان ڕیز بکە و ئەوەی پێشتر سەرکەوتوو بوو بڵێ."
+    ],
+    "approval_process": [
+     "پرۆسەی پەسەندکردن",
+     "ڕێگای پەیوەندی و کاتی پەسەندکردن ڕوون بکە."
+    ],
+    "red_flags": [
+     "ئاگاداری و شتی نەگۆڕ",
+     "سنوور، مەترسی، و بابەتی هەستیار ناو بێنە."
+    ],
+    "creative_freedom": [
+     "ئازادی داهێنان و پشکنینی کۆتایی",
+     "ئاڕاستەی داهێنان دیاری بکە و ئامادەبوونی پوختە پشتڕاست بکە."
+    ]
+   },
+   "questions": {
+    "business_name": [
+     "ناوی کار",
+     "نموونە: کۆمپانیای بازرگانی"
+    ],
+    "industry": [
+     "بواری کار",
+     "نموونە: خانووبەرە، خوێندن، جوانکاری"
+    ],
+    "website": [
+     "ماڵپەڕ",
+     "https://yourwebsite.com"
+    ],
+    "phone": [
+     "ژمارەی تەلەفۆن",
+     "نموونە: +964 770 123 4567"
+    ],
+    "email": [
+     "ئیمەیڵ",
+     "you@example.com"
+    ],
+    "social_media_accounts": [
+     "هەژمارەکانی سۆشیال میدیا",
+     "هەر هەژمارێك کە کارەکەت نیشان دەدات زیاد بکە."
+    ],
+    "business_one_liner": [
+     "بە یەک ڕستە، کارەکەت چی دەکات؟",
+     "ئێمە یارمەتی دەدەین..."
+    ],
+    "customer_problem": [
+     "چ کێشەیەک بۆ کڕیار چارەسەر دەکەیت؟",
+     "ئازار یان پێویستی کڕیار وەسف بکە."
+    ],
+    "business_differentiator": [
+     "چی کارەکەت لە کێبرکێکان جیا دەکاتەوە؟",
+     "جیاوازییە ڕوونەکە بنووسە."
+    ],
+    "top_priorities": [
+     "سێ پێشینەی سەرەکی لە 6 مانگی داهاتوو چین؟",
+     ""
+    ],
+    "success_definition": [
+     "چی وات لێدەکات بڵێیت ئەم هاوبەشییە سەرکەوتوو بوو؟",
+     "وێنەی سەرکەوتن دیاری بکە."
+    ],
+    "ideal_customer": [
+     "کڕیاری نموونەیی خۆت وەسف بکە",
+     "تەمەن، شێوازی ژیان، ڕەفتاری کڕین..."
+    ],
+    "age_groups": [
+     "کام گروپی تەمەن؟",
+     ""
+    ],
+    "target_genders": [
+     "کام ڕەگەز ئامانجە؟",
+     ""
+    ],
+    "audience_locations": [
+     "جەماوەرەکەت لە کوێن؟",
+     "شار، ناوچە، یان وڵات."
+    ],
+    "audience_interests": [
+     "بەرژەوەندییان چین؟",
+     "شێوازی ژیان، حەز، کۆمەڵگە، بەهاکان..."
+    ],
+    "audience_frustrations": [
+     "چ کێشە یان نارەحەتییەک هەیانە؟",
+     "چی کڕین قورس دەکات؟"
+    ],
+    "why_customers_choose_you": [
+     "بۆچی کڕیارەکان تۆ هەڵدەبژێرن؟",
+     "کوالیتی، خێرایی، خزمەتگوزاری، متمانە، نرخ..."
+    ],
+    "purchase_objections": [
+     "چی خەڵک لە کڕین ڕادەگرێت؟",
+     "نرخ، متمانە، کات، بەراورد..."
+    ],
+    "direct_competitors": [
+     "کێ کێبرکێی ڕاستەوخۆی تۆن؟",
+     "ناوی کێبرکێ یان لینک"
+    ],
+    "admired_competitors": [
+     "کام کێبرکێت پێ باشە؟",
+     "ناو یان لینک"
+    ],
+    "why_admire_competitors": [
+     "بۆچی پێت باشن؟",
+     "چی لە براند یان ناوەڕۆکیان کاردەکات؟"
+    ],
+    "attention_brands": [
+     "کام براندەکان، تەنانەت دەرەوەی بوارەکەت، سەرنجت ڕادەکێشن؟",
+     "ناو و ئەوەی تێبینی دەکەیت بنووسە."
+    ],
+    "social_pages_loved": [
+     "لینکی پەیجی سۆشیال کە پێت باشە بنێرە.",
+     "https://instagram.com/example"
+    ],
+    "liked_reference_traits": [
+     "بە تایبەتی چی لەوانە بە دڵتە؟",
+     ""
+    ],
+    "disliked_brand_styles": [
+     "هیچ براند یان شێوازێک هەیە بە هیچ شێوەیەک پێت باش نەبێت؟",
+     "ئەوەی دەبێ خۆی لێ بپارێزین وەسف بکە."
+    ],
+    "existing_brand_assets": [
+     "ئایا ئەم ئاسەتانی براندت هەیە؟",
+     ""
+    ],
+    "brand_files": [
+     "تکایە هەموو فایلە بەردەستەکان بنێرە.",
+     ""
+    ],
+    "colors_never_use": [
+     "هیچ ڕەنگێک هەیە نابێ بەکاربهێنرێت؟",
+     "ڕەنگەکان و هۆکارەکە بنووسە."
+    ],
+    "design_styles_avoid": [
+     "هیچ شێوازێکی دیزاین هەیە دەتەوێت خۆی لێ بپارێزین؟",
+     "شێواز، مۆد، یان هەست وەسف بکە."
+    ],
+    "content_priorities": [
+     "کام جۆری ناوەڕۆک پێویستە پێشینە پێ بدرێت؟",
+     ""
+    ],
+    "content_tone": [
+     "دەنگی ناوەڕۆک چۆن بێت؟",
+     ""
+    ],
+    "video_style": [
+     "کام شێوازی ڤیدیۆ باشترین نوێنەرایەتی براندەکەت دەکات؟",
+     ""
+    ],
+    "preferred_video_length": [
+     "درێژی ناوەندی ڤیدیۆی دڵخواز",
+     ""
+    ],
+    "staff_on_camera": [
+     "ئایا ستاف دەتوانن لە کامێرا دەربکەون؟",
+     ""
+    ],
+    "actors_models": [
+     "ئایا کراوەیت بۆ بەکارهێنانی ئەکتەر یان مۆدێل؟",
+     ""
+    ],
+    "people_not_appear": [
+     "هیچ کەسێک هەیە نابێ دەربکەوێت؟",
+     "ناو، ڕۆڵ، یان دۆخەکان."
+    ],
+    "video_topics_avoid": [
+     "هیچ بابەت، نوکتە، ئاماژە، یان ترێندێک هەیە خۆی لێ بپارێزین؟",
+     "بابەتی هەستیار، سنووری نوکتە، ترێند..."
+    ],
+    "video_examples": [
+     "نموونەی ئەو ڤیدیۆیانە هاوبەش بکە کە زۆر حەزت لێیانە.",
+     "https://..."
+    ],
+    "photography_types": [
+     "کام جۆری وێنەگرتن لەگەڵ براندەکەت گونجاوە؟",
+     ""
+    ],
+    "photography_reference_links": [
+     "نموونە و سەرچاوەی ئەو ستایلانەی وێنەگرتن هاوبەش بکە کە پێت خۆشن.",
+     "https://..."
+    ],
+    "photography_references": [
+     "سەرچاوەکانی وێنەگرتن باربکە.",
+     ""
+    ],
+    "design_styles": [
+     "کام شێوازی دیزاین دەبێ تیمەکە سەرنجی لەسەر بێت؟",
+     ""
+    ],
+    "feed_feel": [
+     "فیدەکەت چ هەستێکی هەبێت؟",
+     ""
+    ],
+    "post_preference": [
+     "کام جۆری پۆستت پێ باشە؟",
+     ""
+    ],
+    "always_appear_elements": [
+     "هیچ توخمێکی دیزاین هەیە دەبێ هەمیشە دەربکەوێت؟",
+     "شوێنی لۆگۆ، گۆشەی بەرهەم، ڕەنگ، نەخش..."
+    ],
+    "design_example_links": [
+     "نموونەی دیزاین کە پێت باشە بنێرە.",
+     "https://..."
+    ],
+    "design_examples": [
+     "نموونەکانی دیزاین باربکە.",
+     ""
+    ],
+    "platform_rankings": [
+     "کام پلاتفۆرم گرنگترە؟",
+     ""
+    ],
+    "content_worked_best": [
+     "کام ناوەڕۆک پێشتر باشترین ئەنجامی داوە؟",
+     "کەمپەین، پۆست، ڕیلز، ستۆری، ڕیکلام..."
+    ],
+    "content_performed_poorly": [
+     "کام ناوەڕۆک باش نەبوو؟",
+     "ئەوەی پەیوەندی نەکرد بڵێ."
+    ],
+    "paid_ads_before": [
+     "پێشتر ڕیکلامی پارەدارت کردووە؟",
+     ""
+    ],
+    "monthly_ad_budget": [
+     "بودجەی مانگانەی ڕیکلام",
+     "نموونە: $500 یان 750,000 دینار"
+    ],
+    "final_approval": [
+     "کێ پەسەندی کۆتایی دەدات؟",
+     "ناو یان ڕۆڵ"
+    ],
+    "other_stakeholders": [
+     "کێی تر بەشدارە؟",
+     "ناو، ڕۆڵ، یان بەش."
+    ],
+    "communication_methods": [
+     "چ شێوازێک بۆ پەیوەندیکردن پێت باشە",
+     ""
+    ],
+    "approval_turnaround": [
+     "کاتی چاوەڕوانکراوی پەسەندکردن",
+     ""
+    ],
+    "never_do": [
+     "چی نابێ هەرگیز لەگەڵ براندەکەت بکەین؟",
+     "سنووری نەگۆڕ."
+    ],
+    "avoid_words_visuals_concepts": [
+     "هیچ وشە، وێنە، ڕەنگ، یان چەمکێک هەیە خۆی لێ بپارێزین؟",
+     "هەر شتێکی هەستیار یان نالەبار بنووسە."
+    ],
+    "restrictions": [
+     "هیچ سنووری کولتووری، یاسایی، یان تایبەتی بواری کار هەیە؟",
+     "ڕێسا، پێویستی کولتووری، ئاگاداری..."
+    ],
+    "creative_freedom_level": [
+     "چەند ئازادی داهێنان دەدەیت بە ئاژانسی ڤیۆلا؟",
+     ""
+    ],
+    "open_to_experimenting": [
+     "ئایا کراوەیت بۆ تاقیکردنەوەی بیرۆکە و ترێندی نوێ؟",
+     ""
+    ],
+    "additional_notes": [
+     "هیچ شتێکی تر هەیە تیمەکە بیزانێت بۆ نوێنەرایەتی کردنی براندەکەت؟",
+     "تێبینی، کۆنتێکست، یان داواکاریی کۆتایی."
+    ],
+    "final_attachments": [
+     "هاوپێچی کۆتایی ئارەزوومەندانە",
+     ""
+    ],
+    "final_review_confirmed": [
+     "کورتییەکەم پشکنی و دڵنیام کە ئامادەیە بۆ ناردن.",
+     ""
+    ]
+   },
+   "options": {
+    "Under 18": "خوار 18",
+    "Other": "هیتر",
+    "Male": "نێر",
+    "Female": "مێ",
+    "Both": "هەردووکیان",
+    "Editing style": "شێوازی مۆنتاژ",
+    "Photography": "وێنەگرتن",
+    "Branding": "ناسنامەی براند",
+    "Colors": "ڕەنگەکان",
+    "Storytelling": "گێڕانەوە",
+    "Humor": "نوکتە",
+    "Simplicity": "سادەیی",
+    "Luxury feel": "هەستی شاهانە",
+    "Motion graphics": "مۆشن گرافیک",
+    "Logo": "لۆگۆ",
+    "Brand Guidelines": "ڕێنماییەکانی براند",
+    "Color Palette": "پالێتی ڕەنگ",
+    "Typography/Fonts": "فۆنتەکان",
+    "Brand Manual": "دەفتەری براند",
+    "Tagline/Slogan": "دروشمی براند",
+    "Educational": "فێرکاری",
+    "Promotional": "بانگەشەیی",
+    "Entertaining": "خۆشگوزەرانی",
+    "Inspirational": "هاندەر",
+    "Behind-the-scenes": "پشت پەردە",
+    "Trending Content": "ناوەڕۆکی ترێند",
+    "Customer Testimonials": "وتەی کڕیار",
+    "Product Demonstrations": "نیشاندانی بەرهەم",
+    "Founder Content": "ناوەڕۆکی دامەزرێنەر",
+    "Lifestyle Content": "ناوەڕۆکی شێوازی ژیان",
+    "Community Content": "ناوەڕۆکی کۆمەڵگا",
+    "Professional": "پڕۆفێشنەڵ",
+    "Friendly": "دۆستانە",
+    "Luxury": "شاهانە",
+    "Conversational": "گفتوگۆیی",
+    "Humorous": "نوکتەدار",
+    "Bold": "بوێر",
+    "Corporate": "کۆمپانیایی",
+    "Trendy": "ترێندی",
+    "Fast-paced edits": "مۆنتاژی خێرا",
+    "Cinematic storytelling": "گێڕانەوەی سینەمایی",
+    "Trend-driven": "بەپێی ترێند",
+    "Luxury aesthetic": "جوانکاری شاهانە",
+    "Raw and authentic": "سروشتی و ڕاستەقینە",
+    "Minimal": "مینیمال",
+    "Under 15 sec": "خوار 15 چرکە",
+    "15-30 sec": "15-30 چرکە",
+    "30-60 sec": "30-60 چرکە",
+    "1-3 min": "1-3 خولەک",
+    "3-10 min": "3-10 خولەک",
+    "10+ min": "10+ خولەک",
+    "Yes": "بەڵێ",
+    "No": "نەخێر",
+    "Case-by-case": "بەپێی دۆخ",
+    "Product Photography": "وێنەگرتنی بەرهەم",
+    "Lifestyle Photography": "وێنەگرتنی شێوازی ژیان",
+    "Corporate Photography": "وێنەگرتنی کۆمپانیایی",
+    "Team Portraits": "پۆرترێتی تیم",
+    "Event Coverage": "داپۆشینی ڕووداو",
+    "Editorial Style": "شێوازی ئەدیتۆریاڵ",
+    "Graphic-heavy designs": "دیزاینی گرافیکی قورس",
+    "Photography-based layouts": "لایئاوتی بنچینەکراو لەسەر وێنە",
+    "Minimal static posts": "پۆستی سادەی نەجوڵاو",
+    "Modern clean layouts": "لایئاوتی نوێ و پاک",
+    "Luxury aesthetics": "جوانکاری شاهانە",
+    "Bold and dynamic visuals": "بینراوی بوێر و زیندوو",
+    "Corporate layouts": "لایئاوتی کۆمپانیایی",
+    "Illustrative designs": "دیزاینی وێنەیی",
+    "Mixed approach": "ڕێگای تێکەڵ",
+    "Consistent and uniform": "یەکگرتوو و هاوشێوە",
+    "Flexible and trend-based": "نەرم و بەپێی ترێند",
+    "Static Posts": "پۆستی نەجوڵاو",
+    "Carousel Posts": "پۆستی کارۆسێل",
+    "Animated Posts": "پۆستی جوڵاو",
+    "Mixed Approach": "ڕێگای تێکەڵ",
+    "Website": "ماڵپەڕ",
+    "Instagram": "ئینستاگرام",
+    "TikTok": "تیکتۆک",
+    "Facebook": "فەیسبووک",
+    "LinkedIn": "لینکدئین",
+    "YouTube": "یوتیوب",
+    "Snapchat": "سناپ چات",
+    "X/Twitter": "ئێکس/تویتەر",
+    "WhatsApp": "واتساپ",
+    "Email": "ئیمەیڵ",
+    "Meetings": "کۆبوونەوە",
+    "Phone Calls": "پەیوەندی تەلەفۆنی",
+    "Same Day": "هەمان ڕۆژ",
+    "24 Hours": "24 کاتژمێر",
+    "48 Hours": "48 کاتژمێر",
+    "72 Hours": "72 کاتژمێر",
+    "Strictly follow our instructions": "بە وردی شوێن ڕێنماییەکانمان بکەوە",
+    "Follow our direction with some recommendations": "ئاڕاستەمان بگرە لەگەڵ پێشنیاری پیشەیی",
+    "We trust Viola Agency to lead creatively": "متمانەمان بە ئاژانسی ڤیۆلا هەیە بۆ ڕابەرایەتی داهێنان"
+   }
+  }
+ }
+}

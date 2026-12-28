@@ -179,6 +179,8 @@ public actor WorkspaceHTTP {
     @discardableResult
     public func put(_ path: String, _ body: [String: JSON] = [:]) async throws -> Data { try await write("PUT", path, body) }
     @discardableResult
+    public func patch(_ path: String, _ body: [String: JSON] = [:]) async throws -> Data { try await write("PATCH", path, body) }
+    @discardableResult
     public func delete(_ path: String) async throws -> Data { try await write("DELETE", path, [:]) }
 
     /// Sends a change. A 419 means the server refused the token before doing anything, so it is sent once more with a
@@ -211,6 +213,43 @@ public actor WorkspaceHTTP {
         }
         return try checked(answer).body
     }
+
+    // MARK: The services beside the calendar
+
+    /// They live on the same site, know the person by the same cookie, and ask a write for the page it came from.
+    public enum Service: String, Sendable { case logoBrief = "logo-brief/api", bioLink = "bio-link/api", monthlyReport = "monthly-report/api", assistant = "api", branding = "branding-presentation" }
+
+    public func read<Value: Decodable & Sendable>(_ service: Service, _ path: String, query: [String: String?] = [:], as type: Value.Type = Value.self) async throws -> Value {
+        try Self.decode(try await call(service, "GET", path, query: query))
+    }
+
+    @discardableResult
+    public func send(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], _ body: [String: JSON]? = nil) async throws -> Data {
+        try await call(service, method, path, query: query, body: body.map { try JSONEncoder().encode($0) }, type: "application/json")
+    }
+
+    @discardableResult
+    public func send(_ service: Service, _ path: String, form: FormBody) async throws -> Data {
+        try await call(service, "POST", path, body: form.data, type: "multipart/form-data; boundary=\(form.boundary)")
+    }
+
+    public func call(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]) async throws -> Data {
+        var url = site.appending(path: service.rawValue).appending(path: path)
+        let items = query.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        if !items.isEmpty { url.append(queryItems: items.sorted { $0.name < $1.name }) }
+        var request = URLRequest(url: url)
+        (request.httpMethod, request.httpBody) = (method, body)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let type { request.setValue(type, forHTTPHeaderField: "Content-Type") }
+        if method != "GET" { request.setValue("https://" + (site.host() ?? ""), forHTTPHeaderField: "Origin") }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        let answer = try await send(request)
+        // A service that cannot reach the calendar says 401 too. That must not sign the person out.
+        if answer.status == 401 { throw WorkspaceError.server(401, "This part does not answer right now. Try again.") }
+        return try checked(answer).body
+    }
+
+    public nonisolated func keep(_ value: some Encodable, as name: String) { if let data = try? JSONEncoder().encode(value) { store?.save(data, as: name) } }
 
     private struct SignInAnswer: Decodable { var pending: Bool? }
 
@@ -281,6 +320,8 @@ public actor WorkspaceHTTP {
 
     private struct Refusal: Decodable {
         var message: String?
+        /// The small services call it this.
+        var error: String?
         var errors: [String: [String]]?
     }
 
@@ -291,7 +332,7 @@ public actor WorkspaceHTTP {
         if html, (300 ..< 400).contains(answer.status) { throw WorkspaceError.unreadable }
         let refusal = try? JSONDecoder().decode(Refusal.self, from: answer.body)
         let fields = (refusal?.errors ?? [:]).compactMapValues(\.first)
-        let message = fields.min { $0.key < $1.key }?.value ?? refusal?.message.flatMap { $0.isEmpty ? nil : $0 } ?? "Unable to complete the request."
+        let message = fields.min { $0.key < $1.key }?.value ?? [refusal?.message, refusal?.error].compactMap(\.self).first { !$0.isEmpty } ?? "Unable to complete the request."
         throw switch answer.status {
         case 403: WorkspaceError.notAllowed(message)
         case 422: WorkspaceError.invalid(message, fields: fields)
