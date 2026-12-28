@@ -38,6 +38,7 @@ jobs:
           grep -A12 "build commands failed" build.log | cut -c1-300
           grep -A14 "Stack dump" build.log | cut -c1-500 | head -60
       - name: Draw the screens
+        timeout-minutes: 30
         run: ios/tools/pictures.sh build/ios/Build/Products/Debug-iphonesimulator/Viola.app build/pictures
       - uses: actions/upload-artifact@v7
         if: always()

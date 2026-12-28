@@ -6,21 +6,27 @@ app=$1
 out=$2
 fixtures=$(cd "$(dirname "$0")/../../contract/fixtures" && pwd)
 mkdir -p "$out"
+say() { echo "$(date +%T) $*"; }
+# macOS has no timeout command, and a simulator that hangs would hold the build for an hour.
+within() { local seconds=$1; shift; perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; }
 
 # The smallest promise of this app is an iPhone 12 Pro Max, so the pictures are of that one where Xcode still has it.
 phone=$(xcrun simctl create viola-phone "iPhone 12 Pro Max" 2>/dev/null) ||
   phone=$(xcrun simctl create viola-phone "$(xcrun simctl list devicetypes | sed -n 's/^\(iPhone .* Pro Max\) (.*/\1/p' | tail -1)")
 trap 'xcrun simctl delete "$phone"' EXIT
-xcrun simctl bootstatus "$phone" -b >/dev/null
+say "Starting the phone"
+within 600 xcrun simctl bootstatus "$phone" -b | tail -2
 xcrun simctl list devices | grep viola-phone
 xcrun simctl status_bar "$phone" override --time 14:20 --batteryState charged --batteryLevel 100 --cellularBars 4
-xcrun simctl install "$phone" "$app"
+within 180 xcrun simctl install "$phone" "$app"
+say "The app is installed"
 
 picture() { # name, person, screen
+  say "$1"
   SIMCTL_CHILD_VIOLA_FIXTURES=$fixtures SIMCTL_CHILD_VIOLA_DEMO=$2 SIMCTL_CHILD_VIOLA_SCREEN=$3 \
-    xcrun simctl launch --terminate-running-process "$phone" com.violakrd.workspace >/dev/null
+    within 90 xcrun simctl launch --terminate-running-process "$phone" com.violakrd.workspace >/dev/null
   sleep "${4:-4}"
-  xcrun simctl io "$phone" screenshot "$out/$1.png" 2>/dev/null
+  within 60 xcrun simctl io "$phone" screenshot "$out/$1.png" 2>/dev/null
 }
 picture 0-first-start out start 12
 picture 1-welcome out start
@@ -32,6 +38,8 @@ picture 4-calendar admin calendar
 picture 4-day admin day
 picture 4-production admin production
 picture 4-production-client admin production-client
+picture 4-reports admin reports 6
+picture 4-late-work admin late-work
 picture 5-tools-admin admin tools
 picture 5-tools-client client tools
 picture 5-clients admin clients
