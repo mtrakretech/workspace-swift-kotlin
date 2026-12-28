@@ -48,6 +48,10 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val clients = ClientsModel(this)
     val reports = ReportsModel(this)
     val inbox = InboxModel(this)
+    /** People who wait for a yes. Only a super admin may ask for them. */
+    val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
+    /** A client whose account has no business yet: the server refuses Home and the calendar until an administrator links one. */
+    val waitsForBusiness: Boolean get() = access.isClient && home.page.refused
     val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
     val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
 
@@ -67,7 +71,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
                 if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
                 if ("settings" in areas) toolOrder.refresh()
-                if ("people" in areas) graph.session.checkNow()
+                if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
                 if ("app" in areas) graph.session.lookForUpdate()
             }
         }
@@ -78,6 +82,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 home.refresh()
                 inbox.refresh()
                 updates.refresh()
+                approvals.refresh()
             }
         }
     }
@@ -87,6 +92,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
         inbox.refresh()
         updates.refresh()
         toolOrder.refresh()
+        approvals.refresh()
         if (access.canOpen(Area.Calendar)) calendar.refresh()
     }
 

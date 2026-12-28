@@ -90,6 +90,7 @@ public data class CalendarPage(
     val canFilterOverview: Boolean = false,
     val previewClient: ClientRef? = null,
     val calendarClientSummary: ClientMonth? = null,
+    val recentScheduleImports: List<PastImport> = emptyList(),
 ) {
     /** The boxes under the month, in the website's order. One client has their own, counted by the server. */
     public fun figures(isClient: Boolean): List<CalendarFigure> {

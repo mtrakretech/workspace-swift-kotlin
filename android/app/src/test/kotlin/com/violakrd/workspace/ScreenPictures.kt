@@ -51,12 +51,18 @@ import com.violakrd.workspace.ui.theme.Snowfall
 import com.violakrd.workspace.ui.theme.Winter
 import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
-import com.violakrd.workspace.ui.start.Welcome
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
 import com.violakrd.workspace.ui.tools.ToolsContent
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.jsonObject
+import androidx.compose.ui.graphics.asImageBitmap
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.ui.calendar.ImportContent
+import com.violakrd.workspace.ui.calendar.MonthPaper
+import com.violakrd.workspace.ui.home.BusinessWaiting
+import com.violakrd.workspace.ui.planning.FormBody
+import com.violakrd.workspace.ui.start.Intro
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -120,7 +126,11 @@ class ScreenPictures {
         attendance = read("attendance", Attendance.serializer()), weather = read("weather", Weather.serializer()),
     )
 
-    @Test fun welcome() = picture("1-welcome") { Welcome({}, {}) }
+    /** The faces belong to the website and not to this repository. A copy on this computer can be named to see them. */
+    private val faces = System.getenv("INTRO_FACES")?.let { android.graphics.BitmapFactory.decodeFile(it)?.asImageBitmap() }
+    @Test fun introOfNewPerson() = picture("1-intro-new") { Intro(false, faces, {}, {}) }
+    @Test fun introAgain() = picture("1-intro") { Intro(true, faces, {}) }
+    @Test fun businessWaiting() = picture("2-waiting-for-business", Tab.Home, topBar = true) { BusinessWaiting {} }
     @Test fun approval() = picture("1-waiting") { ApprovalContent(Session(pending = true, pendingUser = PersonCard("Lana Test"), administrator = PersonCard("Karo Test"))) {} }
 
     @Test fun homeOfStaff() = picture("2-home-designer", Tab.Home, topBar = true) { HomeContent(home(designer), HomeActions()) }
@@ -185,7 +195,7 @@ class ScreenPictures {
     @Composable
     private fun Month(page: CalendarPage, filter: CalendarModel.Filter, isClient: Boolean = false) {
         val month = YearMonth.of(2026, 12)
-        MonthContent(month, today, page, null, isClient, {}, {}) { CalendarHeader(month, page, filter, isClient, true, {}, {}, {}, {}, {}) }
+        MonthContent(month, today, page, null, isClient, {}, {}) { CalendarHeader(month, page, filter, isClient, true, {}, {}, {}, {}, {}, {}, if (isClient) null else ({})) }
     }
 
     /** One day with one piece of work, others with two to seven, as in a real month. */
@@ -201,6 +211,29 @@ class ScreenPictures {
         DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
     }
 
+    private fun paper(name: String, isPortrait: Boolean, sheet: PrintedMonth) {
+        val (width, height) = if (isPortrait) 1190 to 1684 else 1684 to 1190
+        val picture = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(picture).apply { drawColor(android.graphics.Color.WHITE) }
+        MonthPaper({ _, bold -> if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT }).draw(canvas, sheet, isPortrait, width.toFloat(), height.toFloat())
+        File("build/pictures").mkdirs()
+        File("build/pictures/$name.png").outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    @Test fun printed() {
+        val month = busyMonth()
+        val client = month.entries.values.flatten().firstNotNullOf { it.client }
+        val sheet = month.printed(client).single()
+        val some = sheet.copy(days = sheet.days + mapOf(LocalDate.of(2026, 12, 8) to PrintedDay(designs = 1), LocalDate.of(2026, 12, 16) to PrintedDay(designs = 1, reels = 1), LocalDate.of(2026, 12, 21) to PrintedDay(production = 1), LocalDate.of(2026, 12, 11) to PrintedDay(designs = 1)))
+        paper("8-print-landscape", false, some)
+        paper("8-print-portrait", true, some)
+        paper("8-print-kurdish", true, some.copy(client = some.client.copy(name = "کافێی چنار لە هەولێر", primaryColor = "#23395B", accentColor = "#F2A541")))
+    }
+    @Test fun import() = picture("4-import") {
+        val page = props("calendar", CalendarPage.serializer())
+        val schedule = Schedule("RONA", "KARO", listOf(ScheduleDay(1, listOf(page.clients.first().name, "Mystery"), emptyList()), ScheduleDay(2, emptyList(), listOf(page.clients.last().name))))
+        val plan = ScheduleImport("1", "team-december.pdf", YearMonth.of(2026, 12), 1, page.employees.firstOrNull()?.id, null, schedule.rows(YearMonth.of(2026, 12)), page.clients)
+        FormBody("Import PDF", "Add ${plan.count} tasks", plan.problem, false, {}, {}) { ImportContent(plan, schedule, null, false, page.copy(recentScheduleImports = listOf(PastImport("1", "team-november.pdf", "2026-11", 38, 2))), {}, {}) {} }
+    }
     @Test fun clients() = picture("5-clients", Tab.Tools) {
         ClientsContent(props("clients", ClientsPage.serializer()), null, Access(admin), mapOf("1" to 3), {}, {}, {}, {}, {}, {})
     }
@@ -256,7 +289,7 @@ class ScreenPictures {
     @Test
     @Config(qualifiers = tall, fontScale = 1.3f)
     fun profileOfClient() = picture("6-profile-client-large-text", Tab.Profile, topBar = true, content = profile(client))
-    @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now) {} }
+    @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now, listOf(Applicant(3, "Lana Test", "lana@example.com"))) {} }
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

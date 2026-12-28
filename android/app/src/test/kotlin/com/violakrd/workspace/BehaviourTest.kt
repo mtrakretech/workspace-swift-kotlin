@@ -30,6 +30,10 @@ import com.violakrd.workspace.ui.tools.ToolsContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.violakrd.workspace.core.Applicant
+import com.violakrd.workspace.core.InboxItem
+import com.violakrd.workspace.ui.inbox.InboxContent
+import com.violakrd.workspace.ui.start.smileAt
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -192,5 +196,24 @@ class BehaviourTest {
         rule.onNodeWithText("Log out of Viola?").assertIsDisplayed()
         rule.onAllNodesWithText("Log Out")[1].performClick()
         assertEquals(1, out)
+    }
+
+    @Test fun `the inbox keeps reminders apart, and a waiting person leads to the approval`() {
+        var reviewed = 0
+        val items = listOf(InboxItem(1, "New story"), InboxItem(2, "Call the printer", isReminder = true))
+        rule.setContent { ViolaTheme { InboxContent(items, java.time.Instant.parse("2026-12-28T11:20:00Z"), listOf(Applicant(3, "Lana Test")), { reviewed++ }) {} } }
+        rule.onNodeWithText("Call the printer").assertDoesNotExist()
+        rule.onNodeWithText("Lana Test").performClick()
+        assertEquals(1, reviewed)
+        rule.onNodeWithText("Reminders", substring = true).performClick()
+        rule.onNodeWithText("Call the printer").assertExists()
+        rule.onNodeWithText("Lana Test").assertDoesNotExist()
+    }
+
+    @Test fun `a face rests, smiles once and rests again`() {
+        val moments = (0..999).map { smileAt(3, 3f, it / 1000f) }
+        assertEquals(1, moments.first())
+        assertEquals(1, moments.last())
+        assertEquals(listOf(1, 2, 3, 2, 3, 2, 1), moments.fold(emptyList<Int>()) { seen, one -> if (seen.lastOrNull() == one) seen else seen + one })
     }
 }

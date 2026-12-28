@@ -32,6 +32,9 @@ class Remote<T : Any>(
         private set
     var error: String? by mutableStateOf(null)
         private set
+    /** The server says that this is not for the person, which is not the same as a bad connection. */
+    var refused: Boolean by mutableStateOf(false)
+        private set
     private var job: Job? = null
 
     /** Asks again. While one request runs a second one would bring the same, so it only runs once more afterwards. */
@@ -59,9 +62,14 @@ class Remote<T : Any>(
             val fresh = load()
             value = fresh
             error = null
+            refused = false
             saved?.let { it.pages.write(it.name(), it.type, fresh) }
         } catch (_: WorkspaceError.SignedOut) {
             person.expired()
+        } catch (problem: WorkspaceError.NotAllowed) {
+            refused = true
+            value = null
+            error = problem.message
         } catch (problem: WorkspaceError) {
             error = problem.message
         } finally {

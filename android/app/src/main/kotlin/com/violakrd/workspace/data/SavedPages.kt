@@ -50,6 +50,11 @@ class Settings(context: Context) {
             store.edit { putBoolean("snow", value) }
         }
 
+    /** When the moving introduction was last seen. It comes at most once a day. */
+    var introSeenAt: Long
+        get() = store.getLong("intro-seen-at", 0)
+        set(value) = store.edit { putLong("intro-seen-at", value) }
+
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)
         set(value) = store.edit { putBoolean("has-used-account", value) }

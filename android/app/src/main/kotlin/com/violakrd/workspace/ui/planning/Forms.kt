@@ -108,7 +108,7 @@ fun FormBody(title: String, action: String, problem: String?, busy: Boolean, onC
 }
 
 @Composable
-private fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) SectionTitle(title)
         Panel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 8.dp, horizontal = 4.dp)) { Column(verticalArrangement = Arrangement.spacedBy(6.dp), content = content) }

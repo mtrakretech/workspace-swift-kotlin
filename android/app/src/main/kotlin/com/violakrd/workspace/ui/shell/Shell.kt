@@ -53,6 +53,7 @@ import com.violakrd.workspace.ui.calendar.CalendarScreen
 import com.violakrd.workspace.ui.clients.ClientFilesScreen
 import com.violakrd.workspace.ui.clients.ClientFoldersScreen
 import com.violakrd.workspace.ui.clients.ClientsScreen
+import com.violakrd.workspace.ui.home.BusinessWaiting
 import com.violakrd.workspace.ui.home.HomeScreen
 import com.violakrd.workspace.ui.inbox.InboxScreen
 import com.violakrd.workspace.ui.inbox.SearchScreen
@@ -179,13 +180,15 @@ fun Shell(person: SignedIn) {
 private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     val openArea = { area: Area -> navigator.open(area) }
     val openLink = { link: String? -> person.graph.links.open(link) }
+    // Home and the calendar belong to a business. Profile and Tools stay open while an administrator still has to link one.
+    if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
     when (place) {
         Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
         Place.Profile -> ProfileScreen(person, openArea) { navigator.open(Place.Later(it)) }
         Place.Assistant -> LaterScreen("Viola AI", null)
-        Place.Inbox -> InboxScreen(person, openLink, navigator::back)
+        Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
         Place.Clients -> ClientsScreen(person, { navigator.open(Place.ClientFolders(it.id, it.name)) }, navigator::back)
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)

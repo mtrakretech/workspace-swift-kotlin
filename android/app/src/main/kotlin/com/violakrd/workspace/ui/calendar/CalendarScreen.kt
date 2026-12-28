@@ -63,6 +63,8 @@ fun CalendarScreen(person: SignedIn) {
     var adding by remember { mutableStateOf<Adding?>(null) }
     var task by remember { mutableStateOf<WorkspaceTask?>(null) }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    var printing by remember { mutableStateOf<YearMonth?>(null) }
     fun monthAt(place: Int): YearMonth = base.plusMonths((place - middle).toLong())
 
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { model.show(monthAt(it)) } }
@@ -95,6 +97,7 @@ fun CalendarScreen(person: SignedIn) {
                 shown, lists, model.filter, person.access.isClient, isNow = shown == base,
                 onTurn = { turn(it) }, onNow = { scope.launch { pager.animateScrollToPage(middle) } },
                 onAdd = { adding = Adding.Work(if (shown == base) today else shown.atDay(1)) }, onPick = { picking = it }, onClear = { model.choose(CalendarModel.Filter()) },
+                onPrint = { printing = shown }.takeIf { remote.value != null }, onImport = { importing = true }.takeIf { person.access.isAdmin && lists != null },
             )
         }
     }
@@ -112,6 +115,8 @@ fun CalendarScreen(person: SignedIn) {
         TaskSheet(fresh ?: open, person, onClose = { task = null })
     }
     reminder?.let { ReminderSheet(it, person, onClose = { reminder = null }) }
+    if (importing && lists != null) ImportForm(lists, month, person) { importing = false }
+    printing?.let { wanted -> model.month(wanted).value?.let { PrintMonth(it, person) { printing = null } } }
     picking?.let { which -> if (lists != null) PickerSheet(which, lists, model.filter, onChoose = { model.choose(it) }, onClose = { picking = null }) }
 }
 
@@ -146,7 +151,7 @@ private fun Control(words: String, modifier: Modifier = Modifier, height: androi
 @Composable
 internal fun CalendarHeader(
     month: YearMonth, lists: CalendarPage?, filter: CalendarModel.Filter, isClient: Boolean, isNow: Boolean,
-    onTurn: (Int) -> Unit, onNow: () -> Unit, onAdd: () -> Unit, onPick: (Picking) -> Unit, onClear: () -> Unit,
+    onTurn: (Int) -> Unit, onNow: () -> Unit, onAdd: () -> Unit, onPick: (Picking) -> Unit, onClear: () -> Unit, onPrint: (() -> Unit)? = null, onImport: (() -> Unit)? = null,
 ) {
     Panel(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -170,6 +175,10 @@ internal fun CalendarHeader(
             val person = lists.employees.firstOrNull { it.id == filter.personId }
             PickerField(Picking.Clients, client?.name, client?.mainLogoUrl, Modifier.weight(1f), onClear) { onPick(Picking.Clients) }
             PickerField(Picking.Employees, person?.name, person?.avatarUrl, Modifier.weight(1f), onClear) { onPick(Picking.Employees) }
+        }
+        if (onPrint != null || onImport != null) Row(Modifier.padding(top = if (lists?.canFilterOverview == true && !isClient) 0.dp else 6.dp), Arrangement.spacedBy(8.dp)) {
+            if (onPrint != null) Control("Print this month", Modifier.weight(1f), onClick = onPrint) { Icon(Icons.Printer, null, Modifier.size(17.dp), Viola.cream); Text("Print", style = MaterialTheme.typography.labelLarge, color = Viola.cream) }
+            if (onImport != null) Control("Import a schedule from a PDF", Modifier.weight(1f), onClick = onImport) { Icon(Icons.Upload, null, Modifier.size(17.dp), Viola.cream); Text("Import PDF", style = MaterialTheme.typography.labelLarge, color = Viola.cream, maxLines = 1) }
         }
     }
 }

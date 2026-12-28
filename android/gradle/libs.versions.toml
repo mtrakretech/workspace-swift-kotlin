@@ -16,6 +16,7 @@ compose-bom = "2026.12.00"
 browser = "1.10.0"
 coil = "3.7.0"
 haze = "2.3.0"
+pdfbox = "2.0.27.0"
 
 robolectric = "4.18.1"
 roborazzi = "1.84.0"
@@ -49,6 +50,7 @@ coil-svg = { module = "io.coil-kt.coil3:coil-svg", version.ref = "coil" }
 coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
+pdfbox = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }

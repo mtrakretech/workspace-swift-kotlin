@@ -1,6 +1,9 @@
 package com.violakrd.workspace.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,6 +24,13 @@ import com.violakrd.workspace.ui.parts.LocalFileAddress
 import com.violakrd.workspace.ui.parts.Quiet
 import com.violakrd.workspace.ui.parts.Waiting
 import com.violakrd.workspace.ui.shell.Shell
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.violakrd.workspace.ui.start.Intro
+import com.violakrd.workspace.ui.start.rememberIntroFaces
 import com.violakrd.workspace.ui.start.ApprovalScreen
 import com.violakrd.workspace.ui.start.SignInModel
 import com.violakrd.workspace.ui.start.StartScreen
@@ -36,6 +46,17 @@ fun Root(graph: AppGraph) {
         Box(Modifier.fillMaxSize().background(Viola.night)) {
             val update = graph.session.updateFile
             if (update != null) return@Box UpdateScreen(update)
+            var intro by rememberSaveable { mutableStateOf(false) }
+            LifecycleStartEffect(graph) {
+                // At most once a day, and never in the way of an alert that the person just tapped.
+                val settings = graph.settings
+                if (settings.hasUsedAccount && graph.links.waiting.value == null && System.currentTimeMillis() - settings.introSeenAt >= 24 * 60 * 60_000L) {
+                    intro = true
+                    settings.introSeenAt = System.currentTimeMillis()
+                }
+                onStopOrDispose {}
+            }
+            val faces = rememberIntroFaces(graph, wanted = intro || !graph.settings.hasUsedAccount)
             AnimatedContent(
                 targetState = graph.session.state,
                 // The same person with fresh data is the same screen.
@@ -48,10 +69,14 @@ fun Root(graph: AppGraph) {
                     is SessionState.Unreachable -> Box(Modifier.fillMaxSize(), Alignment.Center) {
                         Quiet(Icons.Offline, "Could not reach your workspace", state.message, retry = graph.session::check)
                     }
-                    is SessionState.SignedOut -> StartScreen(remember { SignInModel(graph) }, state.notice)
+                    is SessionState.SignedOut -> StartScreen(remember { SignInModel(graph) }, state.notice, faces)
                     is SessionState.Waiting -> ApprovalScreen(state.session, graph.session)
                     is SessionState.In -> Shell(state.person)
                 }
+            }
+            AnimatedVisibility(intro, enter = EnterTransition.None, exit = fadeOut(tween(260))) {
+                BackHandler { intro = false }
+                Intro(returning = true, faces, onContinue = { intro = false })
             }
         }
     }

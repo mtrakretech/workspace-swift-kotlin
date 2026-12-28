@@ -66,6 +66,12 @@ public data class Finding(
 }
 
 @Serializable
+public data class Applicant(val id: Int, val name: String = "", val email: String = "", @SerialName("avatar_url") val avatarUrl: String? = null)
+
+@Serializable
+private data class Applicants(val users: List<Applicant> = emptyList())
+
+@Serializable
 private data class Findings(val items: List<Finding> = emptyList())
 
 private fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
@@ -143,6 +149,18 @@ public class Workspace(public val http: WorkspaceHttp) {
     public suspend fun add(plan: WorkPlan) {
         http.write("POST", "tasks/batch", plan.body())
     }
+
+    public suspend fun add(schedule: ScheduleImport) {
+        http.post("calendar/import-schedule", schedule.body())
+    }
+
+    /** Removes exactly the tasks that one import made. */
+    public suspend fun remove(past: PastImport) {
+        http.delete("calendar/import-schedule/${past.id}")
+    }
+
+    /** People who made an account and wait for an administrator. */
+    public suspend fun approvals(): List<Applicant> = http.get("workspace/approval-requests", Applicants.serializer()).users
 
     public suspend fun save(edit: WorkEdit) {
         http.write("POST", "tasks/${edit.task.id}", edit.body())
