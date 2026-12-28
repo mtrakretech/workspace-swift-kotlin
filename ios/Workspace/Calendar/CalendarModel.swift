@@ -2,29 +2,6 @@ import Observation
 import SwiftUI
 import WorkspaceCore
 
-struct Month: Hashable {
-    var year: Int
-    var month: Int
-
-    init(_ year: Int, _ month: Int) { (self.year, self.month) = (year, month) }
-    init(of day: Day) { self.init(day.year, day.month) }
-    /// `2026-12`, as the server writes a month.
-    init?(_ text: String) {
-        guard let day = Day(text + "-01") else { return nil }
-        self.init(of: day)
-    }
-    var text: String { String(first.description.prefix(7)) }
-    static var now: Month { Month(of: Day(at: .now)) }
-
-    var first: Day { Day(year, month, 1) }
-    var last: Day { Day(year, month, count) }
-    var count: Int { ErbilTime.calendar.range(of: .day, in: .month, for: first.start)?.count ?? 30 }
-    func adding(_ months: Int) -> Month {
-        let index = year * 12 + month - 1 + months
-        return Month(index / 12, index % 12 + 1)
-    }
-}
-
 @Observable
 final class CalendarModel {
     struct Filter: Equatable {

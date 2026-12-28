@@ -3,7 +3,7 @@ import UIKit
 
 /// Text on A4 pages, as a PDF to print or share.
 enum Paper {
-    private final class Pages: UIPrintPageRenderer {
+    private nonisolated final class Pages: UIPrintPageRenderer {
         override var paperRect: CGRect { CGRect(x: 0, y: 0, width: 595, height: 842) }
         override var printableRect: CGRect { paperRect.insetBy(dx: 48, dy: 54) }
     }

@@ -92,6 +92,28 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
     static func two(_ number: Int) -> String { number < 10 ? "0\(number)" : "\(number)" }
 }
 
+public struct Month: Hashable, Sendable {
+    public var year: Int, month: Int
+
+    public init(_ year: Int, _ month: Int) { (self.year, self.month) = (year, month) }
+    public init(of day: Day) { self.init(day.year, day.month) }
+    /// `2026-12`, as the server writes a month.
+    public init?(_ text: String) {
+        guard let day = Day(text + "-01") else { return nil }
+        self.init(of: day)
+    }
+    public var text: String { String(first.description.prefix(7)) }
+    public static var now: Month { Month(of: Day(at: .now)) }
+
+    public var first: Day { Day(year, month, 1) }
+    public var last: Day { Day(year, month, count) }
+    public var count: Int { ErbilTime.calendar.range(of: .day, in: .month, for: first.start)?.count ?? 30 }
+    public func adding(_ months: Int) -> Month {
+        let index = year * 12 + month - 1 + months
+        return Month(index / 12, index % 12 + 1)
+    }
+}
+
 /// PHP writes an empty map as `[]`. This reads both forms.
 @propertyWrapper
 public struct PhpMap<Value: Decodable & Sendable>: Decodable, Sendable {

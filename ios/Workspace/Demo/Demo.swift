@@ -1,47 +1,54 @@
 #if DEBUG
 import SwiftUI
+import Synchronization
 import WorkspaceCore
 
 /// Runs the app on the invented answers of `contract/fixtures`, for pictures of every screen without a server:
-/// `VIOLA_FIXTURES=<folder> VIOLA_DEMO=<designer|admin|client|out|waiting> VIOLA_SCREEN=<screen>`. Release builds do not contain it.
+/// `VIOLA_FIXTURES=<folder> VIOLA_DEMO=<designer|admin|client|out|waiting>`. With `VIOLA_TOUR="calendar notes"` it opens
+/// those screens one after the other. When one is ready it leaves a file with its name in `VIOLA_TURN`, and goes on
+/// when somebody has taken the picture and the file away. Release builds do not contain any of this.
 enum Demo {
-    static let settings = ProcessInfo.processInfo.environment
-    static var screen: String? { settings["VIOLA_SCREEN"] }
+    private static let settings = ProcessInfo.processInfo.environment
+    fileprivate nonisolated static let lastAnswer = Mutex(Date.now)
 
     static var app: AppModel? {
         guard let folder = settings["VIOLA_FIXTURES"], let person = settings["VIOLA_DEMO"] else { return nil }
         let app = AppModel(transport: DemoTransport(folder: URL(filePath: folder), person: person), answers: SavedAnswers(), check: nil)
         app.hasUsedAccount = false
-        app.waitingLink = switch screen {
-        case "inbox": .open(.inbox)
-        case "search": .open(.search)
-        case "calendar": .open(.calendar)
-        case "day": .calendarDay("2026-12-01")
-        case "tools": .open(.tools)
-        case "profile": .open(.profile)
-        case "production": .open(.production)
-        case "clients": .open(.clientAssets)
-        case "client": .clientAssets(1)
-        case "reports": .open(.reports)
-        case "late-work": .open(.lateWork)
-        case "screen-time": .open(.screenTime)
-        case "activity-log": .open(.activityLog)
-        case "work-time": .open(.teamAttendance)
-        case "talk": .open(.attendanceRequests)
-        case "passwords": .open(.passwords)
-        case "support": .open(.support)
-        case "feedback": .open(.feedback)
-        case "services": .open(.services)
-        case "packages": .open(.packages)
-        case "notes": .open(.notes)
-        case "inspiration": .open(.inspiration)
-        case "logo-brief": .open(.logoBrief)
-        case "social-brief": .open(.socialBrief)
-        case "sponsor": .open(.liveSponsor)
-        case "production-client": .productionClient(1, month: "2026-12")
-        default: nil
-        }
         return app
+    }
+
+    static func tour(_ navigator: Navigator, _ app: AppModel) async {
+        guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
+        for screen in screens.split(separator: " ").map(String.init) {
+            navigator.stacks = [:]
+            navigator.tab = .home
+            open(screen, navigator, app)
+            let opened = Date.now
+            // Everything has arrived, and the movement that came with it is over.
+            while Date.now.timeIntervalSince(opened) < 3 || Date.now.timeIntervalSince(lastAnswer.withLock { $0 }) < 2.5 { try? await Task.sleep(for: .milliseconds(200)) }
+            let mark = turn.appending(path: screen)
+            try? Data().write(to: mark)
+            while FileManager.default.fileExists(atPath: mark.path()) { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+        try? Data().write(to: turn.appending(path: "end"))
+    }
+
+    private static func open(_ screen: String, _ navigator: Navigator, _ app: AppModel) {
+        let areas: [String: Area] = [
+            "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
+            "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor,
+        ]
+        let places: [String: (AppTab, [Place])] = [
+            "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
+            "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+        ]
+        if let area = areas[screen] { navigator.open(area) }
+        else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
+        else if screen == "day" { app.waitingLink = .calendarDay("2026-12-01") }
+        else if screen == "client" { app.waitingLink = .clientAssets(1) }
+        else if screen == "production-client" { app.waitingLink = .productionClient(1, month: "2026-12") }
     }
 }
 
@@ -50,6 +57,8 @@ private nonisolated struct DemoTransport: Transport {
     var person: String
 
     func send(_ request: URLRequest) async throws -> Answer {
+        // The live marks are asked for again and again, and draw nothing.
+        if request.url?.path().hasSuffix("workspace-live") == false { Demo.lastAnswer.withLock { $0 = .now } }
         let path = request.url?.path() ?? ""
         func file(_ name: String) throws -> Answer { Answer(status: 200, body: try Data(contentsOf: folder.appending(path: "\(name).json"))) }
         func text(_ text: String) -> Answer { Answer(status: 200, body: Data(text.utf8)) }

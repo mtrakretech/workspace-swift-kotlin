@@ -1,0 +1,4 @@
+{"clients":[{"id":"11","name":"Lana  coffee","reportId":null,"autoLink":true,"package":{"designs":12,"reels":4},"schedule":{"2026-12-26":{"designs":1,"reels":1},"2026-12-28":{"designs":2,"reels":0},"2026-12-31":{"designs":0,"reels":1}},"packageMonths":[]},
+{"id":"12","name":"Noor Interiors","reportId":null,"autoLink":true,"package":{"designs":8,"reels":2},"schedule":[],"packageMonths":{"2026-12":{"designs":"6","reels":"2"}}},
+{"id":"14","name":"Zagros Travel","reportId":null,"autoLink":true,"package":{"designs":null,"reels":null},"schedule":[],"packageMonths":[]},
+{"id":"15","name":"Hawler Fit","reportId":null,"autoLink":false,"package":{"designs":10,"reels":5},"schedule":[],"packageMonths":[]}]}

@@ -36,6 +36,9 @@ struct ShellView: View {
         .task(id: phase == .active) { if phase == .active { await person.follow() } }
         .onChange(of: app.waitingLink, initial: true) { followLink() }
         .onChange(of: navigator.tab) { navigator.grow() }
+        #if DEBUG
+        .task { await Demo.tour(navigator, app) }
+        #endif
     }
 
     private var top: Place? { navigator.stacks[navigator.tab]?.last }

@@ -55,8 +55,9 @@ jobs:
           retention-days: 30
 
   # The pictures of every build go to a branch, to be looked at before the app goes anywhere.
+  # Not from the iPhone's branches: their Android code can be older, and would put older pictures on the branch.
   pictures:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !startsWith(github.ref_name, 'ios')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
