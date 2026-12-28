@@ -54,7 +54,29 @@ jobs:
           path: android/app/build/outputs/apk/preview/*.apk
           retention-days: 30
 
-  # Every test version from the main branch goes to the same place: the app to the "android-test" release, its pictures to a branch.
+  # The pictures of every build go to a branch, to be looked at before the app goes anywhere.
+  pictures:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n pictures -D built
+          cd built/pictures
+          git init -q -b pictures-android
+          git add -- *.png
+          git -c user.name="github-actions[bot]" -c user.email="github-actions@localhost" commit -qm "Screens of Android build ${{ github.run_number }}, with invented data"
+          gh auth setup-git
+          git push -qf "https://github.com/$GITHUB_REPOSITORY" pictures-android
+
+  # Every test version from the main branch goes to the same place, so its address stays the same.
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
@@ -68,22 +90,10 @@ jobs:
       GH_REPO: ${{ github.repository }}
       NUMBER: ${{ github.run_number }}
     steps:
-      - name: Fetch what was built
-        run: |
+      - run: |
           gh run download "$GITHUB_RUN_ID" -n preview -D preview
-          gh run download "$GITHUB_RUN_ID" -n pictures -D built
           cp preview/*.apk viola-test.apk
-      - name: Put the app on the release
-        run: |
           gh release view android-test >/dev/null 2>&1 || gh release create android-test --prerelease --target "$GITHUB_SHA" --title "Android test version" --notes ""
           gh release upload android-test viola-test.apk --clobber
           gh release edit android-test --prerelease --title "Android test version $NUMBER" \
             --notes "For trying the new app. It installs beside the current one and needs a Workspace account. Built from ${GITHUB_SHA::7}."
-      - name: Put the pictures on their branch
-        run: |
-          cd built/pictures
-          git init -q -b pictures-android
-          git add -- *.png
-          git -c user.name="github-actions[bot]" -c user.email="github-actions@localhost" commit -qm "Screens of Android test version $NUMBER, with invented data"
-          gh auth setup-git
-          git push -qf "https://github.com/$GITHUB_REPOSITORY" pictures-android
