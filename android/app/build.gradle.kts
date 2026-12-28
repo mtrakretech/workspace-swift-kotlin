@@ -12,7 +12,7 @@ val build = 100 + providers.gradleProperty("buildNumber").orElse("0").get().toIn
 
 android {
     namespace = "com.violakrd.workspace"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "com.violakrd.workspace"
