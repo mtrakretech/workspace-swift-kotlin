@@ -37,6 +37,8 @@ struct ShellView: View {
                         switch place {
                         case .inbox: InboxView()
                         case .search: SearchView()
+                        case .production: ProductionView()
+                        case .clientProduction(let id, let month): ClientProductionView(id: id, month: month)
                         case .web(let title, let path): SitePage(title: title, path: path)
                         }
                     }

@@ -6,6 +6,8 @@ import WorkspaceCore
 enum Place: Hashable {
     case inbox
     case search
+    case production
+    case clientProduction(id: Int, month: String?)
     /// A part that is still the website's own page, shown inside the app.
     case web(title: String, path: String)
 }
@@ -50,7 +52,7 @@ final class Navigator {
             return opened
         case .reminders: return go(.home)
         case .productionClient(let id, let month):
-            return go(.production, .web(title: "Production", path: "/clients-calendar/production-team/\(id)?workspace_embed=1" + (month.map { "&month=\($0)" } ?? "")))
+            return go(.production, .clientProduction(id: id, month: month))
         case .clientAssets(let id): return go(.clientAssets, .web(title: "Client Assets", path: "/clients-calendar/clients/\(id)?workspace_embed=1"))
         case .story(let id): return go(.home, .web(title: "Story", path: "/?story=\(id)"))
         case .supportThread(let id): return go(.support, .web(title: "Support", path: "/?support=\(id)"))
@@ -72,7 +74,7 @@ extension Area {
         case .assistant: (.assistant, nil)
         case .inbox: (.home, .inbox)
         case .search: (.home, .search)
-        case .production: web(.calendar, "Production", "/clients-calendar/production-team?workspace_embed=1")
+        case .production: (.calendar, .production)
         case .spaces: web(.calendar, "Spaces", "/clients-calendar/spaces")
         case .reports: web(.calendar, "Reports", "/clients-calendar/reports")
         case .lateWork: web(.calendar, "Late work", "/clients-calendar/reports/late-work")

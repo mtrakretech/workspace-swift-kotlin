@@ -19,6 +19,8 @@ enum Demo {
         case "day": .calendarDay("2026-12-01")
         case "tools": .open(.tools)
         case "profile": .open(.profile)
+        case "production": .open(.production)
+        case "production-client": .productionClient(1, month: "2026-12")
         default: nil
         }
         return app
@@ -43,6 +45,8 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("workspace/session"): return text(session)
         case _ where path.hasSuffix("/dashboard"): return try page("dashboard")
         case _ where path.hasSuffix("/calendar"): return try page("calendar")
+        case _ where path.hasSuffix("/production-team"): return try page("production-board")
+        case _ where path.contains("/production-team/"): return try page("production-month")
         case _ where path.hasSuffix("attendance/today"): return try file("attendance")
         case _ where path.contains("/weather/"): return try file("weather")
         case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")

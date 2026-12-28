@@ -7,7 +7,7 @@ struct ProductionTests {
 
     @Test func theBoardIsRead() throws {
         let board: ProductionBoard = try Fixtures.props("production-board")
-        #expect(board.clients.map(\.postedCount) == [3, 4])
+        #expect(board.clients.map(\.postedCount) == [3, 4] && board.clients.map(\.editedCount) == [4, 0] && board.clients.map(\.isComplete) == [false, true])
         #expect(board.pendingEditing[0].recordedBy?.name == "Lana Test" && board.pendingEditing[0].day == Day(2026, 12, 20))
         #expect(board.pendingPosting[0].has(.edited) && !board.pendingPosting[0].has(.registered))
     }
@@ -40,7 +40,7 @@ struct ProductionTests {
         (new.version, new.posted, new.recordingName) = (4, true, "Winter coffee 2")
         var draft = RowDraft(old)
         draft.notes = "Shorter"
-        let merged = draft.rebased(from: old, onto: new)
+        let merged = draft.rebased(from: RowDraft(old), onto: RowDraft(new))
         #expect(merged.notes == "Shorter" && merged.posted && merged.recordingName == "Winter coffee 2" && merged.version == 4)
     }
 

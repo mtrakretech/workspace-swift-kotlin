@@ -141,6 +141,7 @@ nonisolated enum Clock {
 
     static func time(_ date: Date) -> String { date.formatted(style().hour(.defaultDigits(amPM: .abbreviated)).minute()) }
     static func day(_ date: Date) -> String { date.formatted(style().weekday(.wide).day().month(.wide)) }
+    static func shortDay(_ date: Date) -> String { date.formatted(style().day().month(.abbreviated)) }
     static func weekday(_ date: Date) -> String { date.formatted(style().weekday(.abbreviated)) }
     static func month(_ date: Date) -> String { date.formatted(style().month(.wide).year()) }
     static func hour(_ date: Date) -> Int { ErbilTime.calendar.component(.hour, from: date) }

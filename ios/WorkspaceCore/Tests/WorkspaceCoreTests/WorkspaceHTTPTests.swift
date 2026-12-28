@@ -112,6 +112,22 @@ struct WorkspaceHTTPTests {
         #expect(await script.asked.count == 4)
     }
 
+    @Test func aRowThatSomebodyElseSavedFirstKeepsBothChanges() async throws {
+        let page = Answer(status: 200, body: try Fixtures.data("production-month"))
+        let refused = text(#"{"message":"x","errors":{"version":["Someone else updated this row. Refresh the page before saving."]}}"#, 422)
+        let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.html("production-month")), refused, page, text("", 302, to: "https://workspace.violakrd.com/clients-calendar/production-team/1"), page)
+        await workspace.http.use(token: "t1")
+        let month = try await workspace.production(client: 1, month: "2026-12")
+        var start = RowDraft(month.rows[0])
+        (start.version, start.posted) = (2, true)
+        var draft = start
+        draft.notes = "Shorter"
+        #expect(try await workspace.save(draft, from: start, position: 1, in: month).rows[0].version == 3)
+        let second = try #require(await script.asked.filter { $0.httpMethod == "PUT" }.last?.httpBody)
+        let sent = try #require(try JSONSerialization.jsonObject(with: second) as? [String: Any])
+        #expect(sent["notes"] as? String == "Shorter" && sent["version"] as? Int == 3 && sent["posted"] as? Bool == false)
+    }
+
     @Test func theBootAnswerOpensTheWorkspaceAndBringsTheToken() async throws {
         let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.data("boot")), text("{}"))
         #expect(try await workspace.boot().session?.body?.user?.name == "Rona Test")

@@ -60,16 +60,29 @@ public struct ProductionBoard: Decodable, Sendable {
     public struct Client: Decodable, Sendable, Identifiable {
         public var id: Int
         @Fallback<Blank> public var name: String
+        @Fallback<Yes> public var isActive: Bool
         public var logoUrl: String?
         public var primaryColor: String?
+        /// The videos of the client's package.
+        @Fallback<Zero> public var packageCount: Int
         /// Planned, extra ones included.
         @Fallback<Zero> public var rowCount: Int
         @Fallback<Zero> public var extraCount: Int
         /// With a recording day.
         @Fallback<Zero> public var savedCount: Int
         @Fallback<Zero> public var postedCount: Int
+        @Fallback<Empty<Recording>> private var recordings: [Recording]
         enum CodingKeys: String, CodingKey {
-            case id, name, logoUrl = "logo_url", primaryColor = "primary_color", rowCount = "row_count", extraCount = "extra_count", savedCount = "saved_count", postedCount = "posted_count"
+            case id, name, isActive = "is_active", logoUrl = "logo_url", primaryColor = "primary_color", packageCount = "reel_target", rowCount = "row_count", extraCount = "extra_count"
+            case savedCount = "saved_count", postedCount = "posted_count", recordings
+        }
+        public var editedCount: Int { recordings.count { $0.editing && !$0.archived && !$0.cancelled } }
+        public var isComplete: Bool { rowCount > 0 && postedCount == rowCount }
+
+        fileprivate struct Recording: Decodable, Sendable {
+            @Fallback<No> var editing: Bool
+            @Fallback<No> var archived: Bool
+            @Fallback<No> var cancelled: Bool
         }
     }
 
@@ -224,24 +237,17 @@ public struct RowDraft: Sendable, Equatable, Video {
         ]
     }
 
-    /// Somebody else saved first: their row, with what this person changed put on top of it.
-    public func rebased(from old: ProductionRow, onto new: ProductionRow) -> RowDraft {
-        let start = RowDraft(old)
-        var merged = RowDraft(new)
-        if recordingName != start.recordingName { merged.recordingName = recordingName }
-        if day != start.day { merged.day = day }
-        if editing != start.editing { merged.editing = editing }
-        if posted != start.posted { merged.posted = posted }
-        if cancelled != start.cancelled { merged.cancelled = cancelled }
-        if notes != start.notes { merged.notes = notes }
+    /// The row became `new` since this person began at `old`: the new row, with what they changed put on top of it.
+    public func rebased(from old: RowDraft, onto new: RowDraft) -> RowDraft {
+        var merged = new
+        if recordingName != old.recordingName { merged.recordingName = recordingName }
+        if day != old.day { merged.day = day }
+        if editing != old.editing { merged.editing = editing }
+        if posted != old.posted { merged.posted = posted }
+        if cancelled != old.cancelled { merged.cancelled = cancelled }
+        if notes != old.notes { merged.notes = notes }
         return merged
     }
-}
-
-public extension Access {
-    private var isProduction: Bool { !isClient && account.roles.contains("production-team") }
-    var canAddExtraVideo: Bool { isAdmin || isProduction || (!isClient && account.roles.contains("manager")) }
-    var canChangeProductionPlan: Bool { isAdmin || isProduction }
 }
 
 public extension Workspace {
@@ -254,21 +260,21 @@ public extension Workspace {
         try await http.page("production-team/\(client)", query: ["month": month, "page": "\(page)"])
     }
 
-    func save(_ draft: RowDraft, client: Int, month: String, position: Int) async throws {
-        try await http.put("production-team/\(client)/entries/\(position)", draft.body(month: month))
-    }
-
-    /// Tells the team about a row. Only the person who saved it last may.
-    func tellTeam(client: Int, month: String, position: Int, version: Int) async throws {
-        try await http.post("production-team/\(client)/entries/\(position)/notify", ["month": .string(month), "version": .int(version)])
+    /// Saves what was typed into the row that looked like `from`, and answers the month as it is now. When somebody else
+    /// saved that row first, their change stays and this one goes on top of it.
+    func save(_ draft: RowDraft, from: RowDraft, position: Int, in month: ProductionMonth) async throws -> ProductionMonth {
+        func read() async throws -> ProductionMonth { try await production(client: month.client.id, month: month.month, page: month.page) }
+        func write(_ draft: RowDraft) async throws { try await http.put("production-team/\(month.client.id)/entries/\(position)", draft.body(month: month.month)) }
+        do {
+            try await write(draft)
+        } catch let WorkspaceError.invalid(message, fields) {
+            guard fields["version"] != nil, let theirs = try await read().rows.first(where: { $0.position == position }) else { throw WorkspaceError.invalid(message, fields: fields) }
+            try await write(draft.rebased(from: from, onto: RowDraft(theirs)))
+        }
+        return try await read()
     }
 
     func addExtraVideo(client: Int, month: String) async throws { try await http.post("production-team/\(client)/extra", ["month": .string(month)]) }
-
-    /// Nil goes back to the client's own number of reels.
-    func setProductionPlan(client: Int, month: String, count: Int?) async throws {
-        try await http.put("production-team/\(client)/plan", ["month": .string(month), "action": .string("set"), "override_count": count.map(JSON.int) ?? .null])
-    }
 
     /// Takes the red number off a section. `through` is the last update the person has seen.
     func markSeen(_ section: String, through: Int, clientId: Int? = nil) async throws {

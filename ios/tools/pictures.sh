@@ -30,6 +30,8 @@ picture 2-home-client client home
 picture 2-home-admin admin home
 picture 4-calendar admin calendar
 picture 4-day admin day
+picture 4-production admin production
+picture 4-production-client admin production-client
 picture 5-tools-admin admin tools
 picture 5-tools-client client tools
 picture 6-profile-admin admin profile

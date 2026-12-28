@@ -4,7 +4,7 @@
   "props": {
     "startDate": "2026-12-01", "endDate": "2026-12-31",
     "clients": [
-      { "id": 1, "name": "Cedar Cafe", "is_active": true, "logo_url": null, "primary_color": "#1f6f54", "reel_target": 8, "extra_count": 1, "row_count": 9, "saved_count": 5, "posted_count": 3, "recordings": [], "needs_editing": [] },
+      { "id": 1, "name": "Cedar Cafe", "is_active": true, "logo_url": null, "primary_color": "#1f6f54", "reel_target": 8, "extra_count": 1, "row_count": 9, "saved_count": 5, "posted_count": 3, "recordings": [{ "editing": true, "archived": false, "cancelled": false }, { "editing": true, "archived": false, "cancelled": false }, { "editing": true, "archived": false, "cancelled": false }, { "editing": true, "archived": false, "cancelled": false }, { "editing": true, "archived": true, "cancelled": false }, { "editing": false, "archived": false, "cancelled": false }], "needs_editing": [] },
       { "id": 2, "name": "Blue Door Studio", "is_active": true, "logo_url": null, "primary_color": null, "reel_target": 4, "extra_count": 0, "row_count": 4, "saved_count": 4, "posted_count": 4, "recordings": [], "needs_editing": [] }
     ],
     "pendingEditing": [

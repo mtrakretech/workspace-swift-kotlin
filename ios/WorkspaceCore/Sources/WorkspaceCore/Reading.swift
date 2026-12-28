@@ -113,6 +113,7 @@ public protocol FallbackSource: Sendable {
 }
 
 public enum No: FallbackSource { public static var value: Bool { false } }
+public enum Yes: FallbackSource { public static var value: Bool { true } }
 public enum Zero: FallbackSource { public static var value: Int { 0 } }
 public enum Blank: FallbackSource { public static var value: String { "" } }
 public enum Empty<Element: Decodable & Sendable>: FallbackSource { public static var value: [Element] { [] } }
