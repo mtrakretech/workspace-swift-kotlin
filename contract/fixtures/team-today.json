@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-28",
+  "items": [
+    {"id": 7, "name": "Karo Test", "avatar": null, "onLeave": false, "seconds": 14820, "estimated": true, "arrival": "2026-12-28T09:58:10", "departure": null},
+    {"id": 9, "name": "Lana Test", "avatar": null, "onLeave": false, "seconds": 28140, "estimated": false, "arrival": "2026-12-28T10:03:00", "departure": "2026-12-28T17:52:00"},
+    {"id": 8, "name": "Rona Test", "avatar": null, "onLeave": true, "seconds": null, "estimated": false, "arrival": null, "departure": null}
+  ]
+}

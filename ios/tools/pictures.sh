@@ -46,6 +46,16 @@ picture 5-clients admin clients
 picture 5-client admin client
 picture 6-profile-admin admin profile
 picture 6-profile-client client profile
+picture 6-screen-time admin screen-time
+picture 6-activity-log admin activity-log
+picture 5-work-time admin work-time
+picture 5-talk admin talk
+picture 5-passwords admin passwords
+picture 5-notes admin notes
+picture 5-support client support
+picture 5-feedback client feedback
+picture 5-services client services
+picture 5-packages client packages
 picture 7-inbox designer inbox
 picture 7-search designer search
 xcrun simctl ui "$phone" content_size accessibility-medium

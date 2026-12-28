@@ -158,6 +158,13 @@ final class SignedIn {
         if areas.contains("app") { await app.lookForUpdate() }
     }
 
+    /// Opening a tool takes its red number away.
+    func seen(_ tool: Tool) async {
+        guard let page = updates.value, let through = page.through[tool.id], page.unread(tool) > 0 else { return }
+        updates.change { $0.counts[tool.id] = 0 }
+        try? await workspace.markSeen(tool.id, through: through)
+    }
+
     // MARK: Changes
 
     func tell(_ text: String, isProblem: Bool = false) { notice = Notice(text: text, isProblem: isProblem) }

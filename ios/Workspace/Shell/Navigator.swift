@@ -21,6 +21,18 @@ enum Place: Hashable {
     case storyArchive
     case screenTime
     case activityLog
+    case workTime
+    case clock
+    case talk
+    case passwords
+    case support
+    case supportTalk(id: String)
+    case feedback
+    case services
+    case packages
+    case notes
+    /// A new one without an id.
+    case note(id: String?)
     /// A part whose own screen is still being built. It never opens the website instead.
     case later(title: String)
 }
@@ -141,7 +153,7 @@ final class Navigator {
             return go(.production, .clientProduction(id: id, month: month))
         case .clientAssets(let id): return go(.clientAssets, .client(id: id))
         case .story: return go(.home)
-        case .supportThread: return go(.support)
+        case .supportThread(let id): return go(.support, .supportTalk(id: id))
         case .approvals: return go(.users)
         case .unknown: return go(.inbox)
         }
@@ -165,15 +177,15 @@ extension Area {
         case .lateWork: (.calendar, .lateWork)
         case .clientAssets: (.tools, .clients)
         case .inspiration: (.tools, .later(title: "Inspiration"))
-        case .passwords: (.tools, .later(title: "Password Manager"))
-        case .feedback: (.tools, .later(title: "Feedback"))
-        case .attendanceRequests: (.tools, .later(title: "Talk with Manager"))
+        case .passwords: (.tools, .passwords)
+        case .feedback: (.tools, .feedback)
+        case .attendanceRequests: (.tools, .talk)
         case .logoBrief: (.tools, .later(title: "Logo Branding Brief"))
-        case .workTimer, .teamAttendance: (.tools, .later(title: "Work Timer"))
-        case .notes: (.tools, .later(title: "Notes"))
-        case .services: (.tools, .later(title: "Viola Services"))
-        case .packages: (.tools, .later(title: "Viola Packages"))
-        case .support: (.tools, .later(title: "Support"))
+        case .workTimer, .teamAttendance: (.tools, .workTime)
+        case .notes: (.tools, .notes)
+        case .services: (.tools, .services)
+        case .packages: (.tools, .packages)
+        case .support: (.tools, .support)
         case .monthlyReport: (.tools, .later(title: "Monthly Report"))
         case .socialBrief: (.tools, .later(title: "Social Media Brief"))
         case .liveSponsor: (.tools, .later(title: "Live Sponsor"))

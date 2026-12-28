@@ -114,17 +114,7 @@ final class BrandFonts {
 }
 
 extension Font {
-    /// The brand's Latin font with its Kurdish one behind it, so a sentence can hold both. It grows with the phone's text size.
-    static func viola(_ size: CGFloat, _ weight: Font.Weight = .regular, _ style: UIFont.TextStyle = .body) -> Font {
-        guard let latin = BrandFonts.latinNames[weight] ?? BrandFonts.latinNames[.regular] else {
-            let system: [Font.Weight: UIFont.Weight] = [.light: .light, .medium: .medium, .semibold: .semibold, .bold: .bold]
-            return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: system[weight] ?? .regular)))
-        }
-        let isHeavy = weight == .semibold || weight == .bold
-        let behind = BrandFonts.arabicNames.count == 2 ? [UIFontDescriptor(name: BrandFonts.arabicNames[isHeavy ? 1 : 0], size: 0)] : []
-        let descriptor = UIFontDescriptor(name: latin, size: size).addingAttributes([.cascadeList: behind])
-        return Font(UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size)))
-    }
+    static func viola(_ size: CGFloat, _ weight: Font.Weight = .regular, _ style: UIFont.TextStyle = .body) -> Font { Font(UIFont.viola(size, weight, style)) }
 
     static var hero: Font { viola(30, .semibold, .largeTitle) }
     static var heading: Font { viola(22, .semibold, .title2) }
@@ -133,6 +123,20 @@ extension Font {
     static var text: Font { viola(16, .regular, .body) }
     static var note: Font { viola(14, .regular, .subheadline) }
     static var small: Font { viola(12, .medium, .caption1) }
+}
+
+extension UIFont {
+    /// The brand's Latin font with its Kurdish one behind it, so a sentence can hold both. It grows with the phone's text size.
+    static func viola(_ size: CGFloat, _ weight: Font.Weight = .regular, _ style: UIFont.TextStyle = .body) -> UIFont {
+        guard let latin = BrandFonts.latinNames[weight] ?? BrandFonts.latinNames[.regular] else {
+            let system: [Font.Weight: UIFont.Weight] = [.light: .light, .medium: .medium, .semibold: .semibold, .bold: .bold]
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: .systemFont(ofSize: size, weight: system[weight] ?? .regular))
+        }
+        let isHeavy = weight == .semibold || weight == .bold
+        let behind = BrandFonts.arabicNames.count == 2 ? [UIFontDescriptor(name: BrandFonts.arabicNames[isHeavy ? 1 : 0], size: 0)] : []
+        let descriptor = UIFontDescriptor(name: latin, size: size).addingAttributes([.cascadeList: behind])
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(descriptor: descriptor, size: size))
+    }
 }
 
 nonisolated enum Clock {

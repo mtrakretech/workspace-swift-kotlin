@@ -26,6 +26,14 @@ enum Demo {
         case "late-work": .open(.lateWork)
         case "screen-time": .open(.screenTime)
         case "activity-log": .open(.activityLog)
+        case "work-time": .open(.teamAttendance)
+        case "talk": .open(.attendanceRequests)
+        case "passwords": .open(.passwords)
+        case "support": .open(.support)
+        case "feedback": .open(.feedback)
+        case "services": .open(.services)
+        case "packages": .open(.packages)
+        case "notes": .open(.notes)
         case "production-client": .productionClient(1, month: "2026-12")
         default: nil
         }
@@ -63,6 +71,14 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("section-updates"): return try file("section-updates")
         case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
         case _ where path.hasSuffix("workspace/reminders"): return try file("reminder-history")
+        case _ where path.hasSuffix("attendance/team-today"): return try file("team-today")
+        case _ where path.hasSuffix("attendance/requests"): return try file("attendance-requests")
+        case _ where path.hasSuffix("requests/chat"): return try file("attendance-chat")
+        case _ where path.hasSuffix("attendance/manage"): return try file("attendance-manage")
+        case _ where path.hasSuffix("workspace/passwords"): return try file("passwords")
+        case _ where path.hasSuffix("workspace/support"): return try file("support")
+        case _ where path.hasSuffix("workspace/feedback"): return try file("feedback")
+        case _ where path.hasSuffix("workspace/notes"): return try file("notes")
         case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")
         case _ where path.hasSuffix("activity-logs/feed"):
             struct Page: Decodable { struct Props: Decodable { var logs: JSON }; var props: Props }

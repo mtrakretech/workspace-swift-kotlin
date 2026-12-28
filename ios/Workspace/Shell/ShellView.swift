@@ -75,6 +75,17 @@ struct ShellView: View {
                         case .storyArchive: StoryArchiveView()
                         case .screenTime: ScreenTimeView()
                         case .activityLog: ActivityLogView()
+                        case .workTime: WorkTimeView()
+                        case .clock: ClockView()
+                        case .talk: TalkView()
+                        case .passwords: PasswordsView()
+                        case .support: SupportView()
+                        case .supportTalk(let id): SupportTalkView(id: id)
+                        case .feedback: FeedbackView()
+                        case .services: ServicesView()
+                        case .packages: PackagesView()
+                        case .notes: NotesView()
+                        case .note(let id): NoteView(id: id)
                         case .later(let title): LaterView(title: title)
                         }
                     }
