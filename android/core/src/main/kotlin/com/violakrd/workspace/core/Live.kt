@@ -1,0 +1,47 @@
+package com.violakrd.workspace.core
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlin.random.Random
+
+@Serializable
+public data class LiveMarks(@Serializable(with = Marks::class) val areas: Map<String, JsonPrimitive> = emptyMap())
+
+internal object Marks : PhpMapSerializer<JsonPrimitive>(JsonPrimitive.serializer())
+
+/**
+ * The server marks each kind of saved change with a number. Asking for the numbers costs it no database work, so the
+ * open app asks every three seconds and reloads only the screens whose number moved.
+ */
+public class Live(
+    private val every: Long = 3_000,
+    private val spread: () -> Long = { Random.nextLong(1_200) },
+    private val marks: suspend () -> LiveMarks,
+) {
+    /** The areas that changed. Collect it while the app is on screen and stop when it is not. */
+    public fun changes(): Flow<Set<String>> = flow {
+        var known: Map<String, String?>? = null
+        var failures = 0
+        while (true) {
+            try {
+                val fresh = marks().areas.mapValues { it.value.contentOrNull }
+                val before = known
+                known = fresh
+                failures = 0
+                val changed = if (before == null) emptySet() else fresh.keys.filterTo(mutableSetOf()) { fresh[it] != before[it] }
+                if (changed.isNotEmpty()) {
+                    // A short wait of its own for each phone, so the whole team does not ask in the same moment.
+                    delay(spread())
+                    emit(changed)
+                }
+            } catch (_: WorkspaceError) {
+                failures++
+            }
+            delay(if (failures == 0) every else minOf(60_000, every shl minOf(failures, 5)))
+        }
+    }
+}

@@ -1,0 +1,118 @@
+package com.violakrd.workspace.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl
+import java.time.YearMonth
+
+@Serializable
+public data class BootPart<T>(val status: Int = 0, val body: T? = null)
+
+@Serializable
+public data class CsrfToken(val token: String = "")
+
+@Serializable
+public data class Branding(
+    @SerialName("app_name") val appName: String = "Viola Workspace",
+    @SerialName("primary_color") val primaryColor: String? = null,
+    val logo: String? = null,
+)
+
+/** One answer at start instead of four. A part the server could not make is missing. */
+@Serializable
+public data class Boot(
+    val session: BootPart<Session>? = null,
+    val csrf: BootPart<CsrfToken>? = null,
+    val branding: BootPart<Branding>? = null,
+)
+
+@Serializable
+public data class PlatformVersion(val oldest: Int = 0, val file: String? = null)
+
+/** `/app-versions.json` at the site's root: the oldest build that may still be used. */
+@Serializable
+public data class AppVersions(val android: PlatformVersion = PlatformVersion(), val ios: PlatformVersion = PlatformVersion())
+
+@Serializable
+private data class CardOrder(val order: List<String> = emptyList())
+
+/** Every request the screens make, by the name of what a person does. */
+public class Workspace(public val http: WorkspaceHttp) {
+    public suspend fun boot(): Boot = http.get("workspace/boot", Boot.serializer()).also { boot ->
+        boot.csrf?.body?.token?.ifBlank { null }?.let { http.useToken(it) }
+    }
+
+    public suspend fun session(): Session = http.get("workspace/session", Session.serializer())
+
+    /** True when the account still waits for an administrator. */
+    public suspend fun signIn(email: String, password: String): Boolean =
+        http.signIn(email, password)["pending"]?.jsonPrimitive?.booleanOrNull == true
+
+    public suspend fun signOut(pushEndpoint: String?): Unit = http.signOut(pushEndpoint)
+
+    public suspend fun versions(): AppVersions = http.getFromSite("app-versions.json", AppVersions.serializer())
+    public suspend fun liveMarks(): LiveMarks = http.getFromSite("workspace-live", LiveMarks.serializer())
+
+    public suspend fun dashboard(): DashboardPage = http.page("dashboard", DashboardPage.serializer())
+    public suspend fun attendanceToday(): Attendance = http.get("workspace/attendance/today", Attendance.serializer())
+    public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
+
+    public suspend fun calendar(month: YearMonth, clientId: Int? = null, personId: Int? = null): CalendarPage = http.page(
+        "calendar", CalendarPage.serializer(),
+        mapOf("month" to "${month.monthValue}", "year" to "${month.year}", "client_id" to clientId?.toString(), "user_id" to personId?.toString()),
+    )
+
+    public suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?) {
+        val body = buildJsonObject { put("notes", JsonPrimitive(notes?.trim().orEmpty())) }
+        when (phase) {
+            TaskPhase.Prepare -> http.post("tasks/${task.id}/prepare", body)
+            TaskPhase.Production -> http.post("tasks/${task.id}/produce", body)
+            TaskPhase.Cgi -> throw WorkspaceError.NotAllowed("A CGI day can no longer be finished.")
+            TaskPhase.Post -> http.put("tasks/${task.id}/complete", body)
+        }
+    }
+
+    public suspend fun reopen(task: WorkspaceTask, phase: TaskPhase) {
+        http.put("tasks/${task.id}/revert", buildJsonObject { put("phase", JsonPrimitive(phase.name.lowercase())) })
+    }
+
+    public suspend fun setPublished(task: WorkspaceTask, published: Boolean) {
+        http.put("tasks/${task.id}/published", buildJsonObject { put("published", JsonPrimitive(published)) })
+    }
+
+    public suspend fun finish(reminder: Reminder) {
+        http.post("workspace/reminders/${reminder.id}/done")
+    }
+
+    public suspend fun deleteReminder(reminder: Reminder) {
+        http.delete("calendar/reminders/${reminder.id}")
+    }
+
+    /** Pass the last [version] to be told `unchanged` instead of getting the whole list again. */
+    public suspend fun inbox(version: String? = null): Inbox =
+        http.get("workspace/notifications/inbox", Inbox.serializer(), mapOf("version" to version))
+
+    public suspend fun markRead(item: InboxItem) {
+        http.post("workspace/notifications/read", buildJsonObject { put("id", JsonPrimitive(item.id)) })
+    }
+
+    public suspend fun markAllRead() {
+        http.post("workspace/notifications/read-all")
+    }
+
+    public suspend fun sectionUpdates(): SectionUpdates = http.get("workspace/section-updates", SectionUpdates.serializer())
+
+    public suspend fun toolOrder(): List<String> = http.get("workspace/card-order", CardOrder.serializer()).order
+
+    public suspend fun saveToolOrder(order: List<String>) {
+        http.post("workspace/card-order", JsonObject(mapOf("order" to JsonArray(order.map(::JsonPrimitive)))))
+    }
+
+    public fun file(link: String?): HttpUrl? = http.resolve(link)
+}

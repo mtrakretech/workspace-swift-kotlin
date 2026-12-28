@@ -1,0 +1,19 @@
+{
+  "session": {
+    "status": 200,
+    "body": {
+      "pendingUser": { "name": "Rona Test", "avatar_url": null },
+      "administrator": { "name": "Admin Test", "avatar_url": null },
+      "user": {
+        "id": 7, "email": "rona@example.com", "name": "Rona Test", "avatar_url": "/clients-calendar/workspace/avatars/a1.webp",
+        "username": "rona", "phone": null, "jobTitle": "Designer", "attendanceEmployeeId": "12",
+        "businessIds": [1, 2], "roles": ["designer"],
+        "permissions": ["workspace-ai", "workspace-notes", "workspace-profile", "workspace-search", "view-production-team", "workspace-assets-download", "workspace-reports-view", "workspace-spaces", "workspace-inspiration"],
+        "accountType": "employee"
+      }
+    }
+  },
+  "csrf": { "status": 200, "body": { "token": "made-up-token" } },
+  "branding": { "status": 200, "body": { "app_name": "Viola Workspace", "primary_color": "#f4e8be", "logo": null } },
+  "appearance": { "status": 200, "body": { "sections": {} } }
+}

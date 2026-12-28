@@ -1,0 +1,8 @@
+{
+  "current": { "temperature": 9.2, "conditionCode": "Cloudy", "daylight": false, "metadata": {} },
+  "days": [
+    { "forecastStart": "2026-12-25T21:00:00Z", "conditionCode": "PartlyCloudy", "temperatureMax": 18.1, "temperatureMin": 6.2, "precipitationChance": 0.1 },
+    { "forecastStart": "2026-12-27T21:00:00Z", "conditionCode": "HeavyRain", "temperatureMax": 15, "temperatureMin": 9.4, "precipitationChance": 0.95 }
+  ],
+  "attribution": { "logo": "https://weatherkit.apple.com/logo.png", "legal": "https://weatherkit.apple.com/legal-attribution.html" }
+}

@@ -1,0 +1,1 @@
+{ "component": "Calendar/Index", "version": "v1", "props": { "year": 2027, "month": 6, "calendarOccurrencesByDate": [], "dayTasksByDate": [], "calendarReminders": [], "canCreateTasks": false } }

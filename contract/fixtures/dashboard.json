@@ -1,0 +1,53 @@
+{
+  "component": "Dashboard",
+  "version": "v1",
+  "props": {
+    "errors": {},
+    "auth": { "permissions": ["workspace-ai"], "isSuperAdmin": false, "isClient": false, "isProductionOnly": false, "postOnly": true, "accountType": "employee" },
+    "flash": { "success": null, "error": null },
+    "dashboardDate": "2026-12-28",
+    "stats": { "posts_today": 1, "reels_today": 2, "posts_completed_today": 0, "reels_completed_today": 1, "total_today": 3, "completed_today": 1, "pending_today": 2, "total_yesterday": 0, "total_tomorrow": 1, "total_month": 22, "active_clients": 4 },
+    "yesterdayTasks": [],
+    "todayTasks": [
+      {
+        "id": 101, "user_id": 9, "client_id": 1, "external_name": null, "work_type_id": 2,
+        "scheduled_date": "2026-12-27T21:00:00.000000Z", "prepare_date": null, "production_date": null, "cgi_date": null,
+        "prepare_status": "pending", "production_status": "pending", "cgi_status": "pending", "status": "completed",
+        "published_at": null, "notes": "Use the winter cut.", "created_by": 1,
+        "task_mode": "post", "effective_status": "completed",
+        "phase_statuses": { "prepare": "pending", "post": "completed", "production": "pending", "cgi": "pending" },
+        "can_complete_phases": [],
+        "assignees": [{ "id": 9, "name": "Karo Test", "avatar_url": null }, { "id": 11, "name": "Lana Test", "avatar_url": null }],
+        "user": { "id": 9, "name": "Karo Test", "avatar_url": null },
+        "client": { "id": 1, "name": "Cedar Cafe", "main_logo_url": "/clients-calendar/logos/cedar.webp", "print_primary_color": "#1f6f54" },
+        "work_type": { "id": 2, "name": "Reel", "slug": "reel", "color": "#fb4b55" }
+      },
+      {
+        "id": 102, "user_id": 7, "client_id": 2, "work_type_id": 1,
+        "scheduled_date": "2026-12-27T21:00:00.000000Z", "prepare_date": "2026-12-26T21:00:00.000000Z",
+        "status": "pending", "task_mode": "both", "effective_status": "pending",
+        "phase_statuses": { "prepare": "completed", "post": "pending", "production": "pending", "cgi": "pending" },
+        "can_complete_phases": ["post"], "notes": null, "assignees": [],
+        "user": { "id": 7, "name": "Rona Test", "avatar_url": null },
+        "client": { "id": 2, "name": "Blue Door Studio", "main_logo_url": null },
+        "work_type": { "id": 1, "name": "Design", "slug": "post", "color": "#facc15" }
+      },
+      {
+        "id": 103, "user_id": 9, "client_id": null, "external_name": "Sample Bakery", "work_type_id": 4,
+        "scheduled_date": "2026-12-27T21:00:00.000000Z", "status": "pending", "task_mode": "post", "effective_status": "pending",
+        "phase_statuses": { "prepare": "pending", "post": "pending", "production": "pending", "cgi": "pending" },
+        "can_complete_phases": [], "assignees": [], "client": null,
+        "work_type": { "id": 4, "name": "Extra Reel", "slug": "over-reel", "color": "#fb4b55" }
+      }
+    ],
+    "tomorrowTasks": [],
+    "taskReminderTimes": [],
+    "reminderTaskIds": [],
+    "calendarReminders": [
+      { "id": 5, "group_id": "g1", "subject_name": null, "note": "Call about the menu", "remind_at": "2026-12-28 15:00:00", "user_id": 7, "client_id": 1, "employee": "Rona Test", "client": "Cedar Cafe", "can_complete": true, "can_edit": false, "employees": [{ "id": 7, "name": "Rona Test", "avatar": null }], "client_logo": null, "client_primary_color": "#1f6f54", "employee_avatar": null }
+    ],
+    "stories": null,
+    "reminderDates": { "yesterday": "2026-12-27", "today": "2026-12-28", "tomorrow": "2026-12-29" }
+  },
+  "url": "/clients-calendar/dashboard"
+}

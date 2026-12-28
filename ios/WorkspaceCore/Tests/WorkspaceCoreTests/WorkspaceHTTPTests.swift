@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import WorkspaceCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Answers from a list and remembers what was asked.
+private actor Script: Transport {
+    private var answers: [Answer]
+    private(set) var asked: [URLRequest] = []
+    init(_ answers: [Answer]) { self.answers = answers }
+
+    func send(_ request: URLRequest) async throws -> Answer {
+        asked.append(request)
+        if answers.isEmpty { throw URLError(.notConnectedToInternet) }
+        return answers.removeFirst()
+    }
+}
+
+private actor Solver: BrowserCheckSolver {
+    private(set) var count = 0
+    func solve(_ site: URL) async -> Bool { count += 1; return true }
+}
+
+private func text(_ body: String, _ status: Int = 200, to location: String? = nil) -> Answer { Answer(status: status, body: Data(body.utf8), location: location) }
+private let site = URL(string: "https://workspace.violakrd.com/")!
+private let checkPage = "<html>Checking your browser</html>"
+
+struct WorkspaceHTTPTests {
+    private func make(_ answers: Answer...) -> (Workspace, Script, Solver) {
+        let (script, solver) = (Script(answers), Solver())
+        return (Workspace(WorkspaceHTTP(site: site, transport: script, userAgent: "ViolaTest/1", browserCheck: solver)), script, solver)
+    }
+
+    @Test func aPageIsReadInFullOnceThenAsData() async throws {
+        let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.html("dashboard")), Answer(status: 200, body: try Fixtures.data("dashboard")))
+        #expect(try await workspace.dashboard().dashboardDate == "2026-12-28")
+        let again: DashboardPage = try await workspace.http.page("dashboard", component: "Dashboard", only: ["stats", "todayTasks"])
+        #expect(again.todayTasks.count == 3)
+        let asked = await script.asked
+        #expect(asked[0].url?.absoluteString == "https://workspace.violakrd.com/clients-calendar/dashboard?workspace_embed=1")
+        #expect(asked[0].value(forHTTPHeaderField: "X-Inertia") == nil)
+        #expect(asked[1].value(forHTTPHeaderField: "X-Inertia-Version") == "v1")
+        #expect(asked[1].value(forHTTPHeaderField: "X-Inertia-Partial-Data") == "stats,todayTasks")
+        #expect(asked[1].value(forHTTPHeaderField: "User-Agent") == "ViolaTest/1")
+    }
+
+    @Test func aNewlyPublishedWebsiteIsReadInFullAgain() async throws {
+        let page = Answer(status: 200, body: try Fixtures.html("dashboard"))
+        let (workspace, script, _) = make(page, text("", 409), page)
+        _ = try await workspace.dashboard()
+        #expect(try await workspace.dashboard().todayTasks.count == 3)
+        #expect(await script.asked.count == 3)
+    }
+
+    @Test func aRefusedTokenIsReplacedOnceAndTheChangeIsSentAgain() async throws {
+        let (workspace, script, _) = make(text(#"{"token":"old"}"#), text("{}", 419), text(#"{"token":"new"}"#), text("", 302, to: "https://workspace.violakrd.com/clients-calendar/calendar"))
+        try await workspace.http.put("tasks/5/complete", ["notes": .string("done")])
+        let asked = await script.asked
+        #expect(asked.map { $0.httpMethod ?? "GET" } == ["GET", "PUT", "GET", "PUT"])
+        #expect(asked[3].value(forHTTPHeaderField: "X-CSRF-TOKEN") == "new")
+    }
+
+    @Test func aFailedChangeIsNeverRepeated() async throws {
+        let (workspace, script, _) = make(text(#"{"token":"t"}"#), text(#"{"message":"Server Error"}"#, 500))
+        await #expect(throws: WorkspaceError.server(500, "Server Error")) { try await workspace.http.post("tasks") }
+        #expect(await script.asked.count == 2)
+    }
+
+    @Test func theServersOwnWordsReachThePerson() async {
+        let words = "Choose a future date and time."
+        let (workspace, _, _) = make(text(#"{"token":"t"}"#), text(#"{"message":"\#(words)","errors":{"time":["\#(words)"]}}"#, 422))
+        await #expect(throws: WorkspaceError.invalid(words, fields: ["time": words])) { try await workspace.http.post("calendar/reminders") }
+    }
+
+    @Test func theHostsBrowserCheckIsSolvedOnceAndIsNotASignOut() async throws {
+        let (workspace, _, solver) = make(text(checkPage), Answer(status: 200, body: try Fixtures.data("attendance")), text(checkPage), text(checkPage))
+        #expect(try await workspace.attendanceToday().state == .ready)
+        #expect(await solver.count == 1)
+        await #expect(throws: WorkspaceError.browserCheck) { try await workspace.attendanceToday() }
+    }
+
+    @Test func aChangeThatMeetsTheBrowserCheckIsNotSentTwice() async {
+        let (workspace, script, solver) = make(text(#"{"token":"t"}"#), text(checkPage))
+        await #expect(throws: WorkspaceError.browserCheck) { try await workspace.http.post("workspace/feedback") }
+        #expect(await script.asked.count == 2)
+        #expect(await solver.count == 0)
+    }
+
+    @Test func signedOutIsToldApartFromEverythingElse() async {
+        let (workspace, _, _) = make(text(#"{"message":"Unauthenticated."}"#, 401), text("", 302, to: "https://workspace.violakrd.com/clients-calendar/login"))
+        await #expect(throws: WorkspaceError.signedOut) { try await workspace.session() }
+        await #expect(throws: WorkspaceError.signedOut) { try await workspace.dashboard() }
+        await #expect(throws: WorkspaceError.offline) { try await workspace.session() }
+    }
+
+    @Test func theBootAnswerOpensTheWorkspaceAndBringsTheToken() async throws {
+        let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.data("boot")), text("{}"))
+        #expect(try await workspace.boot().session?.body?.user?.name == "Rona Test")
+        try await workspace.markAllRead()
+        #expect(await script.asked.last?.value(forHTTPHeaderField: "X-CSRF-TOKEN") == "made-up-token")
+    }
+
+    @Test func onlySafeAddressesAreFollowed() {
+        let http = WorkspaceHTTP(site: site, transport: Script([]), userAgent: "")
+        #expect(http.resolve("/clients-calendar/a.webp")?.absoluteString == "https://workspace.violakrd.com/clients-calendar/a.webp")
+        #expect(http.resolve("https://weatherkit.apple.com/logo.png") != nil)
+        #expect(http.resolve("http://example.com/a.png") == nil && http.resolve("file:///etc/passwd") == nil && http.resolve("") == nil)
+    }
+}

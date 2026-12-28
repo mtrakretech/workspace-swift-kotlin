@@ -1,0 +1,38 @@
+{
+  "component": "Calendar/Index",
+  "version": "v1",
+  "props": {
+    "year": 2026, "month": 12, "selectedUserId": null, "selectedClientId": null,
+    "calendarOccurrencesByDate": {
+      "2026-12-01": [
+        { "task_id": 201, "client": { "id": 1, "name": "Cedar Cafe" }, "work_type": { "id": 1, "name": "Design", "slug": "post", "color": "#facc15" }, "occurrence_key": "201:post:2026-12-01", "calendar_date": "2026-12-01", "calendar_phase": "post", "phase_status": "completed", "client_logo_url": "/clients-calendar/logos/cedar.webp" },
+        { "task_id": 202, "client": { "id": 2, "name": "Blue Door Studio" }, "work_type": { "id": 2, "name": "Reel", "slug": "reel", "color": "#fb4b55" }, "occurrence_key": "202:prepare:2026-12-01", "calendar_date": "2026-12-01", "calendar_phase": "prepare", "phase_status": "pending", "client_logo_url": null }
+      ],
+      "2026-12-03": [
+        { "task_id": 202, "client": { "id": 2, "name": "Blue Door Studio" }, "work_type": { "id": 2, "name": "Reel", "slug": "reel", "color": "#fb4b55" }, "occurrence_key": "202:post:2026-12-03", "calendar_date": "2026-12-03", "calendar_phase": "post", "phase_status": "pending", "client_logo_url": null },
+        { "task_id": 203, "client": { "id": null, "name": "Sample Bakery" }, "work_type": { "id": 3, "name": "Extra Design", "slug": "over-post", "color": "#facc15" }, "occurrence_key": "203:post:2026-12-03", "calendar_date": "2026-12-03", "calendar_phase": "post", "phase_status": "pending", "client_logo_url": null }
+      ],
+      "2027-01-02": [
+        { "task_id": 204, "client": { "id": 1, "name": "Cedar Cafe" }, "work_type": { "id": 1, "name": "Design", "slug": "post", "color": "#facc15" }, "occurrence_key": "204:post:2027-01-02", "calendar_date": "2027-01-02", "calendar_phase": "post", "phase_status": "pending", "client_logo_url": null }
+      ]
+    },
+    "dayTasksByDate": {
+      "2026-12-01": {
+        "prepare": [],
+        "post": [
+          { "id": 201, "user_id": 7, "client_id": 1, "work_type_id": 1, "scheduled_date": "2026-12-01", "status": "completed", "task_mode": "post", "effective_status": "completed", "phase_statuses": { "prepare": "pending", "post": "completed", "production": "pending", "cgi": "pending" }, "can_edit": true, "can_complete_phases": ["post"], "notes": "Menu board", "published_at": "2026-12-01T09:00:00.000000Z", "assignees": [], "user": { "id": 7, "name": "Rona Test", "avatar_url": null }, "client": { "id": 1, "name": "Cedar Cafe" }, "work_type": { "id": 1, "name": "Design", "slug": "post", "color": "#facc15" }, "references": [{ "id": 1, "kind": "link", "name": "Moodboard", "url": "https://example.com/mood", "preview_url": null }], "space_nodes": [] }
+        ],
+        "production": []
+      }
+    },
+    "calendarReminders": [],
+    "employees": [{ "id": 7, "name": "Rona Test", "avatar_url": null }],
+    "clientPreviewClients": [{ "id": 1, "name": "Cedar Cafe", "main_logo_url": null }],
+    "clients": [{ "id": 1, "name": "Cedar Cafe", "main_logo_url": null }],
+    "workTypes": [{ "id": 1, "name": "Design", "slug": "post", "color": "#facc15" }, { "id": 2, "name": "Reel", "slug": "reel", "color": "#fb4b55" }],
+    "assignmentRoles": [{ "id": 3, "name": "Designer" }],
+    "canCreateTasks": true, "canFilterOverview": true,
+    "settings": {}
+  },
+  "url": "/clients-calendar/calendar"
+}

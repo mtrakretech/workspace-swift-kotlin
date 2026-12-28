@@ -1,0 +1,278 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Everything that can go wrong, in the words a screen needs.
+public enum WorkspaceError: LocalizedError, Equatable, Sendable {
+    case signedOut, offline
+    /// The host answered with its "Checking your browser" page. The person is still signed in.
+    case browserCheck
+    case notAllowed(String)
+    case invalid(String, fields: [String: String])
+    case tooMany
+    case server(Int, String)
+    case unreadable
+
+    public var errorDescription: String? {
+        switch self {
+        case .signedOut: "Please sign in again."
+        case .offline: "You're offline."
+        case .browserCheck: "The connection is being checked. Try again."
+        case .notAllowed(let message), .invalid(let message, _), .server(_, let message): message
+        case .tooMany: "Too many tries. Wait a minute and try again."
+        case .unreadable: "The answer could not be read. Update the app or try again."
+        }
+    }
+}
+
+public struct Answer: Sendable {
+    public var status: Int
+    public var body: Data
+    public var location: String?
+    public init(status: Int, body: Data, location: String? = nil) { (self.status, self.body, self.location) = (status, body, location) }
+
+    var isHTML: Bool { body.first { !Set<UInt8>([9, 10, 13, 32]).contains($0) } == UInt8(ascii: "<") }
+    var leadsToSignIn: Bool { location.flatMap { URL(string: $0) }?.path().hasSuffix("/login") == true }
+}
+
+/// Carries one request. It must not follow redirects: writes and pages answer with one that says nothing new.
+public protocol Transport: Sendable {
+    func send(_ request: URLRequest) async throws -> Answer
+}
+
+/// Gets the app past the host's browser check, by opening the site once in a small hidden web view.
+public protocol BrowserCheckSolver: Sendable {
+    /// True when the check has passed and its cookies are in the shared storage.
+    func solve(_ site: URL) async -> Bool
+}
+
+/// Talks to the workspace server the way its own website does: a cookie session, a CSRF token on every write,
+/// and pages read as data. Nothing on the server has to change for it.
+public actor WorkspaceHTTP {
+    /// The site's address, for pictures and files.
+    public nonisolated let site: URL
+    private let transport: any Transport
+    private let userAgent: String
+    private let browserCheck: (any BrowserCheckSolver)?
+    private var token: String?
+    private var pageVersion: String?
+
+    public init(site: URL, transport: any Transport, userAgent: String, browserCheck: (any BrowserCheckSolver)? = nil) {
+        (self.site, self.transport, self.userAgent, self.browserCheck) = (site, transport, userAgent, browserCheck)
+    }
+
+    /// A full address for a path or address from the server. Nil when it leaves our site and is not https.
+    public nonisolated func resolve(_ link: String?) -> URL? {
+        guard let link, !link.isEmpty, let url = URL(string: link, relativeTo: site)?.absoluteURL else { return nil }
+        return url.scheme == "https" || (url.host() == site.host() && url.scheme == site.scheme) ? url : nil
+    }
+
+    // MARK: Reading
+
+    /// Reads `/clients-calendar/{path}` as JSON.
+    public func get<Value: Decodable & Sendable>(_ path: String, query: [String: String?] = [:], as type: Value.Type = Value.self) async throws -> Value {
+        try Self.decode(try checked(await send(json(path, query))).body)
+    }
+
+    /// Reads an address from the site's root, such as the live marks and the app versions.
+    public func getFromSite<Value: Decodable & Sendable>(_ path: String, as type: Value.Type = Value.self) async throws -> Value {
+        var request = URLRequest(url: site.appending(path: path))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return try Self.decode(try checked(await send(request)).body)
+    }
+
+    private struct Page<Props: Decodable>: Decodable {
+        var component: String?
+        var version: String?
+        var props: Props
+    }
+
+    private struct PageHead: Decodable { var component: String? }
+
+    /// Reads a page's data. `only` asks for some parts, which is how a screen refreshes without loading everything.
+    /// The page component's name is needed for that, for example `Dashboard`.
+    public func page<Props: Decodable & Sendable>(
+        _ path: String, query: [String: String?] = [:], component: String? = nil, only: [String] = [], as type: Props.Type = Props.self
+    ) async throws -> Props {
+        // Without it some pages send a browser back to the website's shell.
+        let url = address(path, query.merging(["workspace_embed": "1"]) { $1 })
+        if let version = pageVersion {
+            var request = URLRequest(url: url)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+            request.setValue("true", forHTTPHeaderField: "X-Inertia")
+            request.setValue(version, forHTTPHeaderField: "X-Inertia-Version")
+            if let component, !only.isEmpty {
+                request.setValue(component, forHTTPHeaderField: "X-Inertia-Partial-Component")
+                request.setValue(only.joined(separator: ","), forHTTPHeaderField: "X-Inertia-Partial-Data")
+            }
+            let answer = try await send(request)
+            // The website was published again: its page version is new, so read the page once in full.
+            if answer.status != 409 { return try open(try checked(answer).body) }
+            pageVersion = nil
+        }
+        var request = URLRequest(url: url)
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
+        let answer = try checked(await send(request), html: true)
+        guard let data = Self.embeddedPage(answer.body) else { throw WorkspaceError.browserCheck }
+        return try open(data)
+    }
+
+    private func open<Props: Decodable>(_ data: Data) throws -> Props {
+        if let head = try? JSONDecoder().decode(PageHead.self, from: data), head.component?.hasPrefix("Auth/") == true {
+            throw WorkspaceError.signedOut
+        }
+        let page: Page<Props> = try Self.decode(data)
+        pageVersion = page.version
+        return page.props
+    }
+
+    // MARK: Writing
+
+    @discardableResult
+    public func post(_ path: String, _ body: [String: JSON] = [:]) async throws -> Data { try await write("POST", path, body) }
+    @discardableResult
+    public func put(_ path: String, _ body: [String: JSON] = [:]) async throws -> Data { try await write("PUT", path, body) }
+    @discardableResult
+    public func delete(_ path: String) async throws -> Data { try await write("DELETE", path, [:]) }
+
+    /// Sends a change. A 419 means the server refused the token before doing anything, so it is sent once more with a
+    /// fresh one. No other failure is repeated: the change may already have been saved.
+    private func write(_ method: String, _ path: String, _ body: [String: JSON]) async throws -> Data {
+        var request = json(path, [:])
+        request.httpMethod = method
+        request.httpBody = try JSONEncoder().encode(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(try await csrf(), forHTTPHeaderField: "X-CSRF-TOKEN")
+        var answer = try await send(request)
+        if answer.status == 419 {
+            request.setValue(try await csrf(refresh: true), forHTTPHeaderField: "X-CSRF-TOKEN")
+            answer = try await send(request)
+        }
+        // "Back to where you were" is how the calendar says a change was saved.
+        if (300 ..< 400).contains(answer.status) {
+            if answer.leadsToSignIn { throw WorkspaceError.signedOut }
+            return Data()
+        }
+        return try checked(answer).body
+    }
+
+    private struct SignInAnswer: Decodable { var pending: Bool? }
+
+    /// True when the account still waits for an administrator.
+    public func signIn(email: String, password: String) async throws -> Bool {
+        let answer = try await post("workspace/login", [
+            "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)), "password": .string(password), "remember": .bool(true),
+        ])
+        // Signing in starts a new session, and with it a new token.
+        forgetSession()
+        return (try? JSONDecoder().decode(SignInAnswer.self, from: answer))?.pending == true
+    }
+
+    public func signOut(pushEndpoint: String?) async throws {
+        try await post("workspace/logout", pushEndpoint.map { ["pushEndpoint": .string($0)] } ?? [:])
+        forgetSession()
+    }
+
+    public func use(token: String) { self.token = token }
+    private func forgetSession() { (token, pageVersion) = (nil, nil) }
+
+    private struct Token: Decodable, Sendable { var token: String }
+
+    private func csrf(refresh: Bool = false) async throws -> String {
+        if !refresh, let token { return token }
+        let fresh: Token = try await get("workspace/csrf")
+        token = fresh.token
+        return fresh.token
+    }
+
+    // MARK: The plumbing
+
+    private func address(_ path: String, _ query: [String: String?]) -> URL {
+        let url = site.appending(path: "clients-calendar").appending(path: path)
+        let items = query.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
+        return items.isEmpty ? url : url.appending(queryItems: items.sorted { $0.name < $1.name })
+    }
+
+    private func json(_ path: String, _ query: [String: String?]) -> URLRequest {
+        var request = URLRequest(url: address(path, query))
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return request
+    }
+
+    private func send(_ original: URLRequest, afterCheck: Bool = false) async throws -> Answer {
+        var request = original
+        request.timeoutInterval = 30
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        let answer: Answer
+        do {
+            answer = try await transport.send(request)
+        } catch let error as WorkspaceError {
+            throw error
+        } catch {
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw CancellationError() }
+            throw WorkspaceError.offline
+        }
+        let wantsHTML = original.value(forHTTPHeaderField: "Accept") == "text/html"
+        let check = answer.isHTML && (!wantsHTML || Self.embeddedPage(answer.body) == nil)
+        // A web page in place of data is the host's browser check, or its error page when it is overloaded.
+        guard check, !(300 ..< 400).contains(answer.status), answer.status != 419 else { return answer }
+        // A change is not sent twice, even when the check page seems to say that the first one never arrived.
+        if !afterCheck, (original.httpMethod ?? "GET") == "GET", let browserCheck, await browserCheck.solve(site) {
+            return try await send(original, afterCheck: true)
+        }
+        throw answer.status >= 500 ? WorkspaceError.server(answer.status, "The server is busy. Try again.") : .browserCheck
+    }
+
+    private struct Refusal: Decodable {
+        var message: String?
+        var errors: [String: [String]]?
+    }
+
+    private func checked(_ answer: Answer, html: Bool = false) throws -> Answer {
+        if (200 ..< 300).contains(answer.status) { return answer }
+        if answer.status == 401 || ((300 ..< 400).contains(answer.status) && (html || answer.leadsToSignIn)) { throw WorkspaceError.signedOut }
+        let refusal = try? JSONDecoder().decode(Refusal.self, from: answer.body)
+        let fields = (refusal?.errors ?? [:]).compactMapValues(\.first)
+        let message = fields.min { $0.key < $1.key }?.value ?? refusal?.message.flatMap { $0.isEmpty ? nil : $0 } ?? "Unable to complete the request."
+        throw switch answer.status {
+        case 403: WorkspaceError.notAllowed(message)
+        case 422: WorkspaceError.invalid(message, fields: fields)
+        case 429: WorkspaceError.tooMany
+        default: WorkspaceError.server(answer.status, message)
+        }
+    }
+
+    private static func decode<Value: Decodable>(_ data: Data) throws -> Value {
+        do { return try JSONDecoder().decode(Value.self, from: data) } catch { throw WorkspaceError.unreadable }
+    }
+
+    /// The data a page carries for its first drawing: JSON inside one attribute.
+    static func embeddedPage(_ html: Data) -> Data? {
+        let text = String(decoding: html, as: UTF8.self)
+        guard let start = text.range(of: "data-page=\""), let end = text[start.upperBound...].firstIndex(of: "\"") else { return nil }
+        var plain = String(text[start.upperBound ..< end])
+        for (code, letter) in [("&quot;", "\""), ("&#039;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
+            plain = plain.replacingOccurrences(of: code, with: letter)
+        }
+        return Data(plain.utf8)
+    }
+}
+
+/// A value in a change sent to the server.
+public enum JSON: Encodable, Sendable, Equatable {
+    case string(String), int(Int), bool(Bool), list([JSON]), object([String: JSON]), null
+
+    public func encode(to encoder: any Encoder) throws {
+        var box = encoder.singleValueContainer()
+        switch self {
+        case .string(let value): try box.encode(value)
+        case .int(let value): try box.encode(value)
+        case .bool(let value): try box.encode(value)
+        case .list(let value): try box.encode(value)
+        case .object(let value): try box.encode(value)
+        case .null: try box.encodeNil()
+        }
+    }
+}

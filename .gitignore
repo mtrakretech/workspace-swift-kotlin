@@ -1,0 +1,35 @@
+# Never in this repo: signing files, service files, real data
+*.jks
+*.keystore
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*.env
+.env*
+secrets/
+local.properties
+keystore.properties
+
+# Fonts are fetched at build time, not stored here
+android/app/src/main/res/font/viola_*.ttf
+ios/Viola/Resources/Fonts/*.ttf
+
+# Builds
+build/
+.gradle/
+.kotlin/
+.idea/
+*.iml
+captures/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.ipa
+*.apk
+*.aab
+.DS_Store
