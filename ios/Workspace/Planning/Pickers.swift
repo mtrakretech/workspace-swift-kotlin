@@ -277,7 +277,7 @@ struct FormSheet<Content: View>: View {
 }
 
 /// The days that Production and Reports look at: a month, or any two days.
-nonisolated struct DayRange: Equatable, Hashable {
+struct DayRange: Hashable {
     var from: Day
     var to: Day
     init(_ from: Day, _ to: Day) { (self.from, self.to) = (min(from, to), max(from, to)) }
