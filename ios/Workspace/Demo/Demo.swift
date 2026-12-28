@@ -34,6 +34,7 @@ enum Demo {
         case "services": .open(.services)
         case "packages": .open(.packages)
         case "notes": .open(.notes)
+        case "inspiration": .open(.inspiration)
         case "production-client": .productionClient(1, month: "2026-12")
         default: nil
         }
@@ -79,6 +80,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("workspace/support"): return try file("support")
         case _ where path.hasSuffix("workspace/feedback"): return try file("feedback")
         case _ where path.hasSuffix("workspace/notes"): return try file("notes")
+        case _ where path.hasSuffix("workspace/inspiration"): return try file("inspiration")
         case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")
         case _ where path.hasSuffix("activity-logs/feed"):
             struct Page: Decodable { struct Props: Decodable { var logs: JSON }; var props: Props }

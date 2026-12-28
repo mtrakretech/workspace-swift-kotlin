@@ -74,7 +74,7 @@ public struct Access: Sendable, Equatable {
     public var isAdmin: Bool { account.accountType == .superAdmin }
     public var isClient: Bool { account.accountType == .client }
     public var isProductionOnly: Bool { account.accountType == .production }
-    private var isStaff: Bool { !isClient && has("viola-staff") }
+    var isStaff: Bool { !isClient && has("viola-staff") }
     private var isManager: Bool { !isClient && has("manager") }
     private func has(_ role: String) -> Bool { account.roles.contains(role) }
 

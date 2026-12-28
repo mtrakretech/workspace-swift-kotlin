@@ -52,6 +52,7 @@ picture 5-work-time admin work-time
 picture 5-talk admin talk
 picture 5-passwords admin passwords
 picture 5-notes admin notes
+picture 5-inspiration admin inspiration
 picture 5-support client support
 picture 5-feedback client feedback
 picture 5-services client services

@@ -86,6 +86,8 @@ struct ShellView: View {
                         case .packages: PackagesView()
                         case .notes: NotesView()
                         case .note(let id): NoteView(id: id)
+                        case .inspiration: InspirationView()
+                        case .ideas(let category): IdeasView(category: category)
                         case .later(let title): LaterView(title: title)
                         }
                     }

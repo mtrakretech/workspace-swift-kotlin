@@ -33,6 +33,8 @@ enum Place: Hashable {
     case notes
     /// A new one without an id.
     case note(id: String?)
+    case inspiration
+    case ideas(IdeaCategory)
     /// A part whose own screen is still being built. It never opens the website instead.
     case later(title: String)
 }
@@ -176,7 +178,7 @@ extension Area {
         case .reports: (.calendar, .reports)
         case .lateWork: (.calendar, .lateWork)
         case .clientAssets: (.tools, .clients)
-        case .inspiration: (.tools, .later(title: "Inspiration"))
+        case .inspiration: (.tools, .inspiration)
         case .passwords: (.tools, .passwords)
         case .feedback: (.tools, .feedback)
         case .attendanceRequests: (.tools, .talk)
