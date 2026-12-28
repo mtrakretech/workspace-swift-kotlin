@@ -1,0 +1,147 @@
+package com.violakrd.workspace
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.ui.home.ReminderActions
+import com.violakrd.workspace.ui.home.RemindersCard
+import com.violakrd.workspace.ui.shell.DockFold
+import com.violakrd.workspace.ui.shell.Navigator
+import com.violakrd.workspace.ui.shell.Place
+import com.violakrd.workspace.ui.shell.Tab
+import com.violakrd.workspace.ui.shell.calendarSections
+import com.violakrd.workspace.ui.shell.follow
+import com.violakrd.workspace.ui.theme.ViolaTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+
+/** What happens after a touch or a link, which the pictures cannot show. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h1400dp-420dpi", application = android.app.Application::class)
+class BehaviourTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun access(type: AccountType, vararg roles: String, permissions: List<String> = emptyList()) =
+        Access(Account(7, "rona@example.com", "Rona Test", roles = roles.toList(), permissions = permissions, accountType = type))
+    private val admin = access(AccountType.SuperAdmin, "super-admin")
+    private val client = access(AccountType.Client, "client")
+
+    private fun navigator() = Navigator(mutableStateOf(Tab.Home), Tab.entries.associateWith { NavBackStack<NavKey>(it.root) })
+
+    private fun Navigator.to(link: String, access: Access, day: (String?, Int?) -> Unit = { _, _ -> }, reminders: (String?) -> Unit = {}) =
+        follow(Destination.parse(link), access, day, reminders)
+
+    @Test fun `every address of an alert opens a native screen`() {
+        val links = listOf(
+            "/?story=88", "/?support=t-1", "/?approvals=1", "/?conversation=9", "/?notifications=1", "/?tool=stories", "/?tool=inspiration", "/?tool=logo-branding-brief",
+            "/?tool=social-media-brief", "/?tool=feedback", "/?tool=attendance-requests", "/?tool=password-manager", "/clients-calendar/dashboard#reminder-12",
+            "/clients-calendar/calendar?date=2026-12-28", "/clients-calendar/tasks", "/clients-calendar/production-team/4?month=2026-12", "/clients-calendar/reports",
+            "/clients-calendar/reports/late-work", "/clients-calendar/clients/6?section=Logos", "/clients-calendar/users", "/clients-calendar/roles", "/clients-calendar/spaces",
+            "/clients-calendar/settings", "/clients-calendar/settings/telegram", "/clients-calendar/activity-logs", "/?unknown=1",
+        )
+        for (link in links) assertTrue(link, navigator().to(link, admin))
+    }
+
+    @Test fun `a client cannot follow a link into the team's parts`() {
+        for (link in listOf("/clients-calendar/production-team/4", "/clients-calendar/users", "/?approvals=1", "/clients-calendar/spaces", "/?tool=password-manager", "/clients-calendar/settings/telegram", "/clients-calendar/reports/late-work")) {
+            val navigator = navigator()
+            assertFalse(link, navigator.to(link, client))
+            assertEquals(link, Place.Home, navigator.top)
+        }
+    }
+
+    @Test fun `a reminder uncovers Home and names itself`() {
+        val navigator = navigator()
+        navigator.open(Place.Inbox)
+        var named: String? = null
+        navigator.to("viola://reminder/r12", client, reminders = { named = it })
+        assertEquals(Place.Home, navigator.top)
+        assertEquals("r12", named)
+    }
+
+    @Test fun `a day opens the calendar itself, not the part that was open`() {
+        val navigator = navigator()
+        navigator.openSection(Area.Production)
+        assertEquals(Area.Production, navigator.section)
+        var opened: Pair<String?, Int?>? = null
+        navigator.to("/clients-calendar/calendar?task=41&date=2026-12-28", admin, day = { day, task -> opened = day to task })
+        assertEquals(Place.Calendar, navigator.top)
+        assertEquals("2026-12-28" to 41, opened)
+    }
+
+    @Test fun `the part that is open stays where it was`() {
+        val navigator = navigator()
+        navigator.openSection(Area.Reports)
+        navigator.open(Place.LateWork)
+        navigator.select(Tab.Home)
+        navigator.openSection(Area.Reports)
+        assertEquals(Place.LateWork, navigator.top)
+        navigator.openSection(Area.Spaces)
+        assertEquals(Area.Spaces, navigator.section)
+    }
+
+    @Test fun `the dock's menu holds only what a person may open`() {
+        assertEquals(listOf(Area.Calendar, Area.Production, Area.Spaces, Area.Reports), calendarSections(admin::canOpen))
+        assertEquals(listOf(Area.Calendar, Area.Reports), calendarSections(client::canOpen))
+    }
+
+    @Test fun `the dock folds on the way down and comes back on the way up`() {
+        val fold = DockFold()
+        fun move(by: Float, left: Float = 0f) = fold.onPostScroll(Offset(0f, by), Offset(0f, left), NestedScrollSource.UserInput)
+        fold.at("home")
+        move(-70f)
+        assertFalse("still near the top", fold.folded)
+        move(-30f)
+        assertTrue(fold.folded)
+        move(10f)
+        assertTrue("a small move back is not enough", fold.folded)
+        move(10f)
+        assertFalse(fold.folded)
+        move(-200f)
+        assertTrue(fold.folded)
+        move(0f, left = 5f)
+        assertFalse("the list stands at its top", fold.folded)
+        move(-200f)
+        fold.at("tools")
+        assertFalse("another place starts with the whole dock", fold.folded)
+    }
+
+    private fun reminder(canEdit: Boolean) = Reminder(5, "Call about the menu", "2026-12-28 15:00:00", client = "Cedar Cafe", userId = 7, employee = "Rona Test", canComplete = true, canEdit = canEdit)
+
+    @Test fun `Done asks first and then finishes the reminder once`() {
+        var finished = 0
+        rule.setContent { ViolaTheme { RemindersCard(listOf(reminder(true)), Instant.parse("2026-12-28T12:30:00Z"), 7, ReminderActions(finish = { finished++ })) } }
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Call about the menu", substring = true, useUnmergedTree = true).performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Done", useUnmergedTree = true).performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Mark this reminder done?").assertIsDisplayed()
+        assertEquals(0, finished)
+        rule.onNodeWithText("Mark done").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(1, finished)
+    }
+
+    @Test fun `before its time a reminder says when it can be done, and only its owner edits it`() {
+        rule.setContent { ViolaTheme { RemindersCard(listOf(reminder(false)), Instant.parse("2026-12-28T11:20:00Z"), 7, ReminderActions()) } }
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("At 3:00", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Edit", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithText("Delete", useUnmergedTree = true).assertDoesNotExist()
+    }
+}

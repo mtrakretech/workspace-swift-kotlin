@@ -144,7 +144,7 @@ fun SearchContent(found: List<Finding>?, problem: String?, openLink: (String?) -
             else -> for ((category, items) in found.groupBy { it.category }) {
                 item("c$category") { SectionTitle(category, Modifier.padding(top = 8.dp), items.size) }
                 items(items, key = { it.id }) { one ->
-                    Panel(Modifier.fillMaxWidth(), onClick = { openLink(one.url) }, padding = PaddingValues(14.dp)) {
+                    Panel(Modifier.fillMaxWidth(), onClick = { openLink(one.link) }, padding = PaddingValues(14.dp)) {
                         Words(one.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                         if (one.subtitle.isNotBlank()) Words(one.subtitle, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2)
                     }

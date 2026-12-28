@@ -26,6 +26,7 @@ ICONS = {
     "Page": "file-text", "AddPerson": "user-plus", "Mail": "mail", "Download": "download", "Upload": "upload", "Undo": "undo-2",
     "Globe": "globe", "Filter": "list-filter", "Warning": "circle-exclamation-point", "Done": "circle-check", "More": "ellipsis",
     "Snowflake": "snowflake", "Heart": "heart", "Person": "user", "Calendar": "calendar-days",
+    "SignIn": "log-in", "Inbox": "inbox", "Video": "video", "Up": "arrow-up", "CloudOff": "cloud-off", "Printer": "printer", "Music": "music",
 }
 
 

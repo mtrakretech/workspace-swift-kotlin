@@ -1,6 +1,9 @@
 package com.violakrd.workspace.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.violakrd.workspace.core.City
 import com.violakrd.workspace.core.WorkspaceJson
@@ -39,9 +42,13 @@ class Settings(context: Context) {
         get() = City.entries.firstOrNull { it.name == store.getString("city", null) } ?: City.Erbil
         set(value) = store.edit { putString("city", value.name) }
 
+    private var snow by mutableStateOf(store.getBoolean("snow", true))
     var hasSnow: Boolean
-        get() = store.getBoolean("snow", true)
-        set(value) = store.edit { putBoolean("snow", value) }
+        get() = snow
+        set(value) {
+            snow = value
+            store.edit { putBoolean("snow", value) }
+        }
 
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)

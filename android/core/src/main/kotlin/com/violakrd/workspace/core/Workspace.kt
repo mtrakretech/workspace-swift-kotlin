@@ -60,7 +60,10 @@ public data class Finding(
     val subtitle: String = "",
     val url: String = "",
     val category: String = "",
-)
+) {
+    /** The server's link to a task leaves its day out, though the line under the title begins with it. */
+    val link: String get() = parseWorkspaceDay(subtitle.take(10))?.takeIf { "calendar?task=" in url }?.let { "$url&date=$it" } ?: url
+}
 
 @Serializable
 private data class Findings(val items: List<Finding> = emptyList())

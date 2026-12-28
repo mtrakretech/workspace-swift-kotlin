@@ -278,3 +278,14 @@ object Clock {
         return if (minutes >= 0) "in $words" else "$words ago"
     }
 }
+
+/** A question before something that cannot be taken back. */
+@Composable
+fun Question(title: String, words: @Composable () -> Unit, yes: String, no: String = "Cancel", isDanger: Boolean = false, onNo: () -> Unit, onYes: () -> Unit) = AlertDialog(
+    onDismissRequest = onNo,
+    confirmButton = { TextButton(onClick = onYes) { Text(yes, color = if (isDanger) Viola.late else Viola.cream) } },
+    dismissButton = { TextButton(onClick = onNo) { Text(no, color = Viola.quiet) } },
+    title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+    text = words,
+    containerColor = Color(0xFF1C1D1F),
+)

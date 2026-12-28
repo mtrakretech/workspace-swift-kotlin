@@ -456,6 +456,38 @@ object Icons {
         "M12 17h.01",
         "M16 17h.01",
     )
+    val SignIn: ImageVector by outlined("SignIn",
+        "m10 17 5-5-5-5",
+        "M15 12H3",
+        "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4",
+    )
+    val Inbox: ImageVector by outlined("Inbox",
+        "M22 12L16 12L14 15L10 15L8 12L2 12",
+        "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+    )
+    val Video: ImageVector by outlined("Video",
+        "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
+        "M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z",
+    )
+    val Up: ImageVector by outlined("Up",
+        "m5 12 7-7 7 7",
+        "M12 19V5",
+    )
+    val CloudOff: ImageVector by outlined("CloudOff",
+        "m2 2 20 20",
+        "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193",
+        "M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
+    )
+    val Printer: ImageVector by outlined("Printer",
+        "M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2",
+        "M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6",
+        "M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z",
+    )
+    val Music: ImageVector by outlined("Music",
+        "M9 18V5l12-2v13",
+        "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+    )
 }
 
 private fun outlined(name: String, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {

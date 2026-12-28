@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** The dock's own shapes: an outline, and a filled one with cut-outs for the tab that is open. */
+/** The dock's own shapes: an outline, and a filled one with cut-outs for what is open. */
 object DockIcons {
     val Home = pair("Home") { filled ->
         shape("M4 10a3 3 0 0 1 1.15-2.36l5-3.9a3 3 0 0 1 3.7 0l5 3.9A3 3 0 0 1 20 10v8a2.5 2.5 0 0 1-2.5 2.5H15v-5a3 3 0 0 0-6 0v5H6.5A2.5 2.5 0 0 1 4 18Z", fill = filled)
@@ -29,12 +29,34 @@ object DockIcons {
         shape("M4 19a8 6.5 0 0 1 16 0v.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5Z", fill = filled)
     }
 
-    class Pair(val outline: ImageVector, val filled: ImageVector)
+    val Spaces = pair("Spaces") { filled ->
+        shape("M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", fill = filled)
+        shape("M16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z", fill = filled)
+        shape("M6.5 10v5a2.5 2.5 0 0 0 2.5 2.5h5M10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5")
+    }
+    val Production = pair("Production") { filled ->
+        shape("m5 5 12-2.6a2.5 2.5 0 0 1 3 1.9l.6 2.7L3 11l-.5-2.5A3 3 0 0 1 5 5Z", fill = filled)
+        shape("M3 11.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", fill = filled)
+        shape("m7 5 2 4m5-5 2 3.5", cut = filled)
+    }
+    val Reports = pair("Reports") { filled ->
+        shape("M3 3v18h18")
+        shape("M8 12a1 1 0 0 1 1 1v3a1 1 0 0 1-2 0v-3a1 1 0 0 1 1-1Z", fill = filled)
+        shape("M13 6a1 1 0 0 1 1 1v9a1 1 0 0 1-2 0V7a1 1 0 0 1 1-1Z", fill = filled)
+        shape("M18 9a1 1 0 0 1 1 1v6a1 1 0 0 1-2 0v-6a1 1 0 0 1 1-1Z", fill = filled)
+    }
 
-    private class Drawing(val builder: ImageVector.Builder) {
-        private val ink = SolidColor(Viola.onCream)
-        // On the cream circle the cut-outs show the circle's own colour.
-        private val paper = SolidColor(Viola.cream)
+    class Pair(private val build: (Boolean, Color, Color) -> ImageVector) {
+        val outline: ImageVector by lazy(LazyThreadSafetyMode.NONE) { build(false, Viola.onCream, Viola.cream) }
+        private val made = mutableMapOf<kotlin.Pair<Color, Color>, ImageVector>()
+
+        /** The cut-outs show the [paper] the icon lies on. */
+        fun filled(ink: Color = Viola.onCream, paper: Color = Viola.cream): ImageVector = made.getOrPut(ink to paper) { build(true, ink, paper) }
+    }
+
+    private class Drawing(val builder: ImageVector.Builder, ink: Color, paper: Color) {
+        private val ink = SolidColor(ink)
+        private val paper = SolidColor(paper)
 
         fun shape(path: String, fill: Boolean = false, cut: Boolean = false) {
             builder.addPath(
@@ -48,9 +70,8 @@ object DockIcons {
         }
     }
 
-    private fun pair(name: String, draw: Drawing.(Boolean) -> Unit): Pair {
-        fun build(filled: Boolean) = ImageVector.Builder("$name$filled", 24.dp, 24.dp, 24f, 24f).also { Drawing(it).draw(filled) }.build()
-        return Pair(build(false), build(true))
+    private fun pair(name: String, draw: Drawing.(Boolean) -> Unit) = Pair { filled, ink, paper ->
+        ImageVector.Builder("$name$filled", 24.dp, 24.dp, 24f, 24f).also { Drawing(it, ink, paper).draw(filled) }.build()
     }
 }
 

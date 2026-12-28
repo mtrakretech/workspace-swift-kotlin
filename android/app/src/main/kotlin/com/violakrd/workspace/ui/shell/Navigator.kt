@@ -57,6 +57,27 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         private set
     val top: NavKey get() = stacks.getValue(tab).last()
 
+    /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
+    val section: Area get() = when (val place = stacks.getValue(Tab.Calendar).getOrNull(1)) {
+        Place.Production, is Place.ClientProduction -> Area.Production
+        Place.Reports, Place.LateWork -> Area.Reports
+        is Place.Later -> if (place == Area.Spaces.place().second) Area.Spaces else Area.Calendar
+        else -> Area.Calendar
+    }
+
+    /** Opens a part of the calendar tab from the dock's menu. The one that is already open stays where the person left it. */
+    fun openSection(area: Area) {
+        val isOpen = section == area
+        tab = Tab.Calendar
+        if (isOpen) return
+        val stack = stacks.getValue(Tab.Calendar)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (area != Area.Calendar) stack.add(area.place().second)
+    }
+
+    /** Leaves the calendar tab on the calendar, for a link to one of its days. */
+    fun openCalendar() = openSection(Area.Calendar)
+
     /** A second press on the open tab goes back to its first screen. True when it was already there. */
     fun select(tab: Tab): Boolean {
         val stack = stacks.getValue(tab)
@@ -70,6 +91,13 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         tab = on
         val stack = stacks.getValue(on)
         if (stack.last() != place) stack.add(place)
+    }
+
+    /** Home's first screen. */
+    fun home() {
+        val stack = stacks.getValue(Tab.Home)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        tab = Tab.Home
     }
 
     fun back() {
@@ -142,7 +170,7 @@ fun Navigator.open(area: Area) {
 }
 
 /** Follows an alert or a link. False when this account may not open it. */
-fun Navigator.follow(destination: Destination, access: Access, openDay: (String?) -> Unit): Boolean {
+fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit): Boolean {
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
         if (place == null) open(area) else open(place, area.place().first)
@@ -150,10 +178,19 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
     }
     return when (destination) {
         is Destination.Open -> go(destination.area)
-        is Destination.CalendarDay -> go(Area.Calendar).also { if (it) openDay(destination.date) }
-        is Destination.Reminders -> go(Area.Home)
+        is Destination.CalendarDay -> access.canOpen(Area.Calendar).also { if (it) { openCalendar(); openDay(destination.date, destination.task) } }
+        is Destination.Reminders -> {
+            // Home lies under everything else on its own tab, so whatever covers it goes away first.
+            home()
+            showReminders(destination.reminder)
+            true
+        }
         is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
-        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId))
+        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId)).also { opened ->
+            val section = ClientSection.of(destination.section)
+            if (opened && section != null) open(Place.ClientFiles(destination.clientId, section))
+        }
+        is Destination.Conversation -> go(Area.Assistant)
         is Destination.Story -> go(Area.Home, Place.Later("Story"))
         is Destination.SupportThread -> go(Area.Support, Place.Later("Support"))
         Destination.Approvals -> go(Area.Users, Place.Later("Users"))

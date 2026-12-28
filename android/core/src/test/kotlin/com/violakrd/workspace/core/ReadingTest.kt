@@ -82,7 +82,6 @@ class ReadingTest {
         assertEquals(LocalDate.of(2026, 12, 26), weather.days.first().day)
         assertEquals(today, weather.days.last().day)
         assertEquals(Sky.Rain, skyFor(weather.days.last().conditionCode))
-        assertEquals("Heavy rain", skyWords("HeavyRain"))
         assertEquals(Sky.PartlyCloudy, skyFor("PartlyCloudy"))
         assertEquals(Sky.Thunder, skyFor("IsolatedThunderstorms"))
         assertEquals(Sky.Snow, skyFor("BlowingSnow"))

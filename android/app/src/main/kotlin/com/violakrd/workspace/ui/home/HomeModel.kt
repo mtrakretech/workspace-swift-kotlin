@@ -15,6 +15,8 @@ import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
 
+class RemindersAsked(val reminder: String?)
+
 @Stable
 class HomeModel(private val person: SignedIn) {
     private val pages = person.graph.pages
@@ -31,6 +33,9 @@ class HomeModel(private val person: SignedIn) {
     var city: City by mutableStateOf(person.graph.settings.city)
         private set
     val weather = Remote(person, Remote.Saved(pages, "weather", Weather.serializer())) { workspace.weather(city) }
+
+    /** An alert, the alarm button or the reminder card asked for the reminders, perhaps for one of them. */
+    var asked: RemindersAsked? by mutableStateOf(null)
 
     fun refresh() {
         page.refresh()

@@ -12,9 +12,12 @@ public sealed interface Destination {
     public data object Approvals : Destination
     /** Home, with this reminder in view when one is named. `r12` is a calendar reminder and `t5` a task's. */
     public data class Reminders(val reminder: String? = null) : Destination
-    public data class CalendarDay(val date: String?) : Destination
+    /** The calendar, on a day when one is named, with a task open when one is named. */
+    public data class CalendarDay(val date: String?, val task: Int? = null) : Destination
+    /** A conversation with Viola AI. */
+    public data class Conversation(val id: String) : Destination
     public data class ProductionClient(val clientId: Int, val month: String?) : Destination
-    public data class ClientAssets(val clientId: Int) : Destination
+    public data class ClientAssets(val clientId: Int, val section: String? = null) : Destination
     /** Nothing in the app fits, so the notification centre opens, as on the website. */
     public data object Unknown : Destination
 
@@ -26,6 +29,7 @@ public sealed interface Destination {
             "attendance-requests" to Area.AttendanceRequests, "password-manager" to Area.Passwords,
         )
         private val card = Regex("""^viola://reminder/([rt]\d{1,18})$""")
+        private val anchor = Regex("""reminder-(\d{1,18})""")
 
         /** Only our own addresses lead anywhere. Everything else is [Unknown], whatever it contains. */
         public fun parse(link: String?): Destination {
@@ -41,7 +45,9 @@ public sealed interface Destination {
         private fun fromStart(url: HttpUrl): Destination {
             url.queryParameter("story")?.toIntOrNull()?.let { return Story(it) }
             url.queryParameter("support")?.ifBlank { null }?.let { return SupportThread(it) }
+            url.queryParameter("conversation")?.ifBlank { null }?.let { return Conversation(it) }
             if (url.queryParameter("approvals") == "1") return Approvals
+            if (url.queryParameter("notifications") == "1") return Open(Area.Inbox)
             val tool = url.queryParameter("tool") ?: return if (url.querySize == 0) Open(Area.Home) else Unknown
             return tools[tool]?.let(::Open) ?: Unknown
         }
@@ -51,15 +57,18 @@ public sealed interface Destination {
             if (parts.firstOrNull() != "clients-calendar") return Unknown
             val id = parts.getOrNull(2)?.toIntOrNull()
             return when (parts.getOrNull(1)) {
-                null, "dashboard" -> if (url.fragment?.startsWith("reminder") == true) Reminders() else Open(Area.Home)
-                "calendar" -> CalendarDay(url.queryParameter("date"))
-                "production-team" -> if (id != null) ProductionClient(id, url.queryParameter("month")) else Open(Area.Production)
+                null, "dashboard" -> if (url.fragment?.startsWith("reminder") == true) Reminders(anchor.matchEntire(url.fragment.orEmpty())?.let { "r${it.groupValues[1]}" }) else Open(Area.Home)
+                "calendar" -> CalendarDay(url.queryParameter("date"), url.queryParameter("task")?.toIntOrNull())
+                "tasks" -> CalendarDay(null)
+                "production-team", "production" -> if (id != null) ProductionClient(id, url.queryParameter("month")) else Open(Area.Production)
                 "reports" -> Open(if (parts.getOrNull(2) == "late-work") Area.LateWork else Area.Reports)
-                "clients" -> if (id != null) ClientAssets(id) else Open(Area.ClientAssets)
+                "clients" -> if (id != null) ClientAssets(id, url.queryParameter("section")) else Open(Area.ClientAssets)
                 "users" -> if (url.queryParameter("approvals") == "1") Approvals else Open(Area.Users)
                 "roles" -> Open(Area.Roles)
                 "spaces" -> Open(Area.Spaces)
-                "activity-logs" -> Open(Area.ActivityLog)
+                "settings" -> Open(if (parts.getOrNull(2) == "telegram") Area.Telegram else Area.CalendarSettings)
+                "telegram" -> Open(Area.Telegram)
+                "activity-logs", "activity" -> Open(Area.ActivityLog)
                 else -> Unknown
             }
         }

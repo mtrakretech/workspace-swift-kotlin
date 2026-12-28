@@ -1,18 +1,20 @@
 package com.violakrd.workspace
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.violakrd.workspace.core.*
@@ -39,6 +41,11 @@ import com.violakrd.workspace.ui.shell.Dock
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.TopBar
+import com.violakrd.workspace.ui.shell.calendarSections
+import com.violakrd.workspace.ui.theme.LocalWinter
+import com.violakrd.workspace.ui.theme.Snowfall
+import com.violakrd.workspace.ui.theme.Winter
+import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.start.Welcome
 import com.violakrd.workspace.ui.theme.Viola
@@ -79,21 +86,27 @@ class ScreenPictures {
 
     @get:Rule val rule = createComposeRule()
 
-    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, content: @Composable () -> Unit) {
+    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, winter: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, content: @Composable () -> Unit) {
         // Some screens never stop moving, so the clock goes only as far as this says.
         rule.mainClock.autoAdvance = false
-        rule.setContent { Whole(tab, topBar, content) }
+        rule.setContent { Whole(tab, topBar, winter, menu, folded, section, content) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.onRoot().captureRoboImage("build/pictures/$name.png")
     }
 
     @Composable
-    private fun Whole(tab: Tab?, topBar: Boolean, content: @Composable () -> Unit) {
+    private fun Whole(tab: Tab?, topBar: Boolean, winter: Boolean, menu: Boolean, folded: Boolean, section: Area, content: @Composable () -> Unit) {
         ViolaTheme {
-            Box(Modifier.fillMaxSize().background(Viola.night)) {
-                CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
-                if (topBar) TopBar(3, Modifier.align(Alignment.TopCenter).padding(top = 30.dp).background(Viola.raised, CircleShape), {}, {})
-                if (tab != null) Dock(tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), { Modifier.background(Viola.raised, it) }, 2) {}
+            CompositionLocalProvider(LocalWinter provides winter) {
+                Box(Modifier.fillMaxSize().night(winter)) {
+                    CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
+                    if (winter) Snowfall(moves = false)
+                    val surface = { shape: Shape -> Modifier.background(if (winter) Winter.bar else Color(0xE6202020), shape).border(1.dp, Color(0x2EFFFFFF), shape) }
+                    if (topBar) TopBar(3, 1, Modifier.align(Alignment.TopCenter).padding(top = 30.dp), surface, {}, {}, {})
+                    if (tab != null) Dock(
+                        tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, folded, menu,
+                    ) {}
+                }
             }
         }
     }
@@ -108,6 +121,34 @@ class ScreenPictures {
 
     @Test fun homeOfStaff() = picture("2-home-designer", Tab.Home, topBar = true) { HomeContent(home(designer), HomeActions()) }
     @Test fun homeOfClient() = picture("2-home-client", Tab.Home, topBar = true) { HomeContent(home(client).copy(attendance = null), HomeActions()) }
+    @Test fun homeInWinter() = picture("2-home-winter", Tab.Home, topBar = true, winter = true) { HomeContent(home(designer), HomeActions()) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun homeWhole() = picture("2-home-whole", Tab.Home, topBar = true) { HomeContent(busyHome(), HomeActions()) }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun homeWholeInWinter() = picture("2-home-whole-winter", Tab.Home, topBar = true, winter = true) { HomeContent(busyHome(), HomeActions()) }
+
+    @Test
+    @Config(qualifiers = "w360dp-h2600dp-normal-long-notround-any-420dpi-keyshidden-nonav", fontScale = 1.3f)
+    fun homeWholeLargeText() = picture("2-home-whole-large-text", Tab.Home, topBar = true) { HomeContent(busyHome(), HomeActions()) }
+
+    /** Reminders of several days, people and times, one of them due and with a Kurdish note. */
+    private fun busyHome(): HomeState {
+        val state = home(designer)
+        val first = state.page!!.calendarReminders.first()
+        val team = listOf(ReminderPerson(7, "Rona Test"), ReminderPerson(8, "Lana Test"), ReminderPerson(9, "Karo Test"))
+        return state.copy(page = state.page!!.copy(calendarReminders = listOf(
+            first.copy(id = 4, client = "Blue Door Studio", note = "تکایە وێنەکان بنێرە پێش نیوەڕۆ، لەگەڵ the new logo", remindAtRaw = "2026-12-28 11:30:00", employees = team, canEdit = true),
+            first, first.copy(id = 6, client = "Sample Bakery", remindAtRaw = "2026-12-29 09:00:00", canEdit = true),
+        )))
+    }
+
+    @Test fun dockMenu() = picture("0-dock-menu", Tab.Calendar, topBar = true, menu = true, section = Area.Production) {}
+    @Test fun dockFolded() = picture("0-dock-folded", Tab.Tools, folded = true) {}
+
     @Test fun homeOffline() = picture("2-home-offline", Tab.Home, topBar = true) { HomeContent(home(admin).copy(page = null, attendance = null, weather = null, problem = "You're offline."), HomeActions()) }
 
     @Test

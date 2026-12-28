@@ -111,9 +111,37 @@ public fun skyFor(conditionCode: String): Sky {
     }
 }
 
-/** `CloudyThenRain` as a person reads it. */
-public fun skyWords(conditionCode: String): String =
-    conditionCode.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase().replaceFirstChar { it.uppercase() }
+/** The weather in the website's own words. */
+public fun weatherWords(conditionCode: String): String = when (conditionCode) {
+    "Clear" -> "Clear sky"
+    "MostlyClear", "PartlyCloudy" -> "Partly cloudy"
+    "MostlyCloudy", "Cloudy" -> "Cloudy"
+    "Foggy" -> "Foggy"
+    "Haze" -> "Hazy"
+    "Smoky" -> "Smoky"
+    "BlowingDust" -> "Blowing dust"
+    "Breezy" -> "Breezy"
+    "Windy" -> "Windy"
+    "Frigid" -> "Frigid"
+    "Hot" -> "Hot"
+    "TropicalStorm" -> "Tropical storm"
+    "Hurricane" -> "Hurricane"
+    "Drizzle" -> "Drizzle"
+    "Rain" -> "Rain"
+    "HeavyRain" -> "Heavy rain"
+    "FreezingDrizzle", "FreezingRain", "Sleet" -> "Freezing rain"
+    "SunShowers", "ScatteredShowers", "Showers" -> "Rain showers"
+    "Flurries", "Snow", "HeavySnow", "Blizzard", "BlowingSnow", "WintryMix" -> "Snow"
+    "Thunderstorms", "IsolatedThunderstorms", "ScatteredThunderstorms", "StrongStorms", "SunThunderstorms" -> "Thunderstorms"
+    "Hail" -> "Thunderstorm with hail"
+    else -> "Weather condition unavailable"
+}
+
+/** The seven days the weather card shows: the week here begins on Saturday. */
+public fun weatherWeek(today: LocalDate): List<LocalDate> {
+    val first = today.minusDays(((today.dayOfWeek.value + 1) % 7).toLong())
+    return List(7) { first.plusDays(it.toLong()) }
+}
 
 @Serializable
 public data class InboxItem(

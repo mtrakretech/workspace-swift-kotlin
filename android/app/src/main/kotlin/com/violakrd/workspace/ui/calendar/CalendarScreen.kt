@@ -46,7 +46,7 @@ import java.time.temporal.ChronoUnit
 private const val middle = 1200
 
 @Composable
-fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
+fun CalendarScreen(person: SignedIn) {
     val model = person.calendar
     val scope = rememberCoroutineScope()
     val now by rememberNow(30_000)
@@ -68,6 +68,15 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
         model.dayToOpen = null
     }
 
+    // Search and alerts can name a task as well. It opens as soon as its month is here.
+    val named = model.taskToOpen
+    val loaded = model.month(model.shown).value
+    LaunchedEffect(named, loaded) {
+        if (named == null || loaded == null) return@LaunchedEffect
+        loaded.days.values.asSequence().flatMap { it.post + it.prepare + it.production }.firstOrNull { it.id == named }?.let { task = it }
+        model.taskToOpen = null
+    }
+
     val room = LocalRoom.current
     val month = monthAt(pager.currentPage)
     val page = model.month(month).value
@@ -77,7 +86,7 @@ fun CalendarScreen(person: SignedIn, openArea: (Area) -> Unit) {
             RoundButton(Icons.Left, "Month before", size = 42.dp) { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }
             RoundButton(Icons.Right, "Next month", size = 42.dp) { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
         }
-        Sections(person.access, person.updates.value?.production ?: 0, openArea) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
             AddMenu(model.lists, person.access, today) { adding = it }
             if (page?.canFilterOverview == true) RoundButton(Icons.Filter, "Filter", size = 42.dp, tint = if (model.filter.isEmpty) Viola.text else Viola.cream) { filtering = true }
         }
@@ -119,31 +128,6 @@ private fun AddMenu(lists: CalendarPage?, access: Access, day: LocalDate, onAdd:
             if (access.canAddReminders) DropdownMenuItem({ Text("Reminder") }, { choose(Adding.Remind(day)) }, leadingIcon = { Icon(Icons.Alarm, null, Modifier.size(20.dp)) })
             DropdownMenuItem({ Text("Extra work") }, { choose(Adding.Extra(day)) }, leadingIcon = { Icon(Icons.Sparkles, null, Modifier.size(20.dp)) })
         }
-    }
-}
-
-/** Production, Spaces and Reports stand beside the calendar, for those who may open them. */
-@Composable
-fun Sections(access: Access, productionBadge: Int, openArea: (Area) -> Unit, actions: @Composable () -> Unit = {}) {
-    val sections = listOf(
-        Triple(Area.Production, "Production", Icons.Clapper), Triple(Area.Spaces, "Spaces", Icons.Panels),
-        Triple(Area.Reports, "Reports", Icons.Chart), Triple(Area.LateWork, "Late work", Icons.Clock),
-    ).filter { access.canOpen(it.first) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        actions()
-        for ((area, title, icon) in sections) SectionChip(title, icon, if (area == Area.Production) productionBadge else 0) { openArea(area) }
-    }
-}
-
-@Composable
-private fun SectionChip(title: String, icon: ImageVector, badge: Int, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(CircleShape).background(Viola.raised).border(1.dp, Viola.lineSoft, CircleShape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
-        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(17.dp), Viola.cream)
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        Unread(badge)
     }
 }
 
