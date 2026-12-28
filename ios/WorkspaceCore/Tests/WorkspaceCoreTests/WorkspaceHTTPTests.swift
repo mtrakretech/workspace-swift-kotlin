@@ -128,6 +128,26 @@ struct WorkspaceHTTPTests {
         #expect(sent["notes"] as? String == "Shorter" && sent["version"] as? Int == 3 && sent["posted"] as? Bool == false)
     }
 
+    @Test func aFileGoesInPartsAndALostPartIsSentAgain() async throws {
+        let film = Data((0 ..< (1 << 20) + 10).map { UInt8($0 % 251) })
+        let (workspace, script, _) = make(text(#"{"received":1048576,"asset":null}"#), text("busy", 503), text(#"{"received":1048586,"asset":{"id":77}}"#))
+        await workspace.http.use(token: "t1")
+        #expect(try await workspace.upload(AssetFile(Upload(name: "outro.mp4", type: "video/mp4", data: film)), to: 1, section: .videoOutro) == 77)
+        let parts = await script.asked.compactMap(\.httpBody).map { String(decoding: $0, as: Unicode.ASCII.self) }
+        func field(_ name: String, _ part: String) -> String? { part.components(separatedBy: "name=\"\(name)\"\r\n\r\n").last?.components(separatedBy: "\r\n").first }
+        #expect(parts.map { field("offset", $0) } == ["0", "1048576", "1048576"])
+        #expect(Set(parts.map { field("transfer", $0) }).count == 1 && field("category", parts[0]) == "Video Outro")
+    }
+
+    @Test func aFileThatTheServerRefusesIsNotSentAgain() async throws {
+        let (workspace, script, _) = make(text(#"{"message":"x","errors":{"relative_path":["The folder path is invalid."]}}"#, 422))
+        await workspace.http.use(token: "t1")
+        await #expect(throws: WorkspaceError.invalid("The folder path is invalid.", fields: ["relative_path": "The folder path is invalid."])) {
+            try await workspace.upload(AssetFile(Upload(name: "a.pdf", type: "application/pdf", data: Data([1, 2, 3]))), to: 1, section: .brief)
+        }
+        #expect(await script.asked.count == 1)
+    }
+
     @Test func theBootAnswerOpensTheWorkspaceAndBringsTheToken() async throws {
         let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.data("boot")), text("{}"))
         #expect(try await workspace.boot().session?.body?.user?.name == "Rona Test")

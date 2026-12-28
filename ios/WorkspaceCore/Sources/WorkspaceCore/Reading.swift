@@ -114,6 +114,17 @@ public protocol FallbackSource: Sendable {
 
 public enum No: FallbackSource { public static var value: Bool { false } }
 public enum Yes: FallbackSource { public static var value: Bool { true } }
+/// A yes or no that comes straight from the database, where it is a 1 or a 0.
+public struct LooseBool: Decodable, Sendable {
+    public var isTrue: Bool
+    public init(_ isTrue: Bool) { self.isTrue = isTrue }
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.singleValueContainer()
+        isTrue = if let plain = try? box.decode(Bool.self) { plain } else if let number = try? box.decode(Int.self) { number == 1 } else { try box.decode(String.self) == "1" }
+    }
+}
+public enum LooseNo: FallbackSource { public static var value: LooseBool { LooseBool(false) } }
+public enum LooseYes: FallbackSource { public static var value: LooseBool { LooseBool(true) } }
 public enum Zero: FallbackSource { public static var value: Int { 0 } }
 public enum Blank: FallbackSource { public static var value: String { "" } }
 public enum Empty<Element: Decodable & Sendable>: FallbackSource { public static var value: [Element] { [] } }

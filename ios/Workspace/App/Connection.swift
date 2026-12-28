@@ -83,6 +83,7 @@ enum Browser {
 
 /// The host sometimes answers with a page that wants to see a real browser. This opens the site once, out of sight, the
 /// way the old app did all the time, and shares what the browser was given with the app's own connection.
+@MainActor
 final class HiddenBrowserCheck: BrowserCheckSolver {
     private var running: Task<Bool, Never>?
 

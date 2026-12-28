@@ -1,0 +1,16 @@
+{
+  "component": "Clients/Show",
+  "version": "v1",
+  "props": {
+    "client": { "id": 1, "name": "Cedar Cafe", "description": "Warm, simple, winter coffee first.", "is_active": 1, "monthly_reels": 8, "monthly_posts": 12, "monthly_stories": 20, "main_logo_path": "clients/cedar.png", "main_logo_url": "/clients-calendar/storage/clients/cedar.png", "print_primary_color": "#1F6F54", "print_accent_color": "#FFD22E", "print_reel_color": "#FF3366", "print_text_color": "#FFFFFF" },
+    "canDownloadAssets": true,
+    "assets": [
+      { "is_entry": 0, "id": 21, "category": "Logos", "name": "Cedar mark.png", "relative_path": null, "content": null },
+      { "is_entry": 0, "id": 20, "category": "Logos", "name": "Cedar print.pdf", "relative_path": "Logos/print/Cedar print.pdf", "content": null },
+      { "is_entry": 0, "id": 19, "category": "Logos", "name": "Cedar source.ai", "relative_path": null, "content": null },
+      { "is_entry": 0, "id": 18, "category": "Video Outro", "name": "outro.mp4", "relative_path": null, "content": null },
+      { "is_entry": 1, "id": 17, "category": "Notes", "name": "Tone of voice", "relative_path": null, "content": "وشەی سادە و گەرم بەکاربهێنن." },
+      { "is_entry": 1, "id": 16, "category": "Links", "name": "Menu", "relative_path": null, "content": "https://example.com/menu" }
+    ]
+  }
+}

@@ -8,7 +8,11 @@ final class StartModel {
     enum Step { case welcome, signIn, signUp, signUpCode, forgot, forgotCode }
 
     private(set) var step: Step
-    var name = "", email = "", password = "", repeated = "", code = ""
+    var name = ""
+    var email = ""
+    var password = ""
+    var repeated = ""
+    var code = ""
     private(set) var photo: UIImage?
     private(set) var isBusy = false
     private(set) var problem: String?
