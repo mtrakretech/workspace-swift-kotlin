@@ -11,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.violakrd.workspace.core.*
@@ -34,6 +36,7 @@ import com.violakrd.workspace.ui.theme.ViolaTheme
 import com.violakrd.workspace.ui.tools.ToolsContent
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.jsonObject
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,7 +67,18 @@ class ScreenPictures {
     private val designer = person(AccountType.Employee, "designer")
     private val client = person(AccountType.Client, "client", name = "Cedar Cafe", permissions = listOf("workspace-reports-view"), clock = null)
 
-    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, content: @Composable () -> Unit) = captureRoboImage("build/pictures/$name.png") {
+    @get:Rule val rule = createComposeRule()
+
+    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, content: @Composable () -> Unit) {
+        // Some screens never stop moving, so the clock goes only as far as this says.
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Whole(tab, topBar, content) }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onRoot().captureRoboImage("build/pictures/$name.png")
+    }
+
+    @Composable
+    private fun Whole(tab: Tab?, topBar: Boolean, content: @Composable () -> Unit) {
         ViolaTheme {
             Box(Modifier.fillMaxSize().background(Viola.night)) {
                 CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)

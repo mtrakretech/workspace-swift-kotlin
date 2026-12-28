@@ -36,13 +36,16 @@ jobs:
         run: ./gradlew :app:assemblePreview :app:compileDebugUnitTestKotlin -PbuildNumber=${{ github.run_number }} --stacktrace
         working-directory: android
       - name: Draw the screens
+        timeout-minutes: 10
         run: ./gradlew :app:recordRoborazziDebug -PbuildNumber=${{ github.run_number }}
         working-directory: android
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures
-          path: android/app/build/pictures
+          path: |
+            android/app/build/pictures
+            android/app/build/reports/tests
           if-no-files-found: ignore
           retention-days: 14
       - uses: actions/upload-artifact@v7
