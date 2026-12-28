@@ -78,6 +78,9 @@ final class CalendarModel {
 
     func refreshSoon() { Task { await refresh() } }
 
+    /// Any loaded month: the clients, people and kinds of work are the same in all of them.
+    var lists: CalendarPage? { months[shown]?.value ?? months.values.lazy.compactMap(\.value).first }
+
     func task(_ id: Int) -> WorkspaceTask? {
         for remote in months.values {
             for day in remote.value?.days.values.map({ $0 }) ?? [] {

@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import WorkspaceCore
 
@@ -82,10 +83,18 @@ struct TaskSheet: View {
     @Environment(SignedIn.self) private var person
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var notes = ""
+    @State private var notes: String
+    @State private var tellsTeam = false
     @State private var busy: TaskPhase?
+    @State private var isEditing = false
+    @State private var isAsking = false
+    @State private var previewed: URL?
 
-    init(task: WorkspaceTask) { opened = task }
+    /// Finishing sends the note back in place of the old one, so it starts as the task's own.
+    init(task: WorkspaceTask) {
+        opened = task
+        notes = task.notes ?? ""
+    }
 
     /// After a change the sheet shows the server's fresh copy of the same task.
     private var task: WorkspaceTask {
@@ -110,8 +119,20 @@ struct TaskSheet: View {
                 }
             }
             if !task.openSteps.isEmpty { finish }
+            if task.canEdit || person.access.canDelete(task) {
+                HStack(spacing: 10) {
+                    if task.canEdit { QuietButton(title: "Edit", icon: "pencil") { isEditing = true } }
+                    if person.access.canDelete(task) { QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true } }
+                }
+                .disabled(busy != nil)
+            }
         }
         .interactiveDismissDisabled(busy != nil)
+        .quickLookPreview($previewed)
+        .sheet(isPresented: $isEditing) { EditForm(task: task, lists: person.calendar.lists) }
+        .confirmationDialog("Delete this task with its files? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Delete the task", role: .destructive) { Task { if await person.delete(task) { dismiss() } } }
+        }
     }
 
     private var days: some View {
@@ -147,27 +168,42 @@ struct TaskSheet: View {
                 }
             }
         }
-        if let note = task.notes, !note.isEmpty {
-            Inset {
-                Text("Note").font(.small).foregroundStyle(Look.quiet)
-                Paragraph(note).font(.text).textSelection(.enabled)
-            }
+        // While the task can still be finished with a note, the field below shows it.
+        if let note = task.notes, !note.isEmpty, task.openSteps.isEmpty || !person.access.canNoteWhenFinishing { said("Note", note) }
+        ForEach(task.spaceNodes) { node in
+            if node.isText, let words = node.content, !words.isEmpty { said(node.title.flatMap { $0.isEmpty ? nil : $0 } ?? "From the Space", words) }
+            if let url = node.url, !url.isEmpty { opener(node.fileName ?? url, url, isFile: node.fileName != nil) }
+            ForEach(node.assets) { opener($0.name, $0.url, isFile: $0.kind == "file") }
         }
-        ForEach(task.references) { reference in
-            QuietButton(title: reference.name.isEmpty ? "Link" : reference.name, icon: reference.kind == "file" ? "doc" : "link") {
-                // A link that someone typed can lead anywhere, so only web addresses open.
-                let target = reference.kind == "file" ? person.workspace.http.resolve(reference.url) : URL(string: reference.url)
-                if let target, ["https", "http"].contains(target.scheme) { openURL(target) }
-            }
+        ForEach(task.references) { opener($0.name, $0.url, isFile: $0.kind == "file") }
+    }
+
+    private func said(_ title: String, _ words: String) -> some View {
+        Inset {
+            Text(title).font(.small).foregroundStyle(Look.quiet)
+            Paragraph(words).font(.text).textSelection(.enabled)
         }
+    }
+
+    private func opener(_ name: String, _ address: String, isFile: Bool) -> some View {
+        QuietButton(title: name.isEmpty ? "Link" : name, icon: isFile ? "doc" : "link") {
+            // A file is on our own site and needs the session. A link that someone typed can lead anywhere, so only web addresses open.
+            if isFile, let file = person.workspace.http.resolve(address), file.host() == AppModel.site.host() { Task { await preview(file, name) } }
+            else if let target = URL(string: address), ["https", "http"].contains(target.scheme) { openURL(target) }
+        }
+    }
+
+    private func preview(_ file: URL, _ name: String) async {
+        do { previewed = try await Downloads.file(file, named: name) } catch { person.tell("This file could not be opened.", isProblem: true) }
     }
 
     private var finish: some View {
         VStack(spacing: 14) {
-            Field(label: "Note when you finish") { TextField("Optional", text: $notes, axis: .vertical).lineLimit(1 ... 5).padding(.vertical, 14) }
+            if person.access.canNoteWhenFinishing { Field(label: "Note") { TextField("Optional", text: $notes, axis: .vertical).lineLimit(1 ... 6).padding(.vertical, 14) } }
+            if task.openSteps.contains(.post) { Toggle("Tell the team it is done", isOn: $tellsTeam).font(.text).tint(Look.done).padding(.horizontal, 4) }
             ForEach(task.openSteps, id: \.self) { phase in
                 MainButton(title: phase == .prepare ? "Preparing is done" : phase == .production ? "Production is done" : "Mark as done", icon: "checkmark", isBusy: busy == phase) {
-                    run(phase) { if await person.finish(task, phase, notes: notes) { dismiss() } }
+                    run(phase) { if await person.finish(task, phase, notes: notes, tellTeam: tellsTeam) { dismiss() } }
                 }
                 .disabled(busy != nil && busy != phase)
             }
@@ -190,6 +226,7 @@ struct ReminderSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isBusy = false
     @State private var isAsking = false
+    @State private var isEditing = false
 
     var body: some View {
         FittedSheet {
@@ -217,7 +254,12 @@ struct ReminderSheet: View {
                 }
             }
             if reminder.canEdit {
-                QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true }.disabled(isBusy)
+                HStack(spacing: 10) {
+                    QuietButton(title: "Edit", icon: "pencil") { isEditing = true }
+                    QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true }
+                }
+                .disabled(isBusy)
+                    .sheet(isPresented: $isEditing) { ReminderEditor(reminder: reminder) }
                     .confirmationDialog("Delete this reminder for everyone?", isPresented: $isAsking, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) { run { await person.delete(reminder) } }
                     }

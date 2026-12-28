@@ -120,3 +120,20 @@ final class HiddenBrowserCheck: BrowserCheckSolver {
         return false
     }
 }
+
+/// Files that need the person's session, kept only until the app is next cleaned up by the system.
+enum Downloads {
+    static func file(_ address: URL, named name: String) async throws -> URL {
+        var request = URLRequest(url: address)
+        request.setValue(Browser.userAgent, forHTTPHeaderField: "User-Agent")
+        let (place, answer) = try await URLSession.shared.download(for: request)
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // The name comes from the server, so nothing in it may lead to another folder.
+        let safe = URL(filePath: name).lastPathComponent
+        let file = folder.appending(path: safe.isEmpty || safe == "/" ? "file" : safe)
+        try FileManager.default.moveItem(at: place, to: file)
+        return file
+    }
+}

@@ -109,8 +109,10 @@ public struct Workspace: Sendable {
     }
     public var keptCalendar: CalendarPage? { http.keptPage("calendar") }
 
-    public func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String?) async throws {
-        let body: [String: JSON] = ["notes": .string(notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")]
+    /// `tellTeam` sends the team a notification that the post is done. It exists for the post day only.
+    public func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String?, tellTeam: Bool = false) async throws {
+        var body: [String: JSON] = ["notes": .string(notes?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")]
+        if phase == .post { body["notify_roles"] = .bool(tellTeam) }
         switch phase {
         case .prepare: try await http.post("tasks/\(task.id)/prepare", body)
         case .production: try await http.post("tasks/\(task.id)/produce", body)

@@ -137,9 +137,17 @@ final class SignedIn {
         return worked
     }
 
-    func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String) async -> Bool {
-        await change("Done. Well done!") { try await workspace.finish(task, phase, notes: notes) }
+    /// After a form that sent something itself.
+    func added(_ words: String) {
+        tell(words)
+        home.refreshSoon()
+        calendar.refreshSoon()
     }
+
+    func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String, tellTeam: Bool) async -> Bool {
+        await change("Done. Well done!") { try await workspace.finish(task, phase, notes: notes, tellTeam: tellTeam) }
+    }
+    func delete(_ task: WorkspaceTask) async -> Bool { await change("The task is deleted.") { try await workspace.delete(task) } }
     func reopen(_ task: WorkspaceTask, _ phase: TaskPhase) async { await change("The task is open again.") { try await workspace.reopen(task, phase) } }
     func publish(_ task: WorkspaceTask, _ published: Bool) async {
         await change(published ? "Marked as published." : "Marked as not published.") { try await workspace.setPublished(task, published) }

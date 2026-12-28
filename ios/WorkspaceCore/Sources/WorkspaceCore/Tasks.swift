@@ -61,6 +61,26 @@ public struct TaskReference: Decodable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, kind, name, url, previewUrl = "preview_url" }
 }
 
+/// A card on a Space that belongs to a task: an idea, a note, a file or a link.
+public struct SpaceNode: Decodable, Sendable, Identifiable {
+    public struct Asset: Decodable, Sendable, Identifiable {
+        public var id: Int
+        @Fallback<Blank> public var kind: String
+        @Fallback<Blank> public var name: String
+        @Fallback<Blank> public var url: String
+    }
+
+    public var id: Int
+    @Fallback<Blank> public var kind: String
+    public var title: String?
+    public var content: String?
+    public var url: String?
+    public var fileName: String?
+    @Fallback<Empty<Asset>> public var assets: [Asset]
+    enum CodingKeys: String, CodingKey { case id, kind, title, content, url, fileName = "file_name", assets }
+    public var isText: Bool { ["text", "note", "comment", "list"].contains(kind) }
+}
+
 public struct WorkspaceTask: Decodable, Sendable, Identifiable {
     public var id: Int
     public var userId: Int?
@@ -81,12 +101,13 @@ public struct WorkspaceTask: Decodable, Sendable, Identifiable {
     public var client: ClientRef?
     public var workType: WorkType?
     @Fallback<Empty<TaskReference>> public var references: [TaskReference]
+    @Fallback<Empty<SpaceNode>> public var spaceNodes: [SpaceNode]
 
     enum CodingKeys: String, CodingKey {
         case id, userId = "user_id", clientId = "client_id", externalName = "external_name", scheduledRaw = "scheduled_date"
         case prepareRaw = "prepare_date", productionRaw = "production_date", publishedRaw = "published_at", modeRaw = "task_mode"
         case statusRaw = "effective_status", phases = "phase_statuses", canEdit = "can_edit", canComplete = "can_complete_phases"
-        case notes, user, assignees, client, workType = "work_type", references
+        case notes, user, assignees, client, workType = "work_type", references, spaceNodes = "space_nodes"
     }
 
     public var mode: TaskMode { modeRaw ?? .post }

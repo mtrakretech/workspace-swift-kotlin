@@ -39,6 +39,7 @@ struct CalendarView: View {
     @State private var day: Day?
     @State private var kind: WorkFilter?
     @State private var isFiltering = false
+    @State private var adding: Adding?
     @State private var goesForward = true
 
     var body: some View {
@@ -77,12 +78,15 @@ struct CalendarView: View {
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
+            ToolbarItem(placement: .topBarTrailing) { AddMenu(day: Day(at: .now), adding: $adding) }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Month before", systemImage: "chevron.left") { go(-1) }
                 Button("Next month", systemImage: "chevron.right") { go(1) }
             }
         }
         .sheet(item: $day) { DaySheet(day: $0) }
+        .sheet(item: $adding) { $0.form(person.calendar.lists) }
         .sheet(isPresented: $isFiltering) { if let page = remote?.value { FilterSheet(page: page) } }
         .onChange(of: model.dayToOpen, initial: true) {
             guard let wanted = model.dayToOpen else { return }
@@ -232,9 +236,42 @@ private struct SummaryTiles: View {
     }
 }
 
+/// What a person can add to a day.
+enum Adding: Identifiable {
+    case work(Day), extra(Day), reminder(Day)
+    var id: String { "\(self)" }
+
+    @ViewBuilder func form(_ lists: CalendarPage?) -> some View {
+        if let lists {
+            switch self {
+            case .work(let day): PlanForm(day: day, lists: lists)
+            case .extra(let day): ExtraForm(day: day, clients: lists.clients)
+            case .reminder(let day): ReminderForm(plan: ReminderForm.fresh(on: day), clients: lists.clients, people: lists.employees, canAssign: lists.canCreateTasks)
+            }
+        }
+    }
+}
+
+struct AddMenu: View {
+    var day: Day
+    @Binding var adding: Adding?
+    @Environment(SignedIn.self) private var person
+
+    var body: some View {
+        if let lists = person.calendar.lists {
+            Menu("Add", systemImage: "plus") {
+                if lists.canCreateTasks { Button("New work", systemImage: "calendar.badge.plus") { adding = .work(day) } }
+                if person.access.canAddReminders { Button("Reminder", systemImage: "alarm") { adding = .reminder(day) } }
+                Button("Extra work", systemImage: "sparkles") { adding = .extra(day) }
+            }
+        }
+    }
+}
+
 /// One day with all its work, and its reminders.
 struct DaySheet: View {
     var day: Day
+    @State private var adding: Adding?
     @Environment(SignedIn.self) private var person
     @State private var task: WorkspaceTask?
     @State private var reminder: Reminder?
@@ -251,7 +288,9 @@ struct DaySheet: View {
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
             .navigationTitle(Clock.day(day.start)).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { AddMenu(day: day, adding: $adding) } }
         }
+        .sheet(item: $adding) { $0.form(person.calendar.lists) }
         .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         .sheet(item: $task) { TaskSheet(task: $0) }
         .sheet(item: $reminder) { ReminderSheet(reminder: $0) }
