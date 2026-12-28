@@ -30,6 +30,6 @@ rootProject.name = "viola-workspace"
 
 include(":core")
 
-// The core has no Android in it, so its tests also run where the Android SDK is missing:
+// The core has no Android in it, so its tests also run where the Android SDK or Google's repository is missing:
 // ./gradlew -PcoreOnly :core:test
-if (!providers.gradleProperty("coreOnly").isPresent) include(":app")
+if (providers.gradleProperty("coreOnly").isPresent) rootProject.buildFileName = "core-only.gradle.kts" else include(":app")

@@ -1,0 +1,162 @@
+package com.violakrd.workspace.ui.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import com.violakrd.workspace.core.Access
+import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.ClientSection
+import com.violakrd.workspace.core.Destination
+import kotlinx.serialization.Serializable
+
+/** Every screen that can stand on a tab's stack. */
+@Serializable
+sealed interface Place : NavKey {
+    @Serializable data object Home : Place
+    @Serializable data object Calendar : Place
+    @Serializable data object Tools : Place
+    @Serializable data object Profile : Place
+    @Serializable data object Assistant : Place
+    @Serializable data object Inbox : Place
+    @Serializable data object Search : Place
+    @Serializable data object Production : Place
+    @Serializable data object Reports : Place
+    @Serializable data object LateWork : Place
+    @Serializable data object Clients : Place
+    @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
+    @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
+    @Serializable data class ClientProduction(val clientId: Int, val month: String? = null) : Place
+    /** A part whose own screen is still being built. It never opens the website instead. */
+    @Serializable data class Later(val title: String) : Place
+}
+
+enum class Tab(val title: String, val root: Place) {
+    Home("Home", Place.Home),
+    Calendar("Calendar", Place.Calendar),
+    Tools("Tools", Place.Tools),
+    Profile("Profile", Place.Profile),
+    Assistant("Viola AI", Place.Assistant),
+}
+
+/** One stack for each tab, so a tab is where the person left it. Back from another tab's first screen leads Home. */
+@Stable
+class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>) {
+    var tab: Tab by selected
+        private set
+    val top: NavKey get() = stacks.getValue(tab).last()
+
+    /** A second press on the open tab goes back to its first screen. True when it was already there. */
+    fun select(tab: Tab): Boolean {
+        val stack = stacks.getValue(tab)
+        val wasOpen = this.tab == tab
+        if (wasOpen) while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        this.tab = tab
+        return wasOpen
+    }
+
+    fun open(place: Place, on: Tab = tab) {
+        tab = on
+        val stack = stacks.getValue(on)
+        if (stack.last() != place) stack.add(place)
+    }
+
+    fun back() {
+        val stack = stacks.getValue(tab)
+        if (stack.size > 1) stack.removeAt(stack.lastIndex) else tab = Tab.Home
+    }
+
+    @Composable
+    fun entries(screen: (NavKey) -> NavEntry<NavKey>): List<NavEntry<NavKey>> {
+        val all = stacks.mapValues { (tab, stack) ->
+            key(tab) { rememberDecoratedNavEntries(stack, listOf(rememberSaveableStateHolderNavEntryDecorator()), screen) }
+        }
+        return if (tab == Tab.Home) all.getValue(Tab.Home) else all.getValue(Tab.Home) + all.getValue(tab)
+    }
+}
+
+@Composable
+fun rememberNavigator(): Navigator {
+    val selected = rememberSaveable { mutableStateOf(Tab.Home) }
+    val stacks = Tab.entries.associateWith { tab -> key(tab) { rememberNavBackStack(tab.root) } }
+    return remember { Navigator(selected, stacks) }
+}
+
+/** Where an area lives: its tab, and its screen there. */
+fun Area.place(): Pair<Tab, Place> = when (this) {
+    Area.Home -> Tab.Home to Place.Home
+    Area.Calendar -> Tab.Calendar to Place.Calendar
+    Area.Tools -> Tab.Tools to Place.Tools
+    Area.Profile -> Tab.Profile to Place.Profile
+    Area.Assistant -> Tab.Assistant to Place.Assistant
+    Area.Inbox -> Tab.Home to Place.Inbox
+    Area.Search -> Tab.Home to Place.Search
+    Area.Production -> Tab.Calendar to Place.Production
+    Area.Spaces -> Tab.Calendar to Place.Later("Spaces")
+    Area.Reports -> Tab.Calendar to Place.Reports
+    Area.LateWork -> Tab.Calendar to Place.LateWork
+    Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
+    Area.ClientAssets -> Tab.Tools to Place.Clients
+    Area.Inspiration -> Tab.Tools to Place.Later("Inspiration")
+    Area.Passwords -> Tab.Tools to Place.Later("Password Manager")
+    Area.Feedback -> Tab.Tools to Place.Later("Feedback")
+    Area.AttendanceRequests -> Tab.Tools to Place.Later("Talk with Manager")
+    Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
+    Area.WorkTimer, Area.TeamAttendance -> Tab.Tools to Place.Later("Work Timer")
+    Area.Notes -> Tab.Tools to Place.Later("Notes")
+    Area.Services -> Tab.Tools to Place.Later("Viola Services")
+    Area.Packages -> Tab.Tools to Place.Later("Viola Packages")
+    Area.Support -> Tab.Tools to Place.Later("Support")
+    Area.MonthlyReport -> Tab.Tools to Place.Later("Monthly Report")
+    Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
+    Area.LiveSponsor -> Tab.Tools to Place.Later("Live Sponsor")
+    Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
+    Area.FontStudio -> Tab.Tools to Place.Later("Font")
+    Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
+    Area.Users -> Tab.Profile to Place.Later("Users")
+    Area.Roles -> Tab.Profile to Place.Later("Roles")
+    Area.Telegram -> Tab.Profile to Place.Later("Telegram")
+    Area.ActivityLog -> Tab.Profile to Place.Later("Activity log")
+    Area.ScreenTime, Area.StoryArchive, Area.Announcements, Area.StorySettings, Area.Seo, Area.Storage ->
+        Tab.Profile to Place.Later(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
+}
+
+val Area.isBuilt: Boolean get() = place().second !is Place.Later && this != Area.Assistant
+
+fun Navigator.open(area: Area) {
+    val (tab, place) = area.place()
+    if (place == tab.root) {
+        if (this.tab != tab) select(tab)
+    } else open(place, tab)
+}
+
+/** Follows an alert or a link. False when this account may not open it. */
+fun Navigator.follow(destination: Destination, access: Access, openDay: (String?) -> Unit): Boolean {
+    fun go(area: Area, place: Place? = null): Boolean {
+        if (!access.canOpen(area)) return false
+        if (place == null) open(area) else open(place, area.place().first)
+        return true
+    }
+    return when (destination) {
+        is Destination.Open -> go(destination.area)
+        is Destination.CalendarDay -> go(Area.Calendar).also { if (it) openDay(destination.date) }
+        is Destination.Reminders -> go(Area.Home)
+        is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
+        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId))
+        is Destination.Story -> go(Area.Home, Place.Later("Story"))
+        is Destination.SupportThread -> go(Area.Support, Place.Later("Support"))
+        Destination.Approvals -> go(Area.Users, Place.Later("Users"))
+        Destination.Unknown -> go(Area.Inbox)
+    }
+}

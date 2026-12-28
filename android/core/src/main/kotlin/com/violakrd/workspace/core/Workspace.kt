@@ -1,5 +1,8 @@
 package com.violakrd.workspace.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
@@ -7,9 +10,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.InputStream
+import java.time.LocalDate
 import java.time.YearMonth
+import java.util.UUID
 
 @Serializable
 public data class BootPart<T>(val status: Int = 0, val body: T? = null)
@@ -42,6 +53,20 @@ public data class AppVersions(val android: PlatformVersion = PlatformVersion(), 
 @Serializable
 private data class CardOrder(val order: List<String> = emptyList())
 
+@Serializable
+public data class Finding(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val url: String = "",
+    val category: String = "",
+)
+
+@Serializable
+private data class Findings(val items: List<Finding> = emptyList())
+
+private fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
+
 /** Every request the screens make, by the name of what a person does. */
 public class Workspace(public val http: WorkspaceHttp) {
     public suspend fun boot(): Boot = http.get("workspace/boot", Boot.serializer()).also { boot ->
@@ -53,6 +78,28 @@ public class Workspace(public val http: WorkspaceHttp) {
     /** True when the account still waits for an administrator. */
     public suspend fun signIn(email: String, password: String): Boolean =
         http.signIn(email, password)["pending"]?.jsonPrimitive?.booleanOrNull == true
+
+    /** Sends a four digit code to the address. The account is made in [confirmSignUp]. */
+    public suspend fun signUp(name: String, email: String, password: String) {
+        http.post("workspace/signup", texts("name" to name.trim(), "email" to email.trim().lowercase(), "password" to password, "password_confirmation" to password))
+    }
+
+    /** The photo is required. The new account then waits for an administrator. */
+    public suspend fun confirmSignUp(code: String, photo: ByteArray) {
+        http.write("POST", "workspace/signup/verify", MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("code", code)
+            .addFormDataPart("avatar", "profile-photo.jpg", photo.toRequestBody("image/jpeg".toMediaType()))
+            .build())
+    }
+
+    /** Mails a four digit code when the address belongs to an active account. The answer never says whether it does. */
+    public suspend fun startRecovery(email: String) {
+        http.post("workspace/recovery", texts("email" to email.trim().lowercase()))
+    }
+
+    public suspend fun resetPassword(code: String, password: String) {
+        http.post("workspace/recovery/reset", texts("code" to code, "password" to password, "password_confirmation" to password))
+    }
 
     public suspend fun signOut(pushEndpoint: String?): Unit = http.signOut(pushEndpoint)
 
@@ -68,8 +115,12 @@ public class Workspace(public val http: WorkspaceHttp) {
         mapOf("month" to "${month.monthValue}", "year" to "${month.year}", "client_id" to clientId?.toString(), "user_id" to personId?.toString()),
     )
 
-    public suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?) {
-        val body = buildJsonObject { put("notes", JsonPrimitive(notes?.trim().orEmpty())) }
+    /** [tellTeam] sends the team a notification that the post is done. It exists for the post day only. */
+    public suspend fun finish(task: WorkspaceTask, phase: TaskPhase, notes: String?, tellTeam: Boolean = false) {
+        val body = buildJsonObject {
+            put("notes", JsonPrimitive(notes?.trim().orEmpty()))
+            if (phase == TaskPhase.Post) put("notify_roles", JsonPrimitive(tellTeam))
+        }
         when (phase) {
             TaskPhase.Prepare -> http.post("tasks/${task.id}/prepare", body)
             TaskPhase.Production -> http.post("tasks/${task.id}/produce", body)
@@ -86,6 +137,29 @@ public class Workspace(public val http: WorkspaceHttp) {
         http.put("tasks/${task.id}/published", buildJsonObject { put("published", JsonPrimitive(published)) })
     }
 
+    public suspend fun add(plan: WorkPlan) {
+        http.write("POST", "tasks/batch", plan.body())
+    }
+
+    public suspend fun save(edit: WorkEdit) {
+        http.write("POST", "tasks/${edit.task.id}", edit.body())
+    }
+
+    public suspend fun delete(task: WorkspaceTask) {
+        http.delete("tasks/${task.id}")
+    }
+
+    public suspend fun add(extra: ExtraWork) {
+        http.write("POST", "workspace/over-tasks", extra.body())
+    }
+
+    public suspend fun reminderDraft(reminder: Reminder): ReminderDraft = http.get("calendar/reminders/${reminder.id}", ReminderDraft.serializer())
+
+    public suspend fun save(plan: ReminderPlan, canAssign: Boolean) {
+        val body = plan.body(canAssign)
+        if (plan.id != null) http.put("calendar/reminders/${plan.id}", body) else http.post("calendar/reminders", body)
+    }
+
     public suspend fun finish(reminder: Reminder) {
         http.post("workspace/reminders/${reminder.id}/done")
     }
@@ -94,9 +168,180 @@ public class Workspace(public val http: WorkspaceHttp) {
         http.delete("calendar/reminders/${reminder.id}")
     }
 
+    // Stories
+
+    public suspend fun stories(): StoryFeed? = http.get("workspace/stories", StoryFeedAnswer.serializer()).stories
+
+    /** [again] is the rest of the same viewing, after the app was in the background. */
+    public suspend fun watched(story: Int, milliseconds: Long, finished: Boolean, again: Boolean) {
+        http.post("workspace/stories/$story/view", buildJsonObject {
+            put("watched_ms", JsonPrimitive(milliseconds)); put("finished", JsonPrimitive(finished)); put("again", JsonPrimitive(again))
+        })
+    }
+
+    /** Null takes the reaction back. */
+    public suspend fun react(story: Int, emoji: String?) { http.post("workspace/stories/$story/react", JsonObject(mapOf("emoji" to JsonPrimitive(emoji)))) }
+    public suspend fun reply(story: Int, words: String) { http.post("workspace/stories/$story/reply", texts("body" to words.trim())) }
+
+    public suspend fun answer(story: Int, sticker: String, choice: Int? = null, words: String? = null) {
+        http.post("workspace/stories/$story/answer", buildJsonObject {
+            put("sticker", JsonPrimitive(sticker)); if (choice != null) put("choice", JsonPrimitive(choice)); if (words != null) put("body", JsonPrimitive(words.trim()))
+        })
+    }
+
+    public suspend fun activity(story: Int): StoryActivity = http.get("workspace/stories/$story/seen", StoryActivity.serializer())
+    public suspend fun deleteStory(story: Int) { http.post("workspace/stories/$story/delete") }
+    /** A story that mentions you, copied to your own. */
+    public suspend fun shareStory(story: Int) { http.post("workspace/stories/$story/share") }
+    public suspend fun repostStory(story: Int) { http.post("workspace/stories/$story/repost") }
+    public suspend fun storyArchive(before: Int? = null): StoryArchivePage =
+        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString()))
+
+    // Reports
+
+    public suspend fun report(from: LocalDate, through: LocalDate, client: Int?): ReportPage = http.page(
+        "reports", ReportPage.serializer(),
+        mapOf("start_date" to "$from", "end_date" to "$through", "month" to "$from".take(7), "client_id" to client?.toString(), "status" to "all"),
+    )
+
+    public suspend fun lateWork(): LateWorkPage = http.page("reports/late-work", LateWorkPage.serializer())
+
+    /** They count as finished for the people on them. Nobody is notified. */
+    public suspend fun finishLate(tasks: List<Int>) { http.post("reports/late-work/complete", numbers(tasks)) }
+
+    /** The new person takes the place of [from], or of each task's owner. The others on a task stay. Nobody is notified. */
+    public suspend fun giveLate(tasks: List<Int>, to: Int, from: Int?) {
+        http.post("reports/late-work/handover", JsonObject(numbers(tasks) + ("to" to JsonPrimitive(to)) + listOfNotNull(from?.let { "from" to JsonPrimitive(it) })))
+    }
+
+    private fun numbers(tasks: List<Int>) = JsonObject(mapOf("tasks" to JsonArray(tasks.map(::JsonPrimitive))))
+
+    // Production
+
+    public suspend fun production(from: LocalDate, to: LocalDate): ProductionBoard =
+        http.page("production-team", ProductionBoard.serializer(), mapOf("start_date" to "$from", "end_date" to "$to"))
+
+    public suspend fun production(client: Int, month: String, page: Int = 1): ProductionMonth =
+        http.page("production-team/$client", ProductionMonth.serializer(), mapOf("month" to month, "page" to "$page"))
+
+    /**
+     * Saves what was typed into the row that looked like [from], and answers the month as it is now. When somebody else
+     * saved that row first, their change stays and this one goes on top of it.
+     */
+    public suspend fun save(draft: RowDraft, from: RowDraft, position: Int, month: ProductionMonth): ProductionMonth {
+        suspend fun read() = production(month.client.id, month.month, month.page)
+        suspend fun write(draft: RowDraft) = http.put("production-team/${month.client.id}/entries/$position", draft.body(month.month))
+        try {
+            write(draft)
+        } catch (refused: WorkspaceError.Invalid) {
+            val theirs = if ("version" in refused.fields) read().rows.firstOrNull { it.position == position } else null
+            write(draft.rebased(from, RowDraft(theirs ?: throw refused)))
+        }
+        return read()
+    }
+
+    public suspend fun addExtraVideo(client: Int, month: String) {
+        http.post("production-team/$client/extra", texts("month" to month))
+    }
+
+    public suspend fun clients(): ClientsPage = http.page("clients", ClientsPage.serializer())
+
+    /** Reading a client's page also takes its red number off. */
+    public suspend fun client(id: Int): ClientPage = http.page("clients/$id", ClientPage.serializer())
+
+    /**
+     * Sends a file in parts of one megabyte. The server knows each part by its place, so a part whose answer got lost is
+     * sent again without harm, and a weak connection does not cost the whole file.
+     */
+    public suspend fun upload(file: Upload, client: Int, section: ClientSection, relativePath: String? = null, onProgress: (Float) -> Unit = {}): Int {
+        if (file.size <= 0) throw WorkspaceError.Invalid("This file is empty.", emptyMap())
+        val transfer = UUID.randomUUID().toString()
+        val bytes = ByteArray(1 shl 20)
+        var asset: Int? = null
+        withContext(Dispatchers.IO) { file.open() }.use { stream ->
+            var sent = 0L
+            while (sent < file.size) {
+                val count = withContext(Dispatchers.IO) { stream.fill(bytes, minOf(bytes.size.toLong(), file.size - sent).toInt()) }
+                if (count <= 0) throw WorkspaceError.Invalid("This file changed while it was sent.", emptyMap())
+                val part = MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("transfer", transfer).addFormDataPart("category", section.title).addFormDataPart("name", file.name.take(255))
+                    .addFormDataPart("size", "${file.size}").addFormDataPart("offset", "$sent")
+                    .apply { if (relativePath != null) addFormDataPart("relative_path", relativePath) }
+                    .addFormDataPart("file", "part.bin", bytes.toRequestBody("application/octet-stream".toMediaType(), 0, count)).build()
+                val answer = again { http.write("POST", "clients/$client/assets", part) } as? JsonObject
+                sent += count
+                if (answer?.get("received")?.jsonPrimitive?.longOrNull != sent) throw WorkspaceError.Unreadable()
+                asset = (answer["asset"] as? JsonObject)?.get("id")?.jsonPrimitive?.intOrNull
+                onProgress(sent.toFloat() / file.size)
+            }
+        }
+        return asset ?: throw WorkspaceError.Unreadable()
+    }
+
+    private fun InputStream.fill(bytes: ByteArray, wanted: Int): Int {
+        var filled = 0
+        while (filled < wanted) {
+            val count = read(bytes, filled, wanted - filled)
+            if (count < 0) break
+            filled += count
+        }
+        return filled
+    }
+
+    /** Three tries for something that may be sent twice. */
+    private suspend fun <T> again(work: suspend () -> T): T {
+        for (wait in listOf(500L, 1500L)) {
+            try {
+                return work()
+            } catch (problem: WorkspaceError) {
+                val passes = problem is WorkspaceError.Offline || problem is WorkspaceError.BrowserCheck || problem is WorkspaceError.TooMany ||
+                    problem is WorkspaceError.Server && problem.status in setOf(408, 500, 502, 503, 504)
+                if (!passes) throw problem
+                delay(wait)
+                // Only a read gets past the host's check, so one goes ahead of the next try.
+                if (problem is WorkspaceError.BrowserCheck) try { liveMarks() } catch (_: WorkspaceError) {}
+            }
+        }
+        return work()
+    }
+
+    /** A note with a title, or a link whose title is optional. */
+    public suspend fun addEntry(client: Int, section: ClientSection, name: String, content: String) {
+        http.post("clients/$client/assets/entries", texts("category" to section.title, "name" to name.trim(), "content" to content.trim()))
+    }
+
+    public suspend fun delete(asset: ClientAsset, client: Int) {
+        http.delete("clients/$client/assets/${asset.id}")
+    }
+
+    public suspend fun save(client: ClientDraft) {
+        http.write("POST", if (client.id == null) "clients" else "clients/${client.id}", client.body())
+    }
+
+    /** The server answers a refusal the same way as a success here, so the list says which one it was. */
+    public suspend fun delete(client: Client): ClientsPage {
+        http.delete("clients/${client.id}")
+        val page = clients()
+        if (page.clients.any { it.id == client.id }) throw WorkspaceError.NotAllowed("This client still has sign-in accounts. Take those away first.")
+        return page
+    }
+
+    /** Takes the red number off a section. [through] is the last update the person has seen. */
+    public suspend fun markSeen(section: String, through: Int, clientId: Int? = null) {
+        http.post("workspace/section-updates", buildJsonObject {
+            put("section", JsonPrimitive(section))
+            put("through", JsonPrimitive(through))
+            if (clientId != null) put("clientId", JsonPrimitive(clientId))
+        })
+    }
+
     /** Pass the last [version] to be told `unchanged` instead of getting the whole list again. */
     public suspend fun inbox(version: String? = null): Inbox =
         http.get("workspace/notifications/inbox", Inbox.serializer(), mapOf("version" to version))
+
+    /** Clients, tasks, files and inspiration this person may see. The server wants at least two letters. */
+    public suspend fun search(text: String): List<Finding> =
+        http.get("workspace/search", Findings.serializer(), mapOf("q" to text.trim())).items
 
     public suspend fun markRead(item: InboxItem) {
         http.post("workspace/notifications/read", buildJsonObject { put("id", JsonPrimitive(item.id)) })

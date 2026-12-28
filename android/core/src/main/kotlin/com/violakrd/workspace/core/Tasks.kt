@@ -90,6 +90,23 @@ public data class PhaseStatuses(
     val cgi: TaskStatus = TaskStatus.Pending,
 )
 
+/** A card on a Space that belongs to a task: an idea, a note, a file or a link. */
+@Serializable
+public data class SpaceNode(
+    val id: Int,
+    val kind: String = "",
+    val title: String? = null,
+    val content: String? = null,
+    val url: String? = null,
+    @SerialName("file_name") val fileName: String? = null,
+    val assets: List<Asset> = emptyList(),
+) {
+    @Serializable
+    public data class Asset(val id: Int, val kind: String = "", val name: String = "", val url: String = "")
+
+    val isText: Boolean get() = kind in setOf("text", "note", "comment", "list")
+}
+
 @Serializable
 public data class WorkspaceTask(
     val id: Int,
@@ -113,6 +130,7 @@ public data class WorkspaceTask(
     val client: ClientRef? = null,
     @SerialName("work_type") val workType: WorkType? = null,
     val references: List<TaskReference> = emptyList(),
+    @SerialName("space_nodes") val spaceNodes: List<SpaceNode> = emptyList(),
 ) {
     val scheduledDay: LocalDate? get() = parseWorkspaceDay(scheduledRaw)
     val prepareDay: LocalDate? get() = parseWorkspaceDay(prepareRaw)

@@ -103,6 +103,23 @@ public class Access(public val account: Account) {
     /** Notes, colleagues and files on a task are for the team only. */
     public val seesTeamDetails: Boolean = !isClient
 
+    private val managesAllTasks = isAdmin || isStaff
+
+    /** The task's own `canEdit` says whether it can be changed at all. */
+    public val canReassignTasks: Boolean = managesAllTasks
+
+    public fun canDelete(task: WorkspaceTask): Boolean =
+        managesAllTasks || !isClient && can("delete-tasks") && task.isFor(account.id)
+
+    /** The website offers reminders to the team only. */
+    public val canAddReminders: Boolean = !isClient
+
+    /** The server drops the note of a designer or of someone who is only in production, so they are not asked for one. */
+    public val canNoteWhenFinishing: Boolean = isAdmin || !(isProductionOnly || has("designer") || account.roles == listOf("production-team"))
+
+    /** Notes that belong to a Space are the content writer's. */
+    public val canEditSpaceNotes: Boolean = isAdmin || has("content-writer")
+
     /** An account linked to the fingerprint clock sees its own day on Home. */
     public val hasAttendance: Boolean = account.attendanceEmployeeId != null
 

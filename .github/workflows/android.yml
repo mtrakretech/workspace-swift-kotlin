@@ -1,0 +1,99 @@
+name: Android
+
+on:
+  push:
+    paths: ["android/**", "contract/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", "contract/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # One key for all previews, so a new one installs over the last. It is made here and is not a release key.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: preview-key-1
+      - name: Build
+        run: ./gradlew :app:assemblePreview :app:compileDebugUnitTestKotlin -PbuildNumber=${{ github.run_number }} --stacktrace
+        working-directory: android
+      - name: Draw the screens
+        timeout-minutes: 10
+        run: ./gradlew :app:recordRoborazziDebug -PbuildNumber=${{ github.run_number }}
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: |
+            android/app/build/pictures
+            android/app/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preview
+          path: android/app/build/outputs/apk/preview/*.apk
+          retention-days: 30
+
+  # The pictures of every build go to a branch, to be looked at before the app goes anywhere.
+  pictures:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n pictures -D built
+          cd built/pictures
+          git init -q -b pictures-android
+          git add -- *.png
+          git -c user.name="github-actions[bot]" -c user.email="github-actions@localhost" commit -qm "Screens of Android build ${{ github.run_number }}, with invented data"
+          gh auth setup-git
+          git push -qf "https://github.com/$GITHUB_REPOSITORY" pictures-android
+
+  # Every test version from the main branch goes to the same place, so its address stays the same.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.run_number }}
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n preview -D preview
+          cp preview/*.apk viola-test.apk
+          gh release view android-test >/dev/null 2>&1 || gh release create android-test --prerelease --target "$GITHUB_SHA" --title "Android test version" --notes ""
+          gh release upload android-test viola-test.apk --clobber
+          gh release edit android-test --prerelease --title "Android test version $NUMBER" \
+            --notes "For trying the new app. It installs beside the current one and needs a Workspace account. Built from ${GITHUB_SHA::7}."

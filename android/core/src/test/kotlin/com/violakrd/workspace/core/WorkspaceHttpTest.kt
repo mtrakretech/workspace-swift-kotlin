@@ -9,6 +9,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,6 +46,61 @@ class WorkspaceHttpTest {
         Fixtures.text(name).replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace("'", "&#039;") + "\"></div>"
 
     private inline fun <reified E : Throwable> fails(noinline block: suspend () -> Unit): E = assertThrows(E::class.java) { runBlocking { block() } }
+
+    @Test fun `a month without videos leads to the one that has them and is no sign out`() = runBlocking {
+        val onward = "Location" to server.url("/clients-calendar/production-team/1?month=2026-12&page=1#production-row-1").toString()
+        answer("", 302, onward)
+        answer(html("production-month"))
+        assertEquals("2026-12", Workspace(http).production(1, "2027-01").month)
+        server.takeRequest()
+        assertEquals("/clients-calendar/production-team/1?month=2026-12&page=1&workspace_embed=1", server.takeRequest().target)
+        // Two pages that point at each other end, and do not go round.
+        answer("", 302, onward)
+        answer("", 302, onward)
+        fails<WorkspaceError.Unreadable> { Workspace(http).production(1, "2027-02") }
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
+        answer(html("production-month"))
+        http.useToken("t1")
+        val workspace = Workspace(http)
+        val month = workspace.production(1, "2026-12")
+        val start = RowDraft(month.rows[0].copy(version = 2, posted = true))
+        answer("""{"message":"x","errors":{"version":["Someone else updated this row. Refresh the page before saving."]}}""", 422)
+        repeat(3) { answer(Fixtures.text("production-month")) }
+        assertEquals(3, workspace.save(start.copy(notes = "Shorter"), start, 1, month).rows[0].version)
+        repeat(3) { server.takeRequest() }
+        val second = server.takeRequest()
+        assertEquals("PUT", second.method)
+        val sent = WorkspaceJson.parseToJsonElement(second.body!!.utf8()).jsonObject
+        assertEquals(listOf("Shorter", "3", "false"), listOf("notes", "version", "posted").map { sent.getValue(it).jsonPrimitive.content })
+    }
+
+    @Test fun `a file goes in parts and a lost part is sent again`() = runBlocking {
+        http.useToken("t1")
+        val file = ByteArray((1 shl 20) + 10) { (it % 251).toByte() }
+        answer("""{"received":${1 shl 20},"asset":null}""")
+        answer("busy", 503)
+        answer("""{"received":${file.size},"asset":{"id":77}}""")
+        val progress = mutableListOf<Float>()
+        val id = Workspace(http).upload(Upload("outro.mp4", "video/mp4", file.size.toLong()) { file.inputStream() }, 1, ClientSection.VideoOutro, onProgress = progress::add)
+        assertEquals(77, id)
+        assertEquals(1f, progress.last())
+        val parts = List(3) { server.takeRequest().body!!.toByteArray().toString(Charsets.ISO_8859_1) }
+        fun field(part: String, name: String) = Regex("name=\"$name\"\r\n(?:Content-Length: \\d+\r\n)?\r\n([^\r]*)").find(part)!!.groupValues[1]
+        assertEquals(listOf("0", "${1 shl 20}", "${1 shl 20}"), parts.map { field(it, "offset") })
+        assertEquals(1, parts.map { field(it, "transfer") }.toSet().size)
+        assertEquals("Video Outro", field(parts[0], "category"))
+    }
+
+    @Test fun `a file that the server refuses is not sent again`() = runBlocking {
+        http.useToken("t1")
+        answer("""{"message":"The folder path is invalid.","errors":{"relative_path":["The folder path is invalid."]}}""", 422)
+        val refused = fails<WorkspaceError.Invalid> { Workspace(http).upload(Upload("a.pdf", "application/pdf", 3) { byteArrayOf(1, 2, 3).inputStream() }, 1, ClientSection.Brief, "x") }
+        assertEquals("The folder path is invalid.", refused.message)
+        assertEquals(1, server.requestCount)
+    }
 
     @Test fun `a page is read in full once, then as data`() = runBlocking {
         answer(html("dashboard"))
@@ -143,5 +201,36 @@ class WorkspaceHttpTest {
         val live = Live(spread = { 0 }) { WorkspaceJson.decodeFromString(LiveMarks.serializer(), answers.removeFirst()) }
         assertEquals(setOf("tasks", "stories"), live.changes().first())
         assertEquals(6_000L, testScheduler.currentTime)
+    }
+
+    @Test fun `signing up sends the photo with the code`() = runBlocking {
+        answer("""{"token":"t1"}"""); answer("""{"message":"sent"}"""); answer("""{"ok":true}""")
+        val workspace = Workspace(http)
+        workspace.signUp(" Rona Test ", " Rona@Example.com ", "a long password")
+        workspace.confirmSignUp("1234", byteArrayOf(1, 2, 3))
+        server.takeRequest()
+        val first = server.takeRequest()
+        assertEquals("/clients-calendar/workspace/signup", first.target)
+        assertEquals("""{"name":"Rona Test","email":"rona@example.com","password":"a long password","password_confirmation":"a long password"}""", first.body?.utf8())
+        val second = server.takeRequest()
+        assertTrue(second.headers["Content-Type"].orEmpty().startsWith("multipart/form-data"))
+        assertTrue("name=\"code\"" in second.body!!.utf8() && "filename=\"profile-photo.jpg\"" in second.body!!.utf8())
+    }
+
+    @Test fun `search reads the items`() = runBlocking {
+        answer("""{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","category":"Client Assets","url":"/clients-calendar/clients/1"}]}""")
+        assertEquals(listOf("Cedar Cafe"), Workspace(http).search(" cedar ").map { it.title })
+        assertEquals("/clients-calendar/workspace/search?q=cedar", server.takeRequest().target)
+    }
+
+    @Test fun `the check's web view does not replace a person's session`() {
+        val site = "https://workspace.example.com/".toHttpUrl()
+        val cookies = SessionCookies(site, vault)
+        cookies.adopt("session=mine", Long.MAX_VALUE / 2)
+        cookies.adopt("session=guest; passed=yes", Long.MAX_VALUE / 2)
+        assertEquals(listOf("session=mine", "passed=yes"), cookies.loadForRequest(site).map { "${it.name}=${it.value}" })
+        assertEquals(2, cookies.forWebView().size)
+        cookies.adopt("session=new", Long.MAX_VALUE / 2, replace = true)
+        assertEquals("new", cookies.loadForRequest(site).first { it.name == "session" }.value)
     }
 }

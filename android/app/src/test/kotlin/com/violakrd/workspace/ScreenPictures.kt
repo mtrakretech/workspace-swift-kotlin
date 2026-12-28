@@ -1,0 +1,173 @@
+package com.violakrd.workspace
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.ui.calendar.DayContent
+import com.violakrd.workspace.ui.calendar.MonthContent
+import com.violakrd.workspace.ui.clients.ClientFilesContent
+import com.violakrd.workspace.ui.clients.ClientFoldersContent
+import com.violakrd.workspace.ui.clients.ClientsContent
+import com.violakrd.workspace.ui.clients.FileActions
+import com.violakrd.workspace.ui.home.HomeActions
+import com.violakrd.workspace.ui.home.HomeContent
+import com.violakrd.workspace.ui.home.HomeState
+import com.violakrd.workspace.ui.home.ReminderDetails
+import com.violakrd.workspace.ui.home.TaskDetails
+import com.violakrd.workspace.ui.inbox.InboxContent
+import com.violakrd.workspace.ui.planning.DayRange
+import com.violakrd.workspace.ui.production.ClientProductionContent
+import com.violakrd.workspace.ui.production.ProductionContent
+import com.violakrd.workspace.ui.production.RowCard
+import com.violakrd.workspace.ui.profile.ProfileContent
+import com.violakrd.workspace.ui.reports.LateWorkContent
+import com.violakrd.workspace.ui.reports.ReportsContent
+import com.violakrd.workspace.ui.shell.Dock
+import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.shell.Tab
+import com.violakrd.workspace.ui.shell.TopBar
+import com.violakrd.workspace.ui.start.ApprovalContent
+import com.violakrd.workspace.ui.start.Welcome
+import com.violakrd.workspace.ui.theme.Viola
+import com.violakrd.workspace.ui.theme.ViolaTheme
+import com.violakrd.workspace.ui.tools.ToolsContent
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.jsonObject
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** Draws the main screens for different people from the invented answers, to be looked at after every change. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h914dp-normal-long-notround-any-420dpi-keyshidden-nonav", application = android.app.Application::class)
+class ScreenPictures {
+    private val now = Instant.parse("2026-12-28T11:20:00Z")
+    private val today = LocalDate.parse("2026-12-28")
+
+    private fun text(name: String) = File(System.getProperty("fixtures"), "$name.json").readText()
+    private fun <T> read(name: String, type: KSerializer<T>): T = WorkspaceJson.decodeFromString(type, text(name))
+    private fun <T> props(name: String, type: KSerializer<T>): T =
+        WorkspaceJson.decodeFromJsonElement(type, WorkspaceJson.parseToJsonElement(text(name)).jsonObject.getValue("props"))
+
+    private fun person(type: AccountType, vararg roles: String, name: String = "Rona Test", permissions: List<String> = emptyList(), clock: String? = "7", job: String? = "Graphic designer") =
+        Account(7, "rona@example.com", name, jobTitle = job, attendanceEmployeeId = clock, roles = roles.toList(), permissions = permissions, accountType = type)
+
+    private val admin = person(AccountType.SuperAdmin, "super-admin")
+    private val designer = person(AccountType.Employee, "designer")
+    private val client = person(AccountType.Client, "client", name = "Cedar Cafe", permissions = listOf("workspace-reports-view"), clock = null, job = null)
+
+    @get:Rule val rule = createComposeRule()
+
+    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, content: @Composable () -> Unit) {
+        // Some screens never stop moving, so the clock goes only as far as this says.
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Whole(tab, topBar, content) }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onRoot().captureRoboImage("build/pictures/$name.png")
+    }
+
+    @Composable
+    private fun Whole(tab: Tab?, topBar: Boolean, content: @Composable () -> Unit) {
+        ViolaTheme {
+            Box(Modifier.fillMaxSize().background(Viola.night)) {
+                CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
+                if (topBar) TopBar(3, Modifier.align(Alignment.TopCenter).padding(top = 30.dp).background(Viola.raised, CircleShape), {}, {})
+                if (tab != null) Dock(tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), { Modifier.background(Viola.raised, it) }, 2) {}
+            }
+        }
+    }
+
+    private fun home(account: Account) = HomeState(
+        account, Access(account), props("dashboard", DashboardPage.serializer()), now = now,
+        attendance = read("attendance", Attendance.serializer()), weather = read("weather", Weather.serializer()),
+    )
+
+    @Test fun welcome() = picture("1-welcome") { Welcome({}, {}) }
+    @Test fun approval() = picture("1-waiting") { ApprovalContent(Session(pending = true, pendingUser = PersonCard("Lana Test"), administrator = PersonCard("Karo Test"))) {} }
+
+    @Test fun homeOfStaff() = picture("2-home-designer", Tab.Home, topBar = true) { HomeContent(home(designer), HomeActions()) }
+    @Test fun homeOfClient() = picture("2-home-client", Tab.Home, topBar = true) { HomeContent(home(client).copy(attendance = null), HomeActions()) }
+    @Test fun homeOffline() = picture("2-home-offline", Tab.Home, topBar = true) { HomeContent(home(admin).copy(page = null, attendance = null, weather = null, problem = "You're offline."), HomeActions()) }
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp-large-notlong-notround-any-240dpi-keyshidden-nonav")
+    fun homeOnTablet() = picture("2-home-tablet", Tab.Home, topBar = true) { HomeContent(home(admin), HomeActions()) }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun homeInLargeText() = picture("2-home-large-text", Tab.Home, topBar = true) { HomeContent(home(designer), HomeActions()) }
+
+    @Test fun task() = picture("3-task") {
+        val task = props("dashboard", DashboardPage.serializer()).todayTasks[1].copy(notes = "تکایە لۆگۆی نوێ بەکاربهێنە، لەگەڵ the winter colours.")
+        Box(Modifier.fillMaxWidth().padding(top = 40.dp)) { TaskDetails(task, Access(designer)) }
+    }
+
+    @Test fun reminder() = picture("3-reminder") {
+        Box(Modifier.fillMaxWidth().padding(top = 40.dp)) { ReminderDetails(props("dashboard", DashboardPage.serializer()).calendarReminders.first(), now) }
+    }
+
+    @Test fun month() = picture("4-calendar", Tab.Calendar) { MonthContent(YearMonth.of(2026, 12), today, props("calendar", CalendarPage.serializer()), null, 110.dp, {}, {}) }
+    @Test fun day() = picture("4-day") {
+        val page = props("calendar", CalendarPage.serializer())
+        DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
+    }
+
+    @Test fun clients() = picture("5-clients", Tab.Tools) {
+        ClientsContent(props("clients", ClientsPage.serializer()), null, Access(admin), mapOf("1" to 3), {}, {}, {}, {}, {}, {})
+    }
+    @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null) {} }
+    @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
+        ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Logos, false, FileActions(onDelete = {}), {}, {}, onLogo = {})
+    }
+    @Test fun clientNotes() = picture("5-client-notes", Tab.Tools) { ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Notes, false, FileActions(), {}, {}) }
+
+    @Test fun production() = picture("4-production", Tab.Calendar) {
+        ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
+    }
+
+    @Test fun productionOfClient() = picture("4-production-client", Tab.Calendar) {
+        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row ->
+            RowCard(row, RowDraft(row), row.canEdit, if (row.version > 0) "Saved" else "Empty", {})
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h3000dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun reports() = picture("4-reports", Tab.Calendar) {
+        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {})
+    }
+    @Test fun lateWork() = picture("4-late-work", Tab.Calendar) {
+        LateWorkContent(props("late-work", LateWorkPage.serializer()), null, setOf(61, 62), {}, {}, {}, { _, _ -> }, {})
+    }
+
+    private fun tools(account: Account) = @Composable {
+        ToolsContent(Access(account), emptyList(), read("section-updates", SectionUpdates.serializer()), read("attendance", Attendance.serializer()), 0L) {}
+    }
+
+    @Test fun toolsOfAdmin() = picture("5-tools-admin", Tab.Tools, topBar = true, content = tools(admin))
+    @Test fun toolsOfClient() = picture("5-tools-client", Tab.Tools, topBar = true, content = tools(client))
+    @Test fun profileOfAdmin() = picture("6-profile-admin", Tab.Profile) { ProfileContent(admin, Access(admin), {}, {}) }
+    @Test fun profileOfClient() = picture("6-profile-client", Tab.Profile) { ProfileContent(client, Access(client), {}, {}) }
+    @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now) {} }
+}

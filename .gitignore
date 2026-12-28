@@ -13,9 +13,9 @@ secrets/
 local.properties
 keystore.properties
 
-# Fonts are fetched at build time, not stored here
-android/app/src/main/res/font/viola_*.ttf
-ios/Viola/Resources/Fonts/*.ttf
+# The brand's fonts come from the website when the app runs
+*.ttf
+*.otf
 
 # Builds
 build/

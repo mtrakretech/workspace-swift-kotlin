@@ -7,7 +7,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.booleanOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -31,6 +33,12 @@ public open class PhpMapSerializer<V>(values: KSerializer<V>) :
     JsonTransformingSerializer<Map<String, V>>(MapSerializer(String.serializer(), values)) {
     override fun transformDeserialize(element: JsonElement): JsonElement =
         if (element is JsonArray && element.isEmpty()) JsonObject(emptyMap()) else element
+}
+
+/** A yes or no that comes straight from the database, where it is a 1 or a 0. */
+internal object LooseBoolean : JsonTransformingSerializer<Boolean>(Boolean.serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonPrimitive && element.booleanOrNull == null) JsonPrimitive(element.content == "1") else element
 }
 
 /**
