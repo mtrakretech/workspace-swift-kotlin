@@ -18,6 +18,8 @@ import Testing
         #expect(settings["futureSetting"] == .object(["kept": .bool(true)]) && settings["resultsLimit"] == .int(1000))
         #expect(lana["futureField"] == .string("kept") && lana["name"] == .string("Lana"))
         #expect(all["mode"] == .string("single"))
+        #expect(ReportStudio(file: studio.file)?.json == studio.json)
+        #expect(ReportStudio(file: Data(#"{"settings":{},"clients":[{"name":"No id"}]}"#.utf8)) == nil && ReportStudio(file: Data("[]".utf8)) == nil)
     }
 
     @Test func aReportHoldsItsDaysAndChannels() throws {

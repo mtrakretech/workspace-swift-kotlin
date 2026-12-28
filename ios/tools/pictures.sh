@@ -59,8 +59,8 @@ shoot start-waiting
 open_app designer ""
 sleep 12
 shoot invite-designer
-tour admin "home calendar day production production-client reports late-work clients client tools profile notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign work-time talk passwords clock personal alerts my-reminders story-archive screen-time activity-log"
-tour client "home tools profile social-form support feedback services packages"
+tour admin "home calendar day production production-client reports late-work clients client tools profile notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client work-time talk passwords clock personal alerts my-reminders story-archive screen-time activity-log"
+tour client "home tools profile social-form support feedback services packages monthly-report"
 tour designer "home inbox search"
 xcrun simctl ui "$phone" content_size accessibility-medium
 tour designer "home profile" -large-text

@@ -38,11 +38,11 @@ enum Demo {
         let areas: [String: Area] = [
             "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
             "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
-            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport,
         ]
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
-            "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
         ]
         if let area = areas[screen] { navigator.open(area) }
         else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
@@ -98,6 +98,10 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("admin/form-links"): return try file("form-links")
         case _ where path.hasSuffix("workspace/social-briefs"): return try file("social-briefs")
         case _ where path.contains("workspace/social-briefs/"): return try file("social-brief")
+        case _ where path.hasSuffix("monthly-report/api/workspace"): return try file("report-studio")
+        case _ where path.hasSuffix("workspace/report-catalog"): return try file("report-catalog")
+        case _ where path.hasSuffix("api/scoped-reports"): return try file("scoped-reports")
+        case _ where path.hasSuffix("monthly-report/api/keys"): return text(#"{"count":2}"#)
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
         case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")

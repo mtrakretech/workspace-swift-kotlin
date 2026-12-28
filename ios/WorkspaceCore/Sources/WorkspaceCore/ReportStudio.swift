@@ -145,6 +145,18 @@ public struct ReportStudio: Sendable, Equatable {
     public var clients: [Client]
     public var settings: Settings
 
+    /// A file that somebody chose. Nil when it is no report.
+    public init?(file: Data) {
+        guard let json = try? JSONDecoder().decode(JSON.self, from: file), case .object(let all) = json, all["settings"]?.object != nil, case .list(let clients)? = all["clients"],
+              clients.allSatisfy({ !($0.object?["id"].words ?? "").isEmpty }) else { return nil }
+        self.init(json)
+    }
+    public var file: Data {
+        let writer = JSONEncoder()
+        writer.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? writer.encode(json)) ?? Data()
+    }
+
     public init(_ json: JSON?) {
         raw = if case .object(let all)? = json { all } else { [:] }
         clients = raw["clients"].items.compactMap(\.object).map(Client.init(raw:))
@@ -395,6 +407,7 @@ public struct ReportPlan: Decodable, Identifiable, Sendable {
 public struct PublishedReport: Decodable, Identifiable, Sendable {
     public struct Post: Decodable, Sendable, Equatable {
         public var date: String?, platform: String?, type: String?, url: String?
+        public var channel: ReportStudio.Channel? { platform.flatMap { ReportStudio.Channel(rawValue: $0.lowercased()) } }
         public var day: Day? { Day(date) }
         public var isReel: Bool { type?.lowercased() == "reel" }
     }
@@ -436,16 +449,34 @@ extension Workspace {
         return answer.clients
     }
 
-    /// The whole report is saved in one piece, so the change is made to what is there at this moment.
+    /// The whole report is saved in one piece, so the change is made to what is there at this moment. The calendar's
+    /// clients go in with it: a new one is not saved yet.
     @discardableResult
-    public func changeReport(_ change: @Sendable (inout ReportStudio) -> Void) async throws -> ReportStudio {
+    public func changeReport(_ plans: [ReportPlan], _ change: @Sendable (inout ReportStudio) -> Void) async throws -> ReportStudio {
         var studio = try await reportStudio()
+        studio.take(plans)
         change(&studio)
         _ = try await http.call(.monthlyReport, "POST", "workspace", body: JSONEncoder().encode(studio.json), type: "application/json")
         return studio
     }
 
-    public func publishedReports() async throws -> [PublishedReport] {
+    /// Puts another whole document in its place.
+    public func replaceReport(_ studio: ReportStudio) async throws {
+        _ = try await http.call(.monthlyReport, "POST", "workspace", body: JSONEncoder().encode(studio.json), type: "application/json")
+    }
+
+    /// The published posts of the clients that this person looks after. For Viola's own staff the server gives the whole
+    /// document instead of this list.
+    public func publishedReports(_ access: Access) async throws -> [PublishedReport] {
+        if access.isAdmin || access.isStaff {
+            async let studio = reportStudio(), plans = reportPlans()
+            let active = Set(try await plans.map(\.id))
+            var all = try await studio
+            all.take(try await plans)
+            return all.clients.filter { active.contains($0.calendarId) }.map { client in
+                PublishedReport(id: client.id, name: client.name, posts: client.posts.map { .init(date: $0.raw["date"].words, platform: $0.raw["platform"].words, type: $0.raw["type"].words, url: $0.address) }, excluded: client.excluded)
+            }
+        }
         let answer: Published = try await http.read(.monthlyReport, "scoped-reports")
         return answer.reports
     }
@@ -492,7 +523,7 @@ extension Workspace {
 
     /// Reads a client's newest posts from its channels and saves them. What was there before stays.
     @discardableResult
-    public func fetchPosts(of client: ReportStudio.Client, settings: ReportStudio.Settings) async throws -> ReportStudio {
+    public func fetchPosts(of client: ReportStudio.Client, settings: ReportStudio.Settings, plans: [ReportPlan]) async throws -> ReportStudio {
         do {
             var new: [ReportStudio.Post] = []
             for (channel, address) in client.sources(settings.channels) {
@@ -502,7 +533,7 @@ extension Workspace {
                 }
             }
             let found = new.filter { post in post.day.map { day in (settings.from.map { day >= $0 } ?? true) && (settings.to.map { day <= $0 } ?? true) } == true }
-            return try await changeReport { studio in
+            return try await changeReport(plans) { studio in
                 guard let place = studio.clients.firstIndex(where: { $0.id == client.id }) else { return }
                 studio.clients[place].posts = ReportStudio.joined(found, studio.clients[place].posts)
                 studio.clients[place].raw["lastSynced"] = .string(ReportStudio.iso(.now))
@@ -511,7 +542,7 @@ extension Workspace {
             }
         } catch let error where !(error is CancellationError) && !Task.isCancelled {
             let words = error.localizedDescription
-            _ = try? await changeReport { studio in
+            _ = try? await changeReport(plans) { studio in
                 guard let place = studio.clients.firstIndex(where: { $0.id == client.id }) else { return }
                 (studio.clients[place].raw["syncStatus"], studio.clients[place].raw["syncError"]) = (.string("error"), .string(words))
             }

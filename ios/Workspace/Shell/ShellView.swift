@@ -101,6 +101,8 @@ struct ShellView: View {
                         case .sponsor: SponsorView()
                         case .campaign(let id, let days): CampaignView(id: id, days: days)
                         case .sponsorSettings: SponsorSettingsView()
+                        case .monthlyReport: MonthlyReportView()
+                        case .reportClient(let id): ReportClientView(id: id)
                         case .later(let title): LaterView(title: title)
                         }
                     }
