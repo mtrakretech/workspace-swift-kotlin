@@ -25,6 +25,7 @@ final class SignedIn {
     let inbox: Remote<Inbox>
     @ObservationIgnored private(set) var calendar: CalendarModel!
     @ObservationIgnored private(set) var production: ProductionModel!
+    @ObservationIgnored private(set) var clients: ClientsModel!
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
 
@@ -44,6 +45,7 @@ final class SignedIn {
         inbox = Remote(app) { try await workspace.inbox() }
         calendar = CalendarModel(app: app, workspace: workspace)
         production = ProductionModel(person: self)
+        clients = ClientsModel(person: self)
     }
 
     private static var savedCity: City { UserDefaults.standard.string(forKey: "city").flatMap(City.init) ?? .erbil }
@@ -110,6 +112,7 @@ final class SignedIn {
         if areas.contains("attendance") { await refreshAttendance() }
         if areas.contains("inbox") { await inbox.refresh() }
         if areas.contains("production") { await production.refresh() }
+        if !areas.isDisjoint(with: ["clients", "updates"]) { await clients.refresh() }
         if !areas.isDisjoint(with: ["updates", "production", "inspiration"]) { await updates.refresh() }
         if areas.contains("settings") { await toolOrder.refresh() }
         if areas.contains("people") { await app.checkNow() }

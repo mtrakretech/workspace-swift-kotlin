@@ -38,6 +38,9 @@ struct ShellView: View {
                         case .inbox: InboxView()
                         case .search: SearchView()
                         case .production: ProductionView()
+                        case .clients: ClientsView()
+                        case .client(let id): ClientView(id: id)
+                        case .clientFiles(let id, let section): ClientFilesView(id: id, section: section)
                         case .clientProduction(let id, let month): ClientProductionView(id: id, month: month)
                         case .web(let title, let path): SitePage(title: title, path: path)
                         }

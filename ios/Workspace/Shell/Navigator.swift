@@ -7,6 +7,9 @@ enum Place: Hashable {
     case inbox
     case search
     case production
+    case clients
+    case client(id: Int)
+    case clientFiles(id: Int, section: ClientSection)
     case clientProduction(id: Int, month: String?)
     /// A part that is still the website's own page, shown inside the app.
     case web(title: String, path: String)
@@ -53,7 +56,7 @@ final class Navigator {
         case .reminders: return go(.home)
         case .productionClient(let id, let month):
             return go(.production, .clientProduction(id: id, month: month))
-        case .clientAssets(let id): return go(.clientAssets, .web(title: "Client Assets", path: "/clients-calendar/clients/\(id)?workspace_embed=1"))
+        case .clientAssets(let id): return go(.clientAssets, .client(id: id))
         case .story(let id): return go(.home, .web(title: "Story", path: "/?story=\(id)"))
         case .supportThread(let id): return go(.support, .web(title: "Support", path: "/?support=\(id)"))
         case .approvals: return go(.users, .web(title: "Users", path: "/clients-calendar/users?approvals=1"))
@@ -79,7 +82,7 @@ extension Area {
         case .reports: web(.calendar, "Reports", "/clients-calendar/reports")
         case .lateWork: web(.calendar, "Late work", "/clients-calendar/reports/late-work")
         case .calendarSettings: web(.profile, "Calendar settings", "/clients-calendar/settings")
-        case .clientAssets: web(.tools, "Client Assets", "/clients-calendar/clients?workspace_embed=1")
+        case .clientAssets: (.tools, .clients)
         case .inspiration: web(.tools, "Inspiration", "/?tool=inspiration")
         case .passwords: web(.tools, "Password Manager", "/?tool=password-manager")
         case .feedback: web(.tools, "Feedback", "/?tool=feedback")

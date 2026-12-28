@@ -13,7 +13,9 @@ nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegat
     }
 
     // Writes and pages answer with a redirect that says nothing new, so it is not followed.
-    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest) async -> URLRequest? { nil }
+    func urlSession(
+        _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) { completionHandler(nil) }
 
     /// Pages hold clients' names and people's numbers, so the system keeps no copy of them.
     private static let session: URLSession = {
@@ -21,7 +23,8 @@ nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegat
         settings.httpCookieStorage = .shared
         settings.urlCache = nil
         settings.requestCachePolicy = .reloadIgnoringLocalCacheData
-        settings.timeoutIntervalForResource = 60
+        // Each request ends after half a minute without a byte. This is for a large file on a slow connection.
+        settings.timeoutIntervalForResource = 15 * 60
         return URLSession(configuration: settings)
     }()
 }

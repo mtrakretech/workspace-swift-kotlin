@@ -34,6 +34,8 @@ picture 4-production admin production
 picture 4-production-client admin production-client
 picture 5-tools-admin admin tools
 picture 5-tools-client client tools
+picture 5-clients admin clients
+picture 5-client admin client
 picture 6-profile-admin admin profile
 picture 6-profile-client client profile
 picture 7-inbox designer inbox
