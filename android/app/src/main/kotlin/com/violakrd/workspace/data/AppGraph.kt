@@ -1,0 +1,53 @@
+package com.violakrd.workspace.data
+
+import android.content.Context
+import android.webkit.WebSettings
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.violakrd.workspace.BuildConfig
+import com.violakrd.workspace.core.Destination
+import com.violakrd.workspace.core.SessionCookies
+import com.violakrd.workspace.core.Workspace
+import com.violakrd.workspace.core.WorkspaceHttp
+import com.violakrd.workspace.session.SessionHolder
+import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** The parts of the app and how they hang together. Written by hand: there are few of them, and this shows them all. */
+class AppGraph(val context: Context) {
+    val site = BuildConfig.SITE.toHttpUrl()
+    val cookies = SessionCookies(site, SecureVault(context))
+
+    // The host's browser check gives its pass to one browser name, so the app and its web views share theirs.
+    val userAgent = runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("Mozilla/5.0 (Linux; Android)") +
+        " ViolaNative/${BuildConfig.VERSION_NAME}.${BuildConfig.VERSION_CODE}"
+    private val http = WorkspaceHttp(site, cookies, userAgent, HiddenBrowserCheck(context, cookies, userAgent))
+    val workspace = Workspace(http)
+    val pages = SavedPages(context)
+    val settings = Settings(context)
+    val links = Links()
+
+    val pictures: ImageLoader = ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http.client })) }
+        .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.2).build() }
+        .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(120L * 1024 * 1024).build() }
+        .crossfade(180)
+        .build()
+
+    val session = SessionHolder(this)
+}
+
+/** A place an alert or a link asked for. It waits here until the person is signed in and the screens are there. */
+class Links {
+    val waiting = MutableStateFlow<Destination?>(null)
+
+    fun open(link: String?) {
+        if (!link.isNullOrBlank()) waiting.value = Destination.parse(link)
+    }
+
+    fun take(): Destination? = waiting.value.also { waiting.value = null }
+}

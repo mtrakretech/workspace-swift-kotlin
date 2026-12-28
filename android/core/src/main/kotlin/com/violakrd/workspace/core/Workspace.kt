@@ -9,6 +9,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.YearMonth
 
 @Serializable
@@ -42,6 +45,20 @@ public data class AppVersions(val android: PlatformVersion = PlatformVersion(), 
 @Serializable
 private data class CardOrder(val order: List<String> = emptyList())
 
+@Serializable
+public data class Finding(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val url: String = "",
+    val category: String = "",
+)
+
+@Serializable
+private data class Findings(val items: List<Finding> = emptyList())
+
+private fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
+
 /** Every request the screens make, by the name of what a person does. */
 public class Workspace(public val http: WorkspaceHttp) {
     public suspend fun boot(): Boot = http.get("workspace/boot", Boot.serializer()).also { boot ->
@@ -53,6 +70,28 @@ public class Workspace(public val http: WorkspaceHttp) {
     /** True when the account still waits for an administrator. */
     public suspend fun signIn(email: String, password: String): Boolean =
         http.signIn(email, password)["pending"]?.jsonPrimitive?.booleanOrNull == true
+
+    /** Sends a four digit code to the address. The account is made in [confirmSignUp]. */
+    public suspend fun signUp(name: String, email: String, password: String) {
+        http.post("workspace/signup", texts("name" to name.trim(), "email" to email.trim().lowercase(), "password" to password, "password_confirmation" to password))
+    }
+
+    /** The photo is required. The new account then waits for an administrator. */
+    public suspend fun confirmSignUp(code: String, photo: ByteArray) {
+        http.write("POST", "workspace/signup/verify", MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("code", code)
+            .addFormDataPart("avatar", "profile-photo.jpg", photo.toRequestBody("image/jpeg".toMediaType()))
+            .build())
+    }
+
+    /** Mails a four digit code when the address belongs to an active account. The answer never says whether it does. */
+    public suspend fun startRecovery(email: String) {
+        http.post("workspace/recovery", texts("email" to email.trim().lowercase()))
+    }
+
+    public suspend fun resetPassword(code: String, password: String) {
+        http.post("workspace/recovery/reset", texts("code" to code, "password" to password, "password_confirmation" to password))
+    }
 
     public suspend fun signOut(pushEndpoint: String?): Unit = http.signOut(pushEndpoint)
 
@@ -97,6 +136,10 @@ public class Workspace(public val http: WorkspaceHttp) {
     /** Pass the last [version] to be told `unchanged` instead of getting the whole list again. */
     public suspend fun inbox(version: String? = null): Inbox =
         http.get("workspace/notifications/inbox", Inbox.serializer(), mapOf("version" to version))
+
+    /** Clients, tasks, files and inspiration this person may see. The server wants at least two letters. */
+    public suspend fun search(text: String): List<Finding> =
+        http.get("workspace/search", Findings.serializer(), mapOf("q" to text.trim())).items
 
     public suspend fun markRead(item: InboxItem) {
         http.post("workspace/notifications/read", buildJsonObject { put("id", JsonPrimitive(item.id)) })

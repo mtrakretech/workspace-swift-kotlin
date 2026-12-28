@@ -1,0 +1,54 @@
+name: Android
+
+on:
+  push:
+    paths: ["android/**", "contract/**", ".github/workflows/android.yml", "tools/fetch-fonts.sh"]
+  pull_request:
+    paths: ["android/**", "contract/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Brand fonts
+        run: tools/fetch-fonts.sh || echo "::warning::Built with the phone's own fonts"
+      # One key for all previews, so a new one installs over the last. It is made here and is not a release key.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: preview-key-1
+      - name: Build
+        run: ./gradlew :app:assemblePreview :app:compileDebugUnitTestKotlin -PbuildNumber=${{ github.run_number }} --stacktrace
+        working-directory: android
+      - name: Draw the screens
+        run: ./gradlew :app:recordRoborazziDebug -PbuildNumber=${{ github.run_number }}
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: android/app/build/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: preview
+          path: android/app/build/outputs/apk/preview/*.apk
+          retention-days: 30

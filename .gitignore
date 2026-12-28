@@ -14,8 +14,8 @@ local.properties
 keystore.properties
 
 # Fonts are fetched at build time, not stored here
-android/app/src/main/res/font/viola_*.ttf
-ios/Viola/Resources/Fonts/*.ttf
+android/app/src/main/assets/fonts/*.ttf
+ios/Workspace/Fonts/*.ttf
 
 # Builds
 build/

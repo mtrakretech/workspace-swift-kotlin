@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -143,5 +144,36 @@ class WorkspaceHttpTest {
         val live = Live(spread = { 0 }) { WorkspaceJson.decodeFromString(LiveMarks.serializer(), answers.removeFirst()) }
         assertEquals(setOf("tasks", "stories"), live.changes().first())
         assertEquals(6_000L, testScheduler.currentTime)
+    }
+
+    @Test fun `signing up sends the photo with the code`() = runBlocking {
+        answer("""{"token":"t1"}"""); answer("""{"message":"sent"}"""); answer("""{"ok":true}""")
+        val workspace = Workspace(http)
+        workspace.signUp(" Rona Test ", " Rona@Example.com ", "a long password")
+        workspace.confirmSignUp("1234", byteArrayOf(1, 2, 3))
+        server.takeRequest()
+        val first = server.takeRequest()
+        assertEquals("/clients-calendar/workspace/signup", first.target)
+        assertEquals("""{"name":"Rona Test","email":"rona@example.com","password":"a long password","password_confirmation":"a long password"}""", first.body?.utf8())
+        val second = server.takeRequest()
+        assertTrue(second.headers["Content-Type"].orEmpty().startsWith("multipart/form-data"))
+        assertTrue("name=\"code\"" in second.body!!.utf8() && "filename=\"profile-photo.jpg\"" in second.body!!.utf8())
+    }
+
+    @Test fun `search reads the items`() = runBlocking {
+        answer("""{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","category":"Client Assets","url":"/clients-calendar/clients/1"}]}""")
+        assertEquals(listOf("Cedar Cafe"), Workspace(http).search(" cedar ").map { it.title })
+        assertEquals("/clients-calendar/workspace/search?q=cedar", server.takeRequest().target)
+    }
+
+    @Test fun `the check's web view does not replace a person's session`() {
+        val site = "https://workspace.example.com/".toHttpUrl()
+        val cookies = SessionCookies(site, vault)
+        cookies.adopt("session=mine", Long.MAX_VALUE / 2)
+        cookies.adopt("session=guest; passed=yes", Long.MAX_VALUE / 2)
+        assertEquals(listOf("session=mine", "passed=yes"), cookies.loadForRequest(site).map { "${it.name}=${it.value}" })
+        assertEquals(2, cookies.forWebView().size)
+        cookies.adopt("session=new", Long.MAX_VALUE / 2, replace = true)
+        assertEquals("new", cookies.loadForRequest(site).first { it.name == "session" }.value)
     }
 }

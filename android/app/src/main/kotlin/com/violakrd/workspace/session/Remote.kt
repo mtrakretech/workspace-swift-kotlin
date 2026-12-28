@@ -1,0 +1,71 @@
+package com.violakrd.workspace.session
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.violakrd.workspace.core.WorkspaceError
+import com.violakrd.workspace.data.SavedPages
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.serialization.KSerializer
+
+/**
+ * One answer of the server on a screen: the last one stays visible while a new one is on its way, and an error never
+ * takes away what is already there.
+ */
+@Stable
+class Remote<T : Any>(
+    private val person: SignedIn,
+    private val saved: Saved<T>? = null,
+    private val load: suspend () -> T,
+) {
+    class Saved<T>(val pages: SavedPages, val name: String, val type: KSerializer<T>)
+
+    var value: T? by mutableStateOf(saved?.let { it.pages.read(it.name, it.type) })
+        private set
+    var loading: Boolean by mutableStateOf(false)
+        private set
+    var error: String? by mutableStateOf(null)
+        private set
+    private var job: Job? = null
+
+    /** Asks again. While one request runs a second one would bring the same, so it only runs once more afterwards. */
+    fun refresh(): Job {
+        job?.takeIf { it.isActive }?.let { return it }
+        return person.scope.launch { refreshNow() }.also { job = it }
+    }
+
+    suspend fun refreshNow() {
+        loading = true
+        try {
+            val fresh = load()
+            value = fresh
+            error = null
+            saved?.let { it.pages.write(it.name, it.type, fresh) }
+        } catch (_: WorkspaceError.SignedOut) {
+            person.expired()
+        } catch (problem: WorkspaceError) {
+            error = problem.message
+        } finally {
+            loading = false
+        }
+    }
+
+    /** Shows a change before the server has confirmed it. The next refresh brings the server's own word. */
+    fun change(how: (T) -> T) {
+        value = value?.let(how)
+    }
+}
+
+/** Runs a change and tells the person when the server refused it. Returns whether it went through. */
+suspend fun SignedIn.attempt(work: suspend () -> Unit): Boolean = try {
+    work()
+    true
+} catch (_: WorkspaceError.SignedOut) {
+    expired()
+    false
+} catch (problem: WorkspaceError) {
+    tell(problem.message.orEmpty(), isProblem = true)
+    false
+}

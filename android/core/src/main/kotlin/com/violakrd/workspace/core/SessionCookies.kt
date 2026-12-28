@@ -30,16 +30,23 @@ public class SessionCookies(private val site: HttpUrl, private val vault: Cookie
         if (url.host == site.host) add(cookies)
     }
 
-    /** Takes over cookies written as a browser sends them (`a=1; b=2`), such as the old app's login. */
-    public fun adopt(header: String?, keepUntil: Long) {
+    /**
+     * Takes over cookies written as a browser sends them (`a=1; b=2`), such as the old app's login. A cookie that is
+     * already here stays: a web view that only passed the host's check must not replace the person's own session.
+     */
+    public fun adopt(header: String?, keepUntil: Long, replace: Boolean = false) {
+        val known = synchronized(this) { cookies.values.filter { it.expiresAt > now() }.map { it.name }.toSet() }
         val found = header.orEmpty().split(';').mapNotNull { part ->
             val name = part.substringBefore('=').trim()
             val value = part.substringAfter('=', "").trim()
-            if (name.isEmpty()) null
+            if (name.isEmpty() || !replace && name in known) null
             else runCatching { Cookie.Builder().name(name).value(value).domain(site.host).secure().httpOnly().expiresAt(keepUntil).build() }.getOrNull()
         }
         if (found.isNotEmpty()) add(found)
     }
+
+    /** The same session for a page shown inside the app, written as a server sends cookies. */
+    public fun forWebView(): List<String> = synchronized(this) { cookies.values.filter { it.expiresAt > now() }.map { it.toString() } }
 
     public val isEmpty: Boolean get() = synchronized(this) { cookies.isEmpty() }
 

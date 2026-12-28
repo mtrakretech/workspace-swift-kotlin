@@ -1,0 +1,90 @@
+package com.violakrd.workspace.session
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.violakrd.workspace.core.Access
+import com.violakrd.workspace.core.Account
+import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.Live
+import com.violakrd.workspace.core.SectionUpdates
+import com.violakrd.workspace.core.Workspace
+import com.violakrd.workspace.data.AppGraph
+import com.violakrd.workspace.ui.calendar.CalendarModel
+import com.violakrd.workspace.ui.home.HomeModel
+import com.violakrd.workspace.ui.inbox.InboxModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+
+class Notice(val text: String, val isProblem: Boolean)
+
+/** One signed-in person: what they may do, and the data of every screen. It ends with the sign-out, data and all. */
+@Stable
+class SignedIn(val graph: AppGraph, account: Account) {
+    val scope: CoroutineScope = MainScope()
+    val workspace: Workspace = graph.workspace
+
+    var account: Account by mutableStateOf(account)
+    val access: Access get() = Access(account)
+
+    val notices = MutableSharedFlow<Notice>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    val home = HomeModel(this)
+    val calendar = CalendarModel(this)
+    val inbox = InboxModel(this)
+    val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
+    val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
+
+    /** Runs while the app is on screen. Push does the rest. */
+    suspend fun follow() = coroutineScope {
+        refreshAll()
+        launch {
+            Live { workspace.liveMarks() }.changes().collect { areas ->
+                if (areas.any { it in setOf("tasks", "clients", "people") }) {
+                    home.page.refresh()
+                    calendar.refresh()
+                }
+                if ("attendance" in areas) home.refreshAttendance()
+                if ("inbox" in areas) inbox.refresh()
+                if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
+                if ("settings" in areas) toolOrder.refresh()
+                if ("people" in areas) graph.session.checkNow()
+                if ("app" in areas) graph.session.lookForUpdate()
+            }
+        }
+        launch {
+            // A slow second way, for a change that the marks missed.
+            while (true) {
+                delay(60_000)
+                home.refresh()
+                inbox.refresh()
+                updates.refresh()
+            }
+        }
+    }
+
+    private fun refreshAll() {
+        home.refresh()
+        inbox.refresh()
+        updates.refresh()
+        toolOrder.refresh()
+        if (access.canOpen(Area.Calendar)) calendar.refresh()
+    }
+
+    fun tell(text: String, isProblem: Boolean = false) {
+        notices.tryEmit(Notice(text, isProblem))
+    }
+
+    fun expired() = graph.session.expired()
+
+    fun close() = scope.cancel()
+}

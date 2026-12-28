@@ -23,7 +23,7 @@ scan() { # $1 is a commit, or empty for the working tree
     if [ -n "${1:-}" ]; then found=$(git grep -I -l -E -e "$secrets" -e "$paths" "$1" -- . || true); else found=$(git grep -I -l --untracked -E -e "$secrets" -e "$paths" -- . || true); fi
     [ -z "$found" ] || report "$where, a key or a server path" "$found"
     if [ -n "${1:-}" ]; then found=$(git grep -I -n -o -E "$emails" "$1" -- . || true); else found=$(git grep -I -n -o --untracked -E "$emails" -- . || true); fi
-    found=$(echo "$found" | grep -vE "$allowed" | grep -v '^$' | sed -E 's/:[^:]*$//' | sort -u || true)
+    found=$(echo "$found" | grep -viE "$allowed" | grep -v '^$' | sed -E 's/:[^:]*$//' | sort -u || true)
     [ -z "$found" ] || report "$where, an email address" "$found"
 }
 
