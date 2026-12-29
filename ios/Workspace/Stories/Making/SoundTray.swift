@@ -18,8 +18,10 @@ struct SoundTray: View {
 
 private struct SongList: View {
     private static let saved = "Saved"
+    /// Only songs that an admin uploaded. The free library has none.
+    private static let kurdish = "Kurdish"
     private static let shelves: [(name: String, icon: String, colours: [UInt32])] = [
-        (saved, "bookmark.fill", [0xF3E6BE, 0xC9A95A]), ("Chill", "leaf.fill", [0x34D399, 0x0F766E]), ("Lofi", "headphones", [0xA78BFA, 0x5B21B6]),
+        (saved, "bookmark.fill", [0xF3E6BE, 0xC9A95A]), (kurdish, "sun.max.fill", [0xF87171, 0x15803D]), ("Chill", "leaf.fill", [0x34D399, 0x0F766E]), ("Lofi", "headphones", [0xA78BFA, 0x5B21B6]),
         ("Cozy", "cup.and.saucer.fill", [0xFDBA74, 0x9A3412]), ("Acoustic", "guitars.fill", [0xFCD34D, 0x92400E]), ("Pop", "star.fill", [0xF9A8D4, 0xBE185D]),
         ("Oriental", "moon.stars.fill", [0xFDE68A, 0x7C2D12]), ("Happy", "sun.max.fill", [0xFDE047, 0xEA580C]), ("Dance", "figure.dance", [0xF472B6, 0x7C3AED]),
         ("Ambient", "cloud.fill", [0x7DD3FC, 0x1E40AF]), ("Midnight", "moon.fill", [0x818CF8, 0x1E1B4B]), ("Cinematic", "film.fill", [0x94A3B8, 0x1E293B]),
@@ -46,7 +48,8 @@ private struct SongList: View {
                 if isLimited, shelf != Self.saved || asked != nil { note("The song service rests for now. These songs come from your own library.", Look.quiet) }
                 if let songs {
                     if songs.isEmpty, problem == nil {
-                        note(asked == nil && shelf == Self.saved ? "Tap the bookmark on a song to keep it here." : "No songs found. Try another word.", Look.quiet).padding(.top, 30)
+                        note(asked == nil && shelf == Self.saved ? "Tap the bookmark on a song to keep it here."
+                                : asked == nil && shelf == Self.kurdish ? "Kurdish songs appear here when an admin adds them in Stories settings on the website." : "No songs found. Try another word.", Look.quiet).padding(.top, 30)
                     }
                     ForEach(songs) { row($0) }
                 } else {

@@ -118,18 +118,13 @@ private struct StoryStage: View {
         // Read, so that a neighbour is drawn again when its picture arrived.
         _ = player.prepared
         return GeometryReader { space in
-            // Filling a tall phone cuts a little from the sides. Where something was placed on the story, or on a wide screen,
-            // it stays whole, and its own colours fill the rest.
-            let isPlaced = story.map { $0.kind != .text && ($0.words != nil || !$0.extras.stickers.isEmpty || !$0.extras.lines.isEmpty) } ?? false
-            let isWhole = isPlaced || (story?.kind != .text && space.size.width / max(1, space.size.height) > 0.6)
+            // The picture fills the phone and loses a little at the sides, as on the website, and nothing blurred stands beside it.
+            // Words, stickers and drawings keep their field of 9 to 16. Only a wide screen shows the story whole.
+            let isWhole = story?.kind != .text && space.size.width / max(1, space.size.height) > 0.6
             let side = min(space.size.width, space.size.height * 9 / 16), size = isWhole ? CGSize(width: side, height: side * 16 / 9) : space.size
             let picture = isShown ? player.picture : StoryCache.known(story?.still)
             ZStack {
                 if let story {
-                    if isWhole, let picture {
-                        Image(uiImage: picture).resizable().scaledToFill().frame(width: space.size.width, height: space.size.height).clipped().blur(radius: 36, opaque: true)
-                            .overlay(.black.opacity(0.35)).accessibilityHidden(true)
-                    }
                     StoryBack(story: story, picture: picture, film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
                         .frame(width: size.width, height: size.height)
                     StoryTop(
