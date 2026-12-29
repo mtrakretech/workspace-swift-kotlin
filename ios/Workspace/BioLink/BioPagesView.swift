@@ -25,13 +25,16 @@ struct BioPagesView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
                 ForEach(shown) { page in card(page) }
             }
-            .sheet(isPresented: $isMaking) { NewBioPageSheet(pages: pages) { slug in remote.refreshSoon(); navigator.open(.bioPage(slug: slug)) } }
-            .sheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
-            .confirmationDialog(deleting.map { "Delete \($0.title)?" } ?? "", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { page in
-                Button("Delete page", role: .destructive) {
-                    Task { if await person.change("\(page.title) is deleted.", { try await person.workspace.deleteBioPage(page.slug) }) { person.bio.forget(page.slug) }; remote.refreshSoon() }
-                }
-            } message: { page in Text("The page at \(address(page)) stops working and its visit numbers are removed. This cannot be undone.") }
+        }
+        .beside { pages, remote in
+            Color.clear
+                .sheet(isPresented: $isMaking) { NewBioPageSheet(pages: pages) { slug in remote.refreshSoon(); navigator.open(.bioPage(slug: slug)) } }
+                .sheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
+                .confirmationDialog(deleting.map { "Delete \($0.title)?" } ?? "", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { page in
+                    Button("Delete page", role: .destructive) {
+                        Task { if await person.change("\(page.title) is deleted.", { try await person.workspace.deleteBioPage(page.slug) }) { person.bio.forget(page.slug) }; remote.refreshSoon() }
+                    }
+                } message: { page in Text("The page at \(address(page)) stops working and its visit numbers are removed. This cannot be undone.") }
         }
         .sheet(item: $coding) { page in QRSheet(title: page.title, slug: page.slug, address: page.link(person.workspace.site), photo: page.photo, text: page.colour(.text), panel: page.colour(.panel)) }
         .searchable(text: $search, prompt: "Search pages")

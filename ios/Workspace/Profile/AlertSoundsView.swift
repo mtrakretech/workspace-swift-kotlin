@@ -19,6 +19,9 @@ struct AlertSoundsView: View {
             ForEach(sounds) { row($0, remote) }
             MainButton(title: "Add a sound", icon: "plus", isBusy: isBusy) { isChoosing = true }.padding(.top, 8)
                 .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.audio]) { if case .success(let place) = $0 { add(place, remote) } }
+        }
+        .beside { _, remote in
+            Color.clear
                 .confirmationDialog("Delete this sound?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible, presenting: leaving) { sound in
                     Button("Delete \(sound.name)", role: .destructive) { change(remote, "The sound is deleted.") { try await person.workspace.removeSound(sound.id ?? 0) } }
                 }

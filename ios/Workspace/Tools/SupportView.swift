@@ -35,7 +35,9 @@ struct SupportView: View {
                 }
                 .buttonStyle(.press)
             }
-            Color.clear.frame(height: 1).onChange(of: isWriting) { if !isWriting { remote.refreshSoon() } }
+        }
+        .beside { _, remote in
+            Color.clear.onChange(of: isWriting) { if !isWriting { remote.refreshSoon() } }
         }
         .navigationTitle("Support").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isWriting) { SupportForm(isManager: !person.access.isClient) { id in navigator.open(.supportTalk(id: id)) } }

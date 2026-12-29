@@ -25,14 +25,17 @@ struct LogoBriefsView: View {
                 Button { navigator.open(.logoBrief(id: one.id)) } label: { row(one) }.buttonStyle(.press)
                     .contextMenu { if access.isAdmin { Button("Delete", systemImage: "trash", role: .destructive) { doomed = one } } }
             }
-            .confirmationDialog("Delete this brief for good? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { one in
-                Button("Delete \(one.brand)", role: .destructive) {
-                    Task {
-                        do { try await person.workspace.deleteLogoBrief(one.id); person.tell("The brief is deleted.") } catch { person.tell(error.localizedDescription, isProblem: true) }
-                        remote.refreshSoon()
+        }
+        .beside { _, remote in
+            Color.clear
+                .confirmationDialog("Delete this brief for good? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { one in
+                    Button("Delete \(one.brand)", role: .destructive) {
+                        Task {
+                            do { try await person.workspace.deleteLogoBrief(one.id); person.tell("The brief is deleted.") } catch { person.tell(error.localizedDescription, isProblem: true) }
+                            remote.refreshSoon()
+                        }
                     }
                 }
-            }
         }
         .searchable(text: $search, prompt: "Brand, person or company")
         .navigationTitle("Logo Branding Brief").navigationBarTitleDisplayMode(.inline)
@@ -137,7 +140,10 @@ struct LogoBriefView: View {
                     }
                 }
             }
-            Color.clear.frame(height: 1)
+        }
+        .beside { answer, _ in
+            let brief = answer.brief, isAdmin = person.access.isAdmin
+            Color.clear
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu("Share", systemImage: "square.and.arrow.up") {

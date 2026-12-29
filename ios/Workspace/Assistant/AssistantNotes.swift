@@ -18,9 +18,12 @@ struct AssistantNotesView: View {
             ForEach(shown) { note in
                 Button { opened = note } label: { Panel(padding: 15, radius: 18) { HStack { Image(systemName: "doc.text").foregroundStyle(Look.cream); Text(note.name).font(.strong); Spacer(); Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint) } } }.buttonStyle(.press)
             }
-            .sheet(item: $opened) { note in
-                NoteSheet(note: note, load: { try await person.workspace.assistantNote(note.path) }, history: { try await person.workspace.assistantRevisions(note.path) }, save: { try await person.workspace.saveNote($0, $1) }, restore: { try await person.workspace.restoreNote(note.path, $0) }, delete: { try await person.workspace.deleteNote($0) }) { remote.refreshSoon() }
-            }
+        }
+        .beside { _, remote in
+            Color.clear
+                .sheet(item: $opened) { note in
+                    NoteSheet(note: note, load: { try await person.workspace.assistantNote(note.path) }, history: { try await person.workspace.assistantRevisions(note.path) }, save: { try await person.workspace.saveNote($0, $1) }, restore: { try await person.workspace.restoreNote(note.path, $0) }, delete: { try await person.workspace.deleteNote($0) }) { remote.refreshSoon() }
+                }
         }
         .navigationTitle("Notes it remembers").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New note", systemImage: "plus") { name = ""; isNaming = true } } }
@@ -154,10 +157,13 @@ struct AssistantKeysView: View {
                 }
                 .opacity(key.isOff ? 0.6 : 1)
             }
-            .sheet(isPresented: $isMaking) { KeySheet { made = $0; remote.refreshSoon() } }
-            .confirmationDialog("End this key?", isPresented: Binding { ending != nil } set: { if !$0 { ending = nil } }, titleVisibility: .visible, presenting: ending) { key in
-                Button("End it", role: .destructive) { Task { await person.change("The key is off.") { try await person.workspace.endAssistantKey(key.id) }; await remote.refresh() } }
-            } message: { _ in Text("Programs that use it stop working at once.") }
+        }
+        .beside { _, remote in
+            Color.clear
+                .sheet(isPresented: $isMaking) { KeySheet { made = $0; remote.refreshSoon() } }
+                .confirmationDialog("End this key?", isPresented: Binding { ending != nil } set: { if !$0 { ending = nil } }, titleVisibility: .visible, presenting: ending) { key in
+                    Button("End it", role: .destructive) { Task { await person.change("The key is off.") { try await person.workspace.endAssistantKey(key.id) }; await remote.refresh() } }
+                } message: { _ in Text("Programs that use it stop working at once.") }
         }
         .navigationTitle("Keys for programs").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New key", systemImage: "plus") { isMaking = true } } }

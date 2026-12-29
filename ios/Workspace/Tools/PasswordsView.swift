@@ -33,7 +33,9 @@ struct PasswordsView: View {
                 .buttonStyle(.press)
             }
             // Closes with the list fresh from the server.
-            Color.clear.frame(height: 1).onChange(of: editing == nil) { if editing == nil { remote.refreshSoon() } }.onChange(of: opened == nil) { if opened == nil { remote.refreshSoon() } }
+        }
+        .beside { _, remote in
+            Color.clear.onChange(of: editing == nil) { if editing == nil { remote.refreshSoon() } }.onChange(of: opened == nil) { if opened == nil { remote.refreshSoon() } }
         }
         .overlay { if phase != .active { Night().overlay { Image(systemName: "key.fill").font(.system(size: 40)).foregroundStyle(Look.faint) } } }
         .searchable(text: $search, prompt: "Name or email")

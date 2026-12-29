@@ -66,7 +66,10 @@ private struct AssistantPeople: View {
                 }
                 .buttonStyle(.press)
             }
-            .sheet(item: $opened) { AssistantAccountSheet(account: $0, status: $0.status, isAdmin: $0.isAdmin) { remote.refreshSoon() } }
+        }
+        .beside { _, remote in
+            Color.clear
+                .sheet(item: $opened) { AssistantAccountSheet(account: $0, status: $0.status, isAdmin: $0.isAdmin) { remote.refreshSoon() } }
         }
         .searchable(text: $search, prompt: "Name or email").navigationTitle("People").navigationBarTitleDisplayMode(.inline)
     }
@@ -113,6 +116,15 @@ private struct AssistantModels: View {
         } content: { page, remote in
             Choices(all: [(.team, "For the team"), (.all, "All models")], chosen: $part)
             if part == .team { team(page, remote) } else { all(page, remote) }
+        }
+        .beside { _, remote in
+            Color.clear
+                .alert(naming?.brain == nil ? "Add a model" : "Its name", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { one in
+                    if one.brain == nil { TextField("provider/model", text: $number).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                    TextField("Name", text: $name)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Save") { run("Saved.", remote) { if let brain = one.brain { try await person.workspace.renameBrain(brain.id, name) } else { try await person.workspace.addBrain(number, name) } } }
+                }
         }
         .navigationTitle("Models").navigationBarTitleDisplayMode(.inline)
     }
@@ -169,13 +181,6 @@ private struct AssistantModels: View {
             }
         }
         if shown.count > count { QuietButton(title: "Show more") { count += 40 } }
-        Color.clear.frame(height: 1)
-            .alert(naming?.brain == nil ? "Add a model" : "Its name", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { one in
-                if one.brain == nil { TextField("provider/model", text: $number).textInputAutocapitalization(.never).autocorrectionDisabled() }
-                TextField("Name", text: $name)
-                Button("Cancel", role: .cancel) {}
-                Button("Save") { run("Saved.", remote) { if let brain = one.brain { try await person.workspace.renameBrain(brain.id, name) } else { try await person.workspace.addBrain(number, name) } } }
-            }
     }
     private func run(_ words: String?, _ remote: Remote<Page>, _ work: @escaping () async throws -> Void) {
         isBusy = true
@@ -275,9 +280,12 @@ private struct AssistantFolders: View {
         Loaded { try await person.workspace.assistantFolders() } content: { folders, remote in
             if folders.isEmpty { Quiet(icon: "folder", title: "No clients here", words: "Workspace clients are not listed. Their notes are under Notes it remembers.") }
             ForEach(folders) { one in Button { opened = one } label: { Panel(padding: 15, radius: 18) { HStack { Image(systemName: "folder").foregroundStyle(Look.cream); Words(one.name).font(.strong); Spacer(); if one.isShared { Tag(text: "Shared") }; Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint) } } }.buttonStyle(.press) }
-                .sheet(item: $opened) { FolderSheet(folder: $0, isShared: $0.isShared) { remote.refreshSoon() } }
             QuietButton(title: "New client", icon: "plus") { name = ""; isNaming = true }
                 .alert("New client", isPresented: $isNaming) { TextField("Name", text: $name); Button("Cancel", role: .cancel) {}; Button("Save") { let words = name.trimmingCharacters(in: .whitespaces); if !words.isEmpty { Task { await person.change("\(words) is ready.") { try await person.workspace.addAssistantFolder(words) }; await remote.refresh() } } } }
+        }
+        .beside { _, remote in
+            Color.clear
+                .sheet(item: $opened) { FolderSheet(folder: $0, isShared: $0.isShared) { remote.refreshSoon() } }
         }
         .navigationTitle("Its own clients").navigationBarTitleDisplayMode(.inline)
     }

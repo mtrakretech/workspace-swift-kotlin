@@ -18,11 +18,14 @@ struct InspirationView: View {
                     Button { navigator.open(.ideas(one)) } label: { CategoryCard(category: one, count: ideas.count, cover: ideas.lazy.compactMap(\.thumbnail).first) }.buttonStyle(.press).arriving(index)
                 }
             }
-            .alert("New category", isPresented: $isAdding) {
-                TextField("Category name", text: $name)
-                Button("Cancel", role: .cancel) {}
-                Button("Add") { add(name, to: board, remote, team) }
-            }
+        }
+        .beside { board, remote in
+            Color.clear
+                .alert("New category", isPresented: $isAdding) {
+                    TextField("Category name", text: $name)
+                    Button("Cancel", role: .cancel) {}
+                    Button("Add") { add(name, to: board, remote, team) }
+                }
         }
         .navigationTitle("Inspirations").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add category", systemImage: "plus") { (name, isAdding) = ("", true) } } }
@@ -135,9 +138,12 @@ struct IdeasView: View {
                         }
                 }
             }
-            .confirmationDialog("Delete this idea? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { idea in
-                Button("Delete idea", role: .destructive) { change(remote) { $0.delete(idea) } }
-            }
+        }
+        .beside { _, remote in
+            Color.clear
+                .confirmationDialog("Delete this idea? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { idea in
+                    Button("Delete idea", role: .destructive) { change(remote) { $0.delete(idea) } }
+                }
         }
         .navigationTitle(category.name).navigationBarTitleDisplayMode(.inline)
         .toolbar {

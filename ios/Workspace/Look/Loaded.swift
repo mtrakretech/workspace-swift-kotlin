@@ -12,12 +12,20 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
     /// Said before the person's own pull asks again, for answers the server otherwise keeps for a while.
     var pulled: (() -> Void)?
     @ViewBuilder var content: (Value, Remote<Value>) -> Content
+    private var side: ((Value, Remote<Value>) -> AnyView)?
     @Environment(SignedIn.self) private var person
     @State private var remote: Remote<Value>?
     @State private var made: Key?
 
     init(_ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil, @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content) {
         (self.key, self.areas, self.spacing, self.width, self.load, self.pulled, self.content) = (key, areas, spacing, width, load, pulled, content)
+    }
+
+    /// For the buttons, sheets and questions that need the answer. A long list only holds the rows on screen, so they cannot hang on one of them.
+    func beside(@ViewBuilder _ side: @escaping (Value, Remote<Value>) -> some View) -> Self {
+        var copy = self
+        copy.side = { AnyView(side($0, $1)) }
+        return copy
     }
 
     private struct Wish: Equatable {
@@ -39,6 +47,7 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: width).frame(maxWidth: .infinity)
         }
+        .background { if let value = remote?.value, let remote { side?(value, remote) } }
         .scrollDismissesKeyboard(.interactively)
         .refreshable {
             pulled?()

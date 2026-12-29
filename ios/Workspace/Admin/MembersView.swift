@@ -25,7 +25,10 @@ struct MembersView: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10)], spacing: 10) {
                 ForEach(shown) { member in Button { opened = Opened(member: member) } label: { row(member) }.buttonStyle(.press) }
             }
-            .sheet(item: $opened) { MemberSheet(member: $0.member, page: page) { remote.refreshSoon(); person.waiting.refreshSoon() } }
+        }
+        .beside { page, remote in
+            Color.clear
+                .sheet(item: $opened) { MemberSheet(member: $0.member, page: page) { remote.refreshSoon(); person.waiting.refreshSoon() } }
         }
         .searchable(text: $search, prompt: "Name or email")
         .navigationTitle("Users").navigationBarTitleDisplayMode(.inline)

@@ -41,7 +41,10 @@ struct SponsorView: View {
             }
             ForEach(shown) { one in Button { navigator.open(.campaign(id: one.id, days: days)) } label: { CampaignRow(campaign: one) }.buttonStyle(.press) }
             if shown.contains(where: { $0.budget?.isSaved == true }) { Text("Planned budgets are the last saved values, not checked live.").font(.small).foregroundStyle(Look.faint).padding(.horizontal, 4) }
-            Color.clear.frame(height: 1).toolbar {
+        }
+        .beside { page, _ in
+            let clients = page.clients
+            Color.clear.toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Order and client", systemImage: "line.3.horizontal.decrease") {
                         Picker("Order", selection: $order) { ForEach(CampaignOrder.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.menu)

@@ -39,7 +39,9 @@ struct SocialBriefsView: View {
             } else {
                 Quiet(icon: "clock", title: "The list is not here yet", words: "The workspace server still has to learn to send the finished briefs to the app. They will show here by themselves after its next update.").padding(.top, 20)
             }
-            Color.clear.frame(height: 1)
+        }
+        .beside { _, remote in
+            Color.clear
                 .sheet(isPresented: $isInviting, onDismiss: remote.refreshSoon) { InvitationForm(brief: nil, link: nil) }
                 .confirmationDialog("Delete this brief with its files for good?", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { one in
                     Button("Delete \(one.name)", role: .destructive) {
@@ -103,7 +105,10 @@ struct SocialBriefView: View {
             }
             ForEach(pages) { page in BriefPart(part: QuestionPart(page.title, "", page.questions), answers: answers, files: files) }
             if person.access.isAdmin { links(answer.links, remote) }
-            Color.clear.frame(height: 1).toolbar {
+        }
+        .beside { answer, _ in
+            let brief = answer.brief, answers = brief.data ?? BriefAnswers(), pages = SocialBriefForm.shared?.pages(in: "en") ?? []
+            Color.clear.toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Print or save as PDF", systemImage: "printer") { Paper.printOut(Paper.pdf(BriefPart.paper(title: brief.name, parts: pages.map { QuestionPart($0.title, "", $0.questions) }, answers: answers)), named: "Social media brief \(brief.name)") }
                 }

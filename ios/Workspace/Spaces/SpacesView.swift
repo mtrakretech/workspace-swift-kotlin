@@ -37,19 +37,22 @@ struct SpacesView: View {
                     }
                 }
             }
-            .toolbar { if page.canEdit { ToolbarItem(placement: .topBarTrailing) { Button("New space", systemImage: "plus") { name = ""; naming = Naming() } } } }
-            .alert(naming?.space == nil ? "New space" : "Rename", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { one in
-                TextField("Name", text: $name.limited(to: 255))
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
-                    let words = name.trimmingCharacters(in: .whitespaces)
-                    guard !words.isEmpty else { return }
-                    Task { await person.change(one.space == nil ? "\(words) is ready." : "The new name is saved.") { if let space = one.space { try await person.workspace.renameSpace(space.id, words) } else { try await person.workspace.addSpace(words) } }; await remote.refresh() }
+        }
+        .beside { page, remote in
+            Color.clear
+                .toolbar { if page.canEdit { ToolbarItem(placement: .topBarTrailing) { Button("New space", systemImage: "plus") { name = ""; naming = Naming() } } } }
+                .alert(naming?.space == nil ? "New space" : "Rename", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { one in
+                    TextField("Name", text: $name.limited(to: 255))
+                    Button("Cancel", role: .cancel) {}
+                    Button("Save") {
+                        let words = name.trimmingCharacters(in: .whitespaces)
+                        guard !words.isEmpty else { return }
+                        Task { await person.change(one.space == nil ? "\(words) is ready." : "The new name is saved.") { if let space = one.space { try await person.workspace.renameSpace(space.id, words) } else { try await person.workspace.addSpace(words) } }; await remote.refresh() }
+                    }
                 }
-            }
-            .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { space in
-                Button("Delete the space", role: .destructive) { Task { await person.change("\(space.name) is deleted.") { try await person.workspace.deleteSpace(space.id) }; await remote.refresh() } }
-            } message: { _ in Text("Everything on it goes away. The calendar's tasks stay.") }
+                .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { space in
+                    Button("Delete the space", role: .destructive) { Task { await person.change("\(space.name) is deleted.") { try await person.workspace.deleteSpace(space.id) }; await remote.refresh() } }
+                } message: { _ in Text("Everything on it goes away. The calendar's tasks stay.") }
         }
         .navigationTitle("Spaces").navigationBarTitleDisplayMode(.inline)
     }
