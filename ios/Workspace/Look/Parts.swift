@@ -38,7 +38,7 @@ struct PressStyle: ButtonStyle {
 extension Binding {
     /// One row of a list that can lose rows. SwiftUI may ask a field for its text once more after its row is gone, and
     /// `list[place]` would close the app then.
-    func at<Row: Sendable>(_ place: Int, or empty: Row) -> Binding<Row> where Value == [Row] {
+    func row<Row: Sendable>(_ place: Int, or empty: Row) -> Binding<Row> where Value == [Row] {
         Binding<Row> {
             wrappedValue.indices.contains(place) ? wrappedValue[place] : empty
         } set: {

@@ -164,7 +164,7 @@ private struct StickerForm: View {
         case .poll:
             Section { TextField("Ask a question, or leave it empty", text: $text.limited(to: 120)) }
             Section("Answers") {
-                ForEach(options.indices, id: \.self) { place in TextField("Answer \(place + 1)", text: $options.at(place, or: "").limited(to: 40)) }
+                ForEach(options.indices, id: \.self) { place in TextField("Answer \(place + 1)", text: $options.row(place, or: "").limited(to: 40)) }
                 if options.count < 4 { Button("Add an answer", systemImage: "plus") { options.append("") } }
             }
         case .question:

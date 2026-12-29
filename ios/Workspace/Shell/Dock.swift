@@ -153,10 +153,23 @@ struct TopBar: View {
                 buttons
             }
         }
+        // Glass cuts what stands over its edge while a page scrolls behind it, so the number is no part of the glass.
+        .overlayPreferenceValue(BellPlace.self) { bell in
+            GeometryReader { space in
+                if let bell, !navigator.isSearching {
+                    let place = space[bell]
+                    Color.clear.frame(width: place.width, height: place.height).overlay(alignment: .topTrailing) { Unread(count: unread).fixedSize().offset(x: 2, y: -2) }
+                        .offset(x: place.minX, y: place.minY)
+                }
+            }
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
         .padding(.top, 6)
         .animation(isCalm ? nil : .snappy(duration: 0.42, extraBounce: 0.06), value: navigator.isSearching)
         .sensoryFeedback(.impact(weight: .light), trigger: navigator.isSearching)
     }
+
+    private var unread: Int { person.inbox.value?.unreadCount ?? 0 }
 
     private var buttons: some View {
         HStack(spacing: 8) {
@@ -175,9 +188,10 @@ struct TopBar: View {
                 navigator.open(.inbox)
             } label: {
                 Image(systemName: "bell").font(.system(size: 19)).foregroundStyle(.white).frame(width: Self.height, height: Self.height).contentShape(.circle)
-                    .overlay(alignment: .topTrailing) { Unread(count: person.inbox.value?.unreadCount ?? 0).offset(x: 2, y: -2) }
             }
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).glassEffectID("bell", in: glass).accessibilityLabel("Notifications")
+                .accessibilityValue(unread > 0 ? "\(unread) unread" : "")
+                .anchorPreference(key: BellPlace.self, value: .bounds) { $0 }
             let waits = !(person.home.value?.calendarReminders.isEmpty ?? true)
             Button {
                 navigator.showReminders()
@@ -189,6 +203,11 @@ struct TopBar: View {
                 .accessibilityLabel("Show reminders")
         }
     }
+}
+
+nonisolated private struct BellPlace: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
 
 /// Every screen on a tab: the page behind it, the room for the floating bars, and what scrolling does to the dock.

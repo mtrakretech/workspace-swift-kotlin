@@ -620,9 +620,9 @@ private struct AssistantPluginView: View {
                     ForEach(now.keys.indices, id: \.self) { one in
                         VStack(alignment: .leading) {
                             HStack {
-                                TextField("Name", text: bind.keys.at(one, or: .init(id: "")).id).textInputAutocapitalization(.never).autocorrectionDisabled();
+                                TextField("Name", text: bind.keys.row(one, or: .init(id: "")).id).textInputAutocapitalization(.never).autocorrectionDisabled();
                                 Button("Remove", systemImage: "trash", role: .destructive) { if plugin?.keys.indices.contains(one) == true { plugin?.keys.remove(at: one) } }.labelStyle(.iconOnly)
-                            }; SecretInput(text: bind.keys.at(one, or: .init(id: "")).token)
+                            }; SecretInput(text: bind.keys.row(one, or: .init(id: "")).token)
                         }
                     }
                     if now.keys.count < 5 { Button("Add a key", systemImage: "plus") { plugin?.keys.append(.init(id: "key-\(now.keys.count + 1)")) } }

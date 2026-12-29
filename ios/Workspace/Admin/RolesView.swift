@@ -173,9 +173,9 @@ struct MailSettingsView: View {
                 }
                 ForEach(now.templates.indices, id: \.self) { one in
                     Section {
-                        TextField("Name", text: bind.templates.at(one, or: .init(name: "", subject: "", body: "")).name).named("Name")
-                        TextField("Subject", text: bind.templates.at(one, or: .init(name: "", subject: "", body: "")).subject).named("Subject")
-                        TextField("Text", text: bind.templates.at(one, or: .init(name: "", subject: "", body: "")).body, axis: .vertical).lineLimit(3 ... 12).named("Text")
+                        TextField("Name", text: bind.templates.row(one, or: .init(name: "", subject: "", body: "")).name).named("Name")
+                        TextField("Subject", text: bind.templates.row(one, or: .init(name: "", subject: "", body: "")).subject).named("Subject")
+                        TextField("Text", text: bind.templates.row(one, or: .init(name: "", subject: "", body: "")).body, axis: .vertical).lineLimit(3 ... 12).named("Text")
                         Button(now.selected == one ? "In use" : "Use this text", systemImage: now.selected == one ? "checkmark.circle.fill" : "circle") { settings?.selected = one }
                         if now.templates.count > 1 {
                             Button("Remove", role: .destructive) {
