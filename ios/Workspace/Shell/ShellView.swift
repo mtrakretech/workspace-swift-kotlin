@@ -43,7 +43,10 @@ struct ShellView: View {
 
     private var top: Place? { navigator.stacks[navigator.tab]?.last }
     private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
-    private var hasDock: Bool { top != .search && !isWriting }
+    private var hasDock: Bool {
+        if case .space = top { return false } // A board needs the whole screen.
+        return top != .search && !isWriting
+    }
 
     @ViewBuilder private func root(_ tab: AppTab) -> some View {
         switch tab {
@@ -51,7 +54,7 @@ struct ShellView: View {
         case .calendar: CalendarView()
         case .tools: ToolsView()
         case .profile: ProfileView()
-        case .assistant: LaterView(title: "Viola AI")
+        case .assistant: AssistantView()
         }
     }
 
@@ -112,6 +115,13 @@ struct ShellView: View {
                         case .storySettings: StorySettingsView()
                         case .siteWords: SiteWordsView()
                         case .storage: StorageView()
+                        case .spaces: SpacesView()
+                        case .space(let id, let name): BoardView(id: id, name: name).id(id)
+                        case .assistantNotes: AssistantNotesView()
+                        case .assistantRules: AssistantRulesView()
+                        case .assistantKeys: AssistantKeysView()
+                        case .assistantAdmin: AssistantAdminView()
+                        case .assistantPart(let part): AssistantPartView(part: part)
                         case .telegram: TelegramView()
                         case .calendarSettings: CalendarSettingsView()
                         case .fontStudio: FontStudioView()

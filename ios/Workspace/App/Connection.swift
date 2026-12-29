@@ -12,6 +12,20 @@ nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegat
         return Answer(status: answer?.statusCode ?? 0, body: data, location: answer?.value(forHTTPHeaderField: "Location"))
     }
 
+    func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
+        let (bytes, response) = try await Self.session.bytes(for: request, delegate: self)
+        let answer = response as? HTTPURLResponse, status = answer?.statusCode ?? 0, location = answer?.value(forHTTPHeaderField: "Location")
+        guard status == 200, answer?.mimeType == "text/event-stream" else {
+            var body = Data()
+            for try await byte in bytes { body.append(byte); if body.count > 1 << 20 { break } }
+            return (Answer(status: status, body: body, location: location), AsyncThrowingStream { $0.finish() })
+        }
+        return (Answer(status: status, body: Data(), location: location), AsyncThrowingStream { stream in
+            let work = Task { do { for try await line in bytes.lines { stream.yield(line) }; stream.finish() } catch { stream.finish(throwing: error) } }
+            stream.onTermination = { _ in work.cancel() }
+        })
+    }
+
     // Writes and pages answer with a redirect that says nothing new, so it is not followed.
     func urlSession(
         _: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void

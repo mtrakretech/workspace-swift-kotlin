@@ -37,16 +37,13 @@ jobs:
           grep -nE "Stack dump|Assertion|Please submit a bug|fatal error|failed with|Command .* failed|crash" build.log | cut -c1-400 | head -20
           grep -A12 "build commands failed" build.log | cut -c1-300
           grep -A14 "Stack dump" build.log | cut -c1-500 | head -60
-      - name: Draw the screens
-        timeout-minutes: 30
-        run: ios/tools/pictures.sh build/ios/Build/Products/Debug-iphonesimulator/Viola.app build/pictures
+      - name: Pack the app
+        run: tar -czf app.tar.gz -C build/ios/Build/Products/Debug-iphonesimulator Viola.app
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
-          name: iphone-pictures
-          path: build/pictures
-          if-no-files-found: ignore
-          retention-days: 14
+          name: simulator-app
+          path: app.tar.gz
+          retention-days: 3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -54,10 +51,39 @@ jobs:
           path: build.log
           retention-days: 7
 
+  draw:
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [start, team, tools, admin]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: simulator-app
+      - name: Draw the screens
+        timeout-minutes: 30
+        run: |
+          mkdir built
+          tar -xzf app.tar.gz -C built
+          ios/tools/pictures.sh built/Viola.app build/pictures ${{ matrix.group }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-pictures-${{ matrix.group }}
+          path: build/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
   # The pictures of every build go to a branch, to be looked at before the app goes anywhere. They show invented data.
   pictures:
-    if: always() && github.event_name != 'pull_request' && needs.build.result != 'cancelled'
-    needs: build
+    if: always() && github.event_name != 'pull_request' && needs.build.result == 'success'
+    needs: [build, draw]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -68,7 +94,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: |
-          gh run download "$GITHUB_RUN_ID" -n iphone-pictures -D built || exit 0
+          gh run download "$GITHUB_RUN_ID" -p 'iphone-pictures-*' -D parts || exit 0
+          mkdir built
+          mv parts/*/*.png built/
           cd built
           git init -q -b pictures-iphone
           git add -- *.png

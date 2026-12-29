@@ -1,0 +1,338 @@
+{
+ "conversations": {
+  "conversations": [
+   {
+    "id": "t1",
+    "title": "Winter menu posts",
+    "workspaceClientId": null,
+    "updatedAt": "2026-12-01T08:20:00.000Z"
+   },
+   {
+    "id": "t2",
+    "title": "Logo ideas for a bakery",
+    "workspaceClientId": null,
+    "updatedAt": "2026-11-30T15:05:00.000Z"
+   },
+   {
+    "id": "t3",
+    "title": "Opening hours text",
+    "workspaceClientId": "1",
+    "updatedAt": "2026-11-28T10:00:00.000Z"
+   }
+  ]
+ },
+ "conversations/t1": {
+  "conversation": {
+   "id": "t1",
+   "title": "Winter menu posts",
+   "workspaceClientId": null,
+   "updatedAt": "2026-12-01T08:20:00.000Z",
+   "messages": [
+    {
+     "id": "m1",
+     "role": "user",
+     "content": "Plan our posts for this week, with a caption for each",
+     "attachments": []
+    },
+    {
+     "id": "m2",
+     "role": "assistant",
+     "content": "Here is a plan for **four posts** before the weekend.\n\n| Day | Post | Caption |\n|---|---|---|\n| Tuesday | New winter menu | Warm cups for cold days |\n| Wednesday | Behind the counter | Meet the people who know your order |\n| Thursday | Guest photo | Your table, your light |\n\n1. Take the photos before noon, when the light is soft.\n2. Keep one colour from the brand in every picture.\n3. Answer comments in the first hour.\n\n> Post at 7 PM. That is when most of the guests are on their phones.\n\nI also wrote it down as [plan.pdf](/api/conversations/t1/artifacts?name=plan.pdf).",
+     "attachments": [],
+     "seconds": 14
+    }
+   ]
+  },
+  "before": null
+ },
+ "conversations/t1/alternatives": {
+  "alternatives": []
+ },
+ "conversations/t1/artifacts": {
+  "files": [
+   {
+    "name": "plan.pdf"
+   }
+  ]
+ },
+ "clients": {
+  "clients": [
+   {
+    "id": "c1",
+    "name": "Lana Bakery",
+    "slug": "lana-bakery",
+    "description": "",
+    "isShared": true
+   }
+  ]
+ },
+ "clients/c1": {
+  "client": {
+   "id": "c1",
+   "name": "Lana Bakery",
+   "files": [
+    {
+     "path": "/overview.md",
+     "version": "v1",
+     "content": "Opens at 7."
+    }
+   ]
+  }
+ },
+ "memory": {
+  "files": [
+   {
+    "path": "/profile.md",
+    "version": "v3",
+    "content": null
+   },
+   {
+    "path": "/caption-style.md",
+    "version": "v1",
+    "content": null
+   },
+   {
+    "path": "/clients/1/menu.md",
+    "version": "v1",
+    "content": null
+   }
+  ]
+ },
+ "user-instructions": {
+  "instructions": {
+   "behavior": "Short answers, in Kurdish when I write Kurdish.",
+   "custom": "I plan the posts of three cafes."
+  },
+  "userId": "u1",
+  "users": [
+   {
+    "id": "u1",
+    "displayName": "Karo Test",
+    "email": "karo@example.com"
+   },
+   {
+    "id": "u2",
+    "displayName": "Rona Test",
+    "email": "rona@example.com"
+   }
+  ]
+ },
+ "api-keys": {
+  "keys": [
+   {
+    "id": "k1",
+    "name": "My laptop",
+    "prefix": "vai_demo",
+    "scopes": [
+     "chat:read",
+     "chat:write",
+     "mcp:use"
+    ],
+    "expiresAt": "2027-02-20T10:00:00.000Z",
+    "revokedAt": null
+   }
+  ]
+ },
+ "admin/users": {
+  "users": [
+   {
+    "id": "u1",
+    "email": "karo@example.com",
+    "displayName": "Karo Test",
+    "role": "SUPER_ADMIN",
+    "status": "APPROVED",
+    "_count": {
+     "conversations": 41,
+     "memoryFiles": 6,
+     "usageEvents": 300
+    }
+   },
+   {
+    "id": "u2",
+    "email": "rona@example.com",
+    "displayName": "Rona Test",
+    "role": "STAFF",
+    "status": "APPROVED",
+    "_count": {
+     "conversations": 18,
+     "memoryFiles": 3,
+     "usageEvents": 120
+    }
+   },
+   {
+    "id": "u3",
+    "email": "lana@example.com",
+    "displayName": "Lana Test",
+    "role": "STAFF",
+    "status": "PENDING",
+    "_count": {
+     "conversations": 0,
+     "memoryFiles": 0,
+     "usageEvents": 0
+    }
+   }
+  ]
+ },
+ "admin/models": {
+  "models": [
+   {
+    "id": "north/one",
+    "name": "North One",
+    "contextSize": 200000,
+    "isActive": true,
+    "used": 212
+   },
+   {
+    "id": "north/quick",
+    "name": "North Quick",
+    "contextSize": 128000,
+    "isActive": true,
+    "used": 64
+   },
+   {
+    "id": "river/writer",
+    "name": "River Writer",
+    "contextSize": 128000,
+    "isActive": false,
+    "used": 0
+   }
+  ]
+ },
+ "admin/settings": {
+  "modelDefaults": {
+   "global": "north/one",
+   "roles": {
+    "client": "north/quick"
+   },
+   "users": {},
+   "work": {
+    "roles": {},
+    "users": {}
+   },
+   "backup": "north/quick"
+  },
+  "ninerouterBaseUrl": "https://models.example.com/v1",
+  "hasApiKey": true,
+  "maskedKey": "demo...demo",
+  "appName": "Viola AI",
+  "maxUploadMb": 40
+ },
+ "admin/usage": {
+  "summary": {
+   "totalRequests": 276,
+   "totalPromptTokens": 812000,
+   "totalCompletionTokens": 301000,
+   "totalTokens": 1113000,
+   "totalCost": 4.62
+  },
+  "byUser": [
+   {
+    "userId": "u1",
+    "user": {
+     "displayName": "Karo Test",
+     "email": "karo@example.com"
+    },
+    "totalTokens": 790000,
+    "costEstimate": 3.1,
+    "requestCount": 190
+   },
+   {
+    "userId": "u2",
+    "user": {
+     "displayName": "Rona Test",
+     "email": "rona@example.com"
+    },
+    "totalTokens": 323000,
+    "costEstimate": 1.52,
+    "requestCount": 86
+   }
+  ],
+  "byModel": [
+   {
+    "modelId": "north/one",
+    "totalTokens": 1001000,
+    "costEstimate": 4.5,
+    "requestCount": 212
+   },
+   {
+    "modelId": "north/quick",
+    "totalTokens": 112000,
+    "costEstimate": 0.12,
+    "requestCount": 64
+   }
+  ],
+  "recentEvents": [
+   {
+    "id": "e1",
+    "modelId": "north/one",
+    "promptTokens": 2100,
+    "completionTokens": 640,
+    "costEstimate": 0.01,
+    "createdAt": "2026-12-01T08:20:00.000Z",
+    "user": {
+     "displayName": "Karo Test"
+    }
+   }
+  ]
+ },
+ "admin/plugins": {
+  "enabled": true,
+  "roles": [
+   "manager"
+  ],
+  "keys": [
+   {
+    "id": "main",
+    "configured": true
+   }
+  ]
+ },
+ "admin/memory": {
+  "files": [
+   {
+    "path": "/profile.md",
+    "version": "v1",
+    "isShared": false,
+    "sizeBytes": 240
+   }
+  ],
+  "audits": []
+ },
+ "directory": {
+  "roles": [
+   {
+    "slug": "client",
+    "name": "Client"
+   },
+   {
+    "slug": "designer",
+    "name": "Designer"
+   },
+   {
+    "slug": "manager",
+    "name": "Manager"
+   },
+   {
+    "slug": "super-admin",
+    "name": "Super Admin"
+   }
+  ],
+  "users": [
+   {
+    "email": "karo@example.com",
+    "name": "Karo Test",
+    "avatar_url": null
+   }
+  ]
+ },
+ "work-clients": {
+  "clients": [
+   {
+    "id": "1",
+    "name": "Cedar Cafe",
+    "logo": null,
+    "description": "Coffee and breakfast"
+   }
+  ]
+ }
+}

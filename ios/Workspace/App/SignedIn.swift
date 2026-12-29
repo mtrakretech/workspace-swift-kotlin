@@ -31,6 +31,7 @@ final class SignedIn {
     @ObservationIgnored private(set) var reports: ReportsModel!
     @ObservationIgnored private(set) lazy var studio = StudioModel(person: self)
     @ObservationIgnored private(set) lazy var bio = BioDesk(person: self)
+    @ObservationIgnored private(set) lazy var assistant = AssistantModel(self)
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
 
@@ -181,11 +182,11 @@ final class SignedIn {
 
     /// Sends a change, says how it went, and asks for fresh pages. Also after a failure: somebody else may have been first.
     @discardableResult
-    func change(_ words: String, _ work: () async throws -> Void) async -> Bool {
+    func change(_ words: String?, _ work: () async throws -> Void) async -> Bool {
         var worked = false
         do {
             try await work()
-            tell(words)
+            if let words { tell(words) }
             worked = true
         } catch WorkspaceError.signedOut {
             app.expired()

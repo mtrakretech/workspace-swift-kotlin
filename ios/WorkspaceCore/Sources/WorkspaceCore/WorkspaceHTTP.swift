@@ -39,6 +39,17 @@ public struct Answer: Sendable {
 /// Carries one request. It must not follow redirects: writes and pages answer with one that says nothing new.
 public protocol Transport: Sendable {
     func send(_ request: URLRequest) async throws -> Answer
+    /// An answer that comes piece by piece, line for line. One that is no success comes whole.
+    func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>)
+}
+public extension Transport {
+    func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
+        let answer = try await send(request)
+        return (answer, AsyncThrowingStream { stream in
+            for line in String(decoding: answer.body, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false) { stream.yield(String(line)) }
+            stream.finish()
+        })
+    }
 }
 
 /// Gets the app past the host's browser check, by opening the site once in a small hidden web view.
@@ -234,7 +245,61 @@ public actor WorkspaceHTTP {
         try await call(service, "POST", path, body: form.data, type: "multipart/form-data; boundary=\(form.boundary)")
     }
 
+    /// A service that cannot reach the calendar says 401 too. That must not sign the person out.
     public func call(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]) async throws -> Data {
+        let answer = try await send(ask(service, method, path, query: query, body: body, type: type, headers: headers))
+        if answer.status == 401 {
+            // Viola AI has a sign-in of its own, made from the workspace's. It is renewed once, unseen.
+            guard service == .assistant, !path.hasPrefix("auth/") else { throw WorkspaceError.server(401, "This part does not answer right now. Try again.") }
+            try await meetAssistant()
+            let second = try await send(ask(service, method, path, query: query, body: body, type: type, headers: headers))
+            if second.status == 401 { throw WorkspaceError.server(401, "Viola AI could not connect. Try again.") }
+            return try checked(second).body
+        }
+        return try checked(answer).body
+    }
+
+    /// Signs in to Viola AI with the session of the workspace.
+    private func meetAssistant() async throws {
+        struct Token: Decodable { var csrfToken: String }
+        let token: Token = try Self.decode(try await call(.assistant, "GET", "auth/csrf"))
+        var form = URLComponents()
+        form.queryItems = [.init(name: "csrfToken", value: token.csrfToken), .init(name: "callbackUrl", value: site.absoluteString), .init(name: "json", value: "true")]
+        let body = Data((form.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+        struct Place: Decodable { var url: String? }
+        let answer = try await call(.assistant, "POST", "auth/callback/workspace", body: body, type: "application/x-www-form-urlencoded", headers: ["X-Auth-Return-Redirect": "1"])
+        if let place: Place = try? Self.decode(answer), place.url?.contains("error=") == true { throw WorkspaceError.server(401, "Viola AI is not open for this account.") }
+    }
+
+    /// A question whose answer comes piece by piece: every `data:` line, as it arrives.
+    public func listen(_ service: Service, _ path: String, _ body: [String: JSON]) async throws -> AsyncThrowingStream<Data, any Error> {
+        var request = ask(service, "POST", path, body: try JSONEncoder().encode(body), type: "application/json", headers: ["Accept": "text/event-stream"])
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        // The thinking before the first word can take a while.
+        request.timeoutInterval = 180
+        let asked = request
+        var opened = try await open(asked)
+        if opened.answer.status == 401 { try await meetAssistant(); opened = try await open(asked) }
+        if opened.answer.status == 401 { throw WorkspaceError.server(401, "Viola AI could not connect. Try again.") }
+        if opened.answer.isHTML { throw WorkspaceError.browserCheck }
+        _ = try checked(opened.answer)
+        let lines = opened.lines
+        return AsyncThrowingStream { stream in
+            let work = Task {
+                do {
+                    for try await line in lines where line.hasPrefix("data:") { stream.yield(Data(line.dropFirst(5).utf8)) }
+                    stream.finish()
+                } catch { stream.finish(throwing: error is CancellationError || (error as? URLError)?.code == .cancelled ? CancellationError() : WorkspaceError.offline) }
+            }
+            stream.onTermination = { _ in work.cancel() }
+        }
+    }
+
+    private func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
+        do { return try await transport.open(request) } catch let error as WorkspaceError { throw error } catch { throw Task.isCancelled || (error as? URLError)?.code == .cancelled ? CancellationError() : WorkspaceError.offline }
+    }
+
+    private func ask(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]) -> URLRequest {
         var url = site.appending(path: service.rawValue).appending(path: path)
         let items = query.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
         if !items.isEmpty { url.append(queryItems: items.sorted { $0.name < $1.name }) }
@@ -244,10 +309,7 @@ public actor WorkspaceHTTP {
         if let type { request.setValue(type, forHTTPHeaderField: "Content-Type") }
         if method != "GET" { request.setValue("https://" + (site.host() ?? ""), forHTTPHeaderField: "Origin") }
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        let answer = try await send(request)
-        // A service that cannot reach the calendar says 401 too. That must not sign the person out.
-        if answer.status == 401 { throw WorkspaceError.server(401, "This part does not answer right now. Try again.") }
-        return try checked(answer).body
+        return request
     }
 
     /// Branding knows a change by a token of its own, which only its page holds.

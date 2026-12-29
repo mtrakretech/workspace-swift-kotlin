@@ -74,7 +74,7 @@ struct Dock: View {
             switch navigator.stacks[.calendar]?.first {
             case .production, .clientProduction: .production
             case .reports, .lateWork: .reports
-            case .later(title: "Spaces"): .spaces
+            case .spaces, .space: .spaces
             default: .calendar
             }
         }

@@ -43,10 +43,13 @@ enum Demo {
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
             "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []), "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
+            "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]), "assistant-use": (.assistant, [.assistantAdmin, .assistantPart(.use)]),
             "daily": (.profile, [.dailyMessages]), "mail": (.profile, [.mailSettings]), "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]), "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
+        if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         if let area = areas[screen] { navigator.open(area) }
         else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
         else if screen == "day" { app.waitingLink = .calendarDay("2026-12-01") }
@@ -71,6 +74,13 @@ private nonisolated struct DemoTransport: Transport {
             return text("<div id=\"app\" data-page=\"\(data.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;"))\"></div>")
         }
         guard request.httpMethod == "GET" else { return text("{}") }
+        // Viola AI has a service of its own. One file holds its answers.
+        if path.hasPrefix("/api/") || path.hasSuffix("ai-directory") || request.url?.query() == "for=ai" {
+            let name = path.hasSuffix("ai-directory") ? "directory" : path.hasPrefix("/api/") ? String(path.dropFirst(5)) : "work-clients"
+            let all = try JSONDecoder().decode([String: JSON].self, from: try file("assistant").body)
+            guard let answer = all[name] else { return Answer(status: 404, body: Data()) }
+            return Answer(status: 200, body: try JSONEncoder().encode(answer))
+        }
         switch path {
         case _ where path.hasSuffix("workspace/session"): return text(session)
         case _ where path.hasSuffix("/dashboard"): return try page("dashboard")
@@ -109,6 +119,8 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
         case _ where path.hasSuffix("settings/telegram"): return try page("telegram")
         case _ where path.hasSuffix("clients-calendar/settings"): return try page("calendar-settings")
+        case _ where path.hasSuffix("/spaces"): return try page("spaces")
+        case _ where path.contains("/spaces/"): return try page("space")
         case _ where path.hasSuffix("/users"): return try page("users")
         case _ where path.hasSuffix("/roles"): return try page("roles")
         case _ where path.hasSuffix("approval-requests"): return text(#"{"users":[{"id":10,"name":"Lana Test","email":"lana@example.com"}]}"#)

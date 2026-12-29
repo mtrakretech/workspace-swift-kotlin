@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pictures of every screen in the simulator, drawn from the invented answers in contract/fixtures.
-#   ios/tools/pictures.sh <Viola.app> <folder for the pictures>
+#   ios/tools/pictures.sh <Viola.app> <folder for the pictures> [start|team|tools|admin]
 set -euo pipefail
 app=$1
 mkdir -p "$2"
@@ -50,18 +50,24 @@ tour() { # person, screens, a word behind the names
   done
 }
 
-open_app out ""
-sleep 12
-shoot start-out
-open_app waiting ""
-sleep 6
-shoot start-waiting
-open_app designer ""
-sleep 12
-shoot invite-designer
-tour admin "home calendar day production production-client reports late-work clients client tools profile notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font work-time talk passwords clock personal alerts my-reminders story-archive screen-time activity-log users roles mail announcements daily story-settings seo storage telegram calendar-settings"
-tour client "home tools profile social-form support feedback services packages monthly-report"
-tour designer "home inbox search"
-xcrun simctl ui "$phone" content_size accessibility-medium
-tour designer "home profile" -large-text
+# Every screen in one go takes too long, so the build draws these groups at the same time, each on a Mac of its own.
+case ${3:-all} in start | all)
+  open_app out ""
+  sleep 12
+  shoot start-out
+  open_app waiting ""
+  sleep 6
+  shoot start-waiting
+  open_app designer ""
+  sleep 12
+  shoot invite-designer
+  tour client "home tools profile social-form support feedback services packages monthly-report"
+  tour designer "home inbox search assistant"
+  xcrun simctl ui "$phone" content_size accessibility-medium
+  tour designer "home profile" -large-text
+  xcrun simctl ui "$phone" content_size large
+esac
+case ${3:-all} in team | all) tour admin "home calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
+case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
+case ${3:-all} in admin | all) tour admin "activity-log users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
 if xcrun simctl spawn "$phone" launchctl list | grep -q com.violakrd.workspace; then echo "The app is still running after the last picture."; else echo "The app closed itself." >&2; exit 1; fi

@@ -56,6 +56,13 @@ enum Place: Hashable {
     case storySettings
     case siteWords
     case storage
+    case spaces
+    case space(id: Int, name: String)
+    case assistantNotes
+    case assistantRules
+    case assistantKeys
+    case assistantAdmin
+    case assistantPart(AssistantPart)
     case telegram
     case calendarSettings
     case fontStudio
@@ -202,7 +209,7 @@ extension Area {
         case .inbox: (.home, .inbox)
         case .search: (.home, .search)
         case .production: (.calendar, .production)
-        case .spaces: (.calendar, .later(title: "Spaces"))
+        case .spaces: (.calendar, .spaces)
         case .reports: (.calendar, .reports)
         case .lateWork: (.calendar, .lateWork)
         case .clientAssets: (.tools, .clients)
