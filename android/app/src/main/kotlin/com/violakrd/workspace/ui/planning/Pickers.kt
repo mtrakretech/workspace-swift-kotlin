@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.planning
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import android.content.Context
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
@@ -89,9 +91,14 @@ fun List<Member>.asOptions(): List<Option> = map { Option(it.id, it.name, it.ava
 /** One line of a form: its name, and at its end what was chosen. */
 @Composable
 fun FormRow(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, end: @Composable RowScope.() -> Unit) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-            .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+    val whole = modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+        .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+    // Beside a long choice large words would break letter by letter, so the choice goes below them.
+    if (isLargeText) FlowRow(whole, Arrangement.SpaceBetween, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Text(title, Modifier.padding(end = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = end)
+    } else Row(
+        whole,
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet)
@@ -164,15 +171,19 @@ fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) 
     LaunchedEffect(end > 0) { if (end > scroll.viewportSize) scroll.scrollTo(end - scroll.viewportSize) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
         for ((value, name) in options) FilterChip(
-            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.onPlaced { place -> val bounds = place.boundsInParent(); end = (if (isFromRight) (place.parentLayoutCoordinates?.size?.width ?: 0) - bounds.left else bounds.right).toInt() } else Modifier, shape = CircleShape,
+            value == chosen, { onChoose(value) }, { Text(name, Modifier.padding(vertical = 4.dp)) }, if (value == chosen) Modifier.onPlaced { place -> val bounds = place.boundsInParent(); end = (if (isFromRight) (place.parentLayoutCoordinates?.size?.width ?: 0) - bounds.left else bounds.right).toInt() } else Modifier, shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
         )
     }
 }
 
 @Composable
-fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = FormRow(title, onClick = { onChange(!on) }) {
-    Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
+fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).toggleable(on, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+) {
+    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet)
+    Switch(on, null, Modifier.minimumInteractiveComponentSize(), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
 }
 
 @Composable

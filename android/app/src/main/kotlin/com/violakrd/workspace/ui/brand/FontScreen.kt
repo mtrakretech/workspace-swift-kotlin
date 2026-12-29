@@ -204,7 +204,7 @@ private fun FontList(state: FontDeskState, search: String, onSearch: (String) ->
     }
     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = Viola.line)
     Field("Name of the ZIP", state.archive, { actions.onChange(state.copy(archive = it)) })
-    Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
+    FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (isLargeText) 1 else 2) {
         QuietButton("Download ZIP", Modifier.weight(1f), Icons.Archive, onClick = actions.onZip)
         MainButton("Save to library", Modifier.weight(1f), enabled = state.chosen.isNotEmpty(), busy = state.isBusy, onClick = actions.onSave)
     }

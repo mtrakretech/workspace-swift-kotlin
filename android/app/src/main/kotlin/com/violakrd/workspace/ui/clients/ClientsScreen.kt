@@ -115,10 +115,10 @@ private fun ClientFolder(client: Client, filled: Int, unread: Int, onEdit: (() -
     var menu by remember { mutableStateOf(false) }
     Box {
         Folder(if (client.isActive) colorOf(client.primaryColor) ?: Color(0xFF303036) else Color(0xFF303036), Modifier.fillMaxWidth(), onLongClick = onEdit?.let { { menu = true } }, onClick = onOpen) {
-            Portrait(client.logoUrl, client.name, 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
+            Portrait(client.logoUrl, client.name, if (isLargeText) 44.dp else 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
             Spacer(Modifier.height(10.dp))
             Words(client.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            Text(categories(filled), style = MaterialTheme.typography.labelSmall, color = Viola.text.copy(alpha = 0.7f))
+            Text(categories(filled), style = MaterialTheme.typography.labelSmall.copy(fontSize = tight(11, 1.4f)), color = Viola.text.copy(alpha = 0.7f))
         }
         Unread(unread, Modifier.align(Alignment.TopEnd).padding(8.dp))
         DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {

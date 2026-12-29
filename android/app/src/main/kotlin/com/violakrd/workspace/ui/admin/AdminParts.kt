@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.admin
 
+import com.violakrd.workspace.ui.parts.LocalUnsaved
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -115,10 +116,16 @@ internal fun <T> PickRow(title: String, choices: List<Pair<T, String>>, chosen: 
 /** Asks before words that are not saved are lost. The answer is what "Back" does. */
 @Composable
 internal fun rememberLeaving(isChanged: Boolean, onBack: () -> Unit): () -> Unit {
-    var asks by remember { mutableStateOf(false) }
-    BackHandler(isChanged) { asks = true }
-    if (asks) Question("Leave without saving?", { Text("Your changes on this page are not saved.", color = Viola.quiet) }, "Leave", no = "Stay", isDanger = true, onNo = { asks = false }) { asks = false; onBack() }
-    return { if (isChanged) asks = true else onBack() }
+    var way by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val unsaved = LocalUnsaved.current
+    BackHandler(isChanged) { way = onBack }
+    DisposableEffect(unsaved, isChanged) {
+        val ask = { go: () -> Unit -> way = go }
+        if (isChanged) unsaved.ask = ask
+        onDispose { if (unsaved.ask === ask) unsaved.ask = null }
+    }
+    way?.let { go -> Question("Leave without saving?", { Text("Your changes on this page are not saved.", color = Viola.quiet) }, "Leave", no = "Stay", isDanger = true, onNo = { way = null }) { way = null; go() } }
+    return { if (isChanged) way = onBack else onBack() }
 }
 
 /** Runs one change at a time. */

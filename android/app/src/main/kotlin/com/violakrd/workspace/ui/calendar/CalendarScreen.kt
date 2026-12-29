@@ -322,7 +322,7 @@ private fun Figures(figures: List<CalendarFigure>, chosen: String?, onChoose: (S
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 Icon(icon, null, Modifier.size(15.dp), color ?: Viola.quiet)
-                Text(one.title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = color ?: Viola.quiet)
+                Text(one.title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = color ?: Viola.quiet)
                 Text("${one.count}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color ?: Viola.text)
             }
         }

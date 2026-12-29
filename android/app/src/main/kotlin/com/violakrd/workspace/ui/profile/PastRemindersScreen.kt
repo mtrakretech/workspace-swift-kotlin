@@ -133,7 +133,7 @@ private val doneGreen = Color(0xFF6EE7B7)
 @Composable
 private fun RowScope.Figure(words: String, count: Int, color: Color) = Panel(Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {}, padding = PaddingValues(14.dp)) {
     Text("$count", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = color)
-    Text(words, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+    Text(words, style = MaterialTheme.typography.labelMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Viola.quiet)
 }
 
 private val moment = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)

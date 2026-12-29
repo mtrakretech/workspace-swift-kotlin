@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.home
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -158,8 +159,10 @@ fun TaskDetails(
                 Inset(Modifier.fillMaxWidth()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(if (done) Icons.Done else Icons.Calendar, null, Modifier.size(20.dp), if (done) Viola.done else Viola.quiet)
-                        Text(phase.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(day.format(Clock.day), style = MaterialTheme.typography.titleSmall)
+                        FlowRow(Modifier.weight(1f), Arrangement.SpaceBetween) {
+                            Text(phase.label, Modifier.padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
+                            Text(day.format(Clock.day), style = MaterialTheme.typography.titleSmall)
+                        }
                         if (done && access.isAdmin) TextButton(onClick = { onReopen(phase) }) { Text("Undo", color = Viola.cream) }
                     }
                 }
@@ -188,18 +191,18 @@ fun TaskDetails(
         }
 
         if (task.workType?.kind == WorkKind.Design && task.status(TaskPhase.Post) == TaskStatus.Completed && task.canEdit) Inset(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.toggleable(task.isPublished, role = Role.Switch, onValueChange = onPublish), verticalAlignment = Alignment.CenterVertically) {
                 Text("Published", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(task.isPublished, onPublish, colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
+                Switch(task.isPublished, null, Modifier.minimumInteractiveComponentSize(), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
             }
         }
 
         val steps = task.openSteps
         if (steps.isNotEmpty()) {
             if (access.canNoteWhenFinishing) Field("Note", notes, { notes = it.take(2000) }, hint = "Optional", lines = 2)
-            if (TaskPhase.Post in steps) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (TaskPhase.Post in steps) Row(Modifier.toggleable(tellTeam, role = Role.Switch) { tellTeam = it }, verticalAlignment = Alignment.CenterVertically) {
                 Text("Tell the team it is done", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(tellTeam, { tellTeam = it }, colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
+                Switch(tellTeam, null, Modifier.minimumInteractiveComponentSize(), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
             }
             for (phase in steps) MainButton(
                 when (phase) { TaskPhase.Prepare -> "Preparing is done"; TaskPhase.Production -> "Production is done"; else -> "Mark as done" },

@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.stories
 
+import com.violakrd.workspace.ui.parts.tight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +53,7 @@ internal fun Segments(names: List<String>, chosen: Int, modifier: Modifier = Mod
             Box(
                 Modifier.weight(1f).fillMaxHeight().heightIn(min = 38.dp).clip(CircleShape).then(if (index == chosen) Modifier.background(Cream) else Modifier).clickable(role = Role.Tab) { view.tick(); onChoose(index) }.semantics { selected = index == chosen },
                 Alignment.Center,
-            ) { Text(name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = if (index == chosen) FontWeight.SemiBold else FontWeight.Normal), color = if (index == chosen) OnCream else Color.White, maxLines = 2, textAlign = TextAlign.Center) }
+            ) { Text(name, style = MaterialTheme.typography.labelLarge.copy(fontSize = tight(15, 1.4f), fontWeight = if (index == chosen) FontWeight.SemiBold else FontWeight.Normal), color = if (index == chosen) OnCream else Color.White, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp)) }
         }
     }
 }
@@ -82,7 +83,7 @@ internal fun Tiles(tiles: List<Triple<String, ImageVector?, () -> Unit>>, isOn: 
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 if (icon != null) Icon(icon, null, Modifier.size(22.dp), Color.White)
-                Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), color = Color.White, maxLines = 2)
+                Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = tight(15, 1.4f)), color = Color.White, maxLines = 2)
             }
             if (row.size == 1) Spacer(Modifier.weight(1f))
         }

@@ -94,7 +94,7 @@ internal fun ColumnScope.SeoFields(seo: SeoSettings, icon: Uri?, image: Uri?, on
         Field("Description", seo.description.orEmpty(), { onChange(seo.copy(description = it.take(500))) }, Pad, lines = 3)
     }
     Group("Pictures") {
-        Row(Modifier.fillMaxWidth().padding(12.dp, 4.dp), Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(12.dp, 4.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp)) {
             SmallButton(if (icon == null) "Choose icon" else "Icon chosen", Icons.Picture, onClick = onIcon)
             SmallButton(if (image == null) "Choose image" else "Image chosen", Icons.Picture, onClick = onImage)
         }

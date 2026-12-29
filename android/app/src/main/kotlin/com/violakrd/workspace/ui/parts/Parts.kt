@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.parts
 
+import androidx.compose.ui.semantics.stateDescription
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.AnimatedContent
@@ -172,7 +173,8 @@ fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
     val view = LocalView.current
     Button(
         onClick = { view.tick(); if (!busy) onClick() },
-        modifier = modifier.heightIn(min = 54.dp),
+        // While it works the words give way to a turning sign, and TalkBack still says what is going on.
+        modifier = modifier.heightIn(min = 54.dp).semantics { if (busy) { contentDescription = text; stateDescription = "Working" } },
         enabled = enabled,
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.buttonColors(Viola.cream, Viola.onCream, Color(0xFF2B2A25), Viola.faint),

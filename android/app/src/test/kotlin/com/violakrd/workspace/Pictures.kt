@@ -1,5 +1,6 @@
 package com.violakrd.workspace
 
+import org.junit.Assert.assertTrue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -110,6 +111,8 @@ abstract class Pictures {
         rule.setContent { Whole(tab, topBar, winter, menu, folded, section, content) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.onRoot().captureRoboImage("build/pictures/$name.png")
+        val problems = rule.touchProblems()
+        assertTrue("$name: ${problems.joinToString("\n")}", problems.isEmpty())
     }
 
     @Composable

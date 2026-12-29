@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.assistant
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -156,7 +158,7 @@ private fun LazyListScope.users(person: SignedIn, model: AiAdminModel, choice: U
                     Row(Modifier.padding(top = 3.dp), Arrangement.spacedBy(6.dp)) { Badge(statusName(one.status), statusColor(one.status)); if (one.isAdmin) Badge("Super admin", Viola.cream) }
                     Text("${one.counts.conversations} chats, ${one.counts.memoryFiles} memory files", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
                 }
-                Checkbox(isChosen, { choice.chosen = if (it) choice.chosen + one.id else choice.chosen - one.id }, colors = CheckboxDefaults.colors(checkedColor = Viola.cream, checkmarkColor = Viola.onCream))
+                Checkbox(isChosen, { choice.chosen = if (it) choice.chosen + one.id else choice.chosen - one.id }, Modifier.semantics { contentDescription = "Select ${one.displayName}" }, colors = CheckboxDefaults.colors(checkedColor = Viola.cream, checkmarkColor = Viola.onCream))
             }
         }
     }
@@ -278,7 +280,7 @@ private fun LazyListScope.models(person: SignedIn, model: AiAdminModel, choice: 
                     if (isNeeded) Badge("In use", Viola.cream)
                 }
                 // One that somebody works with cannot be switched off before they have another.
-                Switch(one.isActive, { on -> model.run { ai.change(one, isActive = on); model.models.change { list -> list.map { if (it.id == one.id) it.copy(isActive = on) else it } }; "${one.title} is ${if (on) "on" else "off"}." } }, enabled = !model.busy && !(one.isActive && isNeeded), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream, disabledCheckedTrackColor = Viola.cream.copy(alpha = 0.45f), disabledCheckedThumbColor = Viola.onCream))
+                Switch(one.isActive, { on -> model.run { ai.change(one, isActive = on); model.models.change { list -> list.map { if (it.id == one.id) it.copy(isActive = on) else it } }; "${one.title} is ${if (on) "on" else "off"}." } }, Modifier.semantics { contentDescription = one.title }, enabled = !model.busy && !(one.isActive && isNeeded), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream, disabledCheckedTrackColor = Viola.cream.copy(alpha = 0.45f), disabledCheckedThumbColor = Viola.onCream))
             }
         }
     }

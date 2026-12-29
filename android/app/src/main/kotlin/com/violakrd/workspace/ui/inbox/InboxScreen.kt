@@ -66,7 +66,7 @@ fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> 
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item("kinds") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (one in Kind.entries) FilterChip(
                     one == kind, { kind = one }, { Text(one.title + (items.count { it.isUnread && it.isReminder == (one == Kind.Reminders) }.takeIf { it > 0 }?.let { "  $it" } ?: "")) }, shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),

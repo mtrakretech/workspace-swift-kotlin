@@ -183,7 +183,7 @@ private fun SummaryCard(title: String, icon: ImageVector, color: Color, done: In
             Text("of $planned", Modifier.alignByBaseline(), style = MaterialTheme.typography.titleMedium, color = Viola.quiet)
         }
         SplitBar(parts, planned)
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(20.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(20.dp), Arrangement.spacedBy(10.dp)) {
             for ((name, count) in numbers) Column {
                 Text("$count", style = MaterialTheme.typography.titleMedium)
                 Text(name, style = MaterialTheme.typography.labelSmall, color = Viola.quiet)

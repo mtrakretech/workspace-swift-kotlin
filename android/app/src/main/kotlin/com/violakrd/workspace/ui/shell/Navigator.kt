@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.shell
 
+import com.violakrd.workspace.ui.parts.Unsaved
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -107,6 +108,10 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         private set
     val top: NavKey get() = stacks.getValue(tab).last()
 
+    /** Whether two columns fit. Something else from the list then takes the place of what stands beside it. */
+    var isWide: Boolean = false
+    val unsaved = Unsaved()
+
     /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
     val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {
         Place.Production, is Place.ClientProduction -> Area.Production
@@ -132,7 +137,7 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
     fun select(tab: Tab): Boolean {
         val stack = stacks.getValue(tab)
         val wasOpen = this.tab == tab
-        if (wasOpen) while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (wasOpen && stack.size > 1) unsaved.before { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
         this.tab = tab
         return wasOpen
     }
@@ -140,7 +145,9 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
     fun open(place: Place, on: Tab = tab) {
         tab = on
         val stack = stacks.getValue(on)
-        if (stack.last() != place) stack.add(place)
+        if (stack.last() == place) return
+        val list = if (isWide) stack.getOrNull(stack.lastIndex - 1) else null
+        if (list != null && standsBeside(list, stack.last()) && standsBeside(list, place)) unsaved.before { stack[stack.lastIndex] = place } else stack.add(place)
     }
 
     /** Home's first screen. */

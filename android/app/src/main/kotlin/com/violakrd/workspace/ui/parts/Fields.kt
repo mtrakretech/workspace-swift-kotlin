@@ -1,5 +1,8 @@
 package com.violakrd.workspace.ui.parts
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,11 +37,12 @@ fun Field(
 ) {
     var shown by remember { mutableStateOf(false) }
     Column(modifier, Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+        // TalkBack reads the label together with the field, not as words of its own.
+        Text(label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth().then(if (fills == null) Modifier else Modifier.semantics { contentType = fills }),
+            modifier = Modifier.fillMaxWidth().semantics { if (label.isNotBlank()) text = AnnotatedString(label); if (fills != null) contentType = fills },
             placeholder = { Text(hint, color = Viola.faint) },
             isError = problem != null,
             supportingText = problem?.let { { Text(it) } },

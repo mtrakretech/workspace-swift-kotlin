@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.stories
 
+import androidx.compose.ui.semantics.contentDescription
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -282,7 +283,7 @@ internal fun BoxScope.EditorPicture(making: StoryMaking, hands: StoryHands, film
     Box(
         Modifier.matchParentSize().background(if (making.kind == StoryKind.Text) storyGround(StoryWords.backs[making.words.back].split(',')) else SolidColor(Color.Black)).onSizeChanged(hands::measured)
             .then(if (isTyping || isDrawing) Modifier else Modifier.pointerInput(hands) { moveThings(hands, { making.kind != StoryKind.Text }, { tap(it) }) { view.tick() } })
-            .semantics { if (making.caption.isBlank()) onClick("Write on the story") { tap(null); true } },
+            .semantics { contentDescription = "Your story"; if (making.caption.isBlank()) onClick("Write on the story") { tap(null); true } },
     ) {
         val placed = Modifier.fillMaxSize().graphicsLayer { val now = making.view; scaleX = now.zoom; scaleY = now.zoom; translationX = now.x * size.width; translationY = now.y * size.height }
         if (making.kind == StoryKind.Photo) making.photo?.let { Image(remember(it) { it.asImageBitmap() }, "Your photo", placed, contentScale = StoryFit, filterQuality = FilterQuality.Medium) }

@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.brand
 
+import com.violakrd.workspace.ui.parts.isLargeText
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.Canvas
@@ -222,6 +223,14 @@ private fun LazyListScope.clients(state: StudioState, book: ReportBook, choice: 
 }
 
 @Composable
+private fun Counts(images: Int, reels: Int) {
+    for ((name, count) in listOf("Images" to images, "Reels" to reels, "Total" to images + reels)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$count", style = MaterialTheme.typography.titleMedium, color = if (count == 0) Viola.faint else Viola.cream)
+        Text(name, style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
+    }
+}
+
+@Composable
 private fun ClientCard(client: ReportClient, state: StudioState, book: ReportBook, choice: ReportChoice, actions: StudioActions) = Panel(Wide, onClick = { actions.onOpen(client) }, padding = PaddingValues(14.dp)) {
     val posts = remember(book, client, choice) { client.posts(choice, book.zone) }
     val reels = posts.count { it.kind == PostKind.Reel }
@@ -231,11 +240,9 @@ private fun ClientCard(client: ReportClient, state: StudioState, book: ReportBoo
             Words(client.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
             Words(client.links.keys.joinToString(" · ") { it.label }.ifEmpty { "No profile links" }, style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
         }
-        for ((name, count) in listOf("Images" to posts.size - reels, "Reels" to reels, "Total" to posts.size)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$count", style = MaterialTheme.typography.titleMedium, color = if (count == 0) Viola.faint else Viola.cream)
-            Text(name, style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
-        }
+        if (!isLargeText) Counts(posts.size - reels, reels)
     }
+    if (isLargeText) Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(24.dp)) { Counts(posts.size - reels, reels) }
     val problem = state.failed[client.id] ?: client.syncError
     val synced = client.lastSynced
     Text(

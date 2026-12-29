@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.profile
 
+import com.violakrd.workspace.ui.admin.rememberLeaving
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -66,7 +67,7 @@ fun PersonalScreen(person: SignedIn, onBack: () -> Unit) {
         delay(350)
         state = try { if (person.workspace.isFree(wanted)) UsernameState.Free else UsernameState.Taken } catch (_: WorkspaceError) { UsernameState.Unknown }
     }
-    PersonalContent(account, draft, state, problem, busy, onBack, changePhoto, { name = it.name; username = it.username; job = it.jobTitle; phone = it.phone; problem = null }) {
+    PersonalContent(account, draft, state, problem, busy, rememberLeaving(draft != known && !busy, onBack), changePhoto, { name = it.name; username = it.username; job = it.jobTitle; phone = it.phone; problem = null }) {
         problem = draft.problem(state)
         if (problem == null && !busy) {
             busy = true

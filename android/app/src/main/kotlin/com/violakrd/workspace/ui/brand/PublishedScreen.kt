@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.brand
 
+import com.violakrd.workspace.ui.parts.tight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
@@ -64,7 +65,7 @@ fun PublishedContent(work: List<PublishedWork>?, problem: String?, client: Strin
             Row(Wide, Arrangement.spacedBy(10.dp)) {
                 for ((name, number) in listOf("Published" to posts.size, "Reels" to reels, "Other posts" to posts.size - reels)) Panel(Modifier.weight(1f), padding = PaddingValues(14.dp)) {
                     Text("$number", style = MaterialTheme.typography.headlineMedium, color = Viola.cream)
-                    Text(name, style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
+                    Text(name, style = MaterialTheme.typography.bodySmall.copy(fontSize = tight(12, 1.4f)), color = Viola.quiet)
                 }
             }
         }

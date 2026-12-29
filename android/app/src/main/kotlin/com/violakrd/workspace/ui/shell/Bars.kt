@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.shell
 
+import com.violakrd.workspace.ui.parts.tight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -301,7 +302,7 @@ private fun Menu(parts: List<Area>, current: Area?, badge: Int, onSection: (Area
                 }
                 Text(
                     one.title, Modifier.wrapContentWidth(unbounded = true), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = tight(10, 1.1f), fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium),
                     color = if (isCurrent) Color(0xFFFFF1B8) else Color(0xFFF4F4F5),
                 )
             }

@@ -1,5 +1,9 @@
 package com.violakrd.workspace.ui.shell
 
+import androidx.compose.runtime.SideEffect
+import com.violakrd.workspace.ui.parts.LocalUnsaved
+import androidx.navigation3.scene.SinglePaneSceneStrategy
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -153,11 +157,15 @@ fun Shell(person: SignedIn) {
     fold.density = LocalDensity.current
     LaunchedEffect(top) { fold.at(top) }
 
-    Box(Modifier.fillMaxSize().night(snows).nestedScroll(fold)) {
+    val isWide = LocalWindowInfo.current.containerDpSize.width >= TwoColumns
+    SideEffect { navigator.isWide = isWide }
+    val columns = remember(isWide) { listOf(TwoColumnStrategy(isWide), SinglePaneSceneStrategy<NavKey>()) }
+
+    CompositionLocalProvider(LocalUnsaved provides navigator.unsaved) { Box(Modifier.fillMaxSize().night(snows).nestedScroll(fold)) {
         val entries = navigator.entries { place ->
-            NavEntry(place) {
+            NavEntry(place, metadata = placeOf(place)) {
                 val room = PaddingValues(
-                    top = bars.calculateTopPadding() + if (place in withTopBar) 72.dp else 0.dp,
+                    top = bars.calculateTopPadding() + if (place in withTopBar && (hasTopBar || !isWide)) 72.dp else 0.dp,
                     // In winter the hills stand at the bottom, and the last card ends above them.
                     bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else if (isWinter && place in withSnow && place != Place.Assistant) 190.dp else 96.dp,
                 )
@@ -167,6 +175,7 @@ fun Shell(person: SignedIn) {
         NavDisplay(
             entries = entries,
             modifier = Modifier.fillMaxSize().hazeSource(behind),
+            sceneStrategies = columns,
             transitionSpec = { fadeIn(tween(260)) + scaleIn(tween(320), 0.97f) togetherWith fadeOut(tween(140)) },
             popTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f) },
             predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.92f) },
@@ -208,7 +217,7 @@ fun Shell(person: SignedIn) {
         // Stories cover everything, the bars too.
         person.stories.opening?.let { opening -> StoryViewer(opening, person, onAdd = { person.stories.watched(); person.stories.add() }, onClose = person.stories::watched) }
         person.stories.making?.let { making -> StoryComposer(person, making) }
-    }
+    } }
 }
 
 /** Whoever opens a tool has seen its news. Client Assets counts for each client by itself. */

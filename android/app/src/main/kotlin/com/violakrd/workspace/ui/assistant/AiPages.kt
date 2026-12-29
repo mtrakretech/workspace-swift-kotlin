@@ -259,7 +259,7 @@ fun DeveloperContent(keys: Remote<List<AiKey>>, access: Access, addresses: List<
         item("addresses") {
             Group("Addresses") {
                 for ((name, address) in addresses) FormRow(name, onClick = { onCopy(address) }) {
-                    Text(address, Modifier.widthIn(max = 190.dp), style = MaterialTheme.typography.bodySmall, color = Viola.cream, maxLines = 2)
+                    Text(address, Modifier.widthIn(max = 220.dp), style = MaterialTheme.typography.bodySmall, color = Viola.cream, maxLines = 4)
                     Icon(Icons.Copy, "Copy", Modifier.size(16.dp), Viola.faint)
                 }
             }

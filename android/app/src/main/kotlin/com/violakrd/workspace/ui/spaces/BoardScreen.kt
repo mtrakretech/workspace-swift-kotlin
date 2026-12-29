@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.spaces
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.background
@@ -201,8 +203,8 @@ fun BoardContent(
             }
             Column(Modifier.align(Alignment.TopCenter).padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (problem != null) OldNews(problem)
-                if (scene.waiting != null) Row(Modifier.clip(CircleShape).background(Viola.cream).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Touch the card to join it with", style = MaterialTheme.typography.labelLarge, color = Viola.onCream)
+                if (scene.waiting != null) Row(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(28.dp)).background(Viola.cream).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Touch the card to join it with", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, color = Viola.onCream)
                     TextButton({ scene.waiting = null }) { Text("Cancel", color = Viola.onCream) }
                 }
             }
@@ -293,7 +295,7 @@ fun CardDetails(card: BoardCard, page: BoardPage, canEditTasks: Boolean, choices
     val shown = card.assets.filter { it.isPicture || it.isFilm }
     if (card.isText && card.words.isNotBlank()) Inset(Modifier.fillMaxWidth()) { BoardWords(card.words) }
     for (row in shown.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (asset in row) AssetPicture(asset, Modifier.weight(1f).aspectRatio(1f).clickable(onClickLabel = "Open") { choices.onAsset(asset) })
+        for (asset in row) AssetPicture(asset, Modifier.weight(1f).aspectRatio(1f).clickable(onClickLabel = "Open") { choices.onAsset(asset) }.semantics { contentDescription = asset.name.ifBlank { if (asset.isFilm) "Film" else "Picture" } })
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
     }
     val others = card.assets - shown.toSet()
