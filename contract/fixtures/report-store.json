@@ -1,0 +1,200 @@
+{
+ "workspace": {
+  "settings": {
+   "agency": "VIOLA AGENCY",
+   "month": "2026-12",
+   "source": "Public profile data",
+   "checked": "2026-12-20",
+   "timezone": "Asia/Baghdad",
+   "dateFrom": "2026-12-01",
+   "dateTo": "2026-12-31",
+   "dateRangeAuto": true,
+   "resultsLimit": 200,
+   "autoSyncMinutes": 0,
+   "reportPlatforms": [
+    "instagram",
+    "facebook"
+   ],
+   "apifyActors": {
+    "instagram": "apify/instagram-scraper",
+    "tiktok": "clockworks/tiktok-scraper",
+    "facebook": "apify/facebook-posts-scraper"
+   },
+   "somethingNew": {
+    "kept": true
+   }
+  },
+  "mode": "multi",
+  "selectedClient": 2,
+  "selectedClients": [
+   0,
+   2
+  ],
+  "rosterLoaded": true,
+  "clients": [
+   {
+    "id": "s1",
+    "name": "Cafe Sample",
+    "calendarId": "11",
+    "package": {
+     "designs": 8,
+     "reels": 4
+    },
+    "packageMonths": {
+     "2026-12": {
+      "designs": 10,
+      "reels": 5
+     }
+    },
+    "handle": "@cafe.sample",
+    "platforms": {
+     "instagram": "https://www.instagram.com/cafe.sample/",
+     "tiktok": "",
+     "facebook": "https://www.facebook.com/cafesample"
+    },
+    "posts": [
+     {
+      "id": "1",
+      "platform": "instagram",
+      "date": "2026-12-27T18:30:00.000Z",
+      "type": "Reel",
+      "carouselSlideCount": null,
+      "likes": 12,
+      "comments": 0,
+      "code": "C1",
+      "image": "https://pictures.example/1.jpg",
+      "imageAlternatives": [],
+      "mediaStatus": "direct",
+      "url": "https://www.instagram.com/reel/AAA111/"
+     },
+     {
+      "id": "2",
+      "platform": "instagram",
+      "date": "2026-12-31T22:30:00.000Z",
+      "type": "Image",
+      "carouselSlideCount": null,
+      "likes": 0,
+      "comments": 0,
+      "code": "C2",
+      "image": "https://pictures.example/2.jpg",
+      "imageAlternatives": [],
+      "mediaStatus": "direct",
+      "url": "https://www.instagram.com/p/BBB222/"
+     },
+     {
+      "id": "3",
+      "platform": "instagram",
+      "date": "2026-12-10T09:00:00.000Z",
+      "type": "Carousel",
+      "carouselSlideCount": 4,
+      "likes": 0,
+      "comments": 0,
+      "code": "C3",
+      "image": "https://pictures.example/3.jpg",
+      "imageAlternatives": [
+       "https://pictures.example/3b.jpg"
+      ],
+      "mediaStatus": "direct",
+      "url": "https://www.instagram.com/p/CCC333/"
+     },
+     {
+      "id": "4",
+      "platform": "facebook",
+      "date": "2026-12-05T09:00:00.000Z",
+      "type": "Image",
+      "carouselSlideCount": null,
+      "likes": 0,
+      "comments": 0,
+      "code": "C4",
+      "image": "https://pictures.example/4.jpg",
+      "imageAlternatives": [],
+      "mediaStatus": "direct",
+      "url": "https://www.facebook.com/cafesample/posts/44"
+     },
+     {
+      "id": "5",
+      "platform": "instagram",
+      "date": "2026-12-03T09:00:00.000Z",
+      "type": "Image",
+      "carouselSlideCount": null,
+      "likes": 0,
+      "comments": 0,
+      "code": "C5",
+      "image": "",
+      "imageAlternatives": [],
+      "mediaStatus": "direct",
+      "url": "https://www.instagram.com/p/EEE555/"
+     },
+     {
+      "id": "6",
+      "platform": "tiktok",
+      "date": "2026-11-30T19:00:00.000Z",
+      "type": "Reel",
+      "carouselSlideCount": null,
+      "likes": 0,
+      "comments": 0,
+      "code": "C6",
+      "image": "https://pictures.example/6.jpg",
+      "imageAlternatives": [],
+      "mediaStatus": "direct",
+      "url": "https://www.tiktok.com/@cafe/video/66"
+     }
+    ],
+    "extraPostUrls": [
+     "https://www.instagram.com/p/OLD1/"
+    ],
+    "excludedPostUrls": [
+     "https://www.instagram.com/reel/eee555/?x=1"
+    ],
+    "reportNote": "<p>Thank you for a <strong>great month</strong>.</p>",
+    "showReportNote": true,
+    "lastSynced": "2026-12-20T10:00:00.000Z",
+    "syncStatus": "ready",
+    "syncError": "",
+    "colour": "kept"
+   },
+   {
+    "id": "s2",
+    "name": "Old Shop",
+    "calendarId": "99",
+    "package": null,
+    "packageMonths": [],
+    "handle": "@old",
+    "platforms": {
+     "instagram": "https://www.instagram.com/old/",
+     "tiktok": "",
+     "facebook": ""
+    },
+    "posts": [],
+    "extraPostUrls": [],
+    "excludedPostUrls": [],
+    "reportNote": "",
+    "showReportNote": false,
+    "lastSynced": "",
+    "syncStatus": "never",
+    "syncError": ""
+   },
+   {
+    "id": "s3",
+    "name": "Lana  Bakery",
+    "calendarId": "",
+    "package": null,
+    "packageMonths": [],
+    "handle": "",
+    "platforms": {
+     "instagram": "",
+     "tiktok": "https://www.tiktok.com/@lana",
+     "facebook": ""
+    },
+    "posts": [],
+    "extraPostUrls": [],
+    "excludedPostUrls": [],
+    "reportNote": "",
+    "showReportNote": false,
+    "lastSynced": "",
+    "syncStatus": "error",
+    "syncError": "The profile is private."
+   }
+  ]
+ }
+}

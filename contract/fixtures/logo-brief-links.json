@@ -1,0 +1,31 @@
+{
+  "links": [
+    {
+      "token": "aaa111",
+      "slug": "lana-bakery",
+      "label": "Lana Bakery",
+      "created_at": "2026-12-20T09:00:00.000Z",
+      "revoked_at": null,
+      "pin_expires_at": "2026-12-31T09:00:00.000Z",
+      "link_expires_at": null
+    },
+    {
+      "token": "bbb222",
+      "slug": null,
+      "label": "Client form",
+      "created_at": "2026-12-01T09:00:00.000Z",
+      "revoked_at": "2026-12-10T09:00:00.000Z",
+      "pin_expires_at": null,
+      "link_expires_at": null
+    },
+    {
+      "token": "ccc333",
+      "slug": "north",
+      "label": "North Clinic",
+      "created_at": "2026-12-01T09:00:00.000Z",
+      "revoked_at": null,
+      "pin_expires_at": null,
+      "link_expires_at": "2026-12-12T09:00:00.000Z"
+    }
+  ]
+}

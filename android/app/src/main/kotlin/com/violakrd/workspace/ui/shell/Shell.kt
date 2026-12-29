@@ -50,6 +50,7 @@ import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.parseWorkspaceDay
 import com.violakrd.workspace.session.Notice
 import com.violakrd.workspace.session.SignedIn
+import com.violakrd.workspace.ui.brand.*
 import com.violakrd.workspace.ui.calendar.CalendarScreen
 import com.violakrd.workspace.ui.clients.ClientFilesScreen
 import com.violakrd.workspace.ui.clients.ClientFoldersScreen
@@ -276,6 +277,10 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Spaces -> SpacesScreen(person, { navigator.open(Place.Board(it.id, it.name)) }, navigator::back)
         is Place.Board -> BoardScreen(person, place.id, place.name, place.card, navigator::back)
         Place.LateWork -> LateWorkScreen(person, navigator::back)
+        Place.Fonts -> FontScreen(person, navigator::back)
+        Place.LogoBriefs -> LogoBriefScreen(person, { navigator.open(Place.OneLogoBrief(it)) }, navigator::back)
+        is Place.OneLogoBrief -> LogoBriefDetailsScreen(person, place.id, navigator::back)
+        Place.MonthlyReport -> if (person.access.buildsReports) ReportStudioScreen(person, navigator::back) else PublishedScreen(person, navigator::back)
         is Place.Later -> LaterScreen(place.title, navigator::back)
     }
 }

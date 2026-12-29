@@ -213,6 +213,28 @@ public class WorkspaceHttp(
             ?.also { token = it } ?: throw WorkspaceError.Unreadable()
     }
 
+    // The smaller services beside the calendar: Logo Brief, Bio Link and Monthly Report
+
+    /** Where one of them starts, such as `bio-link/uploads/a.png`. */
+    public fun beside(path: String, query: Map<String, String?> = emptyMap()): HttpUrl =
+        site.newBuilder().addPathSegments(path).apply { query.forEach { (name, value) -> if (value != null) addQueryParameter(name, value) } }.build()
+
+    /**
+     * One call to a smaller service. They know the person by the workspace cookie, and take a change only from the
+     * site's own address. A 401 from them can also mean that they could not ask the workspace, so the workspace decides.
+     */
+    public suspend fun service(method: String, path: String, body: RequestBody? = null, pictures: PictureSieve? = null, query: Map<String, String?> = emptyMap(), isLong: Boolean = pictures != null): JsonElement {
+        val request = Request.Builder().url(beside(path, query)).header("Accept", "application/json").method(method, body)
+        if (method != "GET") request.header("Origin", site.toString().trimEnd('/'))
+        val answer = send(request.build(), pictures = pictures, isLong = isLong)
+        if (answer.status == 401) {
+            read(json("workspace/session"), JsonObject.serializer())
+            throw WorkspaceError.Server(401, "The service could not check your sign-in. Try again.")
+        }
+        val done = checked(answer)
+        return if (done.body.isBlank()) EmptyObject else withContext(Dispatchers.Default) { parse(done.body) }
+    }
+
     // Viola AI, a service of its own under /api with a sign-in of its own
 
     private val aiLock = Mutex()
@@ -308,9 +330,12 @@ public class WorkspaceHttp(
     private suspend fun <T> read(request: Request, type: DeserializationStrategy<T>): T =
         decode(type, parse(checked(send(request)).body))
 
-    private suspend fun send(request: Request, afterCheck: Boolean = false): Answer {
+    private suspend fun send(request: Request, afterCheck: Boolean = false, pictures: PictureSieve? = null, isLong: Boolean = false): Answer {
         val answer = try {
-            (if (request.body is MultipartBody) patient else direct).newCall(request).await().use { Answer(it.code, it.body.string(), it.header("Location")) }
+            (if (isLong || request.body is MultipartBody) patient else direct).newCall(request).await().use {
+                val body = if (pictures == null) it.body.string() else withContext(Dispatchers.IO) { pictures.read(it.body.source()) }
+                Answer(it.code, body, it.header("Location"))
+            }
         } catch (error: CancellationException) {
             throw error
         } catch (error: WorkspaceError) {
@@ -323,7 +348,7 @@ public class WorkspaceHttp(
         // A web page in place of data is the host's browser check, or its error page when it is overloaded.
         if (!check || answer.status in 300..399 || answer.status == 419) return answer
         // A change is not sent twice, even when the check page seems to say that the first one never arrived.
-        if (!afterCheck && request.method == "GET" && browserCheck.solve(site)) return send(request, afterCheck = true)
+        if (!afterCheck && request.method == "GET" && browserCheck.solve(site)) return send(request, afterCheck = true, pictures, isLong)
         throw if (answer.status >= 500) WorkspaceError.Server(answer.status, "The server is busy. Try again.") else WorkspaceError.BrowserCheck()
     }
 
@@ -366,10 +391,8 @@ public class WorkspaceHttp(
         }
     }
 
-    private fun JsonObject.asBody(): RequestBody = toString().toRequestBody("application/json".toMediaType())
 
     public companion object {
-        private val EmptyObject = JsonObject(emptyMap())
         private val dataPage = Regex("""data-page="([^"]*)"""")
 
         /** The data a page carries for its first drawing: JSON inside one attribute. */
@@ -388,3 +411,6 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { waiti
         override fun onResponse(call: Call, response: Response) = waiting.resume(response) { _, late, _ -> late.close() }
     })
 }
+
+internal val EmptyObject: JsonObject = JsonObject(emptyMap())
+internal fun JsonObject.asBody(): RequestBody = toString().toRequestBody("application/json".toMediaType())

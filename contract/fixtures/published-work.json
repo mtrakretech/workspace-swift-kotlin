@@ -1,0 +1,49 @@
+{
+  "reports": [
+    {
+      "id": "r1",
+      "name": "Cafe Sample",
+      "excludedPostUrls": [
+        "https://social.example/p/3"
+      ],
+      "posts": [
+        {
+          "date": "2026-12-27T18:30:00Z",
+          "platform": "instagram",
+          "type": "Reel",
+          "url": "https://social.example/p/1"
+        },
+        {
+          "date": "2026-12-31T22:30:00Z",
+          "platform": "instagram",
+          "type": "post",
+          "url": "https://social.example/p/2"
+        },
+        {
+          "date": "2026-12-05",
+          "platform": "facebook",
+          "type": "post",
+          "url": "https://social.example/p/3"
+        },
+        {
+          "date": "2026-12-04",
+          "platform": "facebook",
+          "type": "Carousel",
+          "url": "https://social.example/p/4"
+        },
+        {
+          "date": "",
+          "platform": "",
+          "type": "",
+          "url": ""
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "name": "Lana Bakery",
+      "excludedPostUrls": [],
+      "posts": []
+    }
+  ]
+}

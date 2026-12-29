@@ -1,0 +1,58 @@
+{
+ "clients": [
+  {
+   "id": "11",
+   "name": "Cafe Sample",
+   "reportId": null,
+   "autoLink": true,
+   "package": {
+    "designs": 8,
+    "reels": 4
+   },
+   "schedule": {
+    "2026-12-26": {
+     "designs": 1,
+     "reels": 1
+    },
+    "2026-12-30": {
+     "designs": 2,
+     "reels": 0
+    },
+    "2027-01-02": {
+     "designs": 5,
+     "reels": 5
+    }
+   },
+   "packageMonths": {
+    "2026-12": {
+     "designs": 10,
+     "reels": 5
+    }
+   }
+  },
+  {
+   "id": "12",
+   "name": "lana bakery",
+   "reportId": null,
+   "autoLink": true,
+   "package": {
+    "designs": 6,
+    "reels": 2
+   },
+   "schedule": [],
+   "packageMonths": []
+  },
+  {
+   "id": "13",
+   "name": "کافێی چنار",
+   "reportId": null,
+   "autoLink": true,
+   "package": {
+    "designs": 0,
+    "reels": 0
+   },
+   "schedule": [],
+   "packageMonths": []
+  }
+ ]
+}

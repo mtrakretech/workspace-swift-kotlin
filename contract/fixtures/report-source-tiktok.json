@@ -1,0 +1,13 @@
+[
+ {
+  "id": "5",
+  "createTime": 1796990400,
+  "diggCount": 3,
+  "commentCount": 2,
+  "videoMeta": {
+   "coverUrl": "https://pictures.example/tt.jpg"
+  },
+  "webVideoUrl": "https://www.tiktok.com/@lana/video/5",
+  "mediaType": "video"
+ }
+]
