@@ -2,7 +2,7 @@ import Foundation
 
 /// Writes new names into a font file and leaves everything else in it as it is, byte for byte.
 public enum FontFile {
-    public struct Problem: LocalizedError, Equatable { public var errorDescription: String? }
+    public struct Problem: LocalizedError, Equatable { public var errorDescription: String?; public init(errorDescription: String?) { self.errorDescription = errorDescription } }
 
     /// The names that a font carries, by the number the format gives them.
     public static let names: [(id: Int, title: String)] = [
@@ -95,7 +95,7 @@ public enum FontFile {
 
 /// Small ZIP files: made without packing, read with the phone's own unpacking.
 public enum ZipFile {
-    public struct Problem: LocalizedError, Equatable { public var errorDescription: String? }
+    public struct Problem: LocalizedError, Equatable { public var errorDescription: String?; public init(errorDescription: String?) { self.errorDescription = errorDescription } }
 
     private static let sums: [UInt32] = (0 ..< 256).map { start in (0 ..< 8).reduce(UInt32(start)) { value, _ in value & 1 == 1 ? 0xEDB8_8320 ^ (value >> 1) : value >> 1 } }
     static func sum(_ data: Data) -> UInt32 { ~data.reduce(~UInt32(0)) { sums[Int(($0 ^ UInt32($1)) & 255)] ^ ($0 >> 8) } }

@@ -7,7 +7,7 @@ import WorkspaceCore
 
 /// Sends stories while the person goes on. The circle on Home shows how far it is.
 @Observable final class StoryPoster {
-    struct Start: Identifiable { var id = UUID(), feed: StoryFeed, draft: StoryDraft?, rest: [StoryDraft] = [], problem: String? }
+    struct Start: Identifiable { var id = UUID(), feed: StoryFeed, draft: StoryDraft? = nil, rest: [StoryDraft] = [], problem: String? = nil }
     private unowned let person: SignedIn
     private(set) var progress: Double?
     /// The page on which a story is made is open.

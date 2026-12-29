@@ -196,8 +196,8 @@ import WorkspaceCore
         voice.speak(said)
     }
     private final class Ear: NSObject, AVSpeechSynthesizerDelegate {
-        let end: () -> Void
-        init(_ end: @escaping () -> Void) { self.end = end }
+        let end: @MainActor @Sendable () -> Void
+        init(_ end: @escaping @MainActor @Sendable () -> Void) { self.end = end }
         nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) { Task { @MainActor in end() } }
     }
 }
