@@ -35,7 +35,11 @@ class AppGraph(val context: Context) {
     val downloads = Downloads(context, http.client)
 
     val pictures: ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http.client })) }
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { http.client }))
+            add(VideoFrames(cookies, userAgent))
+            add(VideoFrames.Name)
+        }
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.2).build() }
         .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(120L * 1024 * 1024).build() }
         .crossfade(180)

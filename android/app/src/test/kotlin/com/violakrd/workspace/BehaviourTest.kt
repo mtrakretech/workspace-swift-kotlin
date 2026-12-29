@@ -76,6 +76,15 @@ class BehaviourTest {
         }
     }
 
+    @Test fun `an open folder leads straight into one of its parts`() {
+        val chosen = mutableListOf<Any>()
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.clients.OpenFolderContent(Client(4, "Cedar"), listOf(ClientSection.Logos, ClientSection.Links), { chosen += it }) { chosen += "all" } } }
+        rule.onNodeWithText("2 categories").assertIsDisplayed()
+        rule.onNodeWithText("Links").performClick()
+        rule.onNodeWithText("Open the whole folder").performClick()
+        assertEquals(listOf<Any>(ClientSection.Links, "all"), chosen)
+    }
+
     @Test fun `a reminder uncovers Home and names itself`() {
         val navigator = navigator()
         navigator.open(Place.Inbox)

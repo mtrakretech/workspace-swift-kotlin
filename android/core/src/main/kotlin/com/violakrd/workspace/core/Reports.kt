@@ -18,6 +18,8 @@ public data class ReportPage(
     @SerialName("productionReport") private val production: Production = Production(),
     @SerialName("packageProgress") private val packages: List<Package> = emptyList(),
     val topClients: List<TopClient> = emptyList(),
+    /** The days of the report in words, for its paper. */
+    val packageMonth: String = "",
     @SerialName("startDate") private val start: String = "",
     @SerialName("endDate") private val end: String = "",
     private val stats: Stats = Stats(),
@@ -106,6 +108,9 @@ public data class ReportPage(
     val through: LocalDate? get() = parseWorkspaceDay(end)
     val clients: List<Choice> get() = production.clients
     val clientId: Int? get() = (production.filters.clientId as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+
+    /** In the order of the server, as they are printed. */
+    val printedPackages: List<Package> get() = packages
 
     /** The full packages first, then the ones nearest to it. */
     val clientPackages: List<Package>

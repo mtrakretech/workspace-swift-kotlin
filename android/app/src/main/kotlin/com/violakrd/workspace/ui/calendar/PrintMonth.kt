@@ -1,16 +1,6 @@
 package com.violakrd.workspace.ui.calendar
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.os.Bundle
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
-import android.print.pdf.PrintedPdfDocument
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,13 +22,11 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.violakrd.workspace.core.CalendarPage
 import com.violakrd.workspace.core.ClientRef
-import com.violakrd.workspace.core.PrintedMonth
 import com.violakrd.workspace.core.printed
 import com.violakrd.workspace.session.SignedIn
+import com.violakrd.workspace.ui.parts.printPages
 import com.violakrd.workspace.ui.theme.Viola
 import kotlinx.coroutines.launch
-import java.io.FileOutputStream
-import java.io.IOException
 
 /** Prints a month, or saves it as a PDF from the phone's own print screen. One client can choose between two layouts. */
 @Composable
@@ -52,7 +40,8 @@ fun PrintMonth(page: CalendarPage, person: SignedIn, onDone: () -> Unit) {
         else scope.launch {
             val logo = client?.id?.takeIf { isPortrait }?.let { id -> logoOf(person, sheets.first().client.mainLogoUrl)?.let { mapOf(id to it) } }.orEmpty()
             val name = listOfNotNull(client?.name ?: page.employees.firstOrNull { it.id == page.selectedUserId }?.name ?: "All Clients", "${sheets.first().monthName} ${page.year}").joinToString(" - ")
-            context.printMonths(name, sheets, isPortrait, MonthPaper(person.graph.fonts::typeface, logo))
+            val paper = MonthPaper(person.graph.fonts::typeface, logo)
+            context.printPages(name, isPortrait, sheets.size) { canvas, page, width, height -> paper.draw(canvas, sheets[page], isPortrait, width, height) }
             onDone()
         }
         if (sheets.isEmpty()) onDone()
@@ -83,42 +72,7 @@ private fun RowScope.Layout(title: String, words: String, width: Int, height: In
     }
 }
 
-private suspend fun logoOf(person: SignedIn, link: String?): Bitmap? {
+internal suspend fun logoOf(person: SignedIn, link: String?, size: Int = 800): Bitmap? {
     val address = person.workspace.file(link)?.toString() ?: return null
-    return person.graph.pictures.execute(ImageRequest.Builder(person.graph.context).data(address).size(800).allowHardware(false).build()).image?.toBitmap()
-}
-
-private fun Context.printMonths(name: String, sheets: List<PrintedMonth>, isPortrait: Boolean, paper: MonthPaper) {
-    val size = if (isPortrait) PrintAttributes.MediaSize.ISO_A4 else PrintAttributes.MediaSize.ISO_A4.asLandscape()
-    val wishes = PrintAttributes.Builder().setMediaSize(size).setMinMargins(PrintAttributes.Margins.NO_MARGINS).setColorMode(PrintAttributes.COLOR_MODE_COLOR).build()
-    getSystemService(PrintManager::class.java)?.print(name, MonthPrinter(this, name, sheets, isPortrait, paper), wishes)
-}
-
-private class MonthPrinter(private val context: Context, private val name: String, private val sheets: List<PrintedMonth>, private val isPortrait: Boolean, private val paper: MonthPaper) : PrintDocumentAdapter() {
-    private var attributes: PrintAttributes? = null
-
-    override fun onLayout(old: PrintAttributes?, new: PrintAttributes, cancel: CancellationSignal?, answer: LayoutResultCallback, extras: Bundle?) {
-        if (cancel?.isCanceled == true) return answer.onLayoutCancelled()
-        attributes = new
-        answer.onLayoutFinished(PrintDocumentInfo.Builder("$name.pdf").setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(sheets.size).build(), old != new)
-    }
-
-    override fun onWrite(pages: Array<out PageRange>, target: ParcelFileDescriptor, cancel: CancellationSignal?, answer: WriteResultCallback) {
-        val document = PrintedPdfDocument(context, attributes ?: return answer.onWriteFailed(null))
-        try {
-            sheets.forEachIndexed { place, sheet ->
-                if (pages.none { place in it.start..it.end }) return@forEachIndexed
-                if (cancel?.isCanceled == true) return answer.onWriteCancelled()
-                val page = document.startPage(place)
-                paper.draw(page.canvas, sheet, isPortrait, page.info.pageWidth.toFloat(), page.info.pageHeight.toFloat())
-                document.finishPage(page)
-            }
-            FileOutputStream(target.fileDescriptor).use(document::writeTo)
-            answer.onWriteFinished(pages)
-        } catch (problem: IOException) {
-            answer.onWriteFailed("The pages could not be made.")
-        } finally {
-            document.close()
-        }
-    }
+    return person.graph.pictures.execute(ImageRequest.Builder(person.graph.context).data(address).size(size).allowHardware(false).build()).image?.toBitmap()
 }

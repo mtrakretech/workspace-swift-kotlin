@@ -7,24 +7,18 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.text.TextPaint
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.toColorInt
 import androidx.core.graphics.withSave
 import com.violakrd.workspace.core.PrintedDay
 import com.violakrd.workspace.core.PrintedMonth
-import com.violakrd.workspace.ui.theme.isArabic
+import com.violakrd.workspace.ui.parts.Paper
 import java.time.YearMonth
 
 /** One client's month on an A4 sheet, in the two layouts of the website. The sizes are its millimetres and points. */
-class MonthPaper(private val typeface: (isArabic: Boolean, isBold: Boolean) -> Typeface, private val logos: Map<Int, Bitmap> = emptyMap()) {
-    private enum class At { Start, Center, End }
+class MonthPaper(typeface: (isArabic: Boolean, isBold: Boolean) -> Typeface, private val logos: Map<Int, Bitmap> = emptyMap()) : Paper(typeface) {
 
-    fun draw(canvas: Canvas, sheet: PrintedMonth, isPortrait: Boolean, width: Float, height: Float) = canvas.withSave {
-        val (paperWidth, paperHeight) = if (isPortrait) 210f to 297f else 297f to 210f
-        val scale = minOf(width / mm(paperWidth), height / mm(paperHeight))
-        translate((width - mm(paperWidth) * scale) / 2, (height - mm(paperHeight) * scale) / 2)
-        scale(scale, scale)
+    fun draw(canvas: Canvas, sheet: PrintedMonth, isPortrait: Boolean, width: Float, height: Float) = canvas.onA4(isPortrait, width, height) {
         if (isPortrait) portrait(this, sheet) else landscape(this, sheet)
     }
 
@@ -148,41 +142,9 @@ class MonthPaper(private val typeface: (isArabic: Boolean, isBold: Boolean) -> T
         write(words("Marketing and Technology Agency", 9.2f, primary), center, middle + mm(8.6f), At.Center)
     }
 
-    private class Line(val text: String, val paint: TextPaint) { val width = paint.measureText(text) }
-
-    /** A line of text that gets smaller until it fits into [most]. */
-    private fun words(text: String, size: Float, color: Int, isBold: Boolean = false, most: Float = Float.MAX_VALUE, spacing: Float = 0f): Line {
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG)
-        paint.typeface = typeface(text.any(::isArabic), isBold)
-        paint.textSize = size
-        paint.color = color
-        paint.letterSpacing = spacing
-        val width = paint.measureText(text)
-        if (width > most) paint.textSize = size * most / width
-        return Line(text, paint)
-    }
-
-    private fun Canvas.write(line: Line, x: Float, middle: Float, at: At) {
-        val metrics = line.paint.fontMetrics
-        val from = when (at) { At.Start -> x; At.Center -> x - line.width / 2; At.End -> x - line.width }
-        drawText(line.text, from, middle - (metrics.ascent + metrics.descent) / 2, line.paint)
-    }
-
-    private fun Canvas.picture(picture: Bitmap, frame: RectF) {
-        val scale = minOf(frame.width() / picture.width, frame.height() / picture.height)
-        val width = picture.width * scale / 2
-        val height = picture.height * scale / 2
-        drawBitmap(picture, null, RectF(frame.centerX() - width, frame.centerY() - height, frame.centerX() + width, frame.centerY() + height), Paint(Paint.FILTER_BITMAP_FLAG))
-    }
-
     private fun path(data: String): Path = PathParser.createPathFromPathData(data)
-    private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
     private fun faded(color: Int, part: Float) = Color.argb((255 * part).toInt(), Color.red(color), Color.green(color), Color.blue(color))
     private fun color(value: String?, usual: String) = (value?.takeIf { Regex("#[0-9A-Fa-f]{6}").matches(it) } ?: usual).toColorInt()
     private val production = "#8E8E8E".toColorInt()
 
-    companion object {
-        /** Paper is measured in points here, 72 to an inch. */
-        fun mm(value: Float): Float = value * 72 / 25.4f
-    }
 }

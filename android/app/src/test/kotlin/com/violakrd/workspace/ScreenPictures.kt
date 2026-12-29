@@ -237,6 +237,32 @@ class ScreenPictures {
     @Test fun clients() = picture("5-clients", Tab.Tools) {
         ClientsContent(props("clients", ClientsPage.serializer()), null, Access(admin), mapOf("1" to 3), {}, {}, {}, {}, {}, {})
     }
+    @Test fun clientOpen() = picture("5-client-open", Tab.Tools) {
+        val page = props("clients", ClientsPage.serializer())
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(), androidx.compose.ui.Alignment.Center) {
+            com.violakrd.workspace.ui.clients.OpenFolderContent(page.clients.first(), page.filled(page.clients.first()), {}) {}
+        }
+    }
+    @Test fun colorChoice() = picture("5-color", Tab.Tools) { com.violakrd.workspace.ui.parts.ColorDialog("Main dark color", androidx.compose.ui.graphics.Color(0xFF1F6F54), {}) {} }
+    @Test fun playerControls() = picture("5-player", Tab.Tools) {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize(), androidx.compose.foundation.layout.Arrangement.Center) {
+            com.violakrd.workspace.ui.parts.PlayerControls(true, 42_000, 95_000, onPlay = {}) {}
+            com.violakrd.workspace.ui.parts.CannotShow("This phone cannot play this file") {}
+        }
+    }
+    @Test fun reportPaper() {
+        val report = props("reports", ReportPage.serializer())
+        val many = List(34) { place -> report.printedPackages.let { it[place % it.size] } }
+        fun sheet(name: String, isPackages: Boolean, page: Int) {
+            val paper = com.violakrd.workspace.ui.reports.ReportPaper(report, isPackages, { _, bold -> if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT }, rows = many)
+            org.junit.Assert.assertEquals(2, paper.pages)
+            val picture = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888)
+            paper.draw(android.graphics.Canvas(picture).apply { drawColor(android.graphics.Color.WHITE) }, page, 1190f, 1684f)
+            File("build/pictures").mkdirs()
+            File("build/pictures/$name.png").outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        sheet("8-report-data", false, 0); sheet("8-report-data-2", false, 1); sheet("8-report-packages", true, 0)
+    }
     @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null) {} }
     @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
         ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Logos, false, FileActions(onDelete = {}), {}, {}, onLogo = {})
@@ -256,7 +282,7 @@ class ScreenPictures {
     @Test
     @Config(qualifiers = "w411dp-h3000dp-normal-long-notround-any-420dpi-keyshidden-nonav")
     fun reports() = picture("4-reports", Tab.Calendar) {
-        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {})
+        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {}, paper = { com.violakrd.workspace.ui.reports.PaperRow({}, {}, {}) })
     }
     @Test fun lateWork() = picture("4-late-work", Tab.Calendar) {
         LateWorkContent(props("late-work", LateWorkPage.serializer()), null, setOf(61, 62), {}, {}, {}, { _, _ -> }, {})

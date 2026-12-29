@@ -33,6 +33,18 @@ class ReportsTest {
         assertEquals(0, lana.other)
     }
 
+    @Test fun `the paper keeps the server's order and its words for the days`() {
+        val page = WorkspaceJson.decodeFromString(ReportPage.serializer(), """{"packageMonth":"01 Dec 2026 – 31 Dec 2026","packageProgress":[{"id":1,"name":"Late","progress":10,"hasPackage":true},{"id":2,"name":"Full","progress":100,"hasPackage":true}]}""")
+        assertEquals("01 Dec 2026 – 31 Dec 2026", page.packageMonth)
+        assertEquals(listOf(1, 2), page.printedPackages.map { it.id })
+        assertEquals(listOf(2, 1), page.clientPackages.map { it.id })
+    }
+
+    @Test fun `the table of filmed videos is only for the office`() {
+        fun may(type: AccountType) = Access(Account(1, "a@example.com", "A", accountType = type)).canExportProduction
+        assertEquals(listOf(true, false, false), listOf(AccountType.SuperAdmin, AccountType.Client, AccountType.Production).map(::may))
+    }
+
     @Test fun `the chosen client can be a number, a text or nothing`() {
         fun chosen(value: String) = WorkspaceJson.decodeFromString(ReportPage.serializer(), """{"productionReport":{"filters":{"client_id":$value}}}""").clientId
         assertEquals(listOf(4, 4, null, null), listOf(chosen("4"), chosen("\"4\""), chosen("\"\""), chosen("null")))

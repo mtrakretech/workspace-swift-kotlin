@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -232,7 +233,34 @@ fun WeekdayRow(chosen: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
 @Immutable
 data class Chosen(val address: Uri, val upload: Upload)
 
-private fun Context.upload(address: Uri): Upload? = runCatching {
+/** The files of a whole folder, each with its place inside it, such as `Logos/print/black.pdf`. */
+suspend fun Context.filesInside(tree: Uri): List<Pair<Chosen, String>> = withContext(Dispatchers.IO) {
+    val found = mutableListOf<Pair<Chosen, String>>()
+    fun walk(id: String, path: String, depth: Int) {
+        val inside = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
+        contentResolver.query(inside, columns, null, null, null)?.use { row ->
+            while (row.moveToNext()) {
+                val child = row.getString(0)
+                val name = row.getString(1) ?: continue
+                if (name.startsWith(".")) continue
+                if (row.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) { if (depth < 12) walk(child, "$path/$name", depth + 1) }
+                else {
+                    val address = DocumentsContract.buildDocumentUriUsingTree(tree, child)
+                    upload(address, asItIs = true)?.let { found += Chosen(address, it) to "$path/$name" }
+                }
+            }
+        }
+    }
+    val root = DocumentsContract.getTreeDocumentId(tree)
+    var name = "Folder"
+    contentResolver.query(DocumentsContract.buildDocumentUriUsingTree(tree, root), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.let { found -> name = found } }
+    walk(root, name, 0)
+    found
+}
+
+/** A file of a brand goes to the server exactly [asItIs]. For a task, a picture that the server cannot read becomes a JPEG. */
+private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = runCatching {
     var name = "file"
     var size = -1L
     contentResolver.query(address, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { row ->
@@ -244,7 +272,7 @@ private fun Context.upload(address: Uri): Upload? = runCatching {
     // Some places do not say how large a file is, and the server wants to know before it comes.
     if (size < 0) size = contentResolver.openInputStream(address)!!.use { stream -> generateSequence { stream.read(ByteArray(64 * 1024)).takeIf { it >= 0 } }.sumOf { it.toLong() } }
     val type = contentResolver.getType(address) ?: "application/octet-stream"
-    if (type.startsWith("image/") && (type !in readable || size > 10L shl 20)) return smaller(address, name)
+    if (!asItIs && type.startsWith("image/") && (type !in readable || size > 10L shl 20)) return smaller(address, name)
     val resolver = contentResolver
     Upload(name, type, size) { resolver.openInputStream(address) ?: throw java.io.FileNotFoundException(name) }
 }.getOrNull()
@@ -270,7 +298,7 @@ private fun Context.smaller(address: Uri, name: String): Upload? {
 }
 
 @Composable
-fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: Boolean = false, onChange: (List<Chosen>) -> Unit) {
+fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: Boolean = false, asTheyAre: Boolean = false, onChange: (List<Chosen>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
@@ -278,7 +306,7 @@ fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: 
     fun add(addresses: List<Uri>) {
         if (addresses.isEmpty()) return
         scope.launch {
-            val opened = withContext(Dispatchers.IO) { addresses.take(most - latest.size).map { it to context.upload(it) } }
+            val opened = withContext(Dispatchers.IO) { addresses.take(most - latest.size).map { it to context.upload(it, asTheyAre) } }
             problem = if (opened.any { it.second == null }) "One of them could not be opened." else null
             onChange(latest + opened.mapNotNull { (address, upload) -> upload?.let { Chosen(address, it) } })
         }

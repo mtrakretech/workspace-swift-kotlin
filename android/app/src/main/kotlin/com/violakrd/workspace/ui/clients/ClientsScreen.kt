@@ -1,5 +1,15 @@
 package com.violakrd.workspace.ui.clients
 
+import com.violakrd.workspace.ui.theme.rememberMoves
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,16 +48,20 @@ import com.violakrd.workspace.ui.theme.Words
 import kotlinx.coroutines.launch
 
 @Composable
-fun ClientsScreen(person: SignedIn, onOpen: (Client) -> Unit, onBack: () -> Unit) {
+fun ClientsScreen(person: SignedIn, onOpen: (Client) -> Unit, onSection: (Client, ClientSection) -> Unit, onBack: () -> Unit) {
     val model = person.clients
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<ClientDraft?>(null) }
     var deleting by remember { mutableStateOf<Client?>(null) }
     LaunchedEffect(model) { model.page.refresh() }
+    var opened by remember { mutableStateOf<Client?>(null) }
     ClientsContent(
-        model.page.value, model.page.error, person.access, person.updates.value?.clients.orEmpty(), onBack, onOpen,
+        model.page.value, model.page.error, person.access, person.updates.value?.clients.orEmpty(), onBack, { opened = it }, onManage = onOpen,
         onNew = { editing = ClientDraft() }, onEdit = { editing = ClientDraft(it) }, onDelete = { deleting = it }, onRetry = { model.page.refresh() },
     )
+    opened?.let { client ->
+        OpenFolder(client, model.page.value?.filled(client).orEmpty(), { opened = null; onSection(client, it) }, { opened = null; onOpen(client) }) { opened = null }
+    }
     editing?.let { ClientForm(it, person) { editing = null } }
     deleting?.let { client ->
         AlertDialog(
@@ -64,7 +78,7 @@ fun ClientsScreen(person: SignedIn, onOpen: (Client) -> Unit, onBack: () -> Unit
 @Composable
 fun ClientsContent(
     page: ClientsPage?, problem: String?, access: Access, unread: Map<String, Int>, onBack: () -> Unit, onOpen: (Client) -> Unit,
-    onNew: () -> Unit, onEdit: (Client) -> Unit, onDelete: (Client) -> Unit, onRetry: () -> Unit,
+    onNew: () -> Unit, onEdit: (Client) -> Unit, onDelete: (Client) -> Unit, onRetry: () -> Unit, onManage: (Client) -> Unit = onOpen,
 ) {
     val room = LocalRoom.current
     var search by remember { mutableStateOf("") }
@@ -89,7 +103,7 @@ fun ClientsContent(
                 if (group.isEmpty()) continue
                 if (!access.isClient) whole(title) { SectionTitle(title, Modifier.padding(top = 6.dp), group.size) }
                 items(group, key = { it.id }) { client ->
-                    ClientFolder(client, page.filled(client).size, unread["${client.id}"] ?: 0, if (access.isAdmin) ({ onEdit(client) }) else null, { onDelete(client) }) { onOpen(client) }
+                    ClientFolder(client, page.filled(client).size, unread["${client.id}"] ?: 0, if (access.isAdmin) ({ onEdit(client) }) else null, { onManage(client) }, { onDelete(client) }) { onOpen(client) }
                 }
             }
         }
@@ -97,20 +111,65 @@ fun ClientsContent(
 }
 
 @Composable
-private fun ClientFolder(client: Client, filled: Int, unread: Int, onEdit: (() -> Unit)?, onDelete: () -> Unit, onOpen: () -> Unit) {
+private fun ClientFolder(client: Client, filled: Int, unread: Int, onEdit: (() -> Unit)?, onManage: () -> Unit, onDelete: () -> Unit, onOpen: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         Folder(if (client.isActive) colorOf(client.primaryColor) ?: Color(0xFF303036) else Color(0xFF303036), Modifier.fillMaxWidth(), onLongClick = onEdit?.let { { menu = true } }, onClick = onOpen) {
             Portrait(client.logoUrl, client.name, 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
             Spacer(Modifier.height(10.dp))
             Words(client.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            Text(if (filled == 0) "Empty" else if (filled == 1) "1 folder in use" else "$filled folders in use", style = MaterialTheme.typography.labelSmall, color = Viola.text.copy(alpha = 0.7f))
+            Text(categories(filled), style = MaterialTheme.typography.labelSmall, color = Viola.text.copy(alpha = 0.7f))
         }
         Unread(unread, Modifier.align(Alignment.TopEnd).padding(8.dp))
         DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+            DropdownMenuItem({ Text("Manage files") }, { menu = false; onManage() }, leadingIcon = { Icon(Icons.Folder, null, Modifier.size(20.dp)) })
             DropdownMenuItem({ Text("Edit client") }, { menu = false; onEdit?.invoke() }, leadingIcon = { Icon(Icons.Pencil, null, Modifier.size(20.dp)) })
             DropdownMenuItem({ Text("Delete client", color = Viola.reel) }, { menu = false; onDelete() }, leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp), Viola.reel) })
         }
+    }
+}
+
+private fun categories(count: Int) = when (count) { 0 -> "No files available"; 1 -> "1 category"; else -> "$count categories" }
+
+/** The folder comes forward and what is inside rises out of it. A tap leads straight into that part. */
+@Composable
+fun OpenFolder(client: Client, filled: List<ClientSection>, onSection: (ClientSection) -> Unit, onAll: () -> Unit, onClose: () -> Unit) {
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close the folder", onClick = onClose).padding(24.dp), Alignment.Center) {
+            OpenFolderContent(client, filled, onSection, onAll)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OpenFolderContent(client: Client, filled: List<ClientSection>, onSection: (ClientSection) -> Unit, onAll: () -> Unit) {
+    val still = LocalInspectionMode.current || !rememberMoves()
+    var isOpen by remember { mutableStateOf(still) }
+    LaunchedEffect(Unit) { isOpen = true }
+    Column(Modifier.widthIn(max = 420.dp), Arrangement.spacedBy(18.dp), Alignment.CenterHorizontally) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            filled.forEachIndexed { place, section ->
+                // The website lets them out one after the other, 45 ms apart.
+                val out by animateFloatAsState(if (isOpen) 1f else 0f, spring(dampingRatio = 0.65f, stiffness = 260f - place * 20f), label = "paper")
+                Row(
+                    Modifier.graphicsLayer { translationY = (1 - out) * 140.dp.toPx(); alpha = out.coerceIn(0f, 1f); rotationZ = (1 - out) * (place % 3 - 1) * 14f }
+                        .clip(RoundedCornerShape(14.dp)).background(Color(0xFFF5F5F5)).clickable(role = Role.Button) { onSection(section) }
+                        .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                ) {
+                    Icon(section.icon, null, Modifier.size(18.dp), Color(0xFF18181B))
+                    Text(section.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF18181B))
+                }
+            }
+        }
+        Folder(if (client.isActive) colorOf(client.primaryColor) ?: Color(0xFF303036) else Color(0xFF303036), Modifier.width(230.dp), onClick = onAll) {
+            Portrait(client.logoUrl, client.name, 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
+            Spacer(Modifier.height(10.dp))
+            Words(client.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(categories(filled.size), style = MaterialTheme.typography.labelSmall, color = Viola.text.copy(alpha = 0.7f))
+        }
+        MainButton("Open the whole folder", onClick = onAll)
     }
 }
 
@@ -175,11 +234,17 @@ val ClientSection.color get() = Color(
 fun ClientFoldersScreen(person: SignedIn, clientId: Int, name: String, onOpen: (ClientSection) -> Unit, onBack: () -> Unit) {
     val model = remember(person, clientId) { person.clients.client(clientId) }
     var editing by remember { mutableStateOf(false) }
+    var printing by remember { mutableStateOf(false) }
     LaunchedEffect(model) { model.open() }
     val room = LocalRoom.current
     val page = model.page.value
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        Header(page?.client?.name ?: name, onBack = onBack) { if (page != null && person.access.isAdmin) RoundButton(Icons.Pencil, "Edit client", size = 42.dp) { editing = true } }
+        Header(page?.client?.name ?: name, onBack = onBack) {
+            if (page != null && person.access.isAdmin) {
+                RoundButton(Icons.Printer, "Print settings", size = 42.dp) { printing = true }
+                RoundButton(Icons.Pencil, "Edit client", size = 42.dp) { editing = true }
+            }
+        }
         val problem = model.page.error
         if (page == null) {
             if (problem != null) Quiet(Icons.Offline, "This client could not be loaded", problem, retry = { model.page.refresh() }) else Waiting()
@@ -187,6 +252,7 @@ fun ClientFoldersScreen(person: SignedIn, clientId: Int, name: String, onOpen: (
             ClientFoldersContent(page, problem, onOpen)
         }
     }
+    if (printing && page != null) ClientForm(ClientDraft(page.client), person, onlyPrint = true) { printing = false; model.page.refresh() }
     if (editing && page != null) ClientForm(ClientDraft(page.client), person) { editing = false; model.page.refresh() }
 }
 
@@ -208,13 +274,13 @@ fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: 
         }
         items(ClientSection.entries) { section ->
             val count = page.inside(section).size
-            Panel(Modifier.fillMaxWidth().height(126.dp).semantics { contentDescription = "${section.title}, $count" }, onClick = { onOpen(section) }, padding = PaddingValues(16.dp)) {
+            Panel(Modifier.fillMaxWidth().heightIn(min = 138.dp).semantics { contentDescription = "${section.title}, $count" }, onClick = { onOpen(section) }, padding = PaddingValues(16.dp)) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(16.dp)).background(section.color.copy(alpha = 0.14f)), Alignment.Center) { Icon(section.icon, null, Modifier.size(23.dp), section.color) }
                     if (count > 0) Counter(count)
                 }
-                Spacer(Modifier.weight(1f))
-                Text(section.title, style = MaterialTheme.typography.titleMedium)
+                Text(section.title, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleMedium)
+                Text(section.words, style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
             }
         }
     }

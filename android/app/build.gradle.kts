@@ -100,6 +100,9 @@ dependencies {
     // Reads the words of the team schedule. Its other half, for signed and locked files, stays out.
     implementation(libs.pdfbox) { exclude(group = "org.bouncycastle") }
     implementation(libs.haze.blur)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.okhttp)
+    implementation(libs.media3.compose)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

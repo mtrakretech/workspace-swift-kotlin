@@ -31,6 +31,11 @@ class ClientsTest {
         assertEquals(1, page.assets.count { it.fits("PRINT/") })
     }
 
+    @Test fun `every part of a client says what belongs in it`() {
+        assertEquals("Strategy & Directives", ClientSection.Brief.words)
+        assertEquals(ClientSection.entries.size, ClientSection.entries.map { it.words }.toSet().size)
+    }
+
     @Test fun `a change to a client is written as the server reads it`() {
         val draft = ClientDraft(props("client", ClientPage.serializer()).client).copy(name = " Cedar ", isActive = false, designs = 9)
         assertNull(draft.problem)

@@ -63,6 +63,9 @@ public class Access(public val account: Account) {
     private val isStaff = !isClient && has("viola-staff")
     private val isManager = !isClient && has("manager")
 
+    /** The list of filmed videos as a table for a computer. */
+    public val canExportProduction: Boolean get() = !isClient && !isProductionOnly
+
     private fun has(role: String) = role in account.roles
 
     public fun can(permission: String): Boolean = when {

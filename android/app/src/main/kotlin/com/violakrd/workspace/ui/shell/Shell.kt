@@ -190,7 +190,11 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Assistant -> LaterScreen("Viola AI", null)
         Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
-        Place.Clients -> ClientsScreen(person, { navigator.open(Place.ClientFolders(it.id, it.name)) }, navigator::back)
+        Place.Clients -> ClientsScreen(
+            person, { navigator.open(Place.ClientFolders(it.id, it.name)) },
+            // The client's own page lies under the part, so going back shows the other parts.
+            { client, section -> navigator.open(Place.ClientFolders(client.id, client.name)); navigator.open(Place.ClientFiles(client.id, section)) }, navigator::back,
+        )
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
