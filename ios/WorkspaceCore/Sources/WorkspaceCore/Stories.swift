@@ -187,7 +187,10 @@ public struct StoryExtras: Decodable, Sendable {
         @Fallback<Blank> public var artist: String
         public var license: String?
         public var page: String?
-        enum CodingKeys: CodingKey { case id, title, artist, license, page }
+        /// The server keeps a picture of the song.
+        public var cover: Bool?
+        public var picture: String? { cover == true ? "stories/music/\(id)/cover" : nil }
+        enum CodingKeys: CodingKey { case id, title, artist, license, page, cover }
         public static func == (left: Song, right: Song) -> Bool { left.id == right.id }
     }
 

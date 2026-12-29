@@ -263,12 +263,12 @@ struct ReportLogo: View {
     var body: some View {
         ZStack {
             if let picture {
-                Image(uiImage: picture).resizable().scaledToFit().clipShape(.rect(cornerRadius: size * 0.2)).padding(size * 0.1)
+                Image(uiImage: picture).resizable().scaledToFit()
             } else {
-                Text(client.name.initials).font(.system(size: size * 0.34, weight: .semibold)).foregroundStyle(Look.cream)
+                Text(client.name.initials).font(.viola(size * 0.34, .semibold)).foregroundStyle(Look.cream)
             }
         }
-        .frame(width: size, height: size).background(Look.inset, in: .rect(cornerRadius: size * 0.3)).accessibilityHidden(true)
+        .frame(width: size, height: size).accessibilityHidden(true)
         .task(id: client.id) {
             picture = await Pictures.shared.picture(person.logo(ofReport: client), side: size * 3)
             if picture == nil, ReportStudio.Channel.instagram.owns(client[.instagram]) {

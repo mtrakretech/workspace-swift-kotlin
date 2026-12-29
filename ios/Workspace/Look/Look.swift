@@ -90,6 +90,7 @@ final class BrandFonts {
         UINavigationBar.appearance().titleTextAttributes = [.font: UIFont.viola(17, .semibold, .headline)]
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont.viola(30, .semibold, .largeTitle)]
         UIBarButtonItem.appearance().setTitleTextAttributes([.font: UIFont.viola(16, .medium, .body)], for: .normal)
+        UITextField.appearance(whenContainedInInstancesOf: [UISearchBar.self]).defaultTextAttributes = [.font: UIFont.viola(16, .regular, .body), .foregroundColor: UIColor.white]
         UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.viola(13, .medium, .footnote)], for: .normal)
     }
 
@@ -103,7 +104,7 @@ final class BrandFonts {
 
     private func registerKurdish() {
         let files = Self.arabic.map(file)
-        guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path()) }) else { return }
+        guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }) else { return }
         Self.arabicNames = files.compactMap(Self.register)
         dressBars()
         version += 1
@@ -111,7 +112,7 @@ final class BrandFonts {
 
     /// Asked for at the start and again after a sign-in, because the website's host lets nobody in before its own check.
     func fetchMissing(from site: URL) async {
-        let missing = Self.arabic.filter { !FileManager.default.fileExists(atPath: file($0).path()) }
+        let missing = Self.arabic.filter { !FileManager.default.fileExists(atPath: file($0).path(percentEncoded: false)) }
         guard !missing.isEmpty else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in missing {

@@ -2,10 +2,16 @@ package com.violakrd.workspace.data
 
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.AndroidFont
 import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontLoadingStrategy
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.violakrd.workspace.core.WorkspaceHttp
@@ -15,6 +21,21 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+
+/** One weight of the brand: a Latin file, and a Kurdish file for the letters that the first one does not have. */
+@RequiresApi(29)
+private data class Letters(val latin: File, val arabic: File, override val weight: FontWeight) : AndroidFont(FontLoadingStrategy.Blocking, Loader, FontVariation.Settings()) {
+    override val style = FontStyle.Normal
+
+    private object Loader : TypefaceLoader {
+        override fun loadBlocking(context: Context, font: AndroidFont): Typeface? = try {
+            val letters = font as Letters
+            fun family(file: File) = android.graphics.fonts.FontFamily.Builder(android.graphics.fonts.Font.Builder(file).build()).build()
+            Typeface.CustomFallbackBuilder(family(letters.latin)).addCustomFallback(family(letters.arabic)).build()
+        } catch (_: IOException) { null }
+        override suspend fun awaitLoad(context: Context, font: AndroidFont): Typeface? = loadBlocking(context, font)
+    }
+}
 
 /**
  * The brand's fonts are not in this public repository. The app gets them once from the website it belongs to and keeps
@@ -31,7 +52,16 @@ class BrandFonts(private val context: Context, private val http: WorkspaceHttp) 
     var brand: Brand by mutableStateOf(read())
         private set
 
-    private fun read() = Brand(family(latin), family(arabic))
+    private fun read() = Brand(if (Build.VERSION.SDK_INT >= 29) both() else family(latin), family(arabic))
+
+    /** The Latin letters with the Kurdish ones behind them, so a field or a button never falls back to the phone's own Arabic font. */
+    @RequiresApi(29)
+    private fun both(): FontFamily {
+        fun files(all: List<Pair<String, FontWeight>>) = all.map { (name, weight) -> folder.resolve("$name.ttf") to weight }
+        val first = files(latin); val second = files(arabic)
+        if ((first + second).any { !it.first.exists() }) return family(latin)
+        return FontFamily(first.map { (file, weight) -> Letters(file, second.last { it.second <= weight || it == second[0] }.first, weight) })
+    }
 
     private fun family(files: List<Pair<String, FontWeight>>): FontFamily {
         val here = files.map { (name, weight) -> folder.resolve("$name.ttf") to weight }

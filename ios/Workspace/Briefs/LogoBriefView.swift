@@ -98,7 +98,7 @@ struct FillCard: View {
     var words: String
     var press: () -> Void
     var body: some View {
-        Panel(padding: 20, radius: 26, snow: 1) {
+        Panel(padding: 20, radius: 26) {
             VStack(alignment: .leading, spacing: 14) {
                 Image(systemName: "square.and.pencil").font(.system(size: 26, weight: .light)).foregroundStyle(Look.cream)
                 VStack(alignment: .leading, spacing: 5) {
@@ -317,7 +317,7 @@ struct BriefPart: View {
                 }.font(.text).foregroundStyle(Look.cream)
             }
         } else if !text.isEmpty {
-            Words((name.map { $0 + ": " } ?? "") + text).font(.text).textSelection(.enabled)
+            Paragraph((name.map { $0 + ": " } ?? "") + text).font(.text).textSelection(.enabled)
         }
     }
 

@@ -37,9 +37,7 @@ import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.production.ClientProductionContent
 import com.violakrd.workspace.ui.production.ProductionContent
 import com.violakrd.workspace.ui.production.RowCard
-import com.violakrd.workspace.data.WinterMusic
 import com.violakrd.workspace.ui.profile.ProfileContent
-import com.violakrd.workspace.ui.profile.SnowChoices
 import com.violakrd.workspace.ui.reports.LateWorkContent
 import com.violakrd.workspace.ui.reports.ReportsContent
 import com.violakrd.workspace.ui.shell.Dock
@@ -47,10 +45,6 @@ import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.TopBar
 import com.violakrd.workspace.ui.shell.calendarSections
-import com.violakrd.workspace.ui.theme.LocalWinter
-import com.violakrd.workspace.ui.theme.Snowfall
-import com.violakrd.workspace.ui.theme.Winter
-import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
@@ -105,10 +99,10 @@ abstract class Pictures {
 
     @get:Rule val rule = createComposeRule()
 
-    protected fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, winter: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, content: @Composable () -> Unit) {
+    protected fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, content: @Composable () -> Unit) {
         // Some screens never stop moving, so the clock goes only as far as this says.
         rule.mainClock.autoAdvance = false
-        rule.setContent { Whole(tab, topBar, winter, menu, folded, section, content) }
+        rule.setContent { Whole(tab, topBar, menu, folded, section, content) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.onRoot().captureRoboImage("build/pictures/$name.png")
         val problems = rule.touchProblems()
@@ -116,18 +110,15 @@ abstract class Pictures {
     }
 
     @Composable
-    private fun Whole(tab: Tab?, topBar: Boolean, winter: Boolean, menu: Boolean, folded: Boolean, section: Area, content: @Composable () -> Unit) {
+    private fun Whole(tab: Tab?, topBar: Boolean, menu: Boolean, folded: Boolean, section: Area, content: @Composable () -> Unit) {
         ViolaTheme {
-            CompositionLocalProvider(LocalWinter provides winter) {
-                Box(Modifier.fillMaxSize().night(winter)) {
-                    CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
-                    if (winter) Snowfall(moves = false)
-                    val surface = { shape: Shape -> Modifier.background(if (winter) Winter.bar else Color(0xE6202020), shape).border(1.dp, Color(0x2EFFFFFF), shape) }
-                    if (topBar) TopBar(3, 1, Modifier.align(Alignment.TopCenter).padding(top = 30.dp), surface, {}, {}, {})
-                    if (tab != null) Dock(
-                        tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, folded, menu,
-                    ) {}
-                }
+            Box(Modifier.fillMaxSize().background(Viola.night)) {
+                CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
+                val surface = { shape: Shape -> Modifier.background(Color(0xE6202020), shape).border(1.dp, Color(0x2EFFFFFF), shape) }
+                if (topBar) TopBar(3, 1, Modifier.align(Alignment.TopCenter).padding(top = 30.dp), surface, {}, {}, {})
+                if (tab != null) Dock(
+                    tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, folded, menu,
+                ) {}
             }
         }
     }

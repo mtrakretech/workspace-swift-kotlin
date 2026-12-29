@@ -7,6 +7,7 @@ import WorkspaceCore
 @Observable final class StoryEditorModel {
     struct Placed: Identifiable { let id = UUID(); var sticker: StoryExtras.Sticker }
     enum Tray: String, Identifiable { case stickers, sound; var id: String { rawValue } }
+    enum Tool { case words, stickers, sound }
 
     let person: SignedIn
     let can: StoryFeed.Can
@@ -21,7 +22,6 @@ import WorkspaceCore
     var isDrawing = false
     var hasLooks = false
     var tray: Tray?
-    var changing: Placed?
     var problem: String?
     var note: String?
     private(set) var isBusy = false
@@ -31,6 +31,10 @@ import WorkspaceCore
     var isSilent = false { didSet { playSound() } }
     private(set) var length: Double
     @ObservationIgnored private let music = AVPlayer()
+    /// For listening to songs before one is chosen.
+    @ObservationIgnored let listener = AVPlayer()
+    /// Songs that were already asked for, so going back to a shelf shows them at once.
+    @ObservationIgnored var shelves: [String: (songs: [StoryTrack], isLimited: Bool)] = [:]
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var end: (any NSObjectProtocol)?
 
@@ -54,12 +58,23 @@ import WorkspaceCore
                 MainActor.assumeIsolated { self?.restart() }
             }
         }
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
+        await StoryAudio.begin()
+        if Task.isCancelled { return }
         restart()
         if people.isEmpty { people = (try? await person.workspace.storyMembers()) ?? [] }
     }
+    func open(_ tool: Tool?) {
+        switch tool {
+        case .words: isTyping = true
+        case .stickers: tray = .stickers
+        case .sound: tray = .sound
+        case nil: break
+        }
+    }
     func close() {
         loop?.cancel()
+        listener.pause()
+        listener.replaceCurrentItem(with: nil)
         film?.pause()
         music.pause()
         music.replaceCurrentItem(with: nil)
@@ -94,23 +109,22 @@ import WorkspaceCore
         }
     }
 
+    /// Where the song is now, in seconds.
+    var songPlace: Double { let now = music.currentTime().seconds; return now.isFinite ? now : 0 }
+
     // MARK: Things on the story
+
+    /// Own stickers are drawn into the photo or video, so the person must be allowed to post one.
+    var canUseOwn: Bool { film != nil ? can.video : can.photo }
 
     var canAdd: Bool { stickers.count < StoryExtras.mostStickers }
     func add(_ sticker: StoryExtras.Sticker) {
-        if let changing, let place = stickers.firstIndex(where: { $0.id == changing.id }) {
-            var new = sticker
-            (new.x, new.y, new.size, new.turn) = (changing.sticker.x, changing.sticker.y, changing.sticker.size, changing.sticker.turn)
-            stickers[place].sticker = new
-        } else if canAdd {
-            stickers.append(Placed(sticker: sticker))
-        }
-        (changing, tray) = (nil, nil)
+        if canAdd { stickers.append(Placed(sticker: sticker)) }
+        tray = nil
     }
     func tap(_ one: Placed) {
         guard let place = stickers.firstIndex(where: { $0.id == one.id }) else { return }
         switch one.sticker.type {
-        case "poll", "question", "countdown", "place", "link": changing = one; tray = .stickers
         case "emoji", "badge":
             let moves = StoryExtras.moves
             stickers[place].sticker.move = one.sticker.move.flatMap(moves.firstIndex).map { $0 + 1 < moves.count ? moves[$0 + 1] : nil } ?? moves[0]
@@ -124,10 +138,30 @@ import WorkspaceCore
 
     // MARK: Ready
 
-    /// Everything as the server wants it. A photo is cut and coloured here; a video is cut by the server.
-    private func ready() async -> StoryDraft {
+    /// Everything as the server wants it. A photo is cut and coloured here; a video is cut by the server. Own stickers are
+    /// drawn in here, and then the picture or the film already has the size of a story.
+    private func ready() async throws -> StoryDraft {
         var ready = draft
-        (ready.stickers, ready.tags) = (stickers.map(\.sticker), tags)
+        let all = stickers.map(\.sticker), own = all.filter { $0.type == StoryExtras.own }
+        (ready.stickers, ready.tags) = (all.filter { $0.type != StoryExtras.own }, tags)
+        if !own.isEmpty {
+            var only = StoryDraft()
+            (only.stickers, only.words.back) = (own, draft.words.back)
+            if case .video(let file) = draft.file {
+                guard let over = StoryPrint(draft: only, back: .clear).picture() else { throw Trouble("The stickers could not be drawn.") }
+                let made = try await StoryFilm.burn(file, view: draft.view, over: over)
+                ready.file = .video(try await StoryFind.video(made, can: can))
+            } else if let picture {
+                guard let over = StoryPrint(draft: only, back: .clear).picture() else { throw Trouble("The stickers could not be drawn.") }
+                ready.file = .photo(await Self.framed(picture, draft.view, StoryLook.all[look].layers, over))
+            } else {
+                // A page of words with a picture on it is a photo for the server.
+                guard let page = StoryPrint(draft: only, back: .paper).picture(), let data = await StoryImage.jpeg(page) else { throw Trouble("The stickers could not be drawn.") }
+                ready.file = .photo(data)
+            }
+            ready.view = StoryView()
+            return ready
+        }
         let crop = draft.view.crop(ratio: ratio, screen: 9 / 16)
         if let picture { ready.file = .photo(await Self.finished(picture, crop, StoryLook.all[look].layers)); ready.view = StoryView() } else if film != nil { ready.crop = crop }
         return ready
@@ -136,8 +170,31 @@ import WorkspaceCore
         guard !isBusy, !isEmpty else { return }
         if can.reachesNobody { problem = "No usual audience is set in the Stories rules."; return }
         isBusy = true
-        send(await ready())
-        isBusy = false
+        defer { isBusy = false }
+        do { send(try await ready()) } catch { problem = error.localizedDescription }
+    }
+    /// The whole frame as it stands on the screen, with something drawn over it.
+    @concurrent private static func framed(_ picture: UIImage, _ view: StoryView, _ layers: [StoryLook.Layer], _ over: UIImage) async -> Data {
+        let screen = CGRect(x: 0, y: 0, width: 1080, height: 1920), whole = picture.size
+        let across = screen.width / max(1, whole.width), down = screen.height / max(1, whole.height)
+        let share = (StoryView.isFilling(whole.width / max(1, whole.height)) ? max(across, down) : min(across, down)) * view.zoom
+        let size = CGSize(width: whole.width * share, height: whole.height * share)
+        let format = UIGraphicsImageRendererFormat()
+        (format.scale, format.opaque, format.preferredRange) = (1, true, .standard)
+        return UIGraphicsImageRenderer(size: screen.size, format: format).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor(white: 0.067, alpha: 1).setFill()
+            context.fill(screen)
+            picture.draw(
+                in: CGRect(
+                    x: screen.width * (0.5 + view.x) - size.width / 2, y: screen.height * (0.5 + view.y) - size.height / 2, width: size.width, height: size.height))
+            for layer in layers {
+                context.cgContext.setBlendMode(layer.blend.forPrint)
+                context.cgContext.setFillColor(red: layer.red, green: layer.green, blue: layer.blue, alpha: layer.alpha)
+                context.cgContext.fill(screen)
+            }
+            context.cgContext.setBlendMode(.normal)
+            over.draw(in: screen)
+        }
     }
     @concurrent private static func finished(_ picture: UIImage, _ crop: StoryCrop?, _ layers: [StoryLook.Layer]) async -> Data {
         let whole = picture.size,
@@ -164,14 +221,23 @@ import WorkspaceCore
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { problem = "Viola may not add to your photos. You can allow it in Settings."; return }
         do {
             if case .video(let file) = draft.file {
-                try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
-                note = stickers.isEmpty && !hasWords && draft.sound == nil && draft.view.zoom <= 1 ? "Saved" : "Saved as it was filmed, without what you added."
+                if stickers.isEmpty, !hasWords, draft.lines.isEmpty, draft.view.zoom <= 1 {
+                    try await PhotoAlbum.add(film: file)
+                } else {
+                    var all = draft
+                    (all.stickers, all.tags) = (stickers.map(\.sticker), tags)
+                    guard let over = StoryPrint(draft: all, back: .clear).picture() else { throw Trouble("The video could not be made.") }
+                    let made = try await StoryFilm.burn(file, view: draft.view, over: over)
+                    defer { try? FileManager.default.removeItem(at: made) }
+                    try await PhotoAlbum.add(film: made)
+                }
+                note = draft.sound == nil ? "Saved" : "Saved, without the song."
             } else {
-                let now = await ready(), back: UIImage? = if case .photo(let data) = now.file { UIImage(data: data) } else { nil }
-                let drawn = ImageRenderer(content: StoryPrint(draft: now, back: back))
-                drawn.scale = 3
-                guard let picture = drawn.uiImage?.jpegData(compressionQuality: 0.92) else { throw Trouble("The picture could not be made.") }
-                try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: picture, options: nil) }
+                let now = try await ready(), back: UIImage? = if case .photo(let data) = now.file { UIImage(data: data) } else { nil }
+                guard let picture = StoryPrint(draft: now, back: back.map(StoryPrint.Back.picture) ?? .paper).picture(), let data = await StoryImage.jpeg(picture) else {
+                    throw Trouble("The picture could not be made.")
+                }
+                try await PhotoAlbum.add(photo: data)
                 note = "Saved"
             }
         } catch { problem = error.localizedDescription }
@@ -203,28 +269,41 @@ extension StoryLook.Blend {
 
 /// The finished story as one picture of 1080 by 1920.
 private struct StoryPrint: View {
+    enum Back { case clear, paper, picture(UIImage) }
     var draft: StoryDraft
-    var back: UIImage?
+    var back: Back
     var body: some View {
+        // Own stickers lie below everything else, as they do once they are part of the photo.
+        let own = draft.stickers.filter { $0.type == StoryExtras.own }, others = draft.stickers.filter { $0.type != StoryExtras.own }
         ZStack {
-            if let back {
-                Color(hex: 0x111111);
+            switch back {
+            case .clear: Color.clear
+            case .paper: StoryPaper(back: draft.words.back)
+            case .picture(let back):
+                Color(hex: 0x111111)
                 Image(uiImage: back).resizable().aspectRatio(contentMode: StoryView.isFilling(back.size.width / max(1, back.size.height)) ? .fill : .fit).frame(
                     width: 360, height: 640
                 ).clipped()
-            } else {
-                StoryPaper(back: draft.words.back)
             }
+            stickers(own)
             StoryDrawing(lines: draft.lines)
-            ForEach(Array(draft.stickers.enumerated()), id: \.offset) { _, one in
-                StickerView(sticker: one, unit: one.size / 400 * 360, isLive: false).fixedSize().rotationEffect(.degrees(one.turn ?? 0)).position(x: 3.6 * one.x, y: 6.4 * one.y)
-            }
+            stickers(others)
             if !draft.caption.isEmpty {
                 StoryWordsView(text: draft.caption, words: draft.words, tags: draft.tags, width: 360).rotationEffect(.degrees(Double(draft.words.turn))).position(
                     x: 3.6 * Double(draft.words.x), y: 6.4 * Double(draft.words.y))
             }
         }
         .frame(width: 360, height: 640).clipped()
+    }
+    private func stickers(_ all: [StoryExtras.Sticker]) -> some View {
+        ForEach(Array(all.enumerated()), id: \.offset) { _, one in
+            StickerView(sticker: one, unit: one.size / 400 * 360, isLive: false).fixedSize().rotationEffect(.degrees(one.turn ?? 0)).position(x: 3.6 * one.x, y: 6.4 * one.y)
+        }
+    }
+    func picture() -> UIImage? {
+        let drawn = ImageRenderer(content: self)
+        drawn.scale = 3
+        return drawn.uiImage
     }
 }
 struct StoryPaper: View {
@@ -244,42 +323,17 @@ struct StoryEditor: View {
     @State private var viewBefore: StoryView?
     @State private var isLeaving = false
 
+    /// The page has the size of the screen, whatever stands on it, and the story a size that is counted out. When it was left
+    /// to the layout, the page slid to the right while the keyboard was open.
     var body: some View {
-        VStack(spacing: 0) {
-            GeometryReader { space in
-                let size = space.size
-                ZStack {
-                    back(size).contentShape(.rect).gesture(picture(size)).onTapGesture {
-                        if model.hasLooks { withAnimation(.snappy) { model.hasLooks = false } } else { model.isTyping = true }
-                    }
-                    if !model.isDrawing { StoryDrawing(lines: model.draft.lines).allowsHitTesting(false) }
-                    ForEach(model.stickers) { one in sticker(one, size) }
-                    if model.hasWords, !model.isTyping { words(size) }
-                    if model.isEmpty, !model.isTyping, !model.isDrawing { Text("Tap to type").font(.viola(24, .semibold)).opacity(0.75).allowsHitTesting(false) }
-                    if let isOverBin { bin(isOverBin).position(x: size.width / 2, y: size.height - 52) }
-                    if model.isTyping { WordsEditor(model: model, width: size.width) }
-                    if model.isDrawing { DrawingPad(model: model) }
-                }
-                .frame(width: size.width, height: size.height).coordinateSpace(.named("story"))
-            }
-            .aspectRatio(9 / 16, contentMode: .fit).background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 18))
-            .overlay(alignment: .top) { if !model.isTyping, !model.isDrawing, isOverBin == nil { top } }
-            .overlay(alignment: .bottom) {
-                if let words = model.problem ?? model.note {
-                    Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(
-                        model.problem == nil ? Color(hex: 0x27272A) : Color(hex: 0x7F1D1D), in: .rect(cornerRadius: 14)
-                    ).padding(18).onTapGesture { (model.problem, model.note) = (nil, nil) }.task(id: words) {
-                        try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { (model.problem, model.note) = (nil, nil) }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-            if !model.isTyping, !model.isDrawing { bottom.padding(.bottom, 6) }
+        GeometryReader { room in
+            let tools: CGFloat = 86, width = max(120, min(room.size.width, (room.size.height - tools) * 9 / 16))
+            page(CGSize(width: width, height: width * 16 / 9)).frame(width: room.size.width, height: room.size.height, alignment: .top)
         }
         .ignoresSafeArea(.keyboard)
         .task { await model.begin() }
         .onDisappear { model.close() }
-        .sheet(item: $model.tray, onDismiss: { model.changing = nil }) { tray in
+        .sheet(item: $model.tray) { tray in
             switch tray {
             case .stickers: StickerTray(model: model)
             case .sound: SoundTray(model: model)
@@ -293,6 +347,44 @@ struct StoryEditor: View {
         .sensoryFeedback(.selection, trigger: isOverBin)
     }
 
+    private func page(_ size: CGSize) -> some View {
+        VStack(spacing: 0) {
+            ZStack {
+                back(size).contentShape(.rect).gesture(picture(size)).onTapGesture {
+                    if model.hasLooks { withAnimation(.snappy) { model.hasLooks = false } } else { model.isTyping = true }
+                }
+                // Own stickers become part of the photo or video, so they lie below the rest here too.
+                ForEach(model.stickers.filter { $0.sticker.type == StoryExtras.own }) { one in sticker(one, size) }
+                if !model.isDrawing { StoryDrawing(lines: model.draft.lines).equatable().allowsHitTesting(false) }
+                ForEach(model.stickers.filter { $0.sticker.type != StoryExtras.own }) { one in sticker(one, size) }
+                if model.hasWords, !model.isTyping { words(size) }
+                if model.isEmpty, !model.isTyping, !model.isDrawing { Text("Tap to type").font(.viola(24, .semibold)).opacity(0.75).allowsHitTesting(false) }
+                if let isOverBin { bin(isOverBin).position(x: size.width / 2, y: size.height - 52) }
+                if model.isTyping { WordsEditor(model: model, size: size).frame(width: size.width, height: size.height) }
+                if model.isDrawing { DrawingPad(model: model).frame(width: size.width, height: size.height) }
+            }
+            .frame(width: size.width, height: size.height).coordinateSpace(.named("story"))
+            .background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 18))
+            .overlay(alignment: .top) { if !model.isTyping, !model.isDrawing, isOverBin == nil { top } }
+            .overlay(alignment: .bottom) {
+                if model.hasLooks, !model.isTyping, !model.isDrawing {
+                    looks.padding(.vertical, 12).background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)).transition(.opacity)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let words = model.problem ?? model.note {
+                    Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(
+                        model.problem == nil ? Color(hex: 0x27272A) : Color(hex: 0x7F1D1D), in: .rect(cornerRadius: 14)
+                    ).padding(18).onTapGesture { (model.problem, model.note) = (nil, nil) }.task(id: words) {
+                        try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { (model.problem, model.note) = (nil, nil) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            if !model.isTyping, !model.isDrawing { bottom.padding(.bottom, 6) }
+        }
+    }
+
     private var top: some View {
         HStack {
             Button("Back", systemImage: "xmark") { if model.stickers.isEmpty, model.draft.lines.isEmpty, !model.hasWords { leave() } else { isLeaving = true } }.modifier(
@@ -302,20 +394,19 @@ struct StoryEditor: View {
                 Task { await model.share(share) }
             } label: {
                 Group { if model.isBusy { ProgressView().tint(.black) } else { Text("Share").font(.strong) } }.foregroundStyle(.black).frame(minWidth: 54).padding(.horizontal, 16)
-                    .frame(height: 42).background(Look.cream, in: .capsule)
-            }.buttonStyle(.press).disabled(model.isEmpty || model.isBusy).opacity(model.isEmpty ? 0.5 : 1)
+                    .frame(height: 44).contentShape(.capsule)
+            }.buttonStyle(.plain).glassEffect(.regular.tint(Look.cream).interactive(), in: .capsule).disabled(model.isEmpty || model.isBusy).opacity(model.isEmpty ? 0.5 : 1)
         }
         .padding(12)
     }
 
     private var bottom: some View {
-        VStack(spacing: 10) {
-            if model.hasLooks { looks.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        GlassEffectContainer(spacing: 4) {
             HStack(spacing: 0) {
                 tool("Text", "textformat") { model.isTyping = true }
                 tool("Stickers", "face.smiling") { model.tray = .stickers }
                 tool("Audio", "music.note", isOn: model.draft.sound != nil) { model.tray = .sound }
-                if model.film == nil { tool("Effects", "sparkles", isOn: model.hasLooks || model.look > 0) { withAnimation(.snappy) { model.hasLooks.toggle() } } }
+                if model.film == nil { tool("Effects", nil, isOn: model.hasLooks || model.look > 0) { withAnimation(.snappy) { model.hasLooks.toggle() } } }
                 tool("Draw", "scribble.variable") {
                     model.hasLooks = false; model.isDrawing = true
                 }
@@ -324,14 +415,15 @@ struct StoryEditor: View {
         }
         .padding(.top, 10).padding(.horizontal, 8)
     }
-    private func tool(_ title: String, _ icon: String, isOn: Bool = false, press: @escaping () -> Void) -> some View {
+    private func tool(_ title: String, _ icon: String?, isOn: Bool = false, press: @escaping () -> Void) -> some View {
         Button(action: press) {
             VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 46, height: 46).foregroundStyle(isOn ? .black : .white).background(
-                    isOn ? Look.cream : Color(hex: 0x27272A), in: .circle);
-                Text(title).font(.small).foregroundStyle(Look.quiet)
+                Group { if let icon { Image(systemName: icon).font(.system(size: 19, weight: .medium)) } else { LooksIcon(isOn: isOn) } }
+                    .frame(width: 48, height: 48).foregroundStyle(isOn ? .black : .white).contentShape(.circle)
+                    .glassEffect(isOn ? .regular.tint(Look.cream).interactive() : .regular.interactive(), in: .circle)
+                Text(title).font(.small).foregroundStyle(Look.quiet).lineLimit(1).minimumScaleFactor(0.8)
             }.frame(maxWidth: .infinity)
-        }.buttonStyle(.press)
+        }.buttonStyle(.plain)
     }
     private var looks: some View {
         ScrollView(.horizontal) {
@@ -441,6 +533,22 @@ struct StoryEditor: View {
     }
 }
 
+/// Three colours that mix where they meet: what an effect does to a picture.
+private struct LooksIcon: View {
+    var isOn: Bool
+    var body: some View {
+        ZStack {
+            ForEach(Array([0xFF5A6E, 0x35D08A, 0x4C8DFF].enumerated()), id: \.offset) { place, colour in
+                let angle = Double(place) * 2 * .pi / 3 - .pi / 2
+                Circle().fill(isOn ? Color.black.opacity(0.35) : Color(hex: UInt32(colour))).blendMode(isOn ? .normal : .screen)
+                    .overlay { if isOn { Circle().strokeBorder(.black, lineWidth: 1.4) } }
+                    .frame(width: 15, height: 15).offset(x: cos(angle) * 5, y: sin(angle) * 5 + 1)
+            }
+        }
+        .frame(width: 28, height: 28).compositingGroup().accessibilityHidden(true)
+    }
+}
+
 struct Spot: Equatable { var x: Double, y: Double, size: Double, turn: Double }
 
 /// Something on the story that fingers move, size and turn. Dropped on the bin it is gone.
@@ -519,19 +627,25 @@ struct Movable<Content: View>: View {
 /// Typing on the story itself: the words look as they will look for everybody.
 private struct WordsEditor: View {
     @Bindable var model: StoryEditorModel
-    var width: CGFloat
+    var size: CGSize
+    private var width: CGFloat { size.width }
     @FocusState private var isWriting: Bool
 
     var body: some View {
-        let words = model.draft.words, size = CGFloat(words.size) / 400 * width, ink = Color(server: words.color) ?? .white
+        let words = model.draft.words, letter = CGFloat(words.size) / 400 * width, ink = Color(server: words.color) ?? .white
         ZStack {
             Color.black.opacity(model.draft.file == nil ? 0.15 : 0.45).onTapGesture(perform: done)
-            TextField("Type something…", text: $model.draft.caption.limited(to: 700), prompt: Text("Type something…").foregroundStyle(.white.opacity(0.6)), axis: .vertical)
-                .font(StoryWordsView.font(words.font, size)).italic(words.font == 4).lineSpacing(size * 0.16).multilineTextAlignment([.center, .leading, .trailing][words.align])
-                .foregroundStyle(words.fill == 1 ? (ink.brightness > 0.59 ? .black : .white) : ink).tint(words.fill == 1 ? .black : .white)
-                .padding(.horizontal, size * 0.4).padding(.vertical, size * 0.22)
-                .background { if words.fill > 0, model.hasWords { RoundedRectangle(cornerRadius: size * 0.32).fill(words.fill == 1 ? ink : .black.opacity(0.65)) } }
-                .frame(maxWidth: width * 0.8).fixedSize(horizontal: false, vertical: true).focused($isWriting).padding(.bottom, 180)
+            // Below the cursor and not behind it.
+            if model.draft.caption.isEmpty {
+                Text("Type something…").font(.viola(17, .medium)).foregroundStyle(.white.opacity(0.65)).offset(y: letter + 14).padding(.bottom, 180).allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            TextField("Type something", text: $model.draft.caption.limited(to: 700), prompt: Text(verbatim: ""), axis: .vertical)
+                .font(StoryWordsView.font(words.font, letter)).italic(words.font == 4).lineSpacing(letter * 0.16).multilineTextAlignment([.center, .leading, .trailing][words.align])
+                .foregroundStyle(words.fill == 1 ? (ink.brightness > 0.59 ? .black : .white) : ink).tint(words.fill == 1 && model.hasWords ? .black : .white)
+                .padding(.horizontal, letter * 0.4).padding(.vertical, letter * 0.22)
+                .background { if words.fill > 0, model.hasWords { RoundedRectangle(cornerRadius: letter * 0.32).fill(words.fill == 1 ? ink : .black.opacity(0.65)) } }
+                .frame(width: max(80, width - 124)).fixedSize(horizontal: false, vertical: true).focused($isWriting).padding(.bottom, 180)
             HStack {
                 SizeSlider(
                     value: Binding {
@@ -551,8 +665,8 @@ private struct WordsEditor: View {
                 } label: {
                     Text("A").font(.viola(18, .bold)).foregroundStyle(words.fill == 1 ? .black : .white).frame(width: 27, height: 27).background(
                         words.fill == 1 ? .white : words.fill == 2 ? .black : .clear, in: .rect(cornerRadius: 7)
-                    ).overlay { RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5) }.frame(width: 44, height: 44).background(.black.opacity(0.4), in: .circle)
-                }.buttonStyle(.plain).accessibilityLabel(["No background", "Filled background", "Dark background"][words.fill])
+                    ).overlay { RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5) }.frame(width: 44, height: 44).contentShape(.circle)
+                }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel(["No background", "Filled background", "Dark background"][words.fill])
                 if model.draft.file == nil {
                     Button {
                         model.draft.words.back = (words.back + 1) % StoryWords.backs.count
@@ -561,8 +675,8 @@ private struct WordsEditor: View {
                     }.buttonStyle(.plain).accessibilityLabel("Change background")
                 }
                 Spacer()
-                Button("Done", action: done).font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(.black.opacity(0.4), in: .capsule)
-                    .buttonStyle(.plain)
+                Button("Done", action: done).font(.strong).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).contentShape(.capsule)
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
             }
             .padding(12)
         }
@@ -617,7 +731,7 @@ private struct OverKeyboard: ViewModifier {
                 GeometryReader { space in
                     Color.clear.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { news in
                         guard let keyboard = news.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                        height = space.frame(in: .global).maxY + height + 14 - keyboard.minY
+                        height = space.frame(in: .global).maxY + 14 - keyboard.minY
                     }
                 }
             }
@@ -677,7 +791,12 @@ private struct DrawingPad: View {
     var body: some View {
         let isFull = StoryExtras.isFull(model.draft.lines)
         GeometryReader { space in
-            StoryDrawing(lines: model.draft.lines + (points.isEmpty ? [] : [.init(color: ink, width: width, points: points)]))
+            ZStack {
+                // The finished lines are not drawn again for each point.
+                StoryDrawing(lines: model.draft.lines).equatable()
+                if !points.isEmpty { StoryDrawing(lines: [.init(color: ink, width: width, points: points)]) }
+            }
+            .frame(width: space.size.width, height: space.size.height)
                 .contentShape(.rect)
                 .gesture(
                     DragGesture(minimumDistance: 0).onChanged { drag in
@@ -691,12 +810,11 @@ private struct DrawingPad: View {
         .overlay(alignment: .leading) { SizeSlider(value: $width, range: 4 ... 60).padding(.leading, 10) }
         .overlay(alignment: .top) {
             HStack {
-                Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.lines.removeLast() }.modifier(CameraKnob()).disabled(model.draft.lines.isEmpty).opacity(
+                Button("Undo", systemImage: "arrow.uturn.backward") { if !model.draft.lines.isEmpty { model.draft.lines.removeLast() } }.modifier(CameraKnob()).disabled(model.draft.lines.isEmpty).opacity(
                     model.draft.lines.isEmpty ? 0.4 : 1);
                 Spacer();
-                Button("Done") { model.isDrawing = false }.font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(
-                    .black.opacity(0.4), in: .capsule
-                ).buttonStyle(.plain)
+                Button("Done") { model.isDrawing = false }.font(.strong).foregroundStyle(.white).padding(.horizontal, 18).frame(height: 44).contentShape(.capsule)
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
             }.padding(12)
         }
         .overlay(alignment: .bottom) {

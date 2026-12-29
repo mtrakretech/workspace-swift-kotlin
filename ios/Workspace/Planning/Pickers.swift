@@ -9,6 +9,8 @@ struct ChoiceRow<ID: Hashable>: View {
         var id: ID
         var name: String
         var picture: String?
+        /// A client has a logo, a person a photo in a circle.
+        var isClient = false
     }
 
     var title: String
@@ -28,7 +30,7 @@ struct ChoiceRow<ID: Hashable>: View {
                 if picked.isEmpty {
                     Text("Choose").font(.text).foregroundStyle(Look.faint)
                 } else if picked.count == 1 {
-                    Portrait(address: picked[0].picture, name: picked[0].name, size: 28)
+                    OptionPicture(picture: picked[0].picture, name: picked[0].name, isClient: picked[0].isClient, size: 28)
                     Words(picked[0].name).font(.text).foregroundStyle(.white).lineLimit(1)
                 } else {
                     Faces(people: picked.map { ($0.name, $0.picture) }, size: 28)
@@ -39,6 +41,14 @@ struct ChoiceRow<ID: Hashable>: View {
         }
         .sheet(isPresented: $isOpen) { ChoiceList(title: title, options: options, most: most, chosen: $chosen) }
     }
+}
+
+struct OptionPicture: View {
+    var picture: String?
+    var name: String
+    var isClient: Bool
+    var size: CGFloat
+    var body: some View { if isClient { Logo(address: picture, name: name, size: size) } else { Portrait(address: picture, name: name, size: size) } }
 }
 
 extension ChoiceRow {
@@ -78,7 +88,7 @@ private struct ChoiceList<ID: Hashable>: View {
                         }
                     } label: {
                         HStack(spacing: 12) {
-                            Portrait(address: one.picture, name: one.name, size: 36)
+                            OptionPicture(picture: one.picture, name: one.name, isClient: one.isClient, size: 36)
                             Words(one.name).font(.text).foregroundStyle(.white).lineLimit(1)
                             Spacer()
                             if isChosen { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
@@ -87,9 +97,16 @@ private struct ChoiceList<ID: Hashable>: View {
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: options.count > 8 ? .always : .automatic), prompt: "Name")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } } }
+            .toolbar {
+                // Where only one can be chosen a tap has done it already.
+                if most == 1 {
+                    ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } }
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

@@ -164,19 +164,18 @@ private fun PollResult(sticker: StoryExtras.Sticker, answers: List<StoryActivity
     }
 }
 
-/** The songs are free to use as long as the artist is named and the source, with its licence, can be reached: the card opens it. */
+/** The song of a story: its artist and licence are named, and it can be kept for a story of one's own. */
 @Composable
 internal fun BoxScope.SongPage(watch: StoryWatch, story: Story, person: SignedIn) {
     val song = story.extras?.song
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var isSaved by remember(song?.id) { mutableStateOf(person.stories.saved?.any { it.id == song?.id } == true) }
     var problem by remember(song?.id) { mutableStateOf<String?>(null) }
     val shown = watch.page == StoryPage.Song && song != null
     LaunchedEffect(shown, song?.id) { if (shown && watch.can.post) person.stories.songs(null)?.let { list -> isSaved = list.any { it.id == song!!.id } } }
     StorySheet(shown, "Song", watch::closePage) {
         if (song == null) return@StorySheet
-        SongCard(song, isSaved, problem, watch.can.post, { song.page?.let { openOutside(context, it) } }) {
+        SongCard(song, isSaved, problem, watch.can.post) {
             val next = !isSaved; isSaved = next; problem = null
             scope.launch { person.stories.keep(song.id, next)?.let { isSaved = !next; problem = it } }
         }
@@ -184,18 +183,17 @@ internal fun BoxScope.SongPage(watch: StoryWatch, story: Story, person: SignedIn
 }
 
 @Composable
-internal fun ColumnScope.SongCard(song: StoryExtras.Song, isSaved: Boolean, problem: String?, canSave: Boolean, onOpen: () -> Unit, onSave: () -> Unit) {
+internal fun ColumnScope.SongCard(song: StoryExtras.Song, isSaved: Boolean, problem: String?, canSave: Boolean, onSave: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).clickable(enabled = song.page != null, role = Role.Button, onClickLabel = "Open the song's page", onClick = onOpen).semantics(mergeDescendants = true) {}.padding(8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).semantics(mergeDescendants = true) {}.padding(8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         SongCover(if (song.cover) song.id else null, 56.dp)
         Column(Modifier.weight(1f)) {
             Words(song.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp), maxLines = 1)
             Words(song.artist, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Viola.quiet, maxLines = 1)
-            if (song.license != null) Text("Licence: ${song.license}", style = MaterialTheme.typography.bodySmall, color = Viola.faint, maxLines = 1)
+            if (!song.license.isNullOrBlank()) Text(if (song.license.orEmpty().startsWith("Used")) song.license.orEmpty() else "Licence: ${song.license}", style = MaterialTheme.typography.bodySmall, color = Viola.faint, maxLines = 1)
         }
-        if (song.page != null) Icon(Icons.Outside, null, Modifier.padding(end = 8.dp).size(18.dp), Viola.quiet)
     }
     if (canSave) Row(
         Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(Color(0x14FFFFFF)).border(1.dp, Color(0x2EFFFFFF), CircleShape).clickable(role = Role.Checkbox, onClick = onSave), Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
@@ -207,7 +205,7 @@ internal fun ColumnScope.SongCard(song: StoryExtras.Song, isSaved: Boolean, prob
 }
 
 @Composable
-internal fun SongCover(song: Int?, size: Dp, modifier: Modifier = Modifier, image: String? = null) = Box(modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Color(0xFF3A3A40)), Alignment.Center) {
+internal fun SongCover(song: Int?, size: Dp, modifier: Modifier = Modifier, image: String? = null, round: Dp = 12.dp) = Box(modifier.size(size).clip(RoundedCornerShape(round)).background(Color(0xFF3A3A40)), Alignment.Center) {
     Icon(Icons.Music, null, Modifier.size(size * .4f), Viola.cream)
     val address = image ?: song?.let { "/clients-calendar/workspace/stories/music/$it/cover" }
     if (address != null) AsyncImage(LocalFileAddress.current(address), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

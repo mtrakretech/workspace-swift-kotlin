@@ -27,6 +27,7 @@ import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -109,8 +110,8 @@ fun PresentationContent(state: PresentationState, actions: PresentationActions) 
         val one = page.presentation
         item("head") {
             Column(Wide, Arrangement.spacedBy(12.dp)) {
-                if (one.client.isNotBlank()) Words(one.client, style = MaterialTheme.typography.titleMedium, color = Viola.cream)
-                if (one.notes.isNotBlank()) Words(one.notes, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+                if (one.client.isNotBlank()) Paragraph(one.client, style = MaterialTheme.typography.titleMedium, color = Viola.cream)
+                if (one.notes.isNotBlank()) Paragraph(one.notes, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (page.pages.isNotEmpty()) MainButton("Show", Modifier.weight(1f), icon = Icons.Play, onClick = actions.onShow)
                     if (canChange && page.pages.isNotEmpty()) QuietButton("New link", Modifier.weight(1f), Icons.Link, onClick = actions.onNewLink)

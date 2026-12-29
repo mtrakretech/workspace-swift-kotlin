@@ -17,6 +17,7 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -56,7 +57,7 @@ fun NotesContent(
                 return@Column
             }
             if (notes.notes.isNotEmpty()) OutlinedTextField(
-                search, { search = it.take(100) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Search notes", color = Viola.faint) },
+                search, { search = it.take(100) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Search notes", color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
                 leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) }, singleLine = true, shape = CircleShape,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
             )
@@ -83,8 +84,8 @@ private fun NoteRow(note: Note, isUnsaved: Boolean, now: Instant, onOpen: () -> 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
             val lines = remember(note.plain) { note.plain.lineSequence().filter { it.isNotBlank() }.take(2).map { it.trim().take(160) }.toList() }
-            Words(note.title.ifBlank { lines.firstOrNull() ?: if (note.sketch != null) "Drawing" else "Untitled note" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            (if (note.title.isBlank()) lines.getOrNull(1) else lines.firstOrNull())?.let { Words(it, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 1) }
+            Paragraph(note.title.ifBlank { lines.firstOrNull() ?: if (note.sketch != null) "Drawing" else "Untitled note" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            (if (note.title.isBlank()) lines.getOrNull(1) else lines.firstOrNull())?.let { Paragraph(it, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 1) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val at = (note.moment ?: Instant.EPOCH).atZone(ZoneId.systemDefault())
                 val today = LocalDate.ofInstant(now, ZoneId.systemDefault())

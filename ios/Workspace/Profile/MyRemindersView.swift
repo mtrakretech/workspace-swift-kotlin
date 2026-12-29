@@ -79,8 +79,7 @@ private struct RecordCard: View {
                 Logo(address: one.logo, name: one.title, size: 40).padding(3).background(Look.inset, in: .rect(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(alignment: .firstTextBaseline) {
-                        Words(one.title).font(.strong)
-                        Spacer(minLength: 8)
+                        Paragraph(one.title).font(.strong)
                         Label(status.name, systemImage: status.icon).labelStyle(TightLabel()).font(.small).foregroundStyle(status.color).fixedSize()
                     }
                     if !one.note.isEmpty { Paragraph(one.note).font(.note).foregroundStyle(Look.quiet) }

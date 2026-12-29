@@ -43,20 +43,20 @@ struct HomeView: View {
     }
 
     @ViewBuilder private func days(_ page: DashboardPage) -> some View {
-        day("Yesterday", page.yesterdayTasks, "Nothing was planned yesterday.", place: 1)
-        day("Today", page.todayTasks, "Nothing planned for today.", isToday: true, place: 2)
-        day("Tomorrow", page.tomorrowTasks, "Nothing planned for tomorrow yet.", place: 0)
+        day("Yesterday", page.yesterdayTasks, "Nothing was planned yesterday.")
+        day("Today", page.todayTasks, "Nothing planned for today.", isToday: true)
+        day("Tomorrow", page.tomorrowTasks, "Nothing planned for tomorrow yet.")
     }
 
-    private func day(_ title: String, _ tasks: [WorkspaceTask], _ emptyWords: String, isToday: Bool = false, place: Int) -> some View {
-        DayCard(title: title, tasks: tasks.inOrder(for: person.account), emptyWords: emptyWords, isToday: isToday, place: place, showsPeople: person.access.seesTeamDetails) {
+    private func day(_ title: String, _ tasks: [WorkspaceTask], _ emptyWords: String, isToday: Bool = false) -> some View {
+        DayCard(title: title, tasks: tasks.inOrder(for: person.account), emptyWords: emptyWords, isToday: isToday, showsPeople: person.access.seesTeamDetails) {
             task = $0
         }
     }
 
     private func reminders(_ page: DashboardPage) -> some View {
         let list = page.calendarReminders.sorted { $0.at < $1.at }
-        return Panel(padding: 14, snow: 1) {
+        return Panel(padding: 14) {
             HStack {
                 Text("Reminders").font(.viola(20, .semibold, .title3)).accessibilityAddTraits(.isHeader)
                 Spacer()

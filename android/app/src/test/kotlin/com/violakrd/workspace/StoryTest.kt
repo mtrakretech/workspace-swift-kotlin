@@ -146,10 +146,6 @@ class StoryTest {
         assertEquals("3:04", clock(184.0))
     }
 
-    @Test fun `the sky becomes a small picture`() {
-        assertEquals(listOf("☀️", "🌙", "🌧️", "☁️", "🌤️", "⛈️"), listOf("Clear" to true, "Clear" to false, "HeavyRain" to true, "Cloudy" to true, "PartlyCloudy" to true, "Thunderstorms" to false).map { skyEmoji(it.first, it.second) })
-    }
-
     @Test fun `the map asks for the pictures around the middle`() {
         val near = tiles(MapSpot(36.1911, 44.0092, 13f), 13, 800f, 500f, 256f)
         assertTrue(near.size in 9..15)

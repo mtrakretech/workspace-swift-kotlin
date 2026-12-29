@@ -41,7 +41,7 @@ struct AlertSoundsView: View {
 
     private func row(_ sound: AlertSound, _ remote: Remote<[AlertSound]>) -> some View {
         let id = sound.id ?? 0
-        return Panel(padding: 14, radius: 20, snow: 0) {
+        return Panel(padding: 14, radius: 20) {
             HStack(spacing: 12) {
                 Button(playing == id ? "Stop" : "Listen", systemImage: id == 0 ? "bell.fill" : playing == id ? "stop.fill" : "play.fill") { listen(sound) }.labelStyle(.iconOnly)
                     .disabled(id == 0)

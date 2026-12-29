@@ -167,7 +167,7 @@ import WorkspaceCore
         (problem, files) = (nil, [])
         let asked = messages[messages.count - 1].id, wanted = question.making ?? (AssistantQuestion.wantsPDF(words) ? .pdf : nil)
         reply = AssistantReply(making: wanted)
-        let still = UIApplication.shared.beginBackgroundTask(withName: "Viola AI answers") { [weak self] in self?.running?.cancel() }
+        let still = RestTime("Viola AI answers") { [weak self] in self?.running?.cancel() }
         running = Task { [question] in
             var now = AssistantReply(making: wanted), shown = ContinuousClock.now, error: String?, isStopped = false
             do {
@@ -189,7 +189,7 @@ import WorkspaceCore
             }
             (reply, running, making) = (nil, nil, error == nil ? nil : making)
             problem = isStopped || Task.isCancelled ? nil : error
-            UIApplication.shared.endBackgroundTask(still)
+            still.end()
             await talks.refresh()
             if let talk {
                 if title.isEmpty { title = talks.value?.first { $0.id == talk }?.title ?? "" }

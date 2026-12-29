@@ -16,6 +16,7 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.FormSheet
 import com.violakrd.workspace.ui.planning.Group
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -62,7 +63,7 @@ fun RolesContent(page: RolesPage?, problem: String?, actions: RolesActions, open
                     if (role.canEdit) RoundButton(Icons.Pencil, "Edit ${role.name}", size = 40.dp) { actions.onEdit(role) }
                     if (role.canDelete) RoundButton(Icons.Trash, "Delete ${role.name}", size = 40.dp, tint = Viola.late) { actions.onDelete(role) }
                 }
-                role.description?.ifBlank { null }?.let { Words(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
+                role.description?.ifBlank { null }?.let { Paragraph(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
                 if (opened == role.id) {
                     if (role.permissions.isEmpty()) Text("No permissions assigned", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.faint)
                     else FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) { for (one in role.permissions) Tag(one.name, Viola.done) }

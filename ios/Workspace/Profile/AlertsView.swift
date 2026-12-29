@@ -13,7 +13,7 @@ struct AlertsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Panel(padding: 20, snow: 0) {
+                Panel(padding: 20) {
                     Toggle(
                         isOn: Binding {
                             isOn

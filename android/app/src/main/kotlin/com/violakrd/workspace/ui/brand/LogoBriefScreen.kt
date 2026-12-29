@@ -318,7 +318,7 @@ private fun BriefCard(brief: LogoBrief, now: Instant, actions: BriefListActions)
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         Tag(brief.statusName, statusColor(brief.status))
         Spacer(Modifier.weight(1f))
-        for (one in data.uploadedLogos.take(3)) AsyncImage(LocalBriefFile.current(one), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Viola.inset), contentScale = ContentScale.Crop)
+        for (one in data.uploadedLogos.take(3)) AsyncImage(LocalBriefFile.current(one), null, Modifier.size(36.dp), contentScale = ContentScale.Fit)
         if (data.uploadedLogos.size > 3) Text("+${data.uploadedLogos.size - 3}", style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
     }
 }

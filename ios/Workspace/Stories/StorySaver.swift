@@ -18,11 +18,11 @@ enum StorySaver {
                 address = StoryPlayer.address("stories/\(story.id)/film")
             }
             let file = try await film(address)
-            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
+            try await PhotoAlbum.add(film: file)
             try? FileManager.default.removeItem(at: file)
         } else {
             guard let data = draw(story, back: picture, isWhole: true)?.jpegData(compressionQuality: 0.92) else { throw Trouble("The picture could not be made.") }
-            try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data, options: nil) }
+            try await PhotoAlbum.add(photo: data)
         }
     }
 

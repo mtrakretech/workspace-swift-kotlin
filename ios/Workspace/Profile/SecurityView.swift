@@ -17,7 +17,7 @@ struct SecurityView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Panel(padding: 20, snow: 1) {
+                Panel(padding: 20) {
                     VStack(alignment: .leading, spacing: 16) {
                         head("lock", "Password", "Use one that you use nowhere else.")
                         if problem?.part == .password { Message(text: problem?.words ?? "", isProblem: true) }
@@ -27,7 +27,7 @@ struct SecurityView: View {
                         MainButton(title: "Change password", isBusy: busy == .password) { Task { await changePassword() } }.disabled(old.isEmpty || new.isEmpty || again.isEmpty)
                     }
                 }
-                Panel(padding: 20, snow: 2) {
+                Panel(padding: 20) {
                     VStack(alignment: .leading, spacing: 16) {
                         head("envelope", "Email", "Now: \(person.account.email)")
                         if problem?.part == .email { Message(text: problem?.words ?? "", isProblem: true) }

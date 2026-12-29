@@ -16,7 +16,7 @@ struct AssistantNotesView: View {
         } content: { all, remote in
             Panel(padding: 14, radius: 18) {
                 ChoiceRow(
-                    title: "About", options: [.init(id: "", name: "Me")] + clients.map { .init(id: $0.id, name: $0.name, picture: $0.logo) },
+                    title: "About", options: [.init(id: "", name: "Me")] + clients.map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) },
                     one: Binding {
                         client ?? ""
                     } set: {

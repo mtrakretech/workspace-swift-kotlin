@@ -100,7 +100,7 @@ fun ClientProductionContent(
     }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header(page?.client?.name.orEmpty(), onBack = onBack) {
-            if (page != null) Portrait(page.client.logoUrl, page.client.name, 42.dp)
+            if (page != null) Logo(page.client.logoUrl, page.client.name, 42.dp)
             if (page?.canFill == true) RoundButton(Icons.Plus, "Add an extra video", size = 42.dp, tint = Viola.cream, onClick = onExtra)
         }
         if (page == null) {

@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.stories
 
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -59,11 +61,12 @@ internal class StoryHands(val making: StoryMaking) {
     fun measured(size: IntSize) { room = size }
     val ratio: Float get() = if (room.height > 0) room.width / room.height.toFloat() else 9f / 16
 
-    fun spot(key: Int): Spot = if (key == WORDS) making.at else making.stickers.first { it.key == key }.spot
+    /** A sticker can go while a finger or a drawing still asks for it. */
+    fun spot(key: Int): Spot = if (key == WORDS) making.at else making.stickers.firstOrNull { it.key == key }?.spot ?: Spot()
     fun put(key: Int, spot: Spot) { if (key == WORDS) making.at = spot else making.stickers.firstOrNull { it.key == key }?.spot = spot }
-    fun range(key: Int): ClosedFloatingPointRange<Float> = if (key == WORDS) 10f..99f else StoryLimits.size(making.stickers.first { it.key == key }.sticker.type)
+    fun range(key: Int): ClosedFloatingPointRange<Float> = if (key == WORDS) 10f..99f else StoryLimits.size(making.stickers.firstOrNull { it.key == key }?.look?.type.orEmpty())
     fun remove(key: Int) { if (key == WORDS) { making.caption = ""; making.words = StoryWords(back = making.words.back); making.at = StoryMaking.START } else making.stickers.removeAll { it.key == key } }
-    fun toFront(key: Int) { val one = making.stickers.firstOrNull { it.key == key } ?: return; if (making.stickers.last() !== one) { making.stickers.remove(one); making.stickers.add(one) } }
+    fun toFront(key: Int) { val one = making.stickers.firstOrNull { it.key == key } ?: return; if (making.stickers.lastOrNull() !== one) { making.stickers.remove(one); making.stickers.add(one) } }
 
     /** The 9 by 16 field in the middle of the room. */
     fun field(): androidx.compose.ui.geometry.Rect {
@@ -73,7 +76,8 @@ internal class StoryHands(val making: StoryMaking) {
 
     /** The topmost thing under a finger. Small ones are caught a little beside them too. */
     fun under(at: Offset, least: Float): Int? {
-        val keys = making.stickers.map { it.key }.asReversed() + if (making.caption.isNotBlank()) listOf(WORDS) else emptyList()
+        val (own, typed) = making.stickers.asReversed().partition { it.picture != null }
+        val keys = typed.map { it.key } + (if (making.caption.isNotBlank()) listOf(WORDS) else emptyList()) + own.map { it.key }
         val field = field()
         return keys.firstOrNull { key ->
             val size = sizes[key] ?: return@firstOrNull false
@@ -163,7 +167,8 @@ private fun Modifier.liveSpot(spot: () -> Spot): Modifier = layout { item, limit
 @Composable
 internal fun StoryFieldScope.LiveThings(hands: StoryHands, hidesWords: Boolean, onTap: (Int) -> Unit) {
     val making = hands.making
-    fun Modifier.live(key: Int, words: String) = liveSpot { if (hands.held == key || key == WORDS || making.stickers.any { it.key == key }) hands.spot(key) else Spot() }
+    val moves = com.violakrd.workspace.ui.theme.rememberMoves() && LocalStoryMoves.current
+    fun Modifier.live(key: Int, words: String) = liveSpot { hands.spot(key) }
         .graphicsLayer { rotationZ = hands.spot(key).turn; if (hands.held == key && hands.isOnBin) { alpha = .5f; scaleX = .5f; scaleY = .5f } }
         .onSizeChanged { hands.sizes[key] = it }
         .semantics(mergeDescendants = true) {
@@ -171,11 +176,22 @@ internal fun StoryFieldScope.LiveThings(hands: StoryHands, hidesWords: Boolean, 
             onClick { onTap(key); true }
             customActions = listOf(CustomAccessibilityAction("Remove") { hands.remove(key); true })
         }
+    // Only a new size is laid out again; where something lies is read when it is placed.
+    @Composable fun Lies(one: Placed) = key(one.key) {
+        val size by remember(one) { derivedStateOf { one.spot.size } }
+        val born = remember(one) { Animatable(if (hands.sizes.containsKey(one.key) || !moves) 1f else .3f) }
+        LaunchedEffect(one) { born.animateTo(1f, spring(.5f, 420f)) }
+        val look = one.look; val picture = one.picture
+        Box(Modifier.live(one.key, if (picture != null) look.text else "${look.type} sticker: ${look.text}")) {
+            Box(Modifier.graphicsLayer { scaleX = born.value; scaleY = born.value }) { if (picture != null) Image(picture, null, Modifier.size(em(size))) else StickerLook(look, em(size)) }
+        }
+    }
+    for (one in making.stickers) if (one.picture != null) Lies(one)
     if (!hidesWords && making.caption.isNotBlank()) {
         // From where it was typed to where it stands.
         val glide = remember { Animatable(if (hands.sizes.containsKey(WORDS)) 1f else 0f) }
         LaunchedEffect(Unit) { glide.animateTo(1f, tween(260)) }
-        val size = making.at.size.roundToInt()
+        val size by remember { derivedStateOf { making.at.size.roundToInt() } }
         Box(Modifier.graphicsLayer { translationY = (40 - making.at.y) / 100 * this.size.height * (1 - glide.value) }) {
             Box(Modifier.live(WORDS, "Edit text: ${making.caption}")) {
                 WordsLook(making.caption.trim(), making.words.copy(size = size), making.tags, Modifier.graphicsLayer { val fine = making.at.size / size; scaleX = fine; scaleY = fine })
@@ -183,9 +199,7 @@ internal fun StoryFieldScope.LiveThings(hands: StoryHands, hidesWords: Boolean, 
         }
     }
     if (making.lines.isNotEmpty()) DrawnLines(making.lines, fill)
-    for (one in making.stickers) key(one.key) {
-        Box(Modifier.live(one.key, "${one.sticker.type} sticker: ${one.sticker.text}")) { StickerLook(one.sticker, em(one.sticker.size)) }
-    }
+    for (one in making.stickers) if (one.picture == null) Lies(one)
 }
 
 @Composable
@@ -279,7 +293,7 @@ internal fun Notice(text: String, modifier: Modifier = Modifier, isProblem: Bool
 
 /** Typing on the story: the letters look at once as they will. */
 @Composable
-internal fun BoxScope.WordsEditor(making: StoryMaking, people: List<StoryMember>, onDone: () -> Unit) {
+internal fun BoxScope.WordsEditor(making: StoryMaking, hands: StoryHands, people: List<StoryMember>, onDone: () -> Unit) {
     var field by remember { mutableStateOf(TextFieldValue(making.caption, TextRange(making.caption.length))) }
     val focus = remember { FocusRequester() }
     val view = LocalView.current
@@ -289,6 +303,8 @@ internal fun BoxScope.WordsEditor(making: StoryMaking, people: List<StoryMember>
     fun set(next: TextFieldValue) { if (next.text.length > StoryLimits.CAPTION) return; field = next; making.caption = next.text }
     val query = StoryNames.query(field.text.take(field.selection.start))
     val offered = if (query == null || people.any { query == "${it.name} " }) emptyList() else StoryNames.match(people, query).take(12)
+    // As wide as on the story, also when the keyboard takes half of the height.
+    val whole = with(LocalDensity.current) { min(hands.room.width.toFloat(), hands.room.height * 9 / 16f).toDp() }
     Column(Modifier.matchParentSize().background(Color(0x99000000)).statusBarsPadding().imePadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.width(58.dp))
@@ -310,7 +326,7 @@ internal fun BoxScope.WordsEditor(making: StoryMaking, people: List<StoryMember>
             DoneButton(onClick = onDone)
         }
         Box(Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) { detectTapGestures { onDone() } }, Alignment.Center) {
-            StoryField(Modifier.fillMaxWidth()) {
+            CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(LocalDensity.current.density, 1f)) { with(StoryFieldScope(if (whole > 0.dp) whole else 360.dp, this)) {
                 val density = LocalDensity.current
                 // While typing the letters are never larger than what leaves room for a word or two.
                 val em = with(density) { em(making.at.size.coerceIn(12f, 80f)).toSp() }
@@ -331,7 +347,7 @@ internal fun BoxScope.WordsEditor(making: StoryMaking, people: List<StoryMember>
                         },
                     )
                 }
-            }
+            } }
             SideSlider(making.at.size.coerceIn(12f, 80f), 12f..80f, "Text size", Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) { making.at = making.at.copy(size = it) }
         }
         Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {

@@ -49,7 +49,7 @@ fun Field(
             singleLine = lines == 1,
             minLines = lines,
             shape = RoundedCornerShape(18.dp),
-            visualTransformation = if (secret && !shown) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation = if (secret && !shown) PasswordVisualTransformation() else com.violakrd.workspace.ui.theme.brandLetters(),
             trailingIcon = if (!secret) null else ({
                 IconButton(onClick = { shown = !shown }) {
                     Icon(if (shown) Icons.EyeOff else Icons.Eye, if (shown) "Hide password" else "Show password", Modifier.size(20.dp), Viola.quiet)

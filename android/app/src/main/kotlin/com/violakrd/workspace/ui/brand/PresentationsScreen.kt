@@ -25,6 +25,7 @@ import com.violakrd.workspace.ui.clients.SearchField
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -126,7 +127,7 @@ private val onCover = Color(0xFF23261F)
 private fun PresentationCard(one: Presentation, number: Int, onClick: () -> Unit) = Panel(Wide, onClick = onClick, padding = PaddingValues(0.dp)) {
     Column(Modifier.fillMaxWidth().heightIn(min = 140.dp).background(covers[(number - 1) % covers.size]).padding(18.dp), Arrangement.SpaceBetween) {
         Text("VIOLA / PRESENTATION ${"$number".padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = onCover.copy(alpha = .7f))
-        Words(one.title, Modifier.padding(top = 30.dp), style = MaterialTheme.typography.headlineSmall, color = onCover, maxLines = 3)
+        Paragraph(one.title, Modifier.padding(top = 30.dp), style = MaterialTheme.typography.headlineSmall, color = onCover, maxLines = 3)
     }
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
         Words(one.client.ifBlank { "Studio project" }, style = MaterialTheme.typography.titleSmall, maxLines = 1)

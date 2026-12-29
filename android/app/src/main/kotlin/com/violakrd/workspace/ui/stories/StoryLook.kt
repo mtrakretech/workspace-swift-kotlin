@@ -188,8 +188,8 @@ internal fun DrawnLines(lines: List<StoryExtras.Line>, modifier: Modifier) {
 /** The player's answers. While a story is made its stickers are only pictures. */
 internal class Answering(val story: Story, val onVote: (String, Int) -> Unit, val onAsk: (StoryExtras.Sticker) -> Unit)
 
-/** Where a moving thing is at a moment: its size, its turn and how far it went, in em. */
-internal class Motion(val scale: Float = 1f, val turn: Float = 0f, val down: Float = 0f)
+/** Where a moving thing is at a moment: its size, its turn and how far it went, in em. [wide] and [high] press and stretch it. */
+internal class Motion(val scale: Float = 1f, val turn: Float = 0f, val down: Float = 0f, val across: Float = 0f, val wide: Float = 1f, val high: Float = 1f)
 
 private fun between(part: Float, vararg steps: Pair<Float, Float>): Float {
     val next = steps.indexOfFirst { it.first >= part }.takeIf { it > 0 } ?: return steps.first().second
@@ -198,18 +198,26 @@ private fun between(part: Float, vararg steps: Pair<Float, Float>): Float {
     return a + (b - a) * (way * way * (3 - 2 * way))
 }
 
-/** The same movements as the website's, in milliseconds since they began. */
+/** The website's six movements by name, with more life in them, in milliseconds since they began. */
 internal fun motion(move: String?, time: Long): Motion {
     fun part(length: Int) = (time % length) / length.toFloat()
-    /** There and back again. */
-    fun swing(length: Int): Float = part(length * 2).let { if (it < .5f) it * 2 else 2 - it * 2 }.let { it * it * (3 - 2 * it) }
+    fun wave(length: Int, shift: Float = 0f) = sin((part(length) + shift) * 2 * PI.toFloat())
     return when (move) {
-        "beat" -> Motion(scale = between(part(1100), 0f to 1f, .15f to 1.2f, .3f to 1.04f, .45f to 1f, 1f to 1f))
-        "bounce" -> Motion(down = .12f - .44f * swing(900))
-        "spin" -> Motion(turn = part(3000) * 360)
-        "shake" -> Motion(turn = between(part(1400), 0f to 0f, .08f to -9f, .16f to 9f, .24f to -9f, .32f to 9f, .4f to -9f, .5f to 0f, 1f to 0f))
-        "float" -> swing(2400).let { Motion(turn = -2 + 4 * it, down = .1f - .26f * it) }
-        "swing" -> Motion(turn = -7 + 14 * swing(1200))
+        // Two beats and a rest, like a heart.
+        "beat" -> part(1300).let { now -> Motion(scale = between(now, 0f to 1f, .12f to 1.22f, .24f to 1.02f, .36f to 1.14f, .52f to 1f, 1f to 1f), turn = between(now, 0f to 0f, .12f to -3f, .36f to 3f, .52f to 0f, 1f to 0f)) }
+        // A ball: high, then pressed flat where it lands.
+        "bounce" -> part(950).let { now ->
+            val flight = ((now - .14f) / .86f).coerceAtLeast(0f); val pressed = if (now < .14f) sin(now / .14f * PI.toFloat()) else 0f
+            val rises = 4 * flight * (1 - flight)
+            Motion(down = .14f - .62f * rises + .08f * pressed, wide = 1 + .14f * pressed - .04f * rises, high = 1 - .2f * pressed + .05f * rises)
+        }
+        // Once around with a little too much, then it rests.
+        "spin" -> part(2600).let { now -> Motion(turn = between(now, 0f to 0f, .08f to -14f, .46f to 378f, .56f to 354f, .64f to 360f, 1f to 360f), scale = between(now, 0f to 1f, .08f to .94f, .28f to 1.12f, .56f to 1f, 1f to 1f)) }
+        // It rings out.
+        "shake" -> part(1500).let { now -> val left = (1 - now / .55f).coerceAtLeast(0f); val swing = sin(now * 2 * PI.toFloat() * 9) * left; Motion(turn = 11 * swing, across = .1f * swing, scale = 1 + .08f * left * (now / .06f).coerceAtMost(1f)) }
+        // Along a lying eight, as on water.
+        "float" -> Motion(turn = 4 * wave(4200, .1f), down = -.16f * wave(2100), across = .2f * wave(4200))
+        "swing" -> Motion(turn = 11 * wave(2000), across = .04f * wave(2000))
         else -> Motion()
     }
 }
@@ -222,17 +230,11 @@ internal fun Moving(move: String?, em: Dp, content: @Composable () -> Unit) {
     Box(Modifier.graphicsLayer {
         if (!moves) return@graphicsLayer
         val now = motion(move, time.longValue)
-        if (move == "swing") transformOrigin = TransformOrigin(.5f, 0f)
-        scaleX = now.scale; scaleY = now.scale; rotationZ = now.turn; translationY = now.down * em.toPx()
+        transformOrigin = when (move) { "swing" -> TransformOrigin(.5f, 0f); "bounce" -> TransformOrigin(.5f, 1f); else -> TransformOrigin.Center }
+        scaleX = now.scale * now.wide; scaleY = now.scale * now.high; rotationZ = now.turn; translationX = now.across * em.toPx(); translationY = now.down * em.toPx()
     }) { content() }
 }
 
-internal class Badge(val text: String, val look: Int, val move: String)
-
-internal val badges = listOf(
-    Badge("NEW", 0, "beat"), Badge("ON SET", 1, "swing"), Badge("COMING SOON", 2, "float"), Badge("BEHIND THE SCENES", 3, "swing"),
-    Badge("SALE", 4, "shake"), Badge("BIG NEWS", 5, "bounce"), Badge("THANK YOU", 6, "beat"), Badge("WELL DONE", 7, "bounce"),
-)
 private val badgeColors = listOf(
     0xFFFDE047 to 0xFF111111, 0xFFED4956 to 0xFFFFFFFF, 0xFF111111 to 0xFFFDE047, 0xFFFFFFFF to 0xFF111111,
     0xFFDC2626 to 0xFFFEF08A, 0xFF4F46E5 to 0xFFFFFFFF, 0xFFF9A8D4 to 0xFF500724, 0xFF34D399 to 0xFF052E16,

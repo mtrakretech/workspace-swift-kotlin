@@ -6,20 +6,16 @@ import WorkspaceCore
 struct Panel<Content: View>: View {
     var padding: CGFloat = 16
     var radius: CGFloat = 22
-    /// Which share of snow lies on it in winter. None without a number.
-    var snow: Int?
     var fill: AnyShapeStyle?
     var line: Color?
     @ViewBuilder var content: Content
-    @Environment(\.isWinter) private var isWinter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill ?? (isWinter ? AnyShapeStyle(Winter.panel) : Self.plain), in: .rect(cornerRadius: radius))
-            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(line.map(AnyShapeStyle.init) ?? (isWinter ? Self.winterLine : Self.line)) }
-            .overlay { if let snow, isWinter { SnowCaps(place: snow) } }
+            .background(fill ?? Self.plain, in: .rect(cornerRadius: radius))
+            .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(line.map(AnyShapeStyle.init) ?? Self.line) }
             .contentShape(.rect(cornerRadius: radius))
     }
 
@@ -27,7 +23,6 @@ struct Panel<Content: View>: View {
     private static var line: AnyShapeStyle {
         AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing))
     }
-    private static var winterLine: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xD5ECFF).opacity(0.34), Winter.line], startPoint: .top, endPoint: .bottom)) }
 }
 
 /// A panel that gives way under the finger.
@@ -37,6 +32,18 @@ struct PressStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
+    }
+}
+
+extension Binding {
+    /// One row of a list that can lose rows. SwiftUI may ask a field for its text once more after its row is gone, and
+    /// `list[place]` would close the app then.
+    func row<Row: Sendable>(_ place: Int, or empty: Row) -> Binding<Row> where Value == [Row] {
+        Binding<Row> {
+            wrappedValue.indices.contains(place) ? wrappedValue[place] : empty
+        } set: {
+            if wrappedValue.indices.contains(place) { wrappedValue[place] = $0 }
+        }
     }
 }
 
@@ -112,7 +119,7 @@ struct Words: View {
     var text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).multilineTextAlignment(.leading).environment(\.layoutDirection, text.readsFromRight ? .rightToLeft : .leftToRight)
+        Text(text.sided).multilineTextAlignment(.leading).environment(\.layoutDirection, text.readsFromRight ? .rightToLeft : .leftToRight)
     }
 }
 
@@ -126,21 +133,13 @@ struct Paragraph: View {
 }
 
 nonisolated extension String {
-    /// The first letter decides, as in every text editor.
-    var readsFromRight: Bool {
-        for letter in unicodeScalars where letter.properties.isAlphabetic {
-            return (0x0590 ... 0x08FF).contains(letter.value) || (0xFB1D ... 0xFEFC).contains(letter.value)
-        }
-        return false
-    }
-
     var initials: String {
         let letters = split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
         return letters.isEmpty ? "?" : letters
     }
 }
 
-/// A person's photo or a client's logo. The first letters stand in until it is there.
+/// A person's photo in a circle. The first letters stand in until it is there. A client has a ``Logo``, which is never cut.
 struct Portrait: View {
     var address: String?
     var name: String
@@ -155,7 +154,7 @@ struct Portrait: View {
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFill()
             } else {
-                Text(name.initials).font(.system(size: size * 0.34, weight: .medium)).lineLimit(1).minimumScaleFactor(0.5).padding(2)
+                Text(name.initials).font(.viola(size * 0.34, .medium)).lineLimit(1).minimumScaleFactor(0.5).padding(2)
             }
         }
         .frame(width: size, height: size).clipShape(.circle)
@@ -168,7 +167,12 @@ struct Portrait: View {
 /// Loads pictures with the person's session, makes them as small as they are shown, and keeps them.
 final class Pictures {
     static let shared = Pictures()
-    private let kept = NSCache<NSString, UIImage>()
+    private let kept: NSCache<NSString, UIImage> = {
+        let kept = NSCache<NSString, UIImage>()
+        // Without a limit iOS closes the app when many large pictures were looked at.
+        kept.totalCostLimit = 120 << 20
+        return kept
+    }()
     private let session: URLSession = {
         let settings = URLSessionConfiguration.default
         settings.httpCookieStorage = .shared
@@ -179,6 +183,9 @@ final class Pictures {
 
     func picture(_ address: String?, side: CGFloat) async -> UIImage? {
         // Only our own site and other https addresses. The cookie storage gives the session to our site alone.
+        #if DEBUG
+        if let drawn = Demo.picture(address) { return drawn }
+        #endif
         guard let address, !address.isEmpty, let url = URL(string: address, relativeTo: AppModel.site)?.absoluteURL, url.scheme == "https" else { return nil }
         let name = "\(url.absoluteString)@\(Int(side))" as NSString
         if let known = kept.object(forKey: name) { return known }
@@ -187,7 +194,7 @@ final class Pictures {
         guard let (data, answer) = try? await session.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200,
             let small = await Self.small(data, side: side)
         else { return nil }
-        kept.setObject(small, forKey: name)
+        keep(small, name)
         return small
     }
 
@@ -195,7 +202,7 @@ final class Pictures {
         let name = "\(file.path())@\(Int(side))" as NSString
         if let known = kept.object(forKey: name) { return known }
         guard let data = try? Data(contentsOf: file), let small = await Self.small(data, side: side) else { return nil }
-        kept.setObject(small, forKey: name)
+        keep(small, name)
         return small
     }
 
@@ -206,6 +213,10 @@ final class Pictures {
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
+    }
+
+    private func keep(_ picture: UIImage, _ name: NSString) {
+        kept.setObject(picture, forKey: name, cost: picture.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
     }
 
     func clear() {
@@ -258,11 +269,10 @@ struct SectionTitle: View {
 struct Inset<Content: View>: View {
     var radius: CGFloat = 16
     @ViewBuilder var content: Content
-    @Environment(\.isWinter) private var isWinter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) { content }.padding(.horizontal, 14).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading).background(isWinter ? Winter.inset : Look.inset, in: .rect(cornerRadius: radius))
+            .frame(maxWidth: .infinity, alignment: .leading).background(Look.inset, in: .rect(cornerRadius: radius))
     }
 }
 
@@ -275,7 +285,7 @@ struct GoldCount: View {
     }
 }
 
-/// A client's logo as it is, without a circle around it.
+/// A client's logo as it is: whole, without a circle, a frame or a colour behind it, as on the website.
 struct Logo: View {
     var address: String?
     var name: String
@@ -288,7 +298,7 @@ struct Logo: View {
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit()
             } else {
-                Text(name.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5)
+                Text(name.initials).font(.viola(size * 0.42, .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5)
             }
         }
         .frame(width: size, height: size).accessibilityElement().accessibilityLabel(name)

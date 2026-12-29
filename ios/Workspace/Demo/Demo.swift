@@ -19,8 +19,20 @@ enum Demo {
     }
 
     /// The cards of the Lock Screen, drawn inside the app because a picture of the Lock Screen cannot be asked for.
-    @Observable final class Cards { var isShown = false }
+    @Observable final class Cards { var isShown = false; var story: StoryStart?; var isFiltering = false }
     static let cards = Cards()
+
+    /// A logo wider than it is high, so a picture shows when one is cut. It stands in for every logo of the invented clients.
+    static func picture(_ address: String?) -> UIImage? {
+        guard settings["VIOLA_DEMO"] != nil, address?.contains("cedar") == true else { return nil }
+        return UIGraphicsImageRenderer(size: CGSize(width: 420, height: 220)).image { page in
+            UIColor(red: 0.96, green: 0.77, blue: 0.45, alpha: 1).setStroke()
+            let frame = UIBezierPath(rect: CGRect(x: 5, y: 5, width: 410, height: 210))
+            frame.lineWidth = 10
+            frame.stroke()
+            ("CEDAR" as NSString).draw(at: CGPoint(x: 44, y: 60), withAttributes: [.font: UIFont.systemFont(ofSize: 92, weight: .heavy), .foregroundColor: UIColor.white])
+        }
+    }
 
     static func tour(_ navigator: Navigator, _ app: AppModel) async {
         guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
@@ -67,18 +79,29 @@ enum Demo {
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
+        app.pretendUpdate(screen == "update")
+        (cards.story, cards.isFiltering) = (nil, screen == "calendar-clients")
+        if screen == "story-viewer" || screen == "story-camera", case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
+            person.poster.start = screen == "story-camera" ? StoryPoster.Start(feed: feed) : nil
+            if screen == "story-viewer" { cards.story = StoryStart(feed: feed, person: 9) }
+            return
+        }
         if screen.hasPrefix("story-editor"), case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
             var draft = StoryDraft()
             (draft.caption, draft.words.back, draft.words.y) = ("Winter menu", 1, 24)
-            draft.stickers = [.init("poll", "Which one first?", y: 52, options: ["Hot chocolate", "Cinnamon tea"]), .init("badge", "NEW", x: 72, y: 34, look: 0)]
-            person.poster.start = .init(feed: feed, draft: draft)
+            draft.stickers = [.init("badge", "COFFEE FIRST ☕", y: 52, look: 3), .init("badge", "نوێ", x: 72, y: 34, look: 0)]
+            let tools: [String: StoryEditorModel.Tool] = ["story-editor-words": .words, "story-editor-stickers": .stickers, "story-editor-sound": .sound]
+            if screen == "story-editor-words" { draft = StoryDraft() }
+            person.poster.start = .init(feed: feed, draft: draft, tool: tools[screen])
             return
         }
         if case .signedIn(let person) = app.state { person.poster.start = nil }
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         cards.isShown = screen == "reminder-card"
+        if screen != "search" { navigator.closeSearch() }
         if let area = areas[screen] {
             navigator.open(area)
+            if area == .search { navigator.searchWords = "cedar" }
         } else if let (tab, stack) = places[screen] {
             (navigator.stacks[tab], navigator.tab) = (stack, tab)
         } else if screen == "day" {
@@ -127,7 +150,11 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.contains("/production-team/"): return try page("production-month")
         case _ where path.hasSuffix("attendance/today"): return try file("attendance")
         case _ where path.contains("/weather/"): return try file("weather")
-        case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")
+        case _ where path.hasSuffix("notifications/inbox"): return try file("ios-inbox")
+        case _ where path.hasSuffix("workspace/search"):
+            return text(
+                #"{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","url":"/clients-calendar/clients/1","category":"Client Assets"},{"id":"task-4","title":"Cedar Cafe","subtitle":"Reel, 28 December","url":"/clients-calendar/calendar?date=2026-12-28","category":"Calendar"},{"id":"idea-2","title":"بیرۆکەی ڕیلی زستانە بۆ قاوە","subtitle":"Inspiration","url":"/clients-calendar/dashboard","category":"Inspiration"}]}"#
+            )
         case _ where path.hasSuffix("section-updates"): return try file("section-updates")
         case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
         case _ where path.hasSuffix("workspace/reminders"): return try file("ios-reminder-history")
@@ -173,6 +200,10 @@ private nonisolated struct DemoTransport: Transport {
             let feed = try JSONDecoder().decode(Page<JSON>.self, from: home).props.stories
             let people = try JSONDecoder().decode(Page<People>.self, from: home).props.stories.people
             return Answer(status: 200, body: try JSONEncoder().encode(["feed": feed, "stories": people.first?.stories ?? .list([])]))
+        case _ where path.hasSuffix("stories/music"):
+            return text(
+                #"{"tracks":[{"id":1,"title":"Slow Morning","artist":"Test Band","seconds":142,"image":null,"saved":true},{"id":2,"title":"گۆرانی تاقیکردنەوە","artist":"Karo Test","seconds":96,"image":null,"saved":false},{"id":3,"title":"Cinnamon","artist":"Lana Test","seconds":31,"image":null,"saved":false}],"limited":false}"#
+            )
         case _ where path.hasSuffix("stories/people"): return text(#"{"users":[{"id":3,"name":"Karo Test","avatar":null}]}"#)
         case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
         case _ where path.hasSuffix("workspace/seo"):

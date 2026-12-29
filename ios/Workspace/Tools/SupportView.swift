@@ -43,7 +43,7 @@ struct SupportView: View {
                     Panel(padding: 16, radius: 18) {
                         HStack(spacing: 12) {
                             Image(systemName: "bubble.left").foregroundStyle(Look.cream)
-                            Text(one.title).font(.strong).foregroundStyle(.white)
+                            Words(one.title).font(.strong).foregroundStyle(.white)
                             if !one.isApproved {
                                 Text("Waits").font(.small).foregroundStyle(Look.cream).padding(.horizontal, 9).padding(.vertical, 3).background(
                                     Look.cream.opacity(0.12), in: .capsule)
@@ -97,7 +97,7 @@ struct SupportTalkView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             if !isMine { Words(one.name).font(.small).foregroundStyle(Look.cream) }
                             Words(one.body).font(.text).textSelection(.enabled)
-                            if let at = one.created { Text("\(Clock.shortDay(at)), \(Clock.time(at))").font(.system(size: 10)).opacity(0.6) }
+                            if let at = one.created { Text("\(Clock.shortDay(at)), \(Clock.time(at))").font(.viola(10, .regular, .caption2)).opacity(0.6) }
                         }
                         .foregroundStyle(isMine ? Look.onCream : .white).padding(.horizontal, 14).padding(.vertical, 10).background(
                             isMine ? Look.cream : Look.raised, in: .rect(cornerRadius: 20)
@@ -255,7 +255,7 @@ struct PeopleSheet: View {
                     ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden).background(Look.night).searchable(text: $search, prompt: "Name")
+            .scrollContentBackground(.hidden).background(Look.night).searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }

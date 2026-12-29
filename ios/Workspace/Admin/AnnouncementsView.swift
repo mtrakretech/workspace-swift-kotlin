@@ -57,7 +57,7 @@ struct AnnouncementsView: View {
     }
 
     private func composer(_ sent: @escaping () -> Void) -> some View {
-        Panel(padding: 18, radius: 24, snow: 0) {
+        Panel(padding: 18, radius: 24) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("New announcement").font(.title)
                 Picker("Send to", selection: $audience) { ForEach(Audience.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
@@ -100,7 +100,7 @@ struct AnnouncementsView: View {
         Panel(padding: 15, radius: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Words(one.title).font(.strong).lineLimit(1); Spacer(); if let date = one.date { Text(Clock.shortDay(date)).font(.small).foregroundStyle(Look.faint) }
+                    Paragraph(one.title).font(.strong).lineLimit(1); if let date = one.date { Text(Clock.shortDay(date)).font(.small).foregroundStyle(Look.faint) }
                 }
                 Paragraph(one.body).font(.note).foregroundStyle(Look.quiet).lineLimit(2)
                 Text("\(one.audience), \(one.people) \(one.people == 1 ? "person" : "people")").font(.small).foregroundStyle(Look.faint)
@@ -116,7 +116,7 @@ struct NavigationLinkRow: View {
     var words: String
     var place: Place
     @Environment(Navigator.self) private var navigator
-    var body: some View { ProfileRow(icon: icon, title: title, words: words, place: 1) { navigator.open(place) } }
+    var body: some View { ProfileRow(icon: icon, title: title, words: words) { navigator.open(place) } }
 }
 
 private struct AnnouncementSheet: View {

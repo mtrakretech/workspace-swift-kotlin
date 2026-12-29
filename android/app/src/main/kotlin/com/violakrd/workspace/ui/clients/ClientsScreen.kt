@@ -115,7 +115,7 @@ private fun ClientFolder(client: Client, filled: Int, unread: Int, onEdit: (() -
     var menu by remember { mutableStateOf(false) }
     Box {
         Folder(if (client.isActive) colorOf(client.primaryColor) ?: Color(0xFF303036) else Color(0xFF303036), Modifier.fillMaxWidth(), onLongClick = onEdit?.let { { menu = true } }, onClick = onOpen) {
-            Portrait(client.logoUrl, client.name, if (isLargeText) 44.dp else 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
+            Logo(client.logoUrl, client.name, if (isLargeText) 44.dp else 58.dp)
             Spacer(Modifier.height(10.dp))
             Words(client.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(categories(filled), style = MaterialTheme.typography.labelSmall.copy(fontSize = tight(11, 1.4f)), color = Viola.text.copy(alpha = 0.7f))
@@ -164,7 +164,7 @@ fun OpenFolderContent(client: Client, filled: List<ClientSection>, onSection: (C
             }
         }
         Folder(if (client.isActive) colorOf(client.primaryColor) ?: Color(0xFF303036) else Color(0xFF303036), Modifier.width(230.dp), onClick = onAll) {
-            Portrait(client.logoUrl, client.name, 58.dp, fill = Color.White.copy(alpha = 0.10f), ring = Color.White.copy(alpha = 0.18f))
+            Logo(client.logoUrl, client.name, 58.dp)
             Spacer(Modifier.height(10.dp))
             Words(client.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             Text(categories(filled.size), style = MaterialTheme.typography.labelSmall, color = Viola.text.copy(alpha = 0.7f))
@@ -199,7 +199,7 @@ internal fun colorOf(text: String?): Color? = text?.takeIf { Regex("#[0-9A-Fa-f]
 @Composable
 fun SearchField(search: String, hint: String, onChange: (String) -> Unit) {
     OutlinedTextField(
-        search, onChange, Modifier.fillMaxWidth(), placeholder = { Text(hint, color = Viola.faint) }, singleLine = true, shape = RoundedCornerShape(50),
+        search, onChange, Modifier.fillMaxWidth(), placeholder = { Text(hint, color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(), singleLine = true, shape = RoundedCornerShape(50),
         leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) },
         trailingIcon = if (search.isEmpty()) null else ({ IconButton(onClick = { onChange("") }) { Icon(Icons.Close, "Clear", Modifier.size(18.dp), Viola.quiet) } }),
         colors = OutlinedTextFieldDefaults.colors(
@@ -267,7 +267,7 @@ fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: 
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 if (problem != null) OldNews(problem)
-                Portrait(client.logoUrl, client.name, 108.dp, ring = colorOf(client.primaryColor) ?: Viola.line)
+                Logo(client.logoUrl, client.name, 108.dp)
                 Text(if (client.isActive) "Active client" else "Inactive client", style = MaterialTheme.typography.bodySmall, color = if (client.isActive) Viola.done else Viola.quiet)
                 if (!client.description.isNullOrBlank()) Words(client.description!!, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
             }

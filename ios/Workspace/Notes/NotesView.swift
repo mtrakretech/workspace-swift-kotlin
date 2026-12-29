@@ -72,10 +72,10 @@ struct NotesView: View {
     private func row(_ note: Note) -> some View {
         let text = NoteText.plain(note.body)
         return VStack(alignment: .leading, spacing: 5) {
-            Words(note.title.isEmpty ? String(text.prefix(while: { $0 != "\n" })).ifEmpty("New note") : note.title).font(.strong).foregroundStyle(.white).lineLimit(1)
+            Paragraph(note.title.isEmpty ? String(text.prefix(while: { $0 != "\n" })).ifEmpty("New note") : note.title).font(.strong).foregroundStyle(.white).lineLimit(1)
             HStack(spacing: 8) {
                 Text(Day(at: note.updated) == Day(at: .now) ? Clock.time(note.updated) : Clock.shortDay(note.updated)).foregroundStyle(Look.cream)
-                Words(text.replacingOccurrences(of: "\n", with: " ")).foregroundStyle(Look.quiet).lineLimit(1)
+                Paragraph(text.replacingOccurrences(of: "\n", with: " ")).foregroundStyle(Look.quiet).lineLimit(1)
             }
             .font(.note)
             if !note.files.isEmpty { Label("\(note.files.count)", systemImage: "paperclip").labelStyle(TightLabel()).font(.small).foregroundStyle(Look.faint) }

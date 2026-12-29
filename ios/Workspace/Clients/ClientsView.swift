@@ -59,7 +59,7 @@ struct ClientsView: View {
             navigator.open(.client(id: client.id))
         } label: {
             FolderCard(color: client.isActive ? Color(server: client.primaryColor) ?? Color(hex: 0x303036) : Color(hex: 0x303036)) {
-                Portrait(address: client.logoUrl, name: client.name, size: 58, ring: .white.opacity(0.2))
+                Logo(address: client.logoUrl, name: client.name, size: 58)
                 Spacer(minLength: 8)
                 Words(client.name).font(.strong).lineLimit(1)
                 Text(count == 0 ? "Empty" : count == 1 ? "1 folder in use" : "\(count) folders in use").font(.small).foregroundStyle(.white.opacity(0.7))
@@ -160,7 +160,7 @@ struct ClientView: View {
                 VStack(spacing: 16) {
                     if let problem = model.page.error { OldNews(problem: problem) }
                     VStack(spacing: 8) {
-                        Portrait(address: page.client.logoUrl, name: page.client.name, size: 108, ring: Color(server: page.client.primaryColor) ?? Look.line)
+                        Logo(address: page.client.logoUrl, name: page.client.name, size: 108)
                         Text(page.client.isActive ? "Active client" : "Inactive client").font(.small).foregroundStyle(page.client.isActive ? Look.done : Look.quiet)
                         if let words = page.client.description, !words.isEmpty { Words(words).font(.note).foregroundStyle(Look.quiet).multilineTextAlignment(.center).lineLimit(3) }
                     }

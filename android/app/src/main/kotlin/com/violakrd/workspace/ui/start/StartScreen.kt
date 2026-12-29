@@ -54,6 +54,8 @@ import com.violakrd.workspace.core.PersonCard
 import com.violakrd.workspace.core.Session
 import com.violakrd.workspace.data.AppUpdate
 import com.violakrd.workspace.session.SessionHolder
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -267,26 +269,27 @@ private fun Person(person: PersonCard?, role: String) {
     }
 }
 
-/** This build is too old for the server. The file comes from our own site; the phone installs it over this one. */
+/** A new version is out: a card over whatever is open, which stays until it is installed. The file comes from our own site; the phone installs it over this one. */
 @Composable
-fun UpdateScreen(update: AppUpdate, file: String) {
+fun UpdatePopup(update: AppUpdate, file: String) {
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(update, file) {
         if (update.isAllowedNow()) scope.launch { update.start(file) }
         onPauseOrDispose {}
     }
-    UpdateContent(update.step) { scope.launch { update.start(file) } }
+    Dialog({}, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) { UpdateContent(update.step) { scope.launch { update.start(file) } } }
 }
 
 @Composable
 fun UpdateContent(step: AppUpdate.Step, onStart: () -> Unit) {
     val percent = (step as? AppUpdate.Step.Loading)?.percent
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Icon(ViolaFace, null, Modifier.size(84.dp), Viola.cream)
-        Spacer(Modifier.height(28.dp))
-        Text("Update Viola", style = MaterialTheme.typography.headlineLarge, color = Viola.cream)
+    val shape = RoundedCornerShape(30.dp)
+    Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().clip(shape).background(Viola.raised).border(1.dp, Viola.line, shape).verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(ViolaFace, null, Modifier.size(60.dp), Viola.cream)
+        Spacer(Modifier.height(18.dp))
+        Text("Update Viola", style = MaterialTheme.typography.headlineMedium, color = Viola.cream)
         Text("New version of the app is ready.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, textAlign = TextAlign.Center)
-        Words("ڤیۆلا نوێ بکەرەوە", Modifier.padding(top = 28.dp), style = MaterialTheme.typography.headlineSmall, color = Viola.cream, align = TextAlign.Center)
+        Words("ڤیۆلا نوێ بکەرەوە", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleLarge, color = Viola.cream, align = TextAlign.Center)
         Words("وەشانێکی نوێی ئەپەکە ئامادەیە.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, align = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
         if (percent != null) LinearProgressIndicator({ percent / 100f }, Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(bottom = 14.dp), Viola.cream, Viola.line)

@@ -96,7 +96,7 @@ struct ReportsView: View {
         } label: {
             HStack(spacing: 10) {
                 let chosen = model.clients.first { $0.id == model.clientId }
-                if let chosen { Portrait(address: chosen.logoUrl, name: chosen.name, size: 28) } else { Image(systemName: "person.2").foregroundStyle(Look.cream) }
+                if let chosen { Logo(address: chosen.logoUrl, name: chosen.name, size: 28) } else { Image(systemName: "person.2").foregroundStyle(Look.cream) }
                 Words(chosen?.name ?? "All clients").font(.strong)
                 Spacer()
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 13)).foregroundStyle(Look.quiet)
@@ -305,7 +305,7 @@ private struct Podium: View {
                     ForEach(Array(top.enumerated().dropFirst(3)), id: \.element.id) { place, one in
                         HStack(spacing: 12) {
                             Text("\(place + 1)").font(.strong).foregroundStyle(Look.quiet).frame(width: 16)
-                            Portrait(address: one.logo, name: one.name, size: 34)
+                            Logo(address: one.logo, name: one.name, size: 34)
                             Words(one.name).font(.note).lineLimit(1)
                             Spacer(minLength: 0)
                             Text("\(one.designs) · \(one.reels) · \(one.stories)").font(.small).foregroundStyle(Look.quiet)
@@ -323,7 +323,7 @@ private struct Podium: View {
     private func step(_ one: ReportPage.TopClient, _ place: Int, _ height: CGFloat) -> some View {
         let color = [Look.cream, Color(hex: 0xC9CDD2), Color(hex: 0xCB9A6B)][place - 1]
         return VStack(spacing: 0) {
-            Portrait(address: one.logo, name: one.name, size: place == 1 ? 62 : 50, ring: color)
+            Logo(address: one.logo, name: one.name, size: place == 1 ? 62 : 50)
             Words(one.name).font(.strong).lineLimit(1).padding(.top, 6).padding(.bottom, 8)
             VStack(spacing: 2) {
                 Text("\(place)").font(.heading).foregroundStyle(color)
@@ -345,8 +345,7 @@ private struct PackageCard: View {
     var body: some View {
         Panel(padding: 14) {
             HStack(spacing: 14) {
-                Ring(part: Double(one.progress) / 100, color: one.isCovered ? Look.done : Look.cream, width: 3) { Portrait(address: one.logo, name: one.name, size: 46) }.frame(
-                    width: 58, height: 58)
+                Logo(address: one.logo, name: one.name, size: 50)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Words(one.name).font(.strong).lineLimit(1)
@@ -358,6 +357,13 @@ private struct PackageCard: View {
                         }
                     }
                     if one.hasPackage {
+                        Capsule().fill(.white.opacity(0.08)).frame(height: 5)
+                            .overlay(alignment: .leading) {
+                                GeometryReader { space in
+                                    Capsule().fill(one.isCovered ? Look.done : Look.cream).frame(width: space.size.width * min(1, max(0, Double(one.progress) / 100)))
+                                }
+                            }
+                            .padding(.vertical, 5).accessibilityHidden(true)
                         HStack(spacing: 14) {
                             ForEach([("Designs", one.designs), ("Reels", one.reels), ("Stories", one.stories)].filter { $0.1.quota > 0 || $0.1.scheduled > 0 }, id: \.0) {
                                 name, count in

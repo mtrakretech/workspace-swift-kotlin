@@ -157,9 +157,8 @@ private fun PastCard(past: ReminderHistory.Past, isForOthers: Boolean, name: (Re
     }
     Panel(modifier, padding = PaddingValues(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF242529)), Alignment.Center) {
-                if (past.logo != null) Logo(past.logo, past.title, 42.dp) else Icon(Icons.Alarm, null, Modifier.size(20.dp), Viola.quiet)
-            }
+            if (past.logo != null) Logo(past.logo, past.title, 42.dp)
+            else Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF242529)), Alignment.Center) { Icon(Icons.Alarm, null, Modifier.size(20.dp), Viola.quiet) }
             Column(Modifier.weight(1f)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Words(past.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp))

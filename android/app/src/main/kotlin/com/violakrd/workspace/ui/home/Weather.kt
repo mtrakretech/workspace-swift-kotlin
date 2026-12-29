@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -49,32 +50,24 @@ private val dateForm = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 fun WeatherCards(weather: Weather?, failed: Boolean, city: City, now: Instant, onCity: (City) -> Unit) {
     val today = Clock.local(now).toLocalDate()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
-        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp), snow = 0) { Current(weather, failed, city, now, today, onCity) }
-        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp), snow = 1) { Week(weather, failed, city, today) }
+        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp)) { Current(weather, failed, city, now, onCity) }
+        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp)) { Week(weather, failed, city, today) }
     }
 }
 
 @Composable
-private fun ColumnScope.Current(weather: Weather?, failed: Boolean, city: City, now: Instant, today: LocalDate, onCity: (City) -> Unit) {
+private fun ColumnScope.Current(weather: Weather?, failed: Boolean, city: City, now: Instant, onCity: (City) -> Unit) {
     if (weather == null) Text(if (failed) "Weather unavailable. Retrying automatically." else "Loading weather…", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
     else {
         val sky = skyFor(weather.current.conditionCode)
-        val chance = weather.days.firstOrNull { it.day == today }?.precipitationChance?.let { (it * 100).roundToInt() }
-        SkyIcon(sky, 56.dp, weather.current.daylight)
+        Box(Modifier.semantics { contentDescription = weatherWords(weather.current.conditionCode) }) { SkyIcon(sky, 56.dp, weather.current.daylight) }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("${weather.current.temperature.roundToInt()}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 44.sp))
             Text("°C", Modifier.padding(top = 7.dp), style = MaterialTheme.typography.labelMedium)
         }
-        Row(Modifier.padding(top = 2.dp), Arrangement.spacedBy(5.dp)) {
-            SkyIcon(sky, 15.dp, weather.current.daylight)
-            Text(
-                weatherWords(weather.current.conditionCode) + if (chance != null) " · $chance% chance of precipitation today" else "",
-                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = Color(0xFFC9C9CC),
-            )
-        }
     }
     Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
-    CityPicker(city, onCity)
+    CityPicker(city, weather, onCity)
     val here = Clock.local(now)
     Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
         Icon(Icons.Calendar, null, Modifier.size(15.dp), Viola.quiet)
@@ -91,7 +84,6 @@ private fun ColumnScope.Current(weather: Weather?, failed: Boolean, city: City, 
 
 @Composable
 private fun ColumnScope.Week(weather: Weather?, failed: Boolean, city: City, today: LocalDate) {
-    val links = LocalUriHandler.current
     Text("${city.name} Weekly Weather", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
     if (weather == null) {
         Text(if (failed) "Forecast unavailable." else "Loading forecast…", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
@@ -100,12 +92,6 @@ private fun ColumnScope.Week(weather: Weather?, failed: Boolean, city: City, tod
     Column(Modifier.weight(1f).padding(top = 6.dp), Arrangement.SpaceBetween) {
         for (date in weatherWeek(today)) WeekDay(date, date == today, weather)
     }
-    // Apple asks for its name and this link wherever its weather is shown.
-    if (weather.attribution.legal.startsWith("https://")) Text(
-        "Weather by Apple",
-        Modifier.align(Alignment.End).clickable { runCatching { links.openUri(weather.attribution.legal) } }.padding(top = 5.dp),
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 12.sp), color = Viola.faint,
-    )
 }
 
 @Composable
@@ -136,8 +122,9 @@ private fun WeekDay(date: LocalDate, isToday: Boolean, weather: Weather) {
 }
 
 @Composable
-private fun CityPicker(city: City, onCity: (City) -> Unit) {
+private fun CityPicker(city: City, weather: Weather?, onCity: (City) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val links = LocalUriHandler.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Pin, null, Modifier.size(15.dp), Viola.quiet)
         Box {
@@ -154,6 +141,12 @@ private fun CityPicker(city: City, onCity: (City) -> Unit) {
                     { Text(one.name) }, { open = false; onCity(one) },
                     leadingIcon = { Icon(Icons.Pin, null, Modifier.size(16.dp)) },
                     trailingIcon = if (one == city) ({ Icon(Icons.Check, null, Modifier.size(18.dp), Viola.cream) }) else null,
+                )
+                // Apple asks for its name and this link where its weather is used.
+                val source = weather?.attribution?.legal?.takeIf { it.startsWith("https://") }
+                if (source != null) Text(
+                    "Weather data: Apple Weather", Modifier.fillMaxWidth().clickable { runCatching { links.openUri(source) } }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelSmall, color = Viola.quiet,
                 )
             }
         }

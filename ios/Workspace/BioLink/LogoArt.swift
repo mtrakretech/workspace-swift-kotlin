@@ -138,7 +138,7 @@ struct ClientLogoSheet: View {
                         if shown.isEmpty { Quiet(icon: "photo", title: search.isEmpty ? "No client logos here yet" : "No client with this name") }
                         ClientTiles(clients: shown, picked: nil) { open($0) }
                     }
-                    .searchable(text: $search, prompt: "Client")
+                    .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Client")
                 }
             }
             .navigationTitle(picked?.name ?? (use == .tab ? "Tab icon from a client" : use == .photo ? "Photo from a client" : "Icon from a client")).navigationBarTitleDisplayMode(

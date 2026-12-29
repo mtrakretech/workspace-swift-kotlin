@@ -44,7 +44,7 @@ struct PasswordsView: View {
         .beside { _, remote in
             Color.clear.onChange(of: editing == nil) { if editing == nil { remote.refreshSoon() } }.onChange(of: opened == nil) { if opened == nil { remote.refreshSoon() } }
         }
-        .overlay { if phase != .active { Night().overlay { Image(systemName: "key.fill").font(.system(size: 40)).foregroundStyle(Look.faint) } } }
+        .overlay { if phase != .active { Look.night.ignoresSafeArea().overlay { Image(systemName: "key.fill").font(.system(size: 40)).foregroundStyle(Look.faint) } } }
         .searchable(text: $search, prompt: "Name or email")
         .navigationTitle("Password Manager").navigationBarTitleDisplayMode(.inline)
         .toolbar { if person.access.isAdmin { ToolbarItem(placement: .topBarTrailing) { Button("Add account", systemImage: "plus") { editing = Login() } } } }

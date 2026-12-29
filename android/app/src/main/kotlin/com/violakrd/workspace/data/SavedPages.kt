@@ -46,14 +46,6 @@ class Settings(context: Context) {
         get() = City.entries.firstOrNull { it.name == store.getString("city", null) } ?: City.Erbil
         set(value) = store.edit { putString("city", value.name) }
 
-    private var snow by mutableStateOf(store.getBoolean("snow", true))
-    var hasSnow: Boolean
-        get() = snow
-        set(value) {
-            snow = value
-            store.edit { putBoolean("snow", value) }
-        }
-
     private var grid by mutableStateOf(store.getBoolean("board-grid", true))
     /** The points behind the cards of a Space. */
     var hasGrid: Boolean
@@ -67,11 +59,6 @@ class Settings(context: Context) {
     var introSeenAt: Long
         get() = store.getLong("intro-seen-at", 0)
         set(value) = store.edit { putLong("intro-seen-at", value) }
-
-    /** Where the last place on a story was, for the next map. It goes at sign-out. */
-    var storyPlace: Pair<Double, Double>?
-        get() = store.getString("story-place", null)?.split(' ')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
-        set(value) = store.edit { if (value == null) remove("story-place") else putString("story-place", "${value.first} ${value.second}") }
 
     /** The camera for stories opens on the side that was used last. */
     var filmsBack: Boolean

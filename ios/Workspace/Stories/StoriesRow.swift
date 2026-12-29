@@ -31,6 +31,12 @@ struct StoriesRow: View {
         }
         .scrollIndicators(.hidden).scrollClipDisabled()
         .onScrollVisibilityChange(threshold: 0.25) { navigator.areStoriesSeen = $0 }
+        .task(id: feed.others.first?.id) {
+            for one in feed.others.prefix(4) where one.hasNew && one.stories.indices.contains(one.firstNew) {
+                if Task.isCancelled { return }
+                if let path = one.stories[one.firstNew].still { _ = await StoryCache.picture(path) }
+            }
+        }
         // While a new video is being prepared, the row asks for it itself.
         .task(id: feed.hasPreparing) {
             while feed.hasPreparing, !Task.isCancelled {

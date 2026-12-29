@@ -54,8 +54,8 @@ struct ToolsView: View {
                         Text(title).font(.title).foregroundStyle(group == .admin ? Self.adminInk : .white).padding(.top, 18).padding(.horizontal, 4).accessibilityAddTraits(
                             .isHeader)
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: most, maximum: 260), spacing: 12)], alignment: .leading, spacing: 12) {
-                        ForEach(Array(tools.enumerated()), id: \.element.id) { index, tool in movable(tool, group, index) }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: most, maximum: max(most, 260)), spacing: 12)], alignment: .leading, spacing: 12) {
+                        ForEach(tools) { movable($0, group) }
                     }
                 }
             }
@@ -68,9 +68,9 @@ struct ToolsView: View {
     static let adminInk = Color(hex: 0xE7A4B1)
 
     /// Only an administrator moves the cards, for everybody. The administrator's own ones stay where they are.
-    @ViewBuilder private func movable(_ tool: Tool, _ group: ToolGroup, _ index: Int) -> some View {
+    @ViewBuilder private func movable(_ tool: Tool, _ group: ToolGroup) -> some View {
         if person.access.isAdmin, group == .workspace || group == .clients {
-            card(tool, group, index)
+            card(tool, group)
                 .overlay { if target == tool { RoundedRectangle(cornerRadius: 18).strokeBorder(Look.cream, lineWidth: 2) } }
                 .draggable(tool.id)
                 .dropDestination(for: String.self) { items, _ in
@@ -81,17 +81,17 @@ struct ToolsView: View {
                     if isOver { target = tool } else if target == tool { target = nil }
                 }
         } else {
-            card(tool, group, index)
+            card(tool, group)
         }
     }
 
-    private func card(_ tool: Tool, _ group: ToolGroup, _ index: Int) -> some View {
+    private func card(_ tool: Tool, _ group: ToolGroup) -> some View {
         let isLater = tool.area == nil, isAdmin = group == .admin
         return Button {
             if let area = tool.area { navigator.open(area) }
         } label: {
             Panel(
-                padding: 12, radius: 18, snow: index,
+                padding: 12, radius: 18,
                 fill: isAdmin ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x321B22), Color(hex: 0x211519)], startPoint: .topLeading, endPoint: .bottomTrailing)) : nil,
                 line: isAdmin ? Color(hex: 0xA34B57).opacity(0.3) : nil
             ) {

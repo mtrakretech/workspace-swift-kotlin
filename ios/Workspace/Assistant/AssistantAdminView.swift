@@ -7,20 +7,20 @@ struct AssistantAdminView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                row("person.2", "People", "Who can use Viola AI", .people, 2)
-                row("cpu", "Models", "Which model answers whom", .models, 1)
-                row("chart.bar", "Use", "Questions, tokens and cost", .use, 0)
-                row("brain", "Everybody's notes", "What it remembers of each person", .notes, 1)
-                row("folder", "Its own clients", "Notes that belong to no workspace client", .folders, 2)
-                row("puzzlepiece.extension", "Apify", "Reads public Instagram profiles", .plugin, 0)
-                row("server.rack", "Provider", "Where the models come from", .provider, 1)
+                row("person.2", "People", "Who can use Viola AI", .people)
+                row("cpu", "Models", "Which model answers whom", .models)
+                row("chart.bar", "Use", "Questions, tokens and cost", .use)
+                row("brain", "Everybody's notes", "What it remembers of each person", .notes)
+                row("folder", "Its own clients", "Notes that belong to no workspace client", .folders)
+                row("puzzlepiece.extension", "Apify", "Reads public Instagram profiles", .plugin)
+                row("server.rack", "Provider", "Where the models come from", .provider)
             }
             .padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: 660).frame(maxWidth: .infinity)
         }
         .navigationTitle("Administration").navigationBarTitleDisplayMode(.inline)
     }
-    private func row(_ icon: String, _ title: String, _ words: String, _ part: AssistantPart, _ snow: Int) -> some View {
-        ProfileRow(icon: icon, title: title, words: words, place: snow) { navigator.open(.assistantPart(part)) }
+    private func row(_ icon: String, _ title: String, _ words: String, _ part: AssistantPart) -> some View {
+        ProfileRow(icon: icon, title: title, words: words) { navigator.open(.assistantPart(part)) }
     }
 }
 
@@ -620,9 +620,9 @@ private struct AssistantPluginView: View {
                     ForEach(now.keys.indices, id: \.self) { one in
                         VStack(alignment: .leading) {
                             HStack {
-                                TextField("Name", text: bind.keys[one].id).textInputAutocapitalization(.never).autocorrectionDisabled();
-                                Button("Remove", systemImage: "trash", role: .destructive) { plugin?.keys.remove(at: one) }.labelStyle(.iconOnly)
-                            }; SecretInput(text: bind.keys[one].token)
+                                TextField("Name", text: bind.keys.row(one, or: .init(id: "")).id).textInputAutocapitalization(.never).autocorrectionDisabled();
+                                Button("Remove", systemImage: "trash", role: .destructive) { if plugin?.keys.indices.contains(one) == true { plugin?.keys.remove(at: one) } }.labelStyle(.iconOnly)
+                            }; SecretInput(text: bind.keys.row(one, or: .init(id: "")).token)
                         }
                     }
                     if now.keys.count < 5 { Button("Add a key", systemImage: "plus") { plugin?.keys.append(.init(id: "key-\(now.keys.count + 1)")) } }

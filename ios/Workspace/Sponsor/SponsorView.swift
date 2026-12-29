@@ -457,7 +457,7 @@ struct SponsorSettingsView: View {
                 } label: {
                     Panel(padding: 14, radius: 18) {
                         HStack(spacing: 12) {
-                            Portrait(address: one.logo ?? one.avatar, name: one.clientName ?? one.name, size: 40);
+                            Logo(address: one.logo ?? one.avatar, name: one.clientName ?? one.name, size: 40);
                             VStack(alignment: .leading, spacing: 3) {
                                 Words(one.clientName ?? one.name).font(.strong).foregroundStyle(.white); Text(one.email).font(.note).foregroundStyle(Look.quiet).lineLimit(1)
                             }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint)
@@ -514,7 +514,7 @@ private struct SponsorPagesSheet: View {
                     if pages != nil { Text(selected.isEmpty ? "This client sees no campaigns until a page is chosen." : "\(selected.count) pages chosen") }
                 }
             }
-            .font(.text).searchable(text: $search, prompt: "Page or Instagram").navigationTitle(client.clientName ?? client.name).navigationBarTitleDisplayMode(.inline)
+            .font(.text).searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Page or Instagram").navigationTitle(client.clientName ?? client.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

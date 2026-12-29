@@ -215,7 +215,7 @@ private struct Wires: View {
     var model: BoardModel
     var body: some View {
         Canvas { canvas, _ in
-            let look = model.look, places = Dictionary(uniqueKeysWithValues: model.cards.map { ($0.id, $0.place) })
+            let look = model.look, places = Dictionary(model.cards.map { ($0.id, $0.place) }) { $1 }
             func path(_ curve: SpaceMap.Curve) -> Path {
                 func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * look.zoom + look.x, y: y * look.zoom + look.y) }
                 return Path {

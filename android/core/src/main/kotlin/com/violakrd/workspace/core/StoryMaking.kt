@@ -110,12 +110,14 @@ public object StoryLimits {
     public const val LINES: Int = 300
     public const val DRAWING: Int = 45_000
     public const val CAPTION: Int = 700
+    /** A picture of one's own. The server does not know it, so it is drawn into the photo or the film before that is sent. */
+    public const val OWN: String = "own"
     public val moves: List<String> = listOf("beat", "bounce", "spin", "shake", "float", "swing")
     private val sizes = mapOf(
         "emoji" to 16f..200f, "time" to 14f..120f, "mention" to 12f..80f, "poll" to 12f..32f, "question" to 12f..32f, "badge" to 14f..90f,
-        "date" to 12f..60f, "weather" to 12f..60f, "countdown" to 12f..32f, "place" to 12f..60f, "link" to 12f..60f,
+        "date" to 12f..60f, "weather" to 12f..60f, "countdown" to 12f..32f, "place" to 12f..60f, "link" to 12f..60f, OWN to 40f..400f,
     )
-    private val first = mapOf("emoji" to 72f, "time" to 48f, "mention" to 26f, "poll" to 20f, "question" to 20f, "badge" to 36f, "date" to 28f, "weather" to 30f, "countdown" to 20f, "place" to 26f, "link" to 26f)
+    private val first = mapOf("emoji" to 72f, "time" to 48f, "mention" to 26f, "poll" to 20f, "question" to 20f, "badge" to 36f, "date" to 28f, "weather" to 30f, "countdown" to 20f, "place" to 26f, "link" to 26f, OWN to 140f)
     public fun size(type: String): ClosedFloatingPointRange<Float> = sizes[type] ?: 12f..60f
     public fun firstSize(type: String): Float = first[type] ?: 26f
 
@@ -162,7 +164,7 @@ public object StoryPen {
 @Serializable internal data class StoryPlaces(val places: List<StoryPlace> = emptyList())
 @Serializable internal data class StoryWave(val wave: List<Double> = emptyList())
 
-/** A free song. The artist is named and its page is one tap away: the licence asks for it. */
+/** A song for a story: a free one, or one of our own without a page. Its artist is always named. */
 @Serializable
 public data class StorySong(
     val id: Int, val title: String = "", val artist: String = "", val seconds: Double = 0.0, val image: String? = null, val saved: Boolean = false,
@@ -236,13 +238,17 @@ public data class StoryView(val zoom: Float = 1f, val x: Float = 0f, val y: Floa
         }
         val (left, wide) = side(w, x); val (top, high) = side(h, y)
         // What a tall picture already lost at its edges to fill the screen.
-        val across = if (ratio < .8f) minOf(1.0, screen.toDouble() / ratio) else 1.0; val down = if (ratio < .8f) minOf(1.0, ratio.toDouble() / screen) else 1.0
+        val isFull = fills(ratio, screen)
+        val across = if (isFull) minOf(1.0, screen.toDouble() / ratio) else 1.0; val down = if (isFull) minOf(1.0, ratio.toDouble() / screen) else 1.0
         return StoryCrop((1 - across) / 2 + left * across, (1 - down) / 2 + top * down, wide * across, high * down)
     }
 
-    private companion object {
-        /** The picture before zooming: tall ones fill the screen, wide ones are shown whole. */
-        fun box(ratio: Float, screen: Float): Pair<Float, Float> = if (ratio < .8f) 1f to 1f else if (ratio > screen) 1f to screen / ratio else ratio / screen to 1f
+    public companion object {
+        /** Tall pictures fill the screen, unless the screen is wide itself, as on a tablet. */
+        public fun fills(ratio: Float, screen: Float): Boolean = ratio < .8f && screen <= .6f
+
+        /** The picture before zooming. */
+        private fun box(ratio: Float, screen: Float): Pair<Float, Float> = if (fills(ratio, screen)) 1f to 1f else if (ratio > screen) 1f to screen / ratio else ratio / screen to 1f
     }
 }
 

@@ -36,13 +36,13 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
     val workspace = Workspace(http)
     val pages = SavedPages(context)
     val settings = Settings(context)
-    val music by lazy { WinterMusic(context) }
     val links = Links()
     val shade = AlertShade(context)
     val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context), ::newStories)
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
     val stories = StoryFiles(context, http, downloads.streams)
+    val ownStickers = OwnStickers(context)
     /** Map pictures. Their owner asks for a name and for copies that are kept, and gets nothing of the session. */
     val tiles: OkHttpClient by lazy {
         OkHttpClient.Builder().cache(Cache(context.cacheDir.resolve("maps"), 40L * 1024 * 1024))

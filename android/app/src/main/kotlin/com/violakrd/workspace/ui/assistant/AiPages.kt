@@ -137,7 +137,7 @@ internal fun MemoryShelves(person: SignedIn) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("What Viola AI remembers between chats. A client's memory is used in Work.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
         if (choices.size > 1) Panel(Modifier.fillMaxWidth(), padding = PaddingValues(4.dp)) {
-            ChoiceRow("Memory of", choices.mapIndexed { place, one -> Option(place, one.first, one.second) }, setOf(choices.indexOfFirst { it.third == shelf })) { chosen -> choices.getOrNull(chosen.first())?.let { shelf = it.third } }
+            ChoiceRow("Memory of", choices.mapIndexed { place, one -> Option(place, one.first, one.second, isClient = one.third is AiShelf.Client) }, setOf(choices.indexOfFirst { it.third == shelf })) { chosen -> choices.getOrNull(chosen.first())?.let { shelf = it.third } }
         }
         key(shelf) { MemoryFiles(person, remember { MemorySource.of(ai, shelf) }) }
     }

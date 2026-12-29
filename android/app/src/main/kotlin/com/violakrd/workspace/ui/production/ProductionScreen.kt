@@ -32,6 +32,7 @@ import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.planning.DaysSheet
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -105,7 +106,7 @@ private fun WaitingCard(video: WaitingVideo, isFirst: Boolean, onClick: () -> Un
         onClick = onClick, padding = PaddingValues(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(video.logoUrl, video.clientName, 40.dp)
+            Logo(video.logoUrl, video.clientName, 40.dp)
             Column(Modifier.weight(1f)) {
                 Words(video.clientName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Text(video.day?.format(Clock.shortDay) ?: "No recording day", style = MaterialTheme.typography.bodySmall, color = if (isFirst) Viola.reel else Viola.quiet)
@@ -113,7 +114,7 @@ private fun WaitingCard(video: WaitingVideo, isFirst: Boolean, onClick: () -> Un
             video.recordedBy?.let { Portrait(it.avatar, it.name, 26.dp) }
         }
         val note = video.notes?.takeIf { it.isNotBlank() } ?: video.recordingName
-        Words(note, Modifier.padding(top = 10.dp).heightIn(min = 40.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+        Paragraph(note, Modifier.padding(top = 10.dp).heightIn(min = 40.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
         Steps(video, Modifier.padding(top = 10.dp))
     }
 }
@@ -128,7 +129,7 @@ private fun ClientCard(client: ProductionBoard.Client, onClick: () -> Unit) {
                     progress = { if (client.rowCount == 0) 0f else client.postedCount.toFloat() / client.rowCount }, modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
                     color = if (client.isComplete) Viola.done else own?.readable() ?: Viola.cream, trackColor = Viola.line, strokeWidth = 3.dp,
                 )
-                Portrait(client.logoUrl, client.name, 44.dp)
+                Logo(client.logoUrl, client.name, 44.dp)
             }
             if (client.isComplete) Icon(Icons.Done, "Everything is posted", Modifier.size(22.dp), Viola.done)
             else Text("${client.postedCount}/${client.rowCount}", style = MaterialTheme.typography.titleLarge)

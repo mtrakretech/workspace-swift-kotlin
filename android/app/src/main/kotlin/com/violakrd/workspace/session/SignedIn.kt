@@ -2,12 +2,14 @@ package com.violakrd.workspace.session
 
 import android.os.SystemClock
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Account
 import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.ClientLogo
 import com.violakrd.workspace.core.Live
 import com.violakrd.workspace.core.Pulse
 import com.violakrd.workspace.core.SectionUpdates
@@ -93,6 +95,16 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val waitsForBusiness: Boolean get() = access.isClient && home.page.refused
     val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
     val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
+
+    /** The logos of all clients this person has seen so far, for places where the server sends only words. */
+    val clientLogos: List<ClientLogo> by derivedStateOf {
+        val lists = calendar.lists; val day = home.page.value
+        val tasks = day?.run { yesterdayTasks + todayTasks + tomorrowTasks }.orEmpty()
+        (clients.page.value?.clients.orEmpty().map { ClientLogo.of(it.name, it.logoUrl) } +
+            (lists?.clients.orEmpty() + lists?.clientPreviewClients.orEmpty() + tasks.mapNotNull { it.client }).map { ClientLogo.of(it.name, it.mainLogoUrl) } +
+            production.board.value?.clients.orEmpty().map { ClientLogo.of(it.name, it.logoUrl) } +
+            day?.calendarReminders.orEmpty().map { ClientLogo.of(it.client, it.clientLogo) }).filterNotNull().distinctBy { it.name.lowercase() }
+    }
 
     private val phone = UUID.randomUUID()
     /** Counts the time in the app for Screen Time. */
@@ -185,7 +197,6 @@ class SignedIn(val graph: AppGraph, account: Account) {
     fun expired() = graph.session.expired()
 
     fun close() {
-        graph.music.stop()
         passwords.lock()
         scope.cancel()
     }

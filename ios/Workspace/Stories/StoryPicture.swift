@@ -31,8 +31,12 @@ struct StoryTop: View {
     }
 }
 
-struct StoryDrawing: View {
+struct StoryDrawing: View, Equatable {
     var lines: [StoryExtras.Line]
+    /// Lines are only added or taken away at the end.
+    nonisolated static func == (one: StoryDrawing, other: StoryDrawing) -> Bool {
+        one.lines.count == other.lines.count && one.lines.last?.points == other.lines.last?.points && one.lines.last?.color == other.lines.last?.color
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -122,8 +126,10 @@ struct StickerView: View {
         case "emoji": Text(sticker.text).font(.system(size: unit)).modifier(StickerMove(move: isLive ? sticker.move : nil, unit: unit))
         case "badge":
             let look = Self.badges[min(max(0, sticker.look ?? 0), Self.badges.count - 1)]
-            Text(sticker.text).font(font).foregroundStyle(Color(hex: look.ink)).padding(.horizontal, unit * 0.7).padding(.vertical, unit * 0.34)
-                .background(Color(hex: look.back), in: .rect(cornerRadius: unit * 0.4)).modifier(StickerMove(move: isLive ? sticker.move : nil, unit: unit))
+            Text(sticker.text).font(font).lineLimit(1).foregroundStyle(Color(hex: look.ink)).padding(.horizontal, unit * 0.78).padding(.vertical, unit * 0.4)
+                .background { BadgeGround(colour: Color(hex: look.back), unit: unit, isLive: isLive) }.modifier(StickerMove(move: isLive ? sticker.move : nil, unit: unit))
+        case StoryExtras.own:
+            if let picture = OwnStickers.shared.picture(sticker.text) { Image(uiImage: picture).resizable().scaledToFit().frame(width: unit, height: unit) }
         case "time": Text(sticker.text).font(font).foregroundStyle(.white).shadow(color: .black.opacity(0.6), radius: unit * 0.1, y: unit * 0.03)
         case "mention":
             Text("\(Text("@").foregroundStyle(Color(hex: 0xFD8D32)))\(Text(sticker.text).foregroundStyle(Color(hex: 0xD10869)))").font(font).lineLimit(1)
@@ -231,27 +237,66 @@ struct StickerView: View {
     }
 }
 
+/// A badge like a glossy sticker: light from above, a fine edge, and a shine that passes over it now and then.
+private struct BadgeGround: View {
+    var colour: Color
+    var unit: CGFloat
+    var isLive: Bool
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: unit * 0.55, style: .continuous)
+        shape.fill(colour)
+            .overlay { shape.fill(LinearGradient(colors: [.white.opacity(0.3), .clear, .black.opacity(0.1)], startPoint: .top, endPoint: .bottom)) }
+            .overlay { if isLive, !isCalm { shine } }
+            .overlay { shape.strokeBorder(.white.opacity(0.45), lineWidth: max(0.5, unit * 0.045)) }
+            .clipShape(shape).shadow(color: .black.opacity(0.28), radius: unit * 0.16, y: unit * 0.09)
+    }
+    private var shine: some View {
+        GeometryReader { space in
+            TimelineView(.animation(minimumInterval: 1 / 30)) { time in
+                let part = CGFloat(min(1, (time.date.timeIntervalSinceReferenceDate / 3.2).truncatingRemainder(dividingBy: 1) * 2.6))
+                LinearGradient(colors: [.clear, .white.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing).frame(width: unit * 1.3, height: space.size.height * 2)
+                    .rotationEffect(.degrees(20)).position(x: -unit * 1.5 + (space.size.width + unit * 3) * part, y: space.size.height / 2)
+            }
+        }
+    }
+}
+
 /// The small movement a sticker was given.
 private struct StickerMove: ViewModifier {
     var move: String?
     var unit: CGFloat
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
+    private static func bump(_ part: Double, _ middle: Double) -> Double { exp(-pow((part - middle) / 0.07, 2)) }
+
     func body(content: Content) -> some View {
         if let move, !isCalm {
-            TimelineView(.animation) { time in
+            TimelineView(.animation(minimumInterval: 1 / 60)) { time in
                 let now = time.date.timeIntervalSinceReferenceDate
                 switch move {
                 case "beat":
-                    let part = (now / 1.1).truncatingRemainder(dividingBy: 1)
-                    content.scaleEffect(part < 0.45 ? 1 + 0.2 * abs(sin(part / 0.45 * .pi)) : 1)
-                case "bounce": content.offset(y: unit * (0.12 - 0.44 * abs(sin(now * .pi / 1.8))))
-                case "spin": content.rotationEffect(.degrees(now.truncatingRemainder(dividingBy: 3) * 120))
+                    // Two beats and a rest, like a heart.
+                    let part = (now / 1.15).truncatingRemainder(dividingBy: 1)
+                    content.scaleEffect(1 + 0.2 * Self.bump(part, 0.12) + 0.13 * Self.bump(part, 0.34))
+                case "bounce":
+                    // Flies like a ball and is pressed flat when it lands.
+                    let part = (now / 0.95).truncatingRemainder(dividingBy: 1), flat = max(0, 1 - min(part, 1 - part) / 0.12)
+                    let high = 2.6 * part * (1 - part)
+                    content.scaleEffect(x: 1 + 0.1 * flat, y: 1 - 0.14 * flat, anchor: .bottom).offset(y: -unit * CGFloat(high))
+                case "spin":
+                    // One quick turn that swings out, then it can be read.
+                    let part = min(1, (now / 2.8).truncatingRemainder(dividingBy: 1) / 0.5), rest = part - 1
+                    let turned: Double = 1 + 2.3 * rest * rest * rest + 1.3 * rest * rest
+                    content.rotationEffect(.degrees(360 * turned)).scaleEffect(1 - 0.12 * sin(part * .pi))
                 case "shake":
-                    let part = (now / 1.4).truncatingRemainder(dividingBy: 1)
-                    content.rotationEffect(.degrees(part < 0.48 ? sin(part / 0.48 * .pi * 5) * 9 : 0))
-                case "float": content.offset(y: unit * 0.13 * sin(now * .pi / 2.4)).rotationEffect(.degrees(2 * sin(now * .pi / 2.4)))
-                case "swing": content.rotationEffect(.degrees(7 * sin(now * .pi / 1.2)), anchor: .top)
+                    let part = (now / 1.5).truncatingRemainder(dividingBy: 1) / 0.5
+                    content.rotationEffect(.degrees(part < 1 ? 11 * sin(part * .pi * 6) * (1 - part) : 0))
+                case "float":
+                    let aside = 0.14 * sin(now * 0.9), up = 0.3 * sin(now * 1.7)
+                    content.rotationEffect(.degrees(3 * sin(now * 1.1))).offset(x: unit * CGFloat(aside), y: unit * CGFloat(up))
+                case "swing": content.rotationEffect(.degrees(11 * sin(now * .pi / 1.05) + 2 * sin(now * 5.1)), anchor: .top)
                 default: content
                 }
             }

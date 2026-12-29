@@ -83,7 +83,7 @@ struct TalkView: View {
             VStack(alignment: .leading, spacing: 3) {
                 if !isMine { Words(one.name).font(.small).foregroundStyle(Look.cream) }
                 Words(one.body).font(.text).textSelection(.enabled)
-                Text(Clock.time(one.created)).font(.system(size: 10)).foregroundStyle(isMine ? Look.onCream.opacity(0.6) : Look.faint).frame(
+                Text(Clock.time(one.created)).font(.viola(10, .regular, .caption2)).foregroundStyle(isMine ? Look.onCream.opacity(0.6) : Look.faint).frame(
                     maxWidth: .infinity, alignment: .trailing)
             }
             .fixedSize(horizontal: false, vertical: true)

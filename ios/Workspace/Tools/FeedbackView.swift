@@ -11,7 +11,7 @@ struct FeedbackView: View {
             try await person.workspace.feedback()
         } content: { wall, remote in
             let average = wall.items.isEmpty ? 0 : Double(wall.items.map(\.rating).reduce(0, +)) / Double(wall.items.count)
-            Panel(padding: 22, snow: 1) {
+            Panel(padding: 22) {
                 VStack(spacing: 10) {
                     Text(average, format: .number.precision(.fractionLength(1))).font(.viola(46, .semibold, .largeTitle)).foregroundStyle(Look.cream)
                     Stars(rating: average, size: 20)

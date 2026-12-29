@@ -51,6 +51,28 @@ open_app() { # person, screens, more
 }
 shoot() { say "$1"; within 60 xcrun simctl io "$phone" screenshot "$out/$1.png" 2>/dev/null || say "No picture of $1"; }
 
+# Why the app closed itself, when it did: the kind of fault and what ran at that moment.
+crashes() {
+  local one
+  for one in "$HOME"/Library/Logs/DiagnosticReports/Viola*.ips; do
+    [ -f "$one" ] || continue
+    failed=1
+    say "The app closed itself: $(basename "$one")"
+    python3 - "$one" <<'PY' || true
+import json, sys
+text = open(sys.argv[1]).read()
+report = json.loads(text[text.index("\n"):])
+print(report.get("exception"), report.get("termination"), report.get("asi"))
+for thread in report["threads"]:
+    if thread.get("triggered"):
+        print(thread.get("queue"), thread.get("name"))
+        for frame in thread["frames"][:30]:
+            print("  ", report["usedImages"][frame["imageIndex"]].get("name"), frame.get("symbol"), frame.get("sourceFile", ""), frame.get("sourceLine", ""))
+PY
+    mv "$one" "$out/" 2>/dev/null || rm -f "$one"
+  done
+}
+
 # What the app is doing while a screen does not come, so the log says where it hangs.
 look_inside() {
   local app_id
@@ -121,11 +143,13 @@ case ${3:-all} in start | all)
   xcrun simctl ui "$phone" content_size large
 esac
 case ${3:-all} in client | all) tour client "home tools profile social-form support feedback services packages monthly-report" ;; esac
-case ${3:-all} in team | all) tour admin "home story-editor calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
+# The camera comes last: the phone asks whether the app may use it, and that question stays over everything after it.
+case ${3:-all} in team | all) tour admin "home update story-editor story-editor-stickers story-editor-sound late-work story-editor-words clients calendar story-viewer production calendar-clients production-client day reports client profile work-time talk clock personal alerts my-reminders story-archive screen-time story-camera" ;; esac
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client" ;; esac
 case ${3:-all} in pages | all) tour admin "bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
 case ${3:-all} in tablet) tour admin "home calendar production reports tools notes board assistant-talk" -tablet ;; esac
+crashes
 if [ "$failed" = 1 ]; then echo "Some screens did not come." >&2; exit 1; fi
 running=$(xcrun simctl spawn "$phone" launchctl list)
 if grep -q com.violakrd.workspace <<<"$running"; then echo "The app is still running after the last picture."; else echo "The app closed itself." >&2; exit 1; fi

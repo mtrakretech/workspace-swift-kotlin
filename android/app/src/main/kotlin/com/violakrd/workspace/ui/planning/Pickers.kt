@@ -82,9 +82,13 @@ import java.time.ZoneOffset
 
 @Immutable
 /** One choice. [isPlain] is for things that have no face, such as a model. */
-data class Option(val id: Int, val name: String, val picture: String? = null, val isPlain: Boolean = false)
+data class Option(val id: Int, val name: String, val picture: String? = null, val isPlain: Boolean = false, val isClient: Boolean = false)
 
-fun List<ClientRef>.asOptions(): List<Option> = mapNotNull { one -> one.id?.let { Option(it, one.name, one.mainLogoUrl) } }
+/** A client has a logo, a person a photo in a circle. */
+@Composable
+private fun OptionPicture(one: Option, size: androidx.compose.ui.unit.Dp) { if (one.isClient) Logo(one.picture, one.name, size) else Portrait(one.picture, one.name, size) }
+
+fun List<ClientRef>.asOptions(): List<Option> = mapNotNull { one -> one.id?.let { Option(it, one.name, one.mainLogoUrl, isClient = true) } }
 @JvmName("peopleAsOptions")
 fun List<Member>.asOptions(): List<Option> = map { Option(it.id, it.name, it.avatarUrl) }
 
@@ -114,10 +118,13 @@ fun ChoiceRow(title: String, options: List<Option>, chosen: Set<Int>, most: Int 
         when (picked.size) {
             0 -> Text("Choose", style = MaterialTheme.typography.bodyLarge, color = Viola.faint)
             1 -> {
-                if (!picked[0].isPlain) Portrait(picked[0].picture, picked[0].name, 28.dp)
+                if (!picked[0].isPlain) OptionPicture(picked[0], 28.dp)
                 Words(picked[0].name, Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             }
-            else -> Faces(picked.map { it.name to it.picture }, size = 28.dp)
+            else -> if (picked.none { it.isClient }) Faces(picked.map { it.name to it.picture }, size = 28.dp) else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                picked.take(4).forEach { OptionPicture(it, 28.dp) }
+                if (picked.size > 4) Text("+${picked.size - 4}", style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+            }
         }
         Icon(Icons.Right, null, Modifier.size(16.dp), Viola.faint)
     }
@@ -127,32 +134,34 @@ fun ChoiceRow(title: String, options: List<Option>, chosen: Set<Int>, most: Int 
 @Composable
 internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, most: Int, onChoose: (Set<Int>) -> Unit, onClose: () -> Unit) {
     var search by remember { mutableStateOf("") }
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = options.size > 6)
+    val isSearched = options.size > 8 || options.size > 4 && options.any { it.isClient || it.picture != null }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = state) {
-        LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item {
-                Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    if (most > 1) TextButton(onClick = onClose) { Text("Done", color = Viola.cream) }
-                }
+        // The title and the search stay where they are: the list below moves, and a short answer does not pull the sheet down.
+        Column(Modifier.then(if (options.size > 8) Modifier.fillMaxHeight(0.92f) else Modifier).imePadding()) {
+            Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                if (most > 1) TextButton(onClick = onClose) { Text("Done", color = Viola.cream) }
             }
-            if (options.size > 8) item { Field("Name", search, { search = it }, Modifier.padding(bottom = 8.dp)) }
-            items(options.filter { it.name.contains(search.trim(), ignoreCase = true) }, key = { it.id }) { one ->
-                val isChosen = one.id in chosen
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (isChosen) Viola.cream.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable {
-                            when {
-                                most == 1 -> { onChoose(setOf(one.id)); onClose() }
-                                isChosen -> onChoose(chosen - one.id)
-                                chosen.size < most -> onChoose(chosen + one.id)
-                            }
-                        }.padding(8.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                ) {
-                    if (!one.isPlain) Portrait(one.picture, one.name, 38.dp)
-                    Words(one.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    if (isChosen) Icon(Icons.Check, "Chosen", Modifier.size(20.dp), Viola.cream)
+            if (isSearched) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) { com.violakrd.workspace.ui.clients.SearchField(search, "Search") { search = it } }
+            LazyColumn(Modifier.weight(1f, fill = options.size > 8), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(options.filter { it.name.contains(search.trim(), ignoreCase = true) }, key = { it.id }) { one ->
+                    val isChosen = one.id in chosen
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (isChosen) Viola.cream.copy(alpha = 0.12f) else Color.Transparent)
+                            .clickable {
+                                when {
+                                    most == 1 -> { onChoose(setOf(one.id)); onClose() }
+                                    isChosen -> onChoose(chosen - one.id)
+                                    chosen.size < most -> onChoose(chosen + one.id)
+                                }
+                            }.padding(8.dp),
+                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                    ) {
+                        if (!one.isPlain) OptionPicture(one, 38.dp)
+                        Words(one.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                        if (isChosen) Icon(Icons.Check, "Chosen", Modifier.size(20.dp), Viola.cream)
+                    }
                 }
             }
         }

@@ -93,8 +93,7 @@ class SessionHolder(private val graph: AppGraph) {
         if (BuildConfig.APPLICATION_ID != "com.violakrd.workspace") return
         scope.launch {
             try {
-                val android = graph.workspace.versions().android
-                updateFile = android.file?.takeIf { BuildConfig.VERSION_CODE < android.oldest }
+                updateFile = graph.workspace.versions().android.updateFor(BuildConfig.VERSION_CODE)
             } catch (_: WorkspaceError) {
                 // Asked again at the next start or when the server says that a new app is out.
             }
@@ -133,10 +132,10 @@ class SessionHolder(private val graph: AppGraph) {
         graph.cookies.clear()
         graph.pages.clear()
         graph.shared.value = null
-        graph.settings.storyPlace = null
         TodayWidget.draw(graph.context, null)
         graph.downloads.clear()
         graph.stories.clear()
+        graph.ownStickers.clear()
         graph.context.cacheDir.resolve("making").deleteRecursively()
         graph.pictures.memoryCache?.clear()
         graph.pictures.diskCache?.clear()

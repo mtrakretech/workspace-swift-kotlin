@@ -59,10 +59,8 @@ import com.violakrd.workspace.ui.parts.Unread
 import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
-import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaFace
-import com.violakrd.workspace.ui.theme.Winter
 import kotlinx.coroutines.delay
 
 /** The website's own curve for everything that slides. */
@@ -188,7 +186,6 @@ fun Dock(
     onSection: (Area) -> Unit = {},
     onSelect: (Tab) -> Unit,
 ) {
-    val isWinter = LocalWinter.current
     val tabs = Tab.entries - Tab.Assistant
     val small = folded && !open
     val fold = animateFloatAsState(if (small) 1f else 0f, tween(360, easing = glide), label = "fold")
@@ -196,7 +193,7 @@ fun Dock(
     val place = animateDpAsState((circle + gap) * index.coerceAtLeast(0), tween(460, easing = glide), label = "place")
     val shown = animateFloatAsState(if (index < 0) 0f else 1f, tween(200), label = "shown")
     val corner by animateDpAsState(if (open) 28.dp else height / 2, tween(320, easing = glide), label = "corner")
-    val mark = if (isWinter) Winter.selected else SolidColor(Viola.cream)
+    val mark = SolidColor(Viola.cream)
 
     BoxWithConstraints(modifier.fillMaxWidth(), Alignment.BottomStart) {
         val whole = capsule + 8.dp + height
@@ -237,7 +234,7 @@ fun Dock(
                                 else -> DockIcons.Profile
                             }
                             DockItem(tab, isSelected, if (tab == Tab.Calendar) badge else 0, if (tab == Tab.Calendar && parts.size > 1) open else null, enabled = !small || isSelected, Modifier.graphicsLayer { alpha = if (isSelected) 1f else 1f - fold.value }, {
-                                if (isSelected) Icon(if (isWinter) icon.filled(Color.White, Color(0xFFD23A50)) else icon.filled(), null, Modifier.size(24.dp), Color.Unspecified)
+                                if (isSelected) Icon(icon.filled(), null, Modifier.size(24.dp), Color.Unspecified)
                                 else Icon(icon.outline, null, Modifier.size(24.dp), Viola.text)
                             }) {
                                 when {
@@ -254,7 +251,7 @@ fun Dock(
             if (!small) Box(Modifier.graphicsLayer { alpha = 1f - fold.value }.then(surface(CircleShape)).size(height), Alignment.Center) {
                 if (isAssistant) Box(Modifier.size(circle).clip(CircleShape).background(mark))
                 DockItem(Tab.Assistant, isAssistant, 0, null, true, Modifier, {
-                    Icon(ViolaFace, null, Modifier.size(28.dp), if (!isAssistant) Viola.cream else if (isWinter) Color.White else Viola.onCream)
+                    Icon(ViolaFace, null, Modifier.size(28.dp), if (!isAssistant) Viola.cream else Viola.onCream)
                 }) { onOpen(false); onSelect(Tab.Assistant) }
             }
         }

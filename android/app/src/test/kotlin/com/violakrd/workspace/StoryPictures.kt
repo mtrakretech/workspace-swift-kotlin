@@ -75,7 +75,7 @@ class StoryPictures : Pictures() {
     @Test fun editorBackgrounds() = editor("e14-editor-backgrounds", making(StoryKind.Text).apply { caption = "Good morning"; words = StoryWords(back = 2) }, isLooking = true)
     @Test fun editorProblem() = editor("e14-editor-problem", decorated(), message = "You're offline.")
     @Test @Config(fontScale = 1.6f) fun editorLargeText() = editor("e14-editor-large-text", decorated(), isLooking = true)
-    @Test fun wordsEditor() = full("e14-words") { val made = decorated(); EditorPicture(made, remember { StoryHands(made) }, null, true, false) {}; WordsEditor(made, listOf(StoryMember(9, "Karo Test"))) {} }
+    @Test fun wordsEditor() = full("e14-words") { val made = decorated(); val hands = remember { StoryHands(made) }; EditorPicture(made, hands, null, true, false) {}; WordsEditor(made, hands, listOf(StoryMember(9, "Karo Test"))) {} }
     @Test fun drawing() = full("e14-drawing") { val made = decorated(); EditorPicture(made, remember { StoryHands(made) }, null, false, true) {}; DrawingPad(made.lines, {}) {} }
     @Test fun allTools() = full("e14-tools") { ToolTray(true, decorated(), false, false, {}) {} }
     @Test fun severalFiles() = full("e14-several") { SeveralFiles(List(4) { android.net.Uri.parse("content://x/$it") }, false, "", true, {}, {}) {} }
@@ -87,32 +87,25 @@ class StoryPictures : Pictures() {
     @Test fun cameraRecording() = camera("e14-camera-film", isRecording = true, label = "2.4×")
     @Test fun cameraRefused() = camera("e14-camera-refused", words = StoryLens.NO_CAMERA, isProblem = true)
 
-    private fun page(name: String, page: StickerPage, edit: StoryExtras.Sticker? = null) = full(name) {
-        Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { StickerPages(page, {}, null, listOf(StoryMember(9, "Karo Test"), StoryMember(11, "شیلان نموونە")), edit) {} }
+    private fun ownPicture() = java.io.File.createTempFile("own", ".png").also { file ->
+        val picture = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).also { Canvas(it).drawCircle(256f, 256f, 200f, Paint().apply { color = 0xFF34D399.toInt() }) }
+        file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    @Test fun trayWhole() = full("e14-tray") { StickerTray(true, signedIn(designer), null, null, false, {}) {} }
-    @Test fun trayFull() = full("e14-tray-full") { StickerTray(true, signedIn(designer), null, null, true, {}) {} }
-    private fun trayTab(name: String, tab: String) {
-        rule.mainClock.autoAdvance = false
-        full(name) { StickerTray(true, signedIn(designer), null, null, false, {}) {} }
-        rule.onAllNodesWithText(tab).onLast().performClick()
-        rule.mainClock.advanceTimeBy(600)
-        shoot(name)
+    private fun tray(name: String, own: List<java.io.File>? = emptyList(), error: String? = null) = full(name) {
+        Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { StickerShelves(own, error, false, {}, {}, {}) {} }
     }
-    private fun shoot(name: String) = rule.onRoot().captureRoboImage("build/pictures/$name.png")
-    @Test fun trayBadges() = trayTab("e14-tray-stickers", "Stickers")
-    @Test fun trayEmojis() = trayTab("e14-tray-emojis", "Emojis")
-    @Test fun mention() = page("e14-tray-mention", StickerPage.Mention)
-    @Test fun poll() = page("e14-tray-poll", StickerPage.Poll, StoryExtras.Sticker("poll", "Tea or coffee?", options = listOf("Tea", "Coffee", "چا")))
-    @Test fun countdown() = page("e14-tray-countdown", StickerPage.Countdown, StoryExtras.Sticker("countdown", "Launch", until = "2026-12-31T18:00:00+03:00"))
-    @Test fun weather() = page("e14-tray-weather", StickerPage.Weather)
-    @Test fun link() = page("e14-tray-link", StickerPage.Link)
+    @Test fun trayWhole() = tray("e14-tray", listOf(ownPicture(), ownPicture()))
+    @Test fun trayWithoutOwn() = tray("e14-tray-clients", null)
+    @Test fun trayProblem() = tray("e14-tray-problem", error = "This picture cannot be opened here. Try a PNG.")
+    @Test @Config(fontScale = 1.6f) fun trayLargeText() = tray("e14-tray-large-text")
+    @Test fun trayFull() = full("e14-tray-full") { StickerTray(true, null, true, {}, {}) {} }
 
     private fun music(name: String, list: List<StorySong>?, shelf: String?, error: String? = null, limited: Boolean = false) = full(name) {
         Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { MusicContent("", {}, shelf, list, limited, error, 2, true, 71f, {}, {}, {}, {}, {}, {}) }
     }
     @Test fun music() = music("e14-music", songs, "Chill")
     @Test fun musicSaved() = music("e14-music-saved-empty", emptyList(), "Saved")
+    @Test fun musicKurdish() = music("e14-music-kurdish-empty", emptyList(), "Kurdish")
     @Test fun musicLimited() = music("e14-music-limited", songs.take(2), null, limited = true)
     @Test fun musicOffline() = music("e14-music-offline", null, "Chill", "You're offline.")
     @Test fun soundEditor() = full("e14-sound") {

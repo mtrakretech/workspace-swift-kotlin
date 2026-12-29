@@ -88,7 +88,7 @@ import WorkspaceCore
     }
 
     func arrange() {
-        let places = SpaceMap.arranged(cards.map { ($0.id, height($0.id)) }, wires: wires), before = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.place) })
+        let places = SpaceMap.arranged(cards.map { ($0.id, height($0.id)) }, wires: wires), before = Dictionary(cards.map { ($0.id, $0.place) }) { $1 }
         let changed = places.filter { before[$0.key] != $0.value }.sorted { $0.key < $1.key }
         guard !changed.isEmpty else { return fit() }
         withAnimation(.smooth(duration: 0.45)) {
@@ -153,7 +153,7 @@ import WorkspaceCore
 
     /// The line nearest to a finger, when it is close enough.
     func wire(at point: CGPoint) -> SpaceBoard.Wire? {
-        let here = look.board(point.x, point.y), places = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.place) })
+        let here = look.board(point.x, point.y), places = Dictionary(cards.map { ($0.id, $0.place) }) { $1 }
         let near = wires.compactMap { wire in places[wire.from].flatMap { from in places[wire.to].map { (wire, SpaceMap.Curve(from: from, to: $0).distance(here.x, here.y)) } } }
             .min { $0.1 < $1.1 }
         return near.flatMap { $0.1 * look.zoom < 16 ? $0.0 : nil }

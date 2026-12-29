@@ -54,11 +54,12 @@ enum PhoneCards {
     private static func handOver(_ id: String, _ ticket: String, _ token: String) async {
         var saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: String] ?? [:]
         guard saved[id] != token else { return }
-        let time = UIApplication.shared.beginBackgroundTask(withName: "Reminder token")
-        defer { UIApplication.shared.endBackgroundTask(time) }
+        let time = RestTime("Reminder token")
+        defer { time.end() }
         let request = Workspace.ticket(ticket, token: token, site: AppModel.site)
         for wait in [0, 2, 5] {
             try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
             guard let (_, answer) = try? await URLSession.shared.data(for: request), let status = (answer as? HTTPURLResponse)?.statusCode, status < 500, status != 429 else {
                 continue
             }
@@ -110,7 +111,7 @@ enum PhoneSound {
             sound.file.wholeMatch(of: #/viola-sound-[0-9]+\.wav/#) != nil
         else { return }
         let folder = URL.libraryDirectory.appending(path: "Sounds"), place = folder.appending(path: sound.file)
-        guard !FileManager.default.fileExists(atPath: place.path()) else { return }
+        guard !FileManager.default.fileExists(atPath: place.path(percentEncoded: false)) else { return }
         // The file is asked from the site the app talks to, whatever host the answer names.
         guard address.path().hasSuffix("/\(id).wav"),
             let (data, answer) = try? await URLSession.shared.data(from: AppModel.site.appending(path: "clients-calendar/workspace/notification-sounds/file/\(id).wav")),

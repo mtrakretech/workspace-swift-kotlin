@@ -31,7 +31,8 @@ class Leftovers(private val context: Context) {
         // The website's own notes in the frame. Its cookies stay: the host's browser check uses them.
         if (isOldApp) runCatching { WebStorage.getInstance().deleteAllData() }
         withContext(Dispatchers.IO) { if (isOldApp) OLD_SETTINGS.forEach { context.deleteSharedPreferences(it) } }
-        store.edit { putInt(BUILD, BuildConfig.VERSION_CODE) }
+        // The last is where a story's map stood, from the time when stories could be made with a place on them.
+        store.edit { putInt(BUILD, BuildConfig.VERSION_CODE); remove("story-place"); remove("snow") }
     }
 
     private fun Context.dataDir() = filesDir.parentFile!!

@@ -19,7 +19,6 @@ extension Day: @retroactive Identifiable {
     public var id: String { description }
 }
 
-/// The calendar never has the winter's colours, as on the website.
 struct CalendarView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
@@ -94,7 +93,7 @@ private struct Printing: Identifiable { var page: CalendarPage, client: ClientRe
 
 /// What the month is narrowed to: one client, or one person.
 enum Narrowing: String, Identifiable {
-    case clients = "Clients", people = "Employees"
+    case clients = "Clients", people = "Team"
     var id: String { rawValue }
 }
 
@@ -136,7 +135,7 @@ private struct CalendarHead: View {
                         Text("\(Text(month.first ?? "").font(.heading).foregroundStyle(Look.cream)) \(Text(month.last ?? "").font(.text).foregroundStyle(Look.quiet))")
                             .contentTransition(.numericText())
                     }
-                    .buttonStyle(.plain).disabled(model.shown == .now).accessibilityHint("Goes back to this month")
+                    .buttonStyle(.plain).allowsHitTesting(model.shown != .now).accessibilityHint("Goes back to this month")
                     Spacer()
                     arrow("Next month", "arrow.right") { go(model.shown.adding(1)) }
                 }
@@ -226,7 +225,7 @@ private struct DayCell: View {
         .aspectRatio(1, contentMode: .fit)
         .overlay { GeometryReader { space in logos(space.size.width) } }
         .overlay(alignment: .topLeading) {
-            Text("\(day.day)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
+            Text("\(day.day)").font(.viola(9, .bold, .caption2)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
                 .frame(width: 17, height: 17).background(isToday ? Look.cream : isFriday ? Color(hex: 0x4A2024) : Color(hex: 0x333333), in: .circle).padding(3)
         }
         .overlay(alignment: .topTrailing) { if reminders > 0 { Circle().fill(Color(hex: 0xFF8790)).frame(width: 5, height: 5).padding(6) } }
@@ -333,7 +332,7 @@ struct AddMenu: View {
             Menu {
                 if lists.canCreateTasks { Button("New work", systemImage: "calendar.badge.plus") { adding = .work(day) } }
                 if person.access.canAddReminders { Button("Reminder", systemImage: "alarm") { adding = .reminder(day) } }
-                Button("Extra work", systemImage: "sparkles") { adding = .extra(day) }
+                Button("Extra work", systemImage: "plus") { adding = .extra(day) }
             } label: {
                 if isWide {
                     Text("+ Add Task").font(.small).fontWeight(.semibold).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 40).background(
@@ -399,7 +398,7 @@ struct DaySheet: View {
     }
 }
 
-private struct FilterSheet: View {
+struct FilterSheet: View {
     @Environment(SignedIn.self) private var person
     @Environment(\.dismiss) private var dismiss
     // The list of a filtered month can be shorter, so the first full one stays while the sheet is open.
@@ -427,7 +426,7 @@ private struct FilterSheet: View {
                             choice(one.name, one.mainLogoUrl, one.id == model.filter.clientId) {
                                 var filter = model.filter
                                 filter.clientId = one.id == filter.clientId ? nil : one.id
-                                model.choose(filter)
+                                pick(filter)
                             }
                         }
                     }
@@ -439,13 +438,13 @@ private struct FilterSheet: View {
                             choice(one.name, one.avatarUrl, one.id == model.filter.personId) {
                                 var filter = model.filter
                                 filter.personId = one.id == filter.personId ? nil : one.id
-                                model.choose(filter)
+                                pick(filter)
                             }
                         }
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Name").navigationTitle(what.rawValue).navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name").navigationTitle(what.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !model.filter.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
@@ -454,16 +453,22 @@ private struct FilterSheet: View {
                         }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
     }
 
+    /// One tap is enough: the month is narrowed and the list closes.
+    private func pick(_ filter: CalendarModel.Filter) {
+        person.calendar.choose(filter)
+        dismiss()
+    }
+
     private func choice(_ name: String, _ picture: String?, _ isChosen: Bool, _ choose: @escaping () -> Void) -> some View {
         Button(action: choose) {
             HStack(spacing: 12) {
-                Portrait(address: picture, name: name, size: 36)
+                OptionPicture(picture: picture, name: name, isClient: what == .clients, size: 36)
                 Words(name).font(.text).foregroundStyle(.white).lineLimit(1)
                 Spacer()
                 if isChosen { Image(systemName: "checkmark").foregroundStyle(Look.cream) }

@@ -52,7 +52,7 @@ struct ClientProductionView: View {
         .navigationTitle(model?.month?.client.name ?? "").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let page = model?.month {
-                ToolbarItem(placement: .topBarTrailing) { Portrait(address: page.client.logoUrl, name: page.client.name, size: 34) }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { Logo(address: page.client.logoUrl, name: page.client.name, size: 34) }.sharedBackgroundVisibility(.hidden)
                 if page.canFill { ToolbarItem(placement: .topBarTrailing) { Button("Add an extra video", systemImage: "plus") { isAsking = true } } }
             }
         }

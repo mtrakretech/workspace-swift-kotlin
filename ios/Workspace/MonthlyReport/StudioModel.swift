@@ -59,6 +59,8 @@ final class StudioModel {
     /// Changes the shared document. The words come when it is saved.
     @discardableResult
     func save(_ words: String?, _ change: @escaping @Sendable (inout ReportStudio) -> Void) async -> Bool {
+        // Held until this is done: a sign-out meanwhile must not take the person away from under it.
+        let person = person
         do {
             try await person.workspace.changeReport(plans, change)
             if let words { person.tell(words) }
@@ -78,8 +80,8 @@ final class StudioModel {
         }
         reading = Reading(name: first.name, done: 0, total: ready.count)
         // A reading that is cut off when the app goes to the back is started again by hand; this gives it the time iOS allows.
-        let rest = UIApplication.shared.beginBackgroundTask()
-        work = Task {
+        let rest = RestTime("Reading posts")
+        work = Task { [person] in
             var failed: [String] = []
             for client in ready where !Task.isCancelled {
                 reading?.name = client.name
@@ -101,7 +103,7 @@ final class StudioModel {
                         ? (ready.count == 1 ? "\(first.name) is up to date." : "\(ready.count) clients are up to date.")
                         : "\(ready.count - failed.count) of \(ready.count) are up to date. Not read: \(failed.joined(separator: ", ")).", isProblem: !failed.isEmpty)
             }
-            UIApplication.shared.endBackgroundTask(rest)
+            rest.end()
         }
     }
 

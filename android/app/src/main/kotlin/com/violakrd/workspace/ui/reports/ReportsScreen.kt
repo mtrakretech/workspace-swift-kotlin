@@ -99,7 +99,7 @@ fun ReportsContent(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(range.words, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium, color = Viola.cream)
                     if (showsTeam && clients.size > 1) Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
-                        ChoiceRow("Client", listOf(Option(0, "All clients")) + clients.map { Option(it.id, it.name, it.logoUrl) }, setOf(clientId ?: 0)) { onClient(it.firstOrNull()?.takeIf { id -> id != 0 }) }
+                        ChoiceRow("Client", listOf(Option(0, "All clients")) + clients.map { Option(it.id, it.name, it.logoUrl, isClient = true) }, setOf(clientId ?: 0)) { onClient(it.firstOrNull()?.takeIf { id -> id != 0 }) }
                     }
                     paper()
                 }
@@ -292,7 +292,7 @@ private fun Podium(top: List<ReportPage.TopClient>) = ChartPanel("Top clients", 
     if (top.size > 3) Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
         for ((place, one) in top.withIndex().drop(3)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${place + 1}", Modifier.width(16.dp), style = MaterialTheme.typography.titleSmall, color = Viola.quiet)
-            Portrait(one.logo, one.name, 34.dp)
+            Logo(one.logo, one.name, 34.dp)
             Words(one.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             Text("${one.designs} · ${one.reels} · ${one.stories}", Modifier.semantics { contentDescription = one.words }, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
         }
@@ -305,7 +305,7 @@ private val ReportPage.TopClient.words get() = "$designs designs, $reels reels, 
 private fun Step(client: ReportPage.TopClient, place: Int, height: Dp, modifier: Modifier) {
     val color = listOf(Viola.cream, Color(0xFFC9CDD2), Color(0xFFCB9A6B))[place - 1]
     Column(modifier.semantics(mergeDescendants = true) { contentDescription = "Place $place, ${client.name}, ${client.words}" }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Portrait(client.logo, client.name, if (place == 1) 62.dp else 50.dp, Modifier.clearAndSetSemantics {}, ring = color)
+        Logo(client.logo, client.name, if (place == 1) 62.dp else 50.dp, Modifier.clearAndSetSemantics {})
         Words(client.name, Modifier.padding(top = 6.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         Column(
             Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
@@ -327,7 +327,7 @@ private fun PackageCard(one: ReportPage.Package) {
                     progress = { one.progress / 100f }, modifier = Modifier.fillMaxSize().clearAndSetSemantics {},
                     color = if (one.isCovered) Viola.done else Viola.cream, trackColor = Viola.line, strokeWidth = 3.dp,
                 )
-                Portrait(one.logo, one.name, 46.dp)
+                Logo(one.logo, one.name, 46.dp)
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

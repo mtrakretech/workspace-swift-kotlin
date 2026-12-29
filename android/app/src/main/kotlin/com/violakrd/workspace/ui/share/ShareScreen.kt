@@ -23,6 +23,7 @@ import com.violakrd.workspace.ui.parts.Panel
 import com.violakrd.workspace.ui.parts.Quiet
 import com.violakrd.workspace.ui.parts.Waiting
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -132,7 +133,7 @@ fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: 
             }
             if (files.size > 5) Text("and ${files.size - 5} more", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
             if (files.size < shared.files.size) Text("Some files could not be opened.", style = MaterialTheme.typography.bodyMedium, color = Viola.late)
-            if (shared.words.text.isNotBlank()) Words(shared.words.text, Modifier.padding(vertical = 5.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 6)
+            if (shared.words.text.isNotBlank()) Paragraph(shared.words.text, Modifier.padding(vertical = 5.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 6)
         }
         val hasPictures = files.any { it.upload.type.startsWith("image/") }
         if (files.isNotEmpty() && access.canOpen(Area.ClientAssets) && access.canUploadAssets) Way(Icons.Folder, "Client folder", "Upload the files for a client", onClient)
@@ -146,7 +147,7 @@ fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: 
 @Composable
 fun ShareToClient(clients: List<Client>, client: Int?, onClient: (Int) -> Unit, section: ClientSection, onSection: (ClientSection) -> Unit) {
     Group("Where") {
-        ChoiceRow("Client", clients.map { Option(it.id, it.name, it.logoUrl) }, setOfNotNull(client)) { it.firstOrNull()?.let(onClient) }
+        ChoiceRow("Client", clients.map { Option(it.id, it.name, it.logoUrl, isClient = true) }, setOfNotNull(client)) { it.firstOrNull()?.let(onClient) }
     }
     Group("Folder") { Chips(ClientSection.entries.filter { !it.holdsEntries }.map { it to it.title }, section, onSection) }
 }

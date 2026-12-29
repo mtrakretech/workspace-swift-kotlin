@@ -76,6 +76,16 @@ final class SignedIn {
         }
     }
 
+    /// The logos of all clients this person has seen so far, for places where the server sends only words.
+    var clientLogos: [ClientLogo] {
+        let calendar = calendar.lists, home = home.value
+        let tasks = home.map { $0.yesterdayTasks + $0.todayTasks + $0.tomorrowTasks } ?? []
+        return (clients.page.value?.clients ?? []).compactMap { ClientLogo($0.name, $0.logoUrl) }
+            + ((calendar?.clients ?? []) + (calendar?.clientPreviewClients ?? []) + tasks.compactMap(\.client)).compactMap { ClientLogo($0.name, $0.mainLogoUrl) }
+            + (production.board.value?.clients ?? []).compactMap { ClientLogo($0.name, $0.logoUrl) }
+            + (home?.calendarReminders ?? []).compactMap { ClientLogo($0.client, $0.clientLogo) }
+    }
+
     // MARK: Staying up to date
 
     /// Runs while the app is on screen. Push does the rest.

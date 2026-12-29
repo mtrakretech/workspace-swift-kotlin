@@ -26,6 +26,7 @@ import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -94,7 +95,7 @@ fun BriefContent(page: LogoBriefDetails?, problem: String?, isAdmin: Boolean, bu
         val brief = page.submission
         item("head") {
             Column(Wide.padding(horizontal = 4.dp), Arrangement.spacedBy(6.dp)) {
-                Words(brief.data.brandNameEnglish.ifBlank { "Untitled brand" }, style = MaterialTheme.typography.headlineLarge)
+                Paragraph(brief.data.brandNameEnglish.ifBlank { "Untitled brand" }, style = MaterialTheme.typography.headlineLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(brief.statusName, statusColor(brief.status))
                     brief.sentAt?.let { Text("Submitted ${Clock.local(it).format(Clock.day)}, ${Clock.local(it).format(Clock.time)}", style = MaterialTheme.typography.bodySmall, color = Viola.quiet) }
@@ -108,7 +109,7 @@ fun BriefContent(page: LogoBriefDetails?, problem: String?, isAdmin: Boolean, bu
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for ((name, value) in rows) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
-                        Words(value ?: "Not provided", style = MaterialTheme.typography.bodyLarge, color = if (value == null) Viola.faint else Viola.text)
+                        Paragraph(value ?: "Not provided", style = MaterialTheme.typography.bodyLarge, color = if (value == null) Viola.faint else Viola.text)
                     }
                     if (title.startsWith("Inspiration")) if (brief.data.uploadedLogos.isEmpty()) Text("No pictures uploaded.", style = MaterialTheme.typography.bodyMedium, color = Viola.faint) else Pictures(brief.data.uploadedLogos, onOpen = { opened = it })
                 }
@@ -136,7 +137,7 @@ private fun Manage(brief: LogoBrief, notes: List<BriefNote>, businesses: List<Br
             if (businesses != null) PickRow("Client business", listOf<Pair<Int?, String>>(null to "Not linked") + businesses.mapNotNull { one -> one.id.toIntOrNull()?.let { it to one.name } }, brief.workspaceClientId, actions.onBusiness)
             if (brief.workspaceClientId == null) Hint("Clients do not see a brief that is not linked.")
             for (one in notes) Inset(Modifier.fillMaxWidth()) {
-                Words(one.note, style = MaterialTheme.typography.bodyMedium)
+                Paragraph(one.note, style = MaterialTheme.typography.bodyMedium)
                 Text(listOfNotNull(one.email, parseWorkspaceTime(one.createdAt)?.let { Clock.local(it).format(Clock.day) }).joinToString(" · "), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {

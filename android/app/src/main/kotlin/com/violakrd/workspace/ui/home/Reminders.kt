@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
-import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
 import kotlinx.coroutines.delay
@@ -81,7 +81,7 @@ fun RemindersCard(reminders: List<Reminder>, now: Instant, me: Int, actions: Rem
     var finishing by remember { mutableStateOf<Reminder?>(null) }
     var deleting by remember { mutableStateOf<Reminder?>(null) }
     var people by remember { mutableStateOf<Reminder?>(null) }
-    Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), padding = PaddingValues(14.dp), snow = 1, fill = if (LocalWinter.current) null else plain) {
+    Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), padding = PaddingValues(14.dp), fill = plain) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -105,10 +105,10 @@ fun RemindersCard(reminders: List<Reminder>, now: Instant, me: Int, actions: Rem
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             for (day in days) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.padding(bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text(day.title.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold), color = if (LocalWinter.current) Color(0xFFB9CBDC) else Color(0xFFC9C4B5))
+                    Text(day.title.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold), color = Color(0xFFC9C4B5))
                     Text(
                         "${day.reminders.size}", Modifier.clip(CircleShape).background(Color(0x10FFFFFF)).padding(horizontal = 7.dp, vertical = 1.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = if (LocalWinter.current) Color(0xFFD5E4F1) else Color(0xFF9A968C),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = Color(0xFF9A968C),
                     )
                 }
                 for (reminder in day.reminders) key(reminder.id) {
@@ -209,7 +209,6 @@ private fun SwipeReminder(
         if (open == isOpen) scope.launch { swipe.animateTo(if (open) swipes.size.toFloat() else 0f, tween(320, easing = glide)) } else onOpen(open)
     }
     val shape = RoundedCornerShape(14.dp)
-    val isWinter = LocalWinter.current
     Box(Modifier.fillMaxWidth().clip(shape).bringIntoViewRequester(asked)) {
         Row(Modifier.matchParentSize().clearAndSetSemantics {}, Arrangement.End, Alignment.CenterVertically) {
             swipes.forEachIndexed { index, one ->
@@ -229,10 +228,10 @@ private fun SwipeReminder(
                 }
             }
         }
-        val line = when { isLit -> Viola.cream; isDue -> Color(0x40F07171); isWinter -> Color(0x2EBCD9F0); else -> Color(0xFF262626) }
-        // In winter the row keeps a full colour too: the buttons wait right behind it.
-        val divider = if (isWinter) Color(0x24BCD9F0) else Color(0xFF262626)
-        val back = if (isWinter) Color(0xFF17222E) else Color(0xFF1A1A1A)
+        val line = when { isLit -> Viola.cream; isDue -> Color(0x40F07171); else -> Color(0xFF262626) }
+        // The row keeps a full colour: the buttons wait right behind it.
+        val divider = Color(0xFF262626)
+        val back = Color(0xFF1A1A1A)
         Row(
             Modifier.fillMaxWidth().offset { IntOffset(-(swipe.value * step).roundToInt(), 0) }.clip(shape).background(back)
                 .then(if (isDue) Modifier.background(Brush.horizontalGradient(0f to Color(0x1FF07171), 0.4f to Color.Transparent)) else Modifier)
@@ -256,18 +255,18 @@ private fun SwipeReminder(
                 Words(dayPart(at.hour), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = red, maxLines = 1)
             }
             Row(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x0CFFFFFF)).padding(3.dp)) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 38.dp) }
+                Logo(reminder.clientLogo, reminder.client ?: "Reminder", 44.dp)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FlowRow(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(3.dp)) {
-                            Words(reminder.client ?: "Reminder", style = MaterialTheme.typography.labelSmall, color = if (isWinter) Color(0xFFB9CBDC) else Color(0xFF9A968C))
+                            Words(reminder.client ?: "Reminder", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9A968C))
                             if (isDue) Text("Due", Modifier.clip(CircleShape).background(redBack).padding(horizontal = 7.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = redText)
                         }
                         Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Show everyone", onClick = onPeople).padding(horizontal = 4.dp), Alignment.Center) {
                             Faces(reminder.everyone.map { it.name to it.avatar }, size = 26.dp, most = 2)
                         }
                     }
-                    Words(reminder.note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp))
+                    Paragraph(reminder.note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp))
                 }
             }
         }
@@ -309,10 +308,9 @@ private fun ReminderClock(reminders: List<Reminder>, modifier: Modifier) {
         }
         for ((reminder, angle, part) in places) {
             Box(
-                Modifier.offset(side * (cos(angle) * part).toFloat(), side * (sin(angle) * part).toFloat()).size(32.dp).clip(CircleShape).background(Color(0xFF20251F))
-                    .border(2.dp, parseColor(reminder.clientColor) ?: Color(0xFF777D86), CircleShape),
+                Modifier.offset(side * (cos(angle) * part).toFloat(), side * (sin(angle) * part).toFloat()).size(32.dp),
                 Alignment.Center,
-            ) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 22.dp) }
+            ) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 30.dp) }
         }
     }
 }

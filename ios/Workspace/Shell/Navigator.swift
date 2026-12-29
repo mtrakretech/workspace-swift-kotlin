@@ -6,7 +6,6 @@ import WorkspaceCore
 /// Every screen that can stand on a tab's stack.
 enum Place: Hashable {
     case inbox
-    case search
     case production
     case clients
     case client(id: Int)
@@ -97,6 +96,9 @@ final class Navigator {
     /// Calendar's small menu of the parts beside it.
     var isMenuOpen = false
     private(set) var isDockSmall = false
+    /// Search is open over the page.
+    private(set) var isSearching = false
+    var searchWords = ""
     /// Goes up with every press in the dock, for the light tap under it.
     private(set) var presses = 0
     /// False while the circles of the stories are scrolled away.
@@ -150,6 +152,15 @@ final class Navigator {
         reminderCalls += 1
     }
 
+    func search() {
+        presses += 1
+        isMenuOpen = false
+        grow()
+        isSearching = true
+    }
+
+    func closeSearch() { (isSearching, searchWords) = (false, "") }
+
     func grow() { (isDockSmall, way) = (false, 0) }
 
     /// Down past 80 and 24 further makes the dock small; up 16, or near the top, brings it back.
@@ -163,6 +174,7 @@ final class Navigator {
     func open(_ place: Place, on tab: AppTab? = nil) {
         let tab = tab ?? self.tab
         isMenuOpen = false
+        closeSearch()
         grow()
         self.tab = tab
         if stacks[tab]?.last != place { stacks[tab, default: []].append(place) }
@@ -171,6 +183,8 @@ final class Navigator {
     func back() { _ = stacks[tab]?.popLast() }
 
     func open(_ area: Area) {
+        if area == .search { return search() }
+        closeSearch()
         let (tab, place) = area.place
         if let place { open(place, on: tab) } else { self.tab = tab }
     }
@@ -210,7 +224,7 @@ extension Area {
         case .profile: (.profile, nil)
         case .assistant: (.assistant, nil)
         case .inbox: (.home, .inbox)
-        case .search: (.home, .search)
+        case .search: (.home, nil)
         case .production: (.calendar, .production)
         case .spaces: (.calendar, .spaces)
         case .reports: (.calendar, .reports)

@@ -47,7 +47,10 @@ public data class Boot(
 )
 
 @Serializable
-public data class PlatformVersion(val oldest: Int = 0, val file: String? = null)
+public data class PlatformVersion(val oldest: Int = 0, val file: String? = null) {
+    /** The file that a phone with this [build] must install before it goes on. Nothing when the build is new enough, or when no file is out. */
+    public fun updateFor(build: Int): String? = file?.takeIf { it.isNotBlank() && build < oldest }
+}
 
 /** `/app-versions.json` at the site's root: the oldest build that may still be used. */
 @Serializable

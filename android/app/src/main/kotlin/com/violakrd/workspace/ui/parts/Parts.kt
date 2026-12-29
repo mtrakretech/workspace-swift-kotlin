@@ -39,11 +39,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.ui.theme.Icons
-import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.Winter
 import com.violakrd.workspace.ui.theme.Words
-import com.violakrd.workspace.ui.theme.snowCaps
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -56,7 +53,6 @@ val LocalFileAddress = staticCompositionLocalOf<(String?) -> String?> { { null }
 val PanelShape = RoundedCornerShape(22.dp)
 private val panelFill = Brush.linearGradient(listOf(Viola.raised, Viola.raisedLow))
 private val panelLine = Brush.linearGradient(listOf(Color(0x24FFFFFF), Color(0x0FFFFFFF)))
-private val winterLine = Brush.verticalGradient(listOf(Color(0x59D5ECFF), Winter.line))
 
 /** The raised surface everything sits on. */
 @Composable
@@ -66,13 +62,10 @@ fun Panel(
     onLongClick: (() -> Unit)? = null,
     shape: Shape = PanelShape,
     padding: PaddingValues = PaddingValues(16.dp),
-    /** Which share of snow lies on it in winter. None without a number. */
-    snow: Int? = null,
     fill: Brush? = null,
     line: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val isWinter = LocalWinter.current
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val size by animateFloatAsState(if (pressed && onClick != null) 0.97f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
@@ -80,10 +73,9 @@ fun Panel(
     Column(
         modifier
             .graphicsLayer { scaleX = size; scaleY = size }
-            .then(if (snow == null) Modifier else Modifier.snowCaps(snow))
             .clip(shape)
-            .background(fill ?: if (isWinter) Winter.panel else panelFill)
-            .border(1.dp, line?.let(::SolidColor) ?: if (isWinter) winterLine else panelLine, shape)
+            .background(fill ?: panelFill)
+            .border(1.dp, line?.let(::SolidColor) ?: panelLine, shape)
             .then(
                 if (onClick == null) Modifier
                 else Modifier.combinedClickable(touch, ripple(color = Viola.cream), role = Role.Button, onLongClick = onLongClick) { view.tick(); onClick() },
@@ -96,7 +88,7 @@ fun Panel(
 /** A darker field inside a panel. */
 @Composable
 fun Inset(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(if (LocalWinter.current) Winter.inset else Viola.inset).padding(horizontal = 14.dp, vertical = 12.dp), content = content)
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Viola.inset).padding(horizontal = 14.dp, vertical = 12.dp), content = content)
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, count: Int? = null) {
@@ -121,7 +113,7 @@ fun GoldCount(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A client's logo as it is, without a circle around it. */
+/** A client's logo as it is: whole, without a circle, a frame or a colour behind it, as on the website. */
 @Composable
 fun Logo(address: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
     val full = LocalFileAddress.current(address)
@@ -141,7 +133,7 @@ fun Unread(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A person's photo or a client's logo. The first letters stand in until it is there. */
+/** A person's photo in a circle. The first letters stand in until it is there. A client has a [Logo], which is never cut. */
 @Composable
 fun Portrait(address: String?, name: String, size: Dp, modifier: Modifier = Modifier, ring: Color = Viola.line, fill: Color = Color(0xFF26282B)) {
     val full = LocalFileAddress.current(address)

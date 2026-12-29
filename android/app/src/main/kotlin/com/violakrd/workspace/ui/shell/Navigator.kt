@@ -52,7 +52,6 @@ sealed interface Place : NavKey {
     @Serializable data object Mail : Place
     @Serializable data object Branding : Place
     @Serializable data object Appearance : Place
-    @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
     @Serializable data object Spaces : Place
@@ -103,9 +102,11 @@ enum class Tab(val title: String, val root: Place) {
 
 /** One stack for each tab, so a tab is where the person left it. Back from another tab's first screen leads Home. */
 @Stable
-class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>) {
+class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>, searching: MutableState<Boolean> = mutableStateOf(false)) {
     var tab: Tab by selected
         private set
+    /** Search lies over the page it was opened from. It is no page of its own. */
+    var isSearching: Boolean by searching
     val top: NavKey get() = stacks.getValue(tab).last()
 
     /** Whether two columns fit. Something else from the list then takes the place of what stands beside it. */
@@ -181,8 +182,9 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
 @Composable
 fun rememberNavigator(): Navigator {
     val selected = rememberSaveable { mutableStateOf(Tab.Home) }
+    val searching = rememberSaveable { mutableStateOf(false) }
     val stacks = Tab.entries.associateWith { tab -> key(tab) { rememberNavBackStack(tab.root) } }
-    return remember { Navigator(selected, stacks) }
+    return remember { Navigator(selected, stacks, searching) }
 }
 
 /** Where an area lives: its tab, and its screen there. */
@@ -193,7 +195,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Profile -> Tab.Profile to Place.Profile
     Area.Assistant -> Tab.Assistant to Place.Assistant
     Area.Inbox -> Tab.Home to Place.Inbox
-    Area.Search -> Tab.Home to Place.Search
+    Area.Search -> Tab.Home to Place.Home
     Area.Production -> Tab.Calendar to Place.Production
     Area.Spaces -> Tab.Calendar to Place.Spaces
     Area.Reports -> Tab.Calendar to Place.Reports
@@ -235,6 +237,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
 val Area.isBuilt: Boolean get() = place().second !is Place.Later
 
 fun Navigator.open(area: Area) {
+    if (area == Area.Search) { home(); isSearching = true; return }
     val (tab, place) = area.place()
     if (place == tab.root) {
         if (this.tab != tab) select(tab)
@@ -243,6 +246,7 @@ fun Navigator.open(area: Area) {
 
 /** Follows an alert or a link. False when this account may not open it. */
 fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit, openChat: (String) -> Unit = {}, openStory: (Int) -> Unit = {}): Boolean {
+    isSearching = false
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
         if (place == null) open(area) else open(place, area.place().first)

@@ -129,8 +129,8 @@ internal class StoryWatch(private val opening: StoryOpening, private val person:
 
     /** Whether the comment went out. */
     suspend fun reply(words: String): Boolean = try {
-        person.workspace.reply(story!!.id, words); notice = "Sent"; true
-    } catch (stopped: CancellationException) { throw stopped } catch (problem: IOException) { notice = problem.message.orEmpty(); false }
+        story?.let { person.workspace.reply(it.id, words); notice = "Sent"; true } ?: false
+    } catch (stopped: CancellationException) { throw stopped } catch (_: WorkspaceError.SignedOut) { person.expired(); false } catch (problem: IOException) { notice = problem.message.orEmpty(); false }
 
     fun vote(sticker: String, choice: Int) = answer(sticker, choice, null)
     fun write(words: String) { val sticker = asked?.id ?: return; closePage(); answer(sticker, null, words) }

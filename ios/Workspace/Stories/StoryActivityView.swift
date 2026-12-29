@@ -92,7 +92,7 @@ struct StoryActivityView: View {
                     } label: {
                         StoryBack(story: story).frame(width: 54, height: 92).clipShape(.rect(cornerRadius: 10))
                             .overlay {
-                                if story.kind == .text { Words(story.caption ?? "").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white).lineLimit(5).padding(4) }
+                                if story.kind == .text { Words(story.caption ?? "").font(.viola(7, .semibold)).foregroundStyle(.white).lineLimit(5).padding(4) }
                             }
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(isShown ? .white : .clear, lineWidth: 2) }.opacity(isShown ? 1 : 0.6)
                     }

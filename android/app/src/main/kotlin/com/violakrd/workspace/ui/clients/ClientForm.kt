@@ -56,7 +56,7 @@ fun ClientForm(start: ClientDraft, person: SignedIn, onlyPrint: Boolean = false,
         }
         SectionTitle(if (onlyPrint) "Main logo" else "Logo")
         Panel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 12.dp, horizontal = 4.dp)) {
-            logo.firstOrNull()?.let { AsyncImage(it.address, null, Modifier.padding(horizontal = 12.dp).size(84.dp).clip(CircleShape), contentScale = ContentScale.Crop) }
+            logo.firstOrNull()?.let { AsyncImage(it.address, null, Modifier.padding(horizontal = 12.dp).size(84.dp), contentScale = ContentScale.Fit) }
             UploadRows(logo, most = 1, picturesOnly = true) { logo = it; draft = draft.copy(logo = it.firstOrNull()?.upload) }
         }
         SectionTitle("Colors of the printed calendar")

@@ -128,11 +128,11 @@ private fun WhoRow(person: StoryPerson, story: Story, isArchive: Boolean, modifi
 
 @Composable
 internal fun TuneCard(song: StoryExtras.Song, modifier: Modifier = Modifier, onClick: (() -> Unit)?) = Row(
-    modifier.height(34.dp).storyGlass(RoundedCornerShape(16.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)).padding(horizontal = 13.dp)
+    modifier.height(38.dp).storyGlass(RoundedCornerShape(16.dp)).then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)).padding(start = 6.dp, end = 13.dp)
         .semantics(mergeDescendants = true) { contentDescription = "Song: ${song.title} by ${song.artist}" },
-    Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
-    Icon(Icons.Music, null, Modifier.size(13.dp), Color.White)
+    SongCover(if (song.cover) song.id else null, 26.dp, round = 8.dp)
     Words(song.title, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, shadow = StoryGlass.shadow), color = Color.White, maxLines = 1)
 }
 

@@ -312,7 +312,7 @@ private struct AssistantComposer: View {
         VStack(alignment: .leading, spacing: 8) {
             if model.isWork {
                 ChoiceRow(
-                    title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo) },
+                    title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) },
                     one: Binding {
                         model.client?.id
                     } set: { id in
@@ -453,7 +453,7 @@ private struct SummarySheet: View {
             Form {
                 if let problem { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(Look.late) }
                 Section {
-                    ChoiceRow(title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo) }, one: $client).disabled(isBusy)
+                    ChoiceRow(title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) }, one: $client).disabled(isBusy)
                 }
                 if let summary {
                     Section {
@@ -550,7 +550,7 @@ private struct AssistantHistoryView: View {
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Search your talks").refreshable { await model.talks.refresh() }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your talks").refreshable { await model.talks.refresh() }
             .navigationTitle("Your talks").navigationBarTitleDisplayMode(.inline).disabled(model.isAnswering)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
             .alert(

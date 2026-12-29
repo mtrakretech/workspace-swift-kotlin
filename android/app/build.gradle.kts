@@ -124,6 +124,9 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.okhttp)
     implementation(libs.media3.compose)
+    // Draws one's own stickers into a film before it is sent.
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effect)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.video)

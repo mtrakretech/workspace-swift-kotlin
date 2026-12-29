@@ -91,7 +91,7 @@ class TabletTest {
 
     @Test fun `what belongs beside what`() {
         assertTrue(standsBeside(Place.Notes, Place.OneNote("1")) && standsBeside(Place.ClientFolders(1), Place.ClientFiles(1, ClientSection.entries.first())))
-        assertFalse(standsBeside(Place.Spaces, Place.Board(1)) || standsBeside(Place.Tools, Place.Notes) || standsBeside(Place.Profile, Place.Search))
+        assertFalse(standsBeside(Place.Spaces, Place.Board(1)) || standsBeside(Place.Tools, Place.Notes) || standsBeside(Place.Profile, Place.Inbox))
         person = web.person(Account(1, "karo@example.com", "Karo Test"))
         assertEquals(false, standsBeside(Place.BioPages, Place.OneBioPage("a")))
     }

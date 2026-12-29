@@ -22,6 +22,7 @@ import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.profile.ProfilePage
 import com.violakrd.workspace.ui.stories.Segments
 import com.violakrd.workspace.ui.stories.hex
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -201,8 +202,8 @@ internal fun ColumnScope.BrandFields(brand: WorkspaceBrand, busy: Boolean, onLog
     }
     Group("Dashboard welcome") {
         Column(Modifier.fillMaxWidth().padding(12.dp, 6.dp).clip(RoundedCornerShape(16.dp)).background(hex(brand.background)).padding(14.dp), Arrangement.spacedBy(3.dp)) {
-            Words(brand.welcome("Good Morning", "Alex"), style = MaterialTheme.typography.titleLarge, color = hex(if (brand.welcomeUsesPrimary == "1") brand.primary else brand.welcomeColor))
-            Words(brand.welcomeUnder.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = hex(brand.welcomeUnderColor))
+            Paragraph(brand.welcome("Good Morning", "Alex"), style = MaterialTheme.typography.titleLarge, color = hex(if (brand.welcomeUsesPrimary == "1") brand.primary else brand.welcomeColor))
+            Paragraph(brand.welcomeUnder.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = hex(brand.welcomeUnderColor))
         }
         Field("Heading", brand.welcome.orEmpty(), { onChange(brand.copy(welcome = it.take(255))) }, Pad)
         Field("Subtitle", brand.welcomeUnder.orEmpty(), { onChange(brand.copy(welcomeUnder = it.take(255))) }, Pad)

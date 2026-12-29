@@ -156,25 +156,32 @@ internal class StoryLens(private val context: Context, private val studio: Story
         return file
     }
 
-    /** [onDone] gets the film, or null when it was too short or did not work. */
+    /** [onDone] gets the film, or null when it was too short, or what to tell when it did not work. */
     @SuppressLint("MissingPermission")
-    fun record(seconds: Int, hasSound: Boolean, onDone: (File?) -> Unit) {
+    fun record(seconds: Int, hasSound: Boolean, onDone: (File?, String?) -> Unit) {
         if (isRecording || !isReady) return
-        val file = studio.room("mp4")
+        val file = studio.room("mp4"); instead = null
         val order = FileOutputOptions.Builder(file).setDurationLimitMillis(seconds * 1000L).build()
         isRecording = true
         @OptIn(ExperimentalPersistentRecording::class)
-        recording = films.output.prepareRecording(context, order).let { if (hasSound) it.withAudioEnabled() else it }.asPersistentRecording().start(context.mainExecutor) { event ->
-            if (event !is VideoRecordEvent.Finalize) return@start
-            recording = null; isRecording = false; light(false)
-            val isWhole = !event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
-            if (isWhole && event.recordingStats.recordedDurationNanos >= 600_000_000) onDone(file) else { file.delete(); onDone(null) }
-        }
+        recording = try {
+            films.output.prepareRecording(context, order).let { if (hasSound) it.withAudioEnabled() else it }.asPersistentRecording().start(context.mainExecutor) { event ->
+                if (event !is VideoRecordEvent.Finalize) return@start
+                recording = null; isRecording = false; light(false)
+                val next = instead; instead = null
+                if (next != null) { file.delete(); next(); return@start }
+                val isWhole = !event.hasError() || event.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+                val isShort = event.error == VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA || event.recordingStats.recordedDurationNanos < 600_000_000
+                if (isWhole && !isShort) onDone(file, null) else { file.delete(); onDone(null, if (isShort) null else NO_FILM) }
+            }
+        } catch (_: RuntimeException) { isRecording = false; file.delete(); onDone(null, NO_FILM); null }
     }
 
-    fun stop() { recording?.stop() }
+    private var instead: (() -> Unit)? = null
+    /** [instead] throws away what was filmed and comes when the camera is free again: the finger only wanted a photo. */
+    fun stop(instead: (() -> Unit)? = null) { val now = recording; if (now == null) instead?.invoke() else { this.instead = instead; now.stop() } }
 
-    companion object { const val NO_CAMERA = "The camera is not available. Allow it in your settings, or choose from your photos." }
+    companion object { const val NO_CAMERA = "The camera is not available. Allow it in your settings, or choose from your photos."; private const val NO_FILM = "The video could not be saved. Please try again." }
 }
 
 /** Tap for a photo, hold for a film, slide to come closer. */
@@ -222,8 +229,9 @@ internal fun StoryCamera(feed: StoryFeed, studio: StoryStudio, isBusy: Boolean, 
     fun film() {
         if (!can.video || !lens.isReady || isBusy) return
         val hasSound = allowed(Manifest.permission.RECORD_AUDIO)
-        lens.record(can.videoSeconds, hasSound) { file -> note = ""; view.tick(); if (file != null) onFilm(file) }
-        if (flash == FlashWay.On || flash == FlashWay.Auto && dark()) lens.light(true)
+        lens.record(can.videoSeconds, hasSound) { file, problem -> note = ""; if (file != null) { view.tick(); onFilm(file) } else if (problem != null) onError(problem) }
+        // The lamp waits until it is clear that this is no photo.
+        if (flash == FlashWay.On || flash == FlashWay.Auto && dark()) scope.launch { delay(300); if (lens.isRecording) lens.light(true) }
         if (!hasSound) note = "No sound: allow the microphone in your settings."
     }
     // The microphone would hear the buzz.
@@ -244,7 +252,7 @@ internal fun StoryCamera(feed: StoryFeed, studio: StoryStudio, isBusy: Boolean, 
             else { wasAsked = true; ask.launch(wanted.toTypedArray()) }
         },
         onFlash = { flash = FlashWay.entries[(flash.ordinal + 1) % 3]; note = ""; label = "Flash ${flash.name.lowercase()}" },
-        onPhoto = ::photo, onFilm = ::film, onStop = lens::stop, onZoom = ::zoomTo, onFlip = ::flip, onGallery = onGallery, onClose = onClose,
+        onPhoto = ::photo, onFilm = ::film, onStop = { isShort -> if (isShort) lens.stop(instead = ::photo) else lens.stop() }, onZoom = ::zoomTo, onFlip = ::flip, onGallery = onGallery, onClose = onClose,
     ) {
         val surface = lens.surface
         if (surface != null) CameraXViewfinder(surface, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, isTapToFocusEnabled = true, isPinchToZoomEnabled = false)
@@ -273,7 +281,7 @@ private fun rememberDarkness(): () -> Boolean {
 @Composable
 internal fun CameraLook(
     isRecording: Boolean, isLit: Boolean, flash: FlashWay, words: String, isProblem: Boolean, label: String, isBusy: Boolean, can: StoryFeed.Can, lastChosen: Any?, zoom: () -> Float,
-    onTryAgain: () -> Unit, onFlash: () -> Unit, onPhoto: () -> Unit, onFilm: () -> Unit, onStop: () -> Unit, onZoom: (Float) -> Unit, onFlip: () -> Unit, onGallery: () -> Unit, onClose: () -> Unit, picture: @Composable BoxScope.() -> Unit,
+    onTryAgain: () -> Unit, onFlash: () -> Unit, onPhoto: () -> Unit, onFilm: () -> Unit, onStop: (Boolean) -> Unit, onZoom: (Float) -> Unit, onFlip: () -> Unit, onGallery: () -> Unit, onClose: () -> Unit, picture: @Composable BoxScope.() -> Unit,
 ) {
     val records by rememberUpdatedState(isRecording)
     val flip by rememberUpdatedState(onFlip); val near by rememberUpdatedState(onZoom)
@@ -333,7 +341,7 @@ private fun BoxScope.Guides() = Canvas(Modifier.matchParentSize()) {
 }
 
 @Composable
-private fun Shutter(isRecording: Boolean, isOn: Boolean, can: StoryFeed.Can, zoom: () -> Float, onPhoto: () -> Unit, onFilm: () -> Unit, onStop: () -> Unit, onZoom: (Float) -> Unit) {
+private fun Shutter(isRecording: Boolean, isOn: Boolean, can: StoryFeed.Can, zoom: () -> Float, onPhoto: () -> Unit, onFilm: () -> Unit, onStop: (Boolean) -> Unit, onZoom: (Float) -> Unit) {
     val view = LocalView.current
     val onlyFilms = can.video && !can.photo
     val records by rememberUpdatedState(isRecording)
@@ -341,29 +349,35 @@ private fun Shutter(isRecording: Boolean, isOn: Boolean, can: StoryFeed.Can, zoo
     val time = remember { Animatable(0f) }
     LaunchedEffect(isRecording) { time.snapTo(0f); if (isRecording) time.animateTo(1f, tween(can.videoSeconds * 1000, easing = LinearEasing)) }
     val inside by animateFloatAsState(if (isRecording) .5f else 1f, tween(150), label = "inside")
+    // The button answers the finger at once, before it is clear whether it becomes a photo or a film.
+    var isDown by remember { mutableStateOf(false) }
+    val around by animateFloatAsState(if (isRecording) 1.18f else if (isDown) 1.1f else 1f, spring(.6f, 900f), label = "around")
     Box(
-        Modifier.size(78.dp).graphicsLayer { alpha = if (isOn || isRecording) 1f else .5f }.pointerInput(isOn || isRecording, onlyFilms) {
+        Modifier.size(78.dp).graphicsLayer { alpha = if (isOn || isRecording) 1f else .5f; scaleX = around; scaleY = around }.pointerInput(isOn || isRecording, onlyFilms) {
             if (!isOn && !records) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown(); down.consume()
-                if (onlyFilms || !can.video) { if (waitForUpOrCancellation() != null) if (!onlyFilms) photo() else if (records) stop() else film(); return@awaitEachGesture }
+                if (onlyFilms || !can.video) { if (waitForUpOrCancellation() != null) if (!onlyFilms) photo() else if (records) stop(false) else film(); return@awaitEachGesture }
                 val from = zoom()
-                // Lifted early it is a photo.
-                val up = withTimeoutOrNull(200) { waitForUpOrCancellation() ?: down }
+                // Filming begins almost at once. Who lifts the finger early after all gets the photo that was meant.
+                isDown = true
+                val up = try { withTimeoutOrNull(110) { waitForUpOrCancellation() ?: down } } finally { isDown = false }
                 if (up != null) { photo(); return@awaitEachGesture }
                 view.tick(); film()
+                var held = 0L
                 while (true) {
                     val finger = awaitPointerEvent().changes.first(); finger.consume()
+                    held = finger.uptimeMillis - down.uptimeMillis
                     if (!finger.pressed) break
                     val moved = (down.position.y - finger.position.y).toDp().value
                     if (abs(moved) > 14) near(from * exp((moved - sign(moved) * 14) / 170))
                 }
-                stop()
+                stop(held < 350)
             }
         }.semantics {
             role = Role.Button
             contentDescription = if (isRecording) "Stop recording" else if (onlyFilms) "Start recording" else if (can.video) "Take a photo, hold for video" else "Take a photo"
-            onClick { if (records) stop() else if (onlyFilms) film() else photo(); true }
+            onClick { if (records) stop(false) else if (onlyFilms) film() else photo(); true }
             if (can.video && can.photo) onLongClick("Record a video") { film(); true }
         },
         Alignment.Center,

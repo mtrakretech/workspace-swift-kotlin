@@ -233,8 +233,8 @@ internal fun ClientRow(client: BioClient, isChosen: Boolean, words: String?, onC
 ) {
     val person = LocalBioLogo.current
     val logo = remember(client) { client.logo?.takeIf { it.isNotEmpty() }?.let { person(client) } }
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(client.colors?.main?.let { bioColor(it, Viola.inset) } ?: Viola.inset).border(1.dp, Viola.line, RoundedCornerShape(12.dp)), Alignment.Center) {
-        if (logo == null) Text(initials(client.name), style = MaterialTheme.typography.labelLarge) else coil3.compose.AsyncImage(logo, null, Modifier.fillMaxSize().padding(6.dp))
+    Box(Modifier.size(44.dp), Alignment.Center) {
+        if (logo == null) Text(initials(client.name), style = MaterialTheme.typography.labelLarge) else coil3.compose.AsyncImage(logo, null, Modifier.fillMaxSize())
     }
     Words(client.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2)
     if (words != null) Tag(words)

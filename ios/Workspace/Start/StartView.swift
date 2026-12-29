@@ -365,20 +365,25 @@ struct ApprovalView: View {
     }
 }
 
-/// This build is too old for the server.
+/// A newer version is out: a card over the app. A sheet that is open can still be finished first. It stays until the new version is on the phone.
 struct UpdateView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(spacing: 12) {
-            ViolaFace().fill(Look.cream).frame(width: 84, height: 84).padding(.bottom, 20).accessibilityHidden(true)
-            Text("Update Viola").font(.hero)
-            Text("A newer version is ready. This one can no longer be used.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 20)
-            MainButton(title: "Open TestFlight", icon: "arrow.down.circle") {
-                if let link = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6838056416") { openURL(link) }
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 10) {
+                ViolaFace().fill(Look.cream).frame(width: 64, height: 64).padding(.bottom, 10).accessibilityHidden(true)
+                Text("Update Viola").font(.heading)
+                Text("A new version is ready. Update to go on.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
+                MainButton(title: "Update now", icon: "arrow.down.circle") {
+                    if let link = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6838056416") { openURL(link) }
+                }
             }
+            .padding(24).frame(maxWidth: 360)
+            .background(Look.raised, in: .rect(cornerRadius: 30)).overlay { RoundedRectangle(cornerRadius: 30).strokeBorder(.white.opacity(0.1)) }
+            .padding(24).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         }
-        .padding(24).frame(maxWidth: 440)
     }
 }
 

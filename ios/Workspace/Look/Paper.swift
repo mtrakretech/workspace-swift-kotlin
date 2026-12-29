@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WorkspaceCore
 
 /// Text on A4 pages, as a PDF to print or share.
 enum Paper {
