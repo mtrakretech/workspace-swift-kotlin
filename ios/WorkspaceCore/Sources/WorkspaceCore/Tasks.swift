@@ -30,7 +30,9 @@ public struct ClientRef: Decodable, Sendable {
     public var mainLogoUrl: String?
     public var primaryColor: String?
     public var accentColor: String?
-    enum CodingKeys: String, CodingKey { case id, name, mainLogoUrl = "main_logo_url", primaryColor = "print_primary_color", accentColor = "print_accent_color" }
+    public var reelColor: String?
+    public var textColor: String?
+    enum CodingKeys: String, CodingKey { case id, name, mainLogoUrl = "main_logo_url", primaryColor = "print_primary_color", accentColor = "print_accent_color", reelColor = "print_reel_color", textColor = "print_text_color" }
 }
 
 /// Designs are yellow and reels are red everywhere in the workspace.
@@ -256,10 +258,13 @@ public struct CalendarPage: Decodable, Sendable {
     @Fallback<Empty<RoleRef>> public var assignmentRoles: [RoleRef]
     @Fallback<No> public var canCreateTasks: Bool
     @Fallback<No> public var canFilterOverview: Bool
+    /// The one client this month is about, with the colours for printing.
+    public var previewClient: ClientRef?
+    @Fallback<Empty<PastImport>> public var recentScheduleImports: [PastImport]
 
     enum CodingKeys: String, CodingKey {
         case year, month, entries = "calendarOccurrencesByDate", days = "dayTasksByDate", calendarReminders, selectedUserId, selectedClientId
-        case employees, clientPreviewClients, clients, workTypes, assignmentRoles, canCreateTasks, canFilterOverview
+        case employees, clientPreviewClients, clients, workTypes, assignmentRoles, canCreateTasks, canFilterOverview, previewClient, recentScheduleImports
     }
 
     public func entries(on day: Day) -> [CalendarEntry] { entries[day.description] ?? [] }

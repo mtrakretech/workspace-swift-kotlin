@@ -26,6 +26,8 @@ struct CalendarView: View {
     @State private var kind: WorkFilter?
     @State private var choosing: Narrowing?
     @State private var adding: Adding?
+    @State private var printing: Printing?
+    @State private var isImporting = false
     @State private var goesForward = true
 
     var body: some View {
@@ -44,6 +46,12 @@ struct CalendarView: View {
                     })
                 if let page = remote?.value {
                     Summary(page: page, kind: $kind)
+                    HStack(spacing: 10) {
+                        QuietButton(title: "Print", icon: "printer") {
+                            if let client = page.clientToPrint(isClient: person.access.isClient) { printing = Printing(page: page, client: client) } else { Task { if !(await PrintSheet.out(page, nil, isPortrait: false)) { person.tell("No client has work to print in this month.", isProblem: true) } } }
+                        }
+                        if person.access.isAdmin { QuietButton(title: "Import PDF", icon: "doc.badge.arrow.up") { isImporting = true } }
+                    }
                 } else if let problem = remote?.error {
                     Quiet(icon: "wifi.slash", title: "This month could not be loaded", words: problem, retry: remote?.refreshSoon)
                 } else {
@@ -54,9 +62,11 @@ struct CalendarView: View {
         }
         .refreshable { await model.refresh() }
         .navigationTitle("Calendar")
+        .sheet(item: $printing) { PrintSheet(page: $0.page, client: $0.client) }
+        .sheet(isPresented: $isImporting) { if let lists = model.lists { ImportForm(lists: lists, month: model.shown) } }
         .sheet(item: $day) { DaySheet(day: $0) }
         // A link or a notification led somewhere else, so nothing of this page stays open over it.
-        .onChange(of: navigator.tab) { if navigator.tab != .calendar { (day, adding, choosing) = (nil, nil, nil) } }
+        .onChange(of: navigator.tab) { if navigator.tab != .calendar { (day, adding, choosing, printing, isImporting) = (nil, nil, nil, nil, false) } }
         .sheet(item: $adding) { $0.form(person.calendar.lists) }
         .sheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
         .onChange(of: model.dayToOpen, initial: true) {
@@ -72,6 +82,8 @@ struct CalendarView: View {
         withAnimation(.smooth(duration: 0.35)) { person.calendar.show(month) }
     }
 }
+
+private struct Printing: Identifiable { var page: CalendarPage, client: ClientRef; var id: Int { client.id ?? 0 } }
 
 /// What the month is narrowed to: one client, or one person.
 enum Narrowing: String, Identifiable {
