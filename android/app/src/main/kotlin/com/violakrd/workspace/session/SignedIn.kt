@@ -17,6 +17,8 @@ import com.violakrd.workspace.ui.home.HomeModel
 import com.violakrd.workspace.ui.inbox.InboxModel
 import com.violakrd.workspace.ui.production.ProductionModel
 import com.violakrd.workspace.ui.reports.ReportsModel
+import com.violakrd.workspace.ui.time.TalkModel
+import com.violakrd.workspace.ui.time.WorkTimeModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -48,6 +50,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val clients = ClientsModel(this)
     val reports = ReportsModel(this)
     val inbox = InboxModel(this)
+    val workTime = WorkTimeModel(this)
+    val talk = TalkModel(this)
     /** People who wait for a yes. Only a super admin may ask for them. */
     val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
     /** A client whose account has no business yet: the server refuses Home and the calendar until an administrator links one. */
@@ -64,7 +68,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                     home.page.refresh()
                     calendar.refresh()
                 }
-                if ("attendance" in areas) home.refreshAttendance()
+                if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
                 if ("inbox" in areas) inbox.refresh()
                 if ("production" in areas) production.refresh()
                 if (areas.any { it in setOf("clients", "updates") }) clients.refresh()

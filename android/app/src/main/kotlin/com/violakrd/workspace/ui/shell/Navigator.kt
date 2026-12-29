@@ -34,6 +34,9 @@ sealed interface Place : NavKey {
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
     @Serializable data object LateWork : Place
+    @Serializable data object WorkTimer : Place
+    @Serializable data object ManageAttendance : Place
+    @Serializable data object TalkWithManager : Place
     @Serializable data object Clients : Place
     @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
     @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
@@ -139,9 +142,10 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Inspiration -> Tab.Tools to Place.Later("Inspiration")
     Area.Passwords -> Tab.Tools to Place.Later("Password Manager")
     Area.Feedback -> Tab.Tools to Place.Later("Feedback")
-    Area.AttendanceRequests -> Tab.Tools to Place.Later("Talk with Manager")
+    Area.AttendanceRequests -> Tab.Tools to Place.TalkWithManager
     Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
-    Area.WorkTimer, Area.TeamAttendance -> Tab.Tools to Place.Later("Work Timer")
+    Area.WorkTimer -> Tab.Tools to Place.WorkTimer
+    Area.TeamAttendance -> Tab.Tools to Place.ManageAttendance
     Area.Notes -> Tab.Tools to Place.Later("Notes")
     Area.Services -> Tab.Tools to Place.Later("Viola Services")
     Area.Packages -> Tab.Tools to Place.Later("Viola Packages")

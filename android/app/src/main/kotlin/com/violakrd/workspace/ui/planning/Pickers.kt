@@ -113,7 +113,7 @@ fun ChoiceRow(title: String, options: List<Option>, chosen: Set<Int>, most: Int 
 }
 
 @Composable
-private fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, most: Int, onChoose: (Set<Int>) -> Unit, onClose: () -> Unit) {
+internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, most: Int, onChoose: (Set<Int>) -> Unit, onClose: () -> Unit) {
     var search by remember { mutableStateOf("") }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = options.size > 6)
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = state) {
@@ -259,6 +259,9 @@ suspend fun Context.filesInside(tree: Uri): List<Pair<Chosen, String>> = withCon
     found
 }
 
+/** One chosen file without any change to it. */
+internal fun Context.asItIs(address: Uri): Upload? = upload(address, asItIs = true)
+
 /** A file of a brand goes to the server exactly [asItIs]. For a task, a picture that the server cannot read becomes a JPEG. */
 private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = runCatching {
     var name = "file"
@@ -281,8 +284,7 @@ private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = run
 private val readable = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
 
 /** Any other picture, and a very large one, becomes a JPEG of at most 3000 points. */
-private fun Context.smaller(address: Uri, name: String): Upload? {
-    val most = 3000
+internal fun Context.smaller(address: Uri, name: String, most: Int = 3000, quality: Int = 88): Upload? {
     val picture = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, address)) { decoder, info, _ ->
         val scale = minOf(1f, most / maxOf(info.size.width, info.size.height).toFloat())
         decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
@@ -291,9 +293,14 @@ private fun Context.smaller(address: Uri, name: String): Upload? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         val options = BitmapFactory.Options().apply { inSampleSize = (maxOf(bounds.outWidth, bounds.outHeight) / most).coerceAtLeast(1).takeHighestOneBit() }
-        contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val turn = contentResolver.openInputStream(address)?.use { stream ->
+            when (android.media.ExifInterface(stream).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+        } ?: 0f
+        contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, options) }?.let {
+            if (turn == 0f) it else Bitmap.createBitmap(it, 0, 0, it.width, it.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+        }
     }
-    val bytes = ByteArrayOutputStream().also { picture?.compress(Bitmap.CompressFormat.JPEG, 88, it) ?: return null }.toByteArray()
+    val bytes = ByteArrayOutputStream().also { picture?.compress(Bitmap.CompressFormat.JPEG, quality, it) ?: return null }.toByteArray()
     return Upload(name.substringBeforeLast('.') + ".jpg", "image/jpeg", bytes.size.toLong()) { bytes.inputStream() }
 }
 

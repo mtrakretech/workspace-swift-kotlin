@@ -117,6 +117,36 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun dashboard(): DashboardPage = http.page("dashboard", DashboardPage.serializer())
     public suspend fun attendanceToday(): Attendance = http.get("workspace/attendance/today", Attendance.serializer())
+    public suspend fun teamDay(): TeamDay = http.get("workspace/attendance/team-today", TeamDay.serializer())
+    public suspend fun managedDay(day: LocalDate): ManagedDay = http.get("workspace/attendance/manage", ManagedDay.serializer(), mapOf("date" to "$day"))
+    public suspend fun save(draft: CorrectionDraft) { http.post("workspace/attendance/manage/correction", draft.body()) }
+    public suspend fun save(edit: CorrectionEdit) { http.post("workspace/attendance/manage/correction", edit.body()) }
+
+    public suspend fun cancel(correction: ManagedDay.Correction, reason: String) {
+        http.post("workspace/attendance/manage/correction", JsonObject(mapOf("action" to JsonPrimitive("cancel"), "id" to JsonPrimitive(correction.id), "reason" to JsonPrimitive(reason.trim()))))
+    }
+
+    public suspend fun save(leave: LeaveDraft) { http.post("workspace/attendance/manage/status", leave.body()) }
+
+    /** Records of the clock from a table. Returns how many were new. */
+    public suspend fun importScans(file: Upload): Int {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", file.name, file.body()).build()
+        return ((http.write("POST", "workspace/attendance/manage/import", form) as? JsonObject)?.get("added") as? JsonPrimitive)?.intOrNull ?: 0
+    }
+
+    public suspend fun syncClock() { http.post("workspace/attendance/manage/sync") }
+
+    public suspend fun requests(page: Int = 1): RequestPage = http.get("workspace/attendance/requests", RequestPage.serializer(), mapOf("page" to "$page"))
+    public suspend fun thread(request: String): RequestThread = http.get("workspace/attendance/requests/$request/messages", RequestThread.serializer())
+    public suspend fun staffChat(before: Int? = null): StaffChat = http.get("workspace/attendance/requests/chat", StaffChat.serializer(), mapOf("before" to before?.toString()))
+    public suspend fun send(request: RequestDraft) { http.write("POST", "workspace/attendance/requests", request.body()) }
+
+    /** The clock itself answers an approval, so it can also end in a conflict. */
+    public suspend fun decide(request: AttendanceRequest, isYes: Boolean): RequestStatus {
+        val answer = http.post("workspace/attendance/requests/${request.id}/decision", texts("decision" to if (isYes) "approved" else "declined"))
+        return WorkspaceJson.decodeFromJsonElement(RequestStatus.serializer(), (answer as? JsonObject)?.get("status") ?: throw WorkspaceError.Unreadable())
+    }
+
     public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
 
     public suspend fun calendar(month: YearMonth, clientId: Int? = null, personId: Int? = null): CalendarPage = http.page(

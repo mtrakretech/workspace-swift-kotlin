@@ -212,9 +212,8 @@ private fun ToolCard(tool: Tool, group: ToolGroup, index: Int, unread: Int, isLa
 private fun TimerCard(attendance: Attendance?, at: Long, onTalk: (() -> Unit)?, onClick: () -> Unit) {
     val now by rememberNow()
     val base = attendance?.takeIf { it.state == AttendanceState.Ready }
-    val counts = base != null && base.estimated && at > 0
-    val seconds = (base?.seconds ?: 0) + if (counts) ((now.toEpochMilli() - at) / 1000).coerceAtLeast(0).toInt() else 0
-    val overtime = seconds >= 8.5 * 3600
+    val seconds = com.violakrd.workspace.core.WorkDay.seconds(base?.seconds ?: 0, base?.estimated == true, at, now.toEpochMilli())
+    val overtime = seconds >= com.violakrd.workspace.core.WorkDay.overtime
     val color = if (overtime) Color(0xFFF07171) else Viola.cream
     Box {
         Panel(Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp), snow = 0) {

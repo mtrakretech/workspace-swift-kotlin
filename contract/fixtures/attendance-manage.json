@@ -1,0 +1,5 @@
+{"employees":[{"employee_id":"7","name":"Karo Test"},{"employee_id":"8","name":"Lana Test"},{"employee_id":"9","name":"Rona Test"}],
+ "records":[{"employee_id":"7","arrival":"2026-12-28T10:07:12","departure":null,"seconds":12840,"status":"Checked in"},{"employee_id":"8","arrival":"2026-12-28T09:55:00","departure":"2026-12-28T18:30:00","seconds":30900,"status":"Checked out"}],
+ "corrections":[{"id":4,"employee_id":"8","kind":"times","start":"2026-12-28","end":"2026-12-28","reason":"The clock was off","check_in":"09:55","check_out":"18:30"},{"id":3,"employee_id":"7","kind":"full","start":"2026-12-28","end":"2026-12-28","reason":"Filming outside","check_in":"","check_out":"","cancelled_at":"2026-12-28T12:00:00"}],
+ "statuses":[{"id":2,"employee_id":"9","type":"Paid leave","minutes":480}],
+ "sync":{"state":"ok","last_success":"2026-12-28T13:40:00","queued":false}}

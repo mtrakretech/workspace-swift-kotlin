@@ -263,6 +263,33 @@ class ScreenPictures {
         }
         sheet("8-report-data", false, 0); sheet("8-report-data-2", false, 1); sheet("8-report-packages", true, 0)
     }
+    private fun <T> plain(name: String, type: kotlinx.serialization.KSerializer<T>): T = WorkspaceJson.decodeFromString(type, text(name))
+    private val noon = java.time.Instant.parse("2026-12-28T10:41:00Z")
+    @Test fun workTimer() = picture("6-timer-team", Tab.Tools) {
+        com.violakrd.workspace.ui.time.WorkTimerContent(plain("attendance", Attendance.serializer()), 0, true, false, plain("attendance-team", TeamDay.serializer()), null, 0, noon, true, {}, {}, {}, {})
+    }
+    @Test fun workTimerStaff() = picture("6-timer-staff", Tab.Tools) {
+        com.violakrd.workspace.ui.time.WorkTimerContent(plain("attendance", Attendance.serializer()).copy(seconds = 31_000), 0, true, false, null, null, 0, noon, false, {}, null, {}, {})
+    }
+    private fun manage(name: String, part: com.violakrd.workspace.ui.time.ManagePart) = picture(name, Tab.Tools) {
+        com.violakrd.workspace.ui.time.ManageAttendanceContent(plain("attendance-manage", ManagedDay.serializer()), null, LocalDate.of(2026, 12, 28), true, false, {}, {}, {}, startsWith = part)
+    }
+    @Test fun manageDay() = manage("6-manage-day", com.violakrd.workspace.ui.time.ManagePart.Day)
+    @Test fun manageCorrections() = manage("6-manage-corrections", com.violakrd.workspace.ui.time.ManagePart.Corrections)
+    @Test fun manageSync() = manage("6-manage-sync", com.violakrd.workspace.ui.time.ManagePart.Sync)
+    @Test fun correctionForm() = picture("6-correction", Tab.Tools) {
+        FormBody("New correction", "Save correction", null, false, {}, {}) { com.violakrd.workspace.ui.time.CorrectionFields(plain("attendance-manage", ManagedDay.serializer()), CorrectionDraft("8", start = LocalDate.of(2026, 12, 28), checkIn = "10:00")) {} }
+    }
+    @Test fun talkManager() = talkPicture("6-talk-manager", 7, true)
+    @Test fun talkStaff() = talkPicture("6-talk-staff", 8, false)
+    private fun talkPicture(name: String, me: Int, reviews: Boolean) = picture(name, Tab.Tools) {
+        val chat = plain("attendance-chat", StaffChat.serializer())
+        val asked = plain("attendance-requests", RequestPage.serializer()).items.data.filter { reviews || it.userId == me }
+        com.violakrd.workspace.ui.time.TalkContent(talk(chat.messages, asked), chat.members.orEmpty(), me, reviews, asked.first().id, plain("attendance-thread", RequestThread.serializer()), false, true, null, {}, { null }, {}, {}, { _, _ -> }, {}, {}, {})
+    }
+    @Test fun requestForm() = picture("6-request", Tab.Tools) {
+        FormBody("New attendance request", "Send request", null, false, {}, {}) { com.violakrd.workspace.ui.time.RequestFields(RequestKind.CheckIn, {}, LocalDate.of(2026, 12, 28), {}, "I am at the client's shop.", {}, null) {} }
+    }
     @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null) {} }
     @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
         ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Logos, false, FileActions(onDelete = {}), {}, {}, onLogo = {})

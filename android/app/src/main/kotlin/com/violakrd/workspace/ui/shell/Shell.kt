@@ -68,6 +68,9 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaFace
 import com.violakrd.workspace.ui.theme.Words
+import com.violakrd.workspace.ui.time.ManageAttendanceScreen
+import com.violakrd.workspace.ui.time.TalkScreen
+import com.violakrd.workspace.ui.time.WorkTimerScreen
 import com.violakrd.workspace.ui.tools.ToolsScreen
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -197,6 +200,9 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         )
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
+        Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, navigator::back)
+        Place.ManageAttendance -> ManageAttendanceScreen(person, navigator::back)
+        Place.TalkWithManager -> TalkScreen(person, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
         is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
         Place.Reports -> ReportsScreen(person, { navigator.open(Place.LateWork) }, navigator::back)
