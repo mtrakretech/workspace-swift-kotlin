@@ -18,6 +18,8 @@ nonisolated enum StoriesAhead {
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).first { $0.deletingPathExtension().lastPathComponent == name }
     }
 
+    @concurrent static func find(_ path: String) async -> URL? { file(path) }
+
     /// The system gives about 30 seconds. What is whole stays, and the next push or the open app fetches the rest.
     @concurrent static func fetch(_ ticket: String, site: URL) async -> Bool {
         let until = Date.now.addingTimeInterval(24), files = FileManager.default
@@ -70,5 +72,10 @@ nonisolated enum StoriesAhead {
         return isNew
     }
 
-    static func clear() { try? FileManager.default.removeItem(at: folder) }
+    /// At sign out, with the pictures of stories and the person's own stickers.
+    @MainActor static func clear() {
+        try? FileManager.default.removeItem(at: folder)
+        StoryCache.clear()
+        OwnStickers.shared.clear()
+    }
 }

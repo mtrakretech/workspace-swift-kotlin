@@ -53,6 +53,36 @@ struct StoryDraftTests {
         #expect(body["caption"] == "Good morning" && body["background"] == "T000ffffff50502800000".prefixed(20))
     }
 
+    @Test func stickersAreTheSameOnBothPhones() throws {
+        struct List: Decodable {
+            struct Group: Decodable { var name: String, stickers: [One] }
+            struct One: Decodable, Equatable { var text: String, look: Int, move: String }
+            var groups: [Group]
+        }
+        let wanted = try Fixtures.read("story-stickers", as: List.self).groups
+        #expect(StoryExtras.groups.map(\.name) == wanted.map(\.name))
+        for (here, there) in zip(StoryExtras.groups, wanted) {
+            #expect(here.stickers.map { List.One(text: $0.text, look: $0.look ?? -1, move: $0.move ?? "") } == there.stickers)
+        }
+        let all = StoryExtras.groups.flatMap(\.stickers)
+        // The server takes no more letters, colours or movements than these.
+        #expect(all.allSatisfy { $0.text.unicodeScalars.count <= 24 && (0 ... 7).contains($0.look ?? -1) && StoryExtras.moves.contains($0.move ?? "") })
+    }
+
+    @Test func ownStickersAreNeverSentAsStickers() throws {
+        let feed = try JSONDecoder().decode(
+            StoryFeed.self, from: Data(#"{"me":{"id":1,"name":"Rona Test"},"people":[],"can":{"post":true,"share":["team"],"share_default":["team"],"hours":[24]},"settings":{}}"#.utf8))
+        var draft = StoryDraft(.photo(Data()))
+        draft.stickers = [StoryExtras.Sticker(StoryExtras.own, "1-abc")]
+        #expect(draft.body(upload: "u", can: feed.can)["extras"] == nil)
+        draft.stickers.append(StoryExtras.Sticker("badge", "NEW", move: "beat", look: 0))
+        guard case .object(let extras)? = draft.body(upload: "u", can: feed.can)["extras"], case .list(let sent)? = extras["stickers"], case .object(let badge)? = sent.first else {
+            Issue.record("The badge is missing.")
+            return
+        }
+        #expect(sent.count == 1 && badge["type"] == .string("badge"))
+    }
+
     @Test func aSongStartsALittleWayIn() throws {
         let track = try JSONDecoder().decode(StoryTrack.self, from: Data(#"{"id":4,"title":"Slow Rain","artist":"Test Band","seconds":200,"image":null,"saved":false}"#.utf8))
         var sound = StorySound(track, isVideo: false, length: 30)
@@ -67,7 +97,7 @@ struct StoryDraftTests {
                 && webAddress("ftp://example.com") == nil)
         let cells = StoryCollage.cells(3)
         #expect(cells.count == 3 && cells[0].w == 1080 && cells[0].h == 956 && cells[1].w == 536 && cells[2].x == 544)
-        #expect(skyEmoji("HeavyRain", isDay: true) == "🌧️" && skyEmoji("Clear", isDay: false) == "🌙" && StoryExtras.emojis.count > 50)
+        #expect(skyEmoji("HeavyRain", isDay: true) == "🌧️" && skyEmoji("Clear", isDay: false) == "🌙")
     }
 }
 

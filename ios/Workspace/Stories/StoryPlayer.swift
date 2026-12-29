@@ -25,6 +25,12 @@ final class StoryPlayer {
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored private var watched = 0.0
     @ObservationIgnored private var reported: Set<Int> = []
+    /// Told to Home when the viewer closes: Home lies below it and would draw itself again for each story.
+    @ObservationIgnored private var seen: Set<Int> = []
+    @ObservationIgnored private var warming: Task<Void, Never>?
+    @ObservationIgnored private var nextFilm: (path: String, asset: AVURLAsset)?
+    /// Grows when pictures of the neighbours arrived.
+    private(set) var prepared = 0
 
     init(_ start: StoryStart, owner: SignedIn) {
         (feed, isArchive, self.owner) = (start.feed, start.isArchive, owner)
@@ -40,9 +46,10 @@ final class StoryPlayer {
     var now: Story? { who.flatMap { $0.stories.indices.contains(story) ? $0.stories[story] : nil } }
     var isPaused: Bool { !holds.isEmpty }
 
-    static func address(_ path: String) -> URL { URL(string: "/clients-calendar/workspace/\(path)", relativeTo: AppModel.site)!.absoluteURL }
+    static func address(_ path: String) -> URL { URL(string: "/clients-calendar/workspace/\(path)", relativeTo: AppModel.site)?.absoluteURL ?? AppModel.site }
 
     func hold(_ why: Hold, _ isOn: Bool) {
+        guard holds.contains(why) != isOn else { return }
         if isOn { holds.insert(why) } else { holds.remove(why) }
         playOrPause()
     }
@@ -80,7 +87,10 @@ final class StoryPlayer {
 
     func close() {
         report()
+        if !seen.isEmpty { owner.home.change { [seen] in $0.stories?.markWatched(seen) } }
+        seen = []
         clock?.cancel()
+        warming?.cancel()
         film.pause()
         film.replaceCurrentItem(with: nil)
     }
@@ -89,32 +99,40 @@ final class StoryPlayer {
         clock?.cancel()
         film.pause()
         film.replaceCurrentItem(with: nil)
-        (progress, isLoaded, isBroken, picture, watched) = (0, false, false, nil, 0)
+        (progress, isLoaded, isBroken, picture, watched) = (0, false, false, StoryCache.known(now?.still), 0)
         guard let now, now.status == .ready else { return }
         clock = Task { await self.run(now) }
         prepareNeighbours()
     }
 
     private func run(_ story: Story) async {
-        if story.kind == .video, let poster = story.poster { picture = await Self.picture(poster) }
+        if story.kind == .video, picture == nil, let poster = story.poster {
+            // The film does not wait for its first picture.
+            Task { let found = await StoryCache.picture(poster); if now?.id == story.id, picture == nil { picture = found } }
+        }
         if Task.isCancelled { return }
         switch story.kind {
         case .text: break
         case .photo:
             guard let media = story.media else { isBroken = true; return }
-            var found = await Self.picture(media)
+            var found = picture
+            if found == nil { found = await StoryCache.picture(media) }
             if found == nil, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
-                found = await Self.picture(media)
+                found = await StoryCache.picture(media)
             }
             if Task.isCancelled { return }
-            picture = found
+            if picture == nil { picture = found }
             if found == nil { isBroken = true; return }
-        case .video: if let media = story.media { load(media) } else { isBroken = true; return }
+        case .video: if let media = story.media { await load(media) } else { isBroken = true; return }
         }
-        if story.kind != .video, let sound = story.audio { load(sound) }
+        if story.kind != .video, let sound = story.audio { await load(sound) }
+        if Task.isCancelled { return }
         isLoaded = story.kind != .video
-        if !isArchive { owner.home.change { $0.stories?.markWatched([story.id]) }; feed.markWatched([story.id]) }
+        if !isArchive {
+            seen.insert(story.id)
+            feed.markWatched([story.id])
+        }
         playOrPause()
 
         let still = story.audio != nil ? Double(story.durationMs ?? 0) / 1000 : 0
@@ -154,26 +172,36 @@ final class StoryPlayer {
         AVURLAsset(url: address, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? [], AVURLAssetHTTPUserAgentKey: Browser.userAgent])
     }
 
-    /// What came ahead of time is read from the phone.
-    private static func picture(_ path: String) async -> UIImage? {
-        if let file = StoriesAhead.file(path), let found = await Pictures.shared.picture(file: file, side: 1920) { return found }
-        return await Pictures.shared.picture(address(path).absoluteString, side: 1920)
+    private func load(_ path: String) async {
+        await StoryAudio.begin()
+        let asset: AVURLAsset
+        if let nextFilm, nextFilm.path == path { asset = nextFilm.asset } else { asset = await Self.film(path) }
+        if Task.isCancelled { return }
+        film.replaceCurrentItem(with: AVPlayerItem(asset: asset))
     }
 
-    private func load(_ path: String) {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
-        film.replaceCurrentItem(with: AVPlayerItem(asset: StoriesAhead.file(path).map { AVURLAsset(url: $0) } ?? Self.asset(Self.address(path))))
-    }
+    private static func film(_ path: String) async -> AVURLAsset { await StoriesAhead.find(path).map { AVURLAsset(url: $0) } ?? asset(address(path)) }
 
     private func playOrPause() { if isPaused || film.currentItem == nil { film.pause() } else { film.play() } }
 
-    /// The next picture is ready before the story changes.
+    /// The next pictures, and the beginning of the next film, are ready before the story changes.
     private func prepareNeighbours() {
         var next: [Story] = []
         if let who { next += who.stories.dropFirst(story + 1).prefix(2) }
-        if people.indices.contains(person + 1) { next += people[person + 1].stories.dropFirst(people[person + 1].firstNew).prefix(1) }
-        Task {
-            for story in next { if let path = story.kind == .photo ? story.media : story.poster { _ = await Self.picture(path) } }
+        for side in [person + 1, person - 1] where people.indices.contains(side) { next += people[side].stories.dropFirst(people[side].firstNew).prefix(1) }
+        warming?.cancel()
+        warming = Task {
+            for story in next {
+                guard let path = story.still, StoryCache.known(path) == nil else { continue }
+                _ = await StoryCache.picture(path)
+                if Task.isCancelled { return }
+                prepared += 1
+            }
+            guard let path = next.first(where: { $0.kind == .video && $0.status == .ready })?.media, nextFilm?.path != path else { return }
+            let asset = await Self.film(path)
+            if Task.isCancelled { return }
+            nextFilm = (path, asset)
+            _ = try? await asset.load(.isPlayable, .duration)
         }
     }
 
@@ -285,6 +313,11 @@ final class StoryPlayer {
     }
 
     func seenReplies(_ id: Int) { change(id) { $0.unread = 0 } }
+}
+
+extension Story {
+    /// The picture that shows it before anything plays.
+    var still: String? { kind == .photo ? media : kind == .video ? poster : nil }
 }
 
 extension StoryFeed {

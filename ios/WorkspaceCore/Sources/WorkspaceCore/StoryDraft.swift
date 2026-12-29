@@ -102,20 +102,96 @@ public enum StoryCollage {
 public extension StoryExtras {
     static let moves = ["beat", "bounce", "spin", "shake", "float", "swing"]
     static let mostStickers = 20, mostLines = 300
-    static let badges: [(text: String, look: Int, move: String)] = [
-        ("NEW", 0, "beat"), ("ON SET", 1, "swing"), ("COMING SOON", 2, "float"), ("BEHIND THE SCENES", 3, "swing"), ("SALE", 4, "shake"), ("BIG NEWS", 5, "bounce"),
-        ("THANK YOU", 6, "beat"), ("WELL DONE", 7, "bounce")
+    /// The stickers one can choose from, the same as on Android (contract/fixtures/story-stickers.json).
+    static let groups: [Group] = [
+        Group("New", [
+            ("NEW", 0, "beat"),
+            ("🔥 HOT", 1, "shake"),
+            ("JUST DROPPED", 2, "bounce"),
+            ("COMING SOON", 5, "float"),
+            ("OUT NOW", 4, "beat"),
+            ("LIMITED", 2, "swing"),
+            ("SOLD OUT", 1, "shake"),
+            ("SALE", 4, "beat"),
+            ("50% OFF", 0, "bounce"),
+            ("LAST CHANCE", 1, "shake"),
+            ("FREE", 7, "bounce"),
+            ("TAP HERE 👆", 3, "bounce")
+        ]),
+        Group("Work", [
+            ("BEHIND THE SCENES", 2, "float"),
+            ("🎬 ON SET", 1, "swing"),
+            ("ACTION!", 0, "shake"),
+            ("📸 SAY CHEESE", 3, "bounce"),
+            ("NEW REEL", 6, "beat"),
+            ("NEW LOGO", 5, "spin"),
+            ("IN PROGRESS", 0, "float"),
+            ("DEADLINE ⏰", 4, "shake"),
+            ("DONE ✓", 7, "bounce"),
+            ("APPROVED", 7, "beat"),
+            ("TEAM WORK 🤝", 5, "swing"),
+            ("COFFEE FIRST ☕", 3, "float")
+        ]),
+        Group("Mood", [
+            ("WOW", 0, "beat"),
+            ("LOL 😂", 6, "shake"),
+            ("OMG", 1, "shake"),
+            ("LOVE IT ❤️", 3, "beat"),
+            ("SO COOL 😎", 5, "swing"),
+            ("YES!", 7, "bounce"),
+            ("NOPE", 2, "shake"),
+            ("GOOD VIBES ✨", 6, "float"),
+            ("MOOD", 2, "float"),
+            ("LET'S GO 🚀", 4, "bounce"),
+            ("100% 💯", 0, "beat"),
+            ("SLAY 💅", 6, "swing")
+        ]),
+        Group("Every day", [
+            ("GOOD MORNING ☀️", 0, "float"),
+            ("GOOD NIGHT 🌙", 5, "float"),
+            ("MONDAY", 2, "shake"),
+            ("FRIDAY 🎉", 6, "bounce"),
+            ("WEEKEND", 7, "swing"),
+            ("THANK YOU 🙏", 3, "beat"),
+            ("WELCOME", 5, "swing"),
+            ("HAPPY BIRTHDAY 🎂", 6, "bounce"),
+            ("CONGRATS 🏆", 0, "bounce"),
+            ("FOOD TIME 🍕", 4, "swing"),
+            ("TRAVEL ✈️", 3, "float"),
+            ("GAME ON ⚽", 7, "spin")
+        ]),
+        Group("کوردی", [
+            ("نوێ", 0, "beat"),
+            ("دەستخۆش 👏", 7, "bounce"),
+            ("سوپاس 🙏", 3, "beat"),
+            ("پیرۆزە 🎉", 6, "bounce"),
+            ("بەیانی باش ☀️", 0, "float"),
+            ("شەو باش 🌙", 5, "float"),
+            ("بەخێربێن", 5, "swing"),
+            ("زۆر جوانە 😍", 6, "beat"),
+            ("بەم زووانە", 2, "float"),
+            ("ئەمڕۆ", 1, "shake"),
+            ("سبەینێ", 3, "swing"),
+            ("تەواو بوو ✓", 7, "bounce"),
+            ("داشکاندن", 4, "beat"),
+            ("ڕۆژێکی خۆش 🌸", 6, "swing")
+        ])
     ]
-    static let emojis = "❤️🔥😂😍🥰😎🤩🥳😅😮😢😡👏🙌👍🙏💪🤝👀🎉🎂🎁✨⭐💯✅❌⚡💡📸🎬🎨✏️📌📅⏰☕🍕🍔🍰🌹🌸🌙☀️🌧️❄️🎄🚗✈️🏆⚽🎶💜💛💚🖤".map(String.init)
+    struct Group: Sendable {
+        public var name: String, stickers: [Sticker]
+        init(_ name: String, _ all: [(String, Int, String)]) { (self.name, stickers) = (name, all.map { Sticker("badge", $0, move: $2, look: $1) }) }
+    }
+    /// A picture the person brought along. Its text is the name under which this phone keeps it; it is never sent.
+    static let own = "own"
     /// True once the drawing is as long as the server takes.
     static func isFull(_ lines: [Line]) -> Bool { lines.count >= mostLines || lines.reduce(0) { $0 + 40 + $1.points.reduce(0) { $0 + "\(Int($1))".count + 1 } } > 45_000 }
 }
 
 public extension StoryExtras.Sticker {
     static func sizes(_ type: String) -> ClosedRange<Double> {
-        ["emoji": 16 ... 200, "time": 14 ... 120, "mention": 12 ... 80, "poll": 12 ... 32, "question": 12 ... 32, "badge": 14 ... 90, "countdown": 12 ... 32][type] ?? 12 ... 60
+        ["own": 40 ... 400, "emoji": 16 ... 200, "time": 14 ... 120, "mention": 12 ... 80, "poll": 12 ... 32, "question": 12 ... 32, "badge": 14 ... 90, "countdown": 12 ... 32][type] ?? 12 ... 60
     }
-    static func first(_ type: String) -> Double { ["emoji": 72, "time": 48, "poll": 20, "question": 20, "badge": 36, "date": 28, "weather": 30, "countdown": 20][type] ?? 26 }
+    static func first(_ type: String) -> Double { ["own": 150, "emoji": 72, "time": 48, "poll": 20, "question": 20, "badge": 36, "date": 28, "weather": 30, "countdown": 20][type] ?? 26 }
 
     init(
         _ type: String, _ text: String, x: Double = 50, y: Double = 38, options: [String] = [], user: Int? = nil, move: String? = nil, look: Int? = nil, temp: Int? = nil,
@@ -227,7 +303,8 @@ public struct StoryDraft: Identifiable, Sendable {
         let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         func shares(_ who: String) -> JSON { .bool(can.share.contains(who) && can.shareDefault.contains(who)) }
         var extras: [String: JSON] = [:]
-        if !stickers.isEmpty { extras["stickers"] = .list(stickers.map(\.json)) }
+        let sent = stickers.filter { $0.type != StoryExtras.own }
+        if !sent.isEmpty { extras["stickers"] = .list(sent.map(\.json)) }
         if !lines.isEmpty { extras["lines"] = .list(lines.map(\.json)) }
         if !tags.isEmpty { extras["tags"] = .list(tags.map { .object(["user": .int($0.user), "text": .string($0.text)]) }) }
         var all: [String: JSON] = [

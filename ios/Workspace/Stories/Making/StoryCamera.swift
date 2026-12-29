@@ -31,30 +31,52 @@ import SwiftUI
     /// The screen itself is the light of the front camera.
     var isScreenLit: Bool { isFront && light == .on }
     private var clock: Task<Void, Never>?
+    private var limits: ClosedRange<CGFloat> = 1 ... 1
+    /// When the finger came down. The film begins there.
+    private var armed: ContinuousClock.Instant?
 
     func open(withSound: Bool) async {
         problem = nil
         guard await AVCaptureDevice.requestAccess(for: .video) else { problem = "Viola may not use the camera. You can allow it in Settings, or choose from your photos."; return }
         let hears = withSound ? await AVCaptureDevice.requestAccess(for: .audio) : false
-        isReady = await work.open(isFront: isFront, hears: hears)
+        isReady = await work.open(isFront: isFront, hears: hears, films: withSound)
+        limits = await work.limits()
         if !isReady { problem = "The camera cannot be opened here." }
     }
     func close() { clock?.cancel(); work.close() }
 
     func flip() async {
         let wanted = !isFront
-        if await work.look(front: wanted) { (isFront, zoom) = (wanted, 1); if isFilming { work.torch(!isFront && light == .on) } }
+        if await work.look(front: wanted) { (isFront, zoom, limits) = (wanted, 1, await work.limits()); if isFilming { work.torch(!isFront && light == .on) } }
     }
-    func zoom(to wanted: CGFloat) { zoom = work.zoom(to: wanted) }
+    func zoom(to wanted: CGFloat) {
+        let near = min(max(wanted, limits.lowerBound), limits.upperBound)
+        guard abs(near - zoom) > 0.002 else { return }
+        zoom = near
+        work.zoom(to: near)
+    }
     func focus(at place: CGPoint) { work.focus(at: place) }
 
-    func photo() async -> UIImage? { await work.photo(light: isFront ? .off : light == .on ? .on : light == .auto ? .auto : .off).flatMap(UIImage.init(data:)) }
+    func photo() async -> UIImage? {
+        let data = await work.photo(light: isFront ? .off : light == .on ? .on : light == .auto ? .auto : .off)
+        guard let data else { return nil }
+        return await StoryImage.read(data, side: 2400)
+    }
 
-    func film(most: Double, ended: @escaping () -> Void) async {
-        guard !isFilming, await work.film() else { return }
+    /// The finger is down: pictures are kept from now on, and what comes of it is decided a moment later.
+    func arm() { armed = .now; work.arm() }
+    /// It was only a tap.
+    func drop() {
+        clock?.cancel()
+        if isFilming { work.torch(false) }
+        (armed, isFilming, seconds) = (nil, false, 0)
+        work.drop()
+    }
+
+    func film(most: Double, ended: @escaping () -> Void) {
+        guard !isFilming, let start = armed else { return }
         (isFilming, seconds) = (true, 0)
         work.torch(!isFront && light == .on)
-        let start = ContinuousClock.now
         clock = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
@@ -68,7 +90,7 @@ import SwiftUI
     func stop() async -> URL? {
         guard isFilming else { return nil }
         clock?.cancel()
-        isFilming = false
+        (isFilming, armed) = (false, nil)
         work.torch(false)
         return await work.stop()
     }
@@ -85,13 +107,21 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
     /// The zoom at which the main lens begins. The wide one comes before it.
     private var one: CGFloat = 1
     private var taken: CheckedContinuation<Data?, Never>?
-    private var writer: AVAssetWriter?, film: AVAssetWriterInput?, voice: AVAssetWriterInput?
+    /// The film that is being kept, and the next one. Making one takes a moment, so it is always ready before a finger asks.
+    private var film: Film?, next: Film?
+    private var films = false
+
+    nonisolated private final class Film {
+        let writer: AVAssetWriter, pictures: AVAssetWriterInput, sounds: AVAssetWriterInput?
+        var hasBegun = false
+        init(_ writer: AVAssetWriter, _ pictures: AVAssetWriterInput, _ sounds: AVAssetWriterInput?) { (self.writer, self.pictures, self.sounds) = (writer, pictures, sounds) }
+    }
 
     private func on<Value: Sendable>(_ work: @escaping @Sendable (CameraWork) -> Value) async -> Value {
         await withCheckedContinuation { answer in queue.async { answer.resume(returning: work(self)) } }
     }
 
-    func open(isFront: Bool, hears: Bool) async -> Bool {
+    func open(isFront: Bool, hears: Bool, films: Bool) async -> Bool {
         await on { own in
             if own.session.inputs.isEmpty {
                 own.session.beginConfiguration()
@@ -109,10 +139,28 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
                 guard isThere else { return false }
             }
             if !own.session.isRunning { own.session.startRunning() }
+            own.films = films
+            own.prepare()
             return own.session.isRunning
         }
     }
-    func close() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
+    func close() {
+        queue.async {
+            if self.session.isRunning { self.session.stopRunning() }
+            self.next?.writer.cancelWriting()
+            self.next = nil
+            self.taken?.resume(returning: nil)
+            self.taken = nil
+        }
+    }
+    /// How far and how near the camera can look, counted from the main lens.
+    func limits() async -> ClosedRange<CGFloat> {
+        await on { own in
+            guard let device = own.eye?.device else { return 1 ... 1 }
+            let far = device.minAvailableVideoZoomFactor / own.one
+            return far ... max(far, min(device.maxAvailableVideoZoomFactor / own.one, 10))
+        }
+    }
     func look(front: Bool) async -> Bool {
         await on { own in
             own.session.beginConfiguration(); defer { own.session.commitConfiguration() }; return own.use(front: front)
@@ -142,13 +190,11 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
         return true
     }
 
-    /// Answers with the zoom that was possible, counted from the main lens.
-    func zoom(to wanted: CGFloat) -> CGFloat {
-        queue.sync {
-            guard let device = eye?.device, (try? device.lockForConfiguration()) != nil else { return 1 }
+    func zoom(to wanted: CGFloat) {
+        queue.async {
+            guard let device = self.eye?.device, (try? device.lockForConfiguration()) != nil else { return }
             defer { device.unlockForConfiguration() }
-            device.videoZoomFactor = min(max(wanted * one, device.minAvailableVideoZoomFactor), min(device.maxAvailableVideoZoomFactor, one * 10))
-            return device.videoZoomFactor / one
+            device.videoZoomFactor = min(max(wanted * self.one, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
         }
     }
     func focus(at place: CGPoint) {
@@ -177,6 +223,8 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
                 guard self.taken == nil, self.session.isRunning, self.photos.connection(with: .video) != nil else { return answer.resume(returning: nil) }
                 self.taken = answer
                 let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+                // The shutter answers at once. A story is small enough for it.
+                settings.photoQualityPrioritization = .speed
                 if self.photos.supportedFlashModes.contains(light) { settings.flashMode = light }
                 self.photos.capturePhoto(with: settings, delegate: self)
             }
@@ -191,52 +239,73 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
 
     // MARK: Filming
 
-    func film() async -> Bool {
-        await on { own in
-            let place = URL.temporaryDirectory.appending(path: "story-\(UUID().uuidString).mp4")
-            guard own.session.isRunning, own.writer == nil, let writer = try? AVAssetWriter(outputURL: place, fileType: .mp4) else { return false }
-            let film = AVAssetWriterInput(
-                mediaType: .video,
-                outputSettings: [
-                    AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920, AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill,
-                    AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000]
-                ])
-            film.expectsMediaDataInRealTime = true
-            guard writer.canAdd(film) else { return false }
-            writer.add(film)
-            if own.session.outputs.contains(own.sounds) {
-                let voice = AVAssetWriterInput(
-                    mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000])
-                voice.expectsMediaDataInRealTime = true
-                if writer.canAdd(voice) { writer.add(voice); own.voice = voice }
-            }
-            writer.shouldOptimizeForNetworkUse = true
-            (own.writer, own.film) = (writer, film)
-            return true
+    /// On the queue: a film that only waits for its first picture.
+    private func prepare() {
+        guard films, session.isRunning, next?.writer.status != .writing else { return }
+        next = nil
+        let place = URL.temporaryDirectory.appending(path: "story-\(UUID().uuidString).mp4")
+        guard let writer = try? AVAssetWriter(outputURL: place, fileType: .mp4) else { return }
+        let pictures = AVAssetWriterInput(
+            mediaType: .video,
+            outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920, AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill,
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000]
+            ])
+        pictures.expectsMediaDataInRealTime = true
+        guard writer.canAdd(pictures) else { return }
+        writer.add(pictures)
+        var voice: AVAssetWriterInput?
+        if session.outputs.contains(sounds) {
+            let input = AVAssetWriterInput(
+                mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000])
+            input.expectsMediaDataInRealTime = true
+            if writer.canAdd(input) { writer.add(input); voice = input }
+        }
+        writer.shouldOptimizeForNetworkUse = true
+        if writer.startWriting() { next = Film(writer, pictures, voice) }
+    }
+
+    func arm() {
+        queue.async {
+            guard self.film == nil else { return }
+            self.prepare()
+            (self.film, self.next) = (self.next, nil)
+        }
+    }
+    func drop() {
+        queue.async {
+            self.film?.writer.cancelWriting()
+            self.film = nil
+            self.prepare()
         }
     }
     func captureOutput(_ output: AVCaptureOutput, didOutput piece: CMSampleBuffer, from _: AVCaptureConnection) {
-        guard let writer else { return }
+        guard let film, film.writer.status == .writing else { return }
         let isPicture = output === pictures
         // The film begins with its first picture.
-        if writer.status == .unknown {
-            guard isPicture, writer.startWriting() else { return }
-            writer.startSession(atSourceTime: piece.presentationTimeStamp)
+        if !film.hasBegun {
+            guard isPicture else { return }
+            film.writer.startSession(atSourceTime: piece.presentationTimeStamp)
+            film.hasBegun = true
         }
-        guard writer.status == .writing, let part = isPicture ? film : voice, part.isReadyForMoreMediaData else { return }
+        guard let part = isPicture ? film.pictures : film.sounds, part.isReadyForMoreMediaData else { return }
         part.append(piece)
     }
     func stop() async -> URL? {
         await withCheckedContinuation { answer in
             queue.async {
-                let writer = self.writer, film = self.film, voice = self.voice
-                (self.writer, self.film, self.voice) = (nil, nil, nil)
-                guard let writer, writer.status == .writing else { return answer.resume(returning: nil) }
-                film?.markAsFinished()
-                voice?.markAsFinished()
-                let place = writer.outputURL
-                nonisolated(unsafe) let ended = writer
-                writer.finishWriting { answer.resume(returning: ended.status == .completed ? place : nil) }
+                let kept = self.film
+                self.film = nil
+                defer { self.prepare() }
+                guard let film = kept, film.hasBegun, film.writer.status == .writing else {
+                    kept?.writer.cancelWriting()
+                    return answer.resume(returning: nil)
+                }
+                film.pictures.markAsFinished()
+                film.sounds?.markAsFinished()
+                let place = film.writer.outputURL
+                nonisolated(unsafe) let ended = film.writer
+                film.writer.finishWriting { answer.resume(returning: ended.status == .completed ? place : nil) }
             }
         }
     }

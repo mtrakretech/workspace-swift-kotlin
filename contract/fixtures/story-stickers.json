@@ -1,0 +1,339 @@
+{
+ "groups": [
+  {
+   "name": "New",
+   "stickers": [
+    {
+     "text": "NEW",
+     "look": 0,
+     "move": "beat"
+    },
+    {
+     "text": "🔥 HOT",
+     "look": 1,
+     "move": "shake"
+    },
+    {
+     "text": "JUST DROPPED",
+     "look": 2,
+     "move": "bounce"
+    },
+    {
+     "text": "COMING SOON",
+     "look": 5,
+     "move": "float"
+    },
+    {
+     "text": "OUT NOW",
+     "look": 4,
+     "move": "beat"
+    },
+    {
+     "text": "LIMITED",
+     "look": 2,
+     "move": "swing"
+    },
+    {
+     "text": "SOLD OUT",
+     "look": 1,
+     "move": "shake"
+    },
+    {
+     "text": "SALE",
+     "look": 4,
+     "move": "beat"
+    },
+    {
+     "text": "50% OFF",
+     "look": 0,
+     "move": "bounce"
+    },
+    {
+     "text": "LAST CHANCE",
+     "look": 1,
+     "move": "shake"
+    },
+    {
+     "text": "FREE",
+     "look": 7,
+     "move": "bounce"
+    },
+    {
+     "text": "TAP HERE 👆",
+     "look": 3,
+     "move": "bounce"
+    }
+   ]
+  },
+  {
+   "name": "Work",
+   "stickers": [
+    {
+     "text": "BEHIND THE SCENES",
+     "look": 2,
+     "move": "float"
+    },
+    {
+     "text": "🎬 ON SET",
+     "look": 1,
+     "move": "swing"
+    },
+    {
+     "text": "ACTION!",
+     "look": 0,
+     "move": "shake"
+    },
+    {
+     "text": "📸 SAY CHEESE",
+     "look": 3,
+     "move": "bounce"
+    },
+    {
+     "text": "NEW REEL",
+     "look": 6,
+     "move": "beat"
+    },
+    {
+     "text": "NEW LOGO",
+     "look": 5,
+     "move": "spin"
+    },
+    {
+     "text": "IN PROGRESS",
+     "look": 0,
+     "move": "float"
+    },
+    {
+     "text": "DEADLINE ⏰",
+     "look": 4,
+     "move": "shake"
+    },
+    {
+     "text": "DONE ✓",
+     "look": 7,
+     "move": "bounce"
+    },
+    {
+     "text": "APPROVED",
+     "look": 7,
+     "move": "beat"
+    },
+    {
+     "text": "TEAM WORK 🤝",
+     "look": 5,
+     "move": "swing"
+    },
+    {
+     "text": "COFFEE FIRST ☕",
+     "look": 3,
+     "move": "float"
+    }
+   ]
+  },
+  {
+   "name": "Mood",
+   "stickers": [
+    {
+     "text": "WOW",
+     "look": 0,
+     "move": "beat"
+    },
+    {
+     "text": "LOL 😂",
+     "look": 6,
+     "move": "shake"
+    },
+    {
+     "text": "OMG",
+     "look": 1,
+     "move": "shake"
+    },
+    {
+     "text": "LOVE IT ❤️",
+     "look": 3,
+     "move": "beat"
+    },
+    {
+     "text": "SO COOL 😎",
+     "look": 5,
+     "move": "swing"
+    },
+    {
+     "text": "YES!",
+     "look": 7,
+     "move": "bounce"
+    },
+    {
+     "text": "NOPE",
+     "look": 2,
+     "move": "shake"
+    },
+    {
+     "text": "GOOD VIBES ✨",
+     "look": 6,
+     "move": "float"
+    },
+    {
+     "text": "MOOD",
+     "look": 2,
+     "move": "float"
+    },
+    {
+     "text": "LET'S GO 🚀",
+     "look": 4,
+     "move": "bounce"
+    },
+    {
+     "text": "100% 💯",
+     "look": 0,
+     "move": "beat"
+    },
+    {
+     "text": "SLAY 💅",
+     "look": 6,
+     "move": "swing"
+    }
+   ]
+  },
+  {
+   "name": "Every day",
+   "stickers": [
+    {
+     "text": "GOOD MORNING ☀️",
+     "look": 0,
+     "move": "float"
+    },
+    {
+     "text": "GOOD NIGHT 🌙",
+     "look": 5,
+     "move": "float"
+    },
+    {
+     "text": "MONDAY",
+     "look": 2,
+     "move": "shake"
+    },
+    {
+     "text": "FRIDAY 🎉",
+     "look": 6,
+     "move": "bounce"
+    },
+    {
+     "text": "WEEKEND",
+     "look": 7,
+     "move": "swing"
+    },
+    {
+     "text": "THANK YOU 🙏",
+     "look": 3,
+     "move": "beat"
+    },
+    {
+     "text": "WELCOME",
+     "look": 5,
+     "move": "swing"
+    },
+    {
+     "text": "HAPPY BIRTHDAY 🎂",
+     "look": 6,
+     "move": "bounce"
+    },
+    {
+     "text": "CONGRATS 🏆",
+     "look": 0,
+     "move": "bounce"
+    },
+    {
+     "text": "FOOD TIME 🍕",
+     "look": 4,
+     "move": "swing"
+    },
+    {
+     "text": "TRAVEL ✈️",
+     "look": 3,
+     "move": "float"
+    },
+    {
+     "text": "GAME ON ⚽",
+     "look": 7,
+     "move": "spin"
+    }
+   ]
+  },
+  {
+   "name": "کوردی",
+   "stickers": [
+    {
+     "text": "نوێ",
+     "look": 0,
+     "move": "beat"
+    },
+    {
+     "text": "دەستخۆش 👏",
+     "look": 7,
+     "move": "bounce"
+    },
+    {
+     "text": "سوپاس 🙏",
+     "look": 3,
+     "move": "beat"
+    },
+    {
+     "text": "پیرۆزە 🎉",
+     "look": 6,
+     "move": "bounce"
+    },
+    {
+     "text": "بەیانی باش ☀️",
+     "look": 0,
+     "move": "float"
+    },
+    {
+     "text": "شەو باش 🌙",
+     "look": 5,
+     "move": "float"
+    },
+    {
+     "text": "بەخێربێن",
+     "look": 5,
+     "move": "swing"
+    },
+    {
+     "text": "زۆر جوانە 😍",
+     "look": 6,
+     "move": "beat"
+    },
+    {
+     "text": "بەم زووانە",
+     "look": 2,
+     "move": "float"
+    },
+    {
+     "text": "ئەمڕۆ",
+     "look": 1,
+     "move": "shake"
+    },
+    {
+     "text": "سبەینێ",
+     "look": 3,
+     "move": "swing"
+    },
+    {
+     "text": "تەواو بوو ✓",
+     "look": 7,
+     "move": "bounce"
+    },
+    {
+     "text": "داشکاندن",
+     "look": 4,
+     "move": "beat"
+    },
+    {
+     "text": "ڕۆژێکی خۆش 🌸",
+     "look": 6,
+     "move": "swing"
+    }
+   ]
+  }
+ ]
+}

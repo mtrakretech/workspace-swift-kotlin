@@ -82,8 +82,10 @@ enum Demo {
         if screen.hasPrefix("story-editor"), case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
             var draft = StoryDraft()
             (draft.caption, draft.words.back, draft.words.y) = ("Winter menu", 1, 24)
-            draft.stickers = [.init("poll", "Which one first?", y: 52, options: ["Hot chocolate", "Cinnamon tea"]), .init("badge", "NEW", x: 72, y: 34, look: 0)]
-            person.poster.start = .init(feed: feed, draft: draft)
+            draft.stickers = [.init("badge", "COFFEE FIRST ☕", y: 52, look: 3), .init("badge", "نوێ", x: 72, y: 34, look: 0)]
+            let tools: [String: StoryEditorModel.Tool] = ["story-editor-words": .words, "story-editor-stickers": .stickers, "story-editor-sound": .sound]
+            if screen == "story-editor-words" { draft = StoryDraft() }
+            person.poster.start = .init(feed: feed, draft: draft, tool: tools[screen])
             return
         }
         if case .signedIn(let person) = app.state { person.poster.start = nil }
@@ -191,6 +193,10 @@ private nonisolated struct DemoTransport: Transport {
             let feed = try JSONDecoder().decode(Page<JSON>.self, from: home).props.stories
             let people = try JSONDecoder().decode(Page<People>.self, from: home).props.stories.people
             return Answer(status: 200, body: try JSONEncoder().encode(["feed": feed, "stories": people.first?.stories ?? .list([])]))
+        case _ where path.hasSuffix("stories/music"):
+            return text(
+                #"{"tracks":[{"id":1,"title":"Slow Morning","artist":"Test Band","seconds":142,"image":null,"saved":true},{"id":2,"title":"گۆرانی تاقیکردنەوە","artist":"Karo Test","seconds":96,"image":null,"saved":false},{"id":3,"title":"Cinnamon","artist":"Lana Test","seconds":31,"image":null,"saved":false}],"limited":false}"#
+            )
         case _ where path.hasSuffix("stories/people"): return text(#"{"users":[{"id":3,"name":"Karo Test","avatar":null}]}"#)
         case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
         case _ where path.hasSuffix("workspace/seo"):

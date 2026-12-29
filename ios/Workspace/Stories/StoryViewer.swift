@@ -45,7 +45,8 @@ private struct StoryStage: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @State private var side: Int?
-    @State private var pull: CGFloat = 0
+    @State private var isPulled = false
+    @State private var isSending = false
     @State private var sheet: StorySheet?
     @State private var isPicking = false
     @State private var text = ""
@@ -53,35 +54,19 @@ private struct StoryStage: View {
     @FocusState private var isWriting: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(player.people) { one in
-                        page(one).containerRelativeFrame(.horizontal)
-                            .scrollTransition(.interactive, axis: .horizontal) { [isCalm] view, phase in
-                                view.rotation3DEffect(.degrees(isCalm ? 0 : phase.value * 70), axis: (0, 1, 0), anchor: phase.value > 0 ? .leading : .trailing, perspective: 0.45)
-                            }
-                            .id(one.id)
-                    }
-                }
-                .scrollTargetLayout()
+        ZStack(alignment: .bottom) {
+            // The keyboard moves only the bar. The story behind it keeps its size.
+            VStack(spacing: 0) {
+                sides
+                Color.clear.frame(height: 68)
             }
-            .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $side).scrollDisabled(isWriting || pull > 0)
-            bar.frame(height: 68)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            bar.frame(minHeight: 68)
         }
-        .offset(y: pull).scaleEffect(1 - min(0.12, pull / 2400)).opacity(1 - min(0.4, pull / 900))
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 24).onChanged { drag in
-                guard !isWriting, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 || pull > 0 else { return }
-                pull = max(0, drag.translation.height)
-                player.hold(.dragging, true)
-            }.onEnded { drag in
-                defer { player.hold(.dragging, false) }
-                if pull > 110 || (pull > 30 && drag.predictedEndTranslation.height > 420) { return dismiss() }
-                if pull == 0, drag.translation.height < -70, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 { openUp() }
-                withAnimation(.snappy) { pull = 0 }
-            }
-        )
+        .modifier(
+            PullAway(
+                isAllowed: !isWriting && !isPicking, isPulled: $isPulled,
+                hold: { player.hold(.dragging, $0) }, up: openUp, away: { dismiss() }))
         .onChange(of: side) { if let side { player.show(person: side) } }
         .onChange(of: player.who?.id, initial: true) { _, id in
             guard id != side else { return }
@@ -103,6 +88,22 @@ private struct StoryStage: View {
         .foregroundStyle(.white)
     }
 
+    private var sides: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(player.people) { one in
+                    page(one).containerRelativeFrame(.horizontal)
+                        .scrollTransition(.interactive, axis: .horizontal) { [isCalm] view, phase in
+                            view.rotation3DEffect(.degrees(isCalm ? 0 : phase.value * 70), axis: (0, 1, 0), anchor: phase.value > 0 ? .leading : .trailing, perspective: 0.45)
+                        }
+                        .id(one.id)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $side).scrollDisabled(isWriting || isPulled)
+    }
+
     private func openUp() {
         guard let who = player.who else { return }
         if who.isMine { if player.now?.canSeeViewers == true { sheet = .activity } } else if player.feed.can.reply { isWriting = true }
@@ -113,10 +114,12 @@ private struct StoryStage: View {
     private func page(_ one: StoryPerson) -> some View {
         let isShown = one.id == player.who?.id
         let story = isShown ? player.now : one.stories.indices.contains(one.firstNew) ? one.stories[one.firstNew] : nil
+        // Read, so that a neighbour is drawn again when its picture arrived.
+        _ = player.prepared
         return GeometryReader { space in
             ZStack {
                 if let story {
-                    StoryBack(story: story, picture: isShown ? player.picture : nil, film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
+                    StoryBack(story: story, picture: isShown ? player.picture : StoryCache.known(story.still), film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
                     StoryTop(
                         story: story, isLive: isShown, vote: one.isMine || player.isArchive ? nil : { id, choice in Task { await player.vote(id, choice) } },
                         ask: one.isMine || player.isArchive ? nil : { sheet = .question($0) }, show: open
@@ -137,7 +140,7 @@ private struct StoryStage: View {
             }
             .overlay(alignment: .top) {
                 top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && sheet == nil && !isPicking ? 0 : 1).animation(
-                    .smooth(duration: 0.2), value: player.isPaused)
+                    .smooth(duration: 0.2).delay(player.isPaused ? 0.22 : 0), value: player.isPaused)
             }
             .overlay { if let cheer, isShown { CheerView(cheer: cheer).id(cheer.id) } }
         }
@@ -168,13 +171,13 @@ private struct StoryStage: View {
                     Button {
                         sheet = .song(song)
                     } label: {
-                        Label(song.title, systemImage: "music.note").labelStyle(TightLabel()).font(.small).lineLimit(1)
-                    }.buttonStyle(.plain)
+                        Label(song.title, systemImage: "music.note").labelStyle(TightLabel()).font(.small).lineLimit(1).padding(.horizontal, 12).frame(height: 32).contentShape(.capsule)
+                    }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
                 }
                 Spacer(minLength: 0)
                 Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 40).contentShape(
                     .circle
-                ).buttonStyle(.plain)
+                ).buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
             }
             if let notice = player.notice, isShown {
                 Text(notice).font(.note).padding(.horizontal, 14).padding(.vertical, 8).background(Color(hex: 0x27272A), in: .capsule).frame(maxWidth: .infinity).transition(
@@ -212,24 +215,27 @@ private struct StoryStage: View {
     // MARK: Below it
 
     private var bar: some View {
-        HStack(spacing: 8) {
+        let canAnswer = player.who?.isMine == false && player.now?.status == .ready && !player.isArchive
+        let isOpen = canAnswer && (isWriting || !text.isEmpty)
+        return ZStack {
             if let who = player.who, let now = player.now {
-                if isWriting || !text.isEmpty, !who.isMine {
-                    writing
-                } else {
+                HStack(spacing: 8) {
                     title(who, now)
                     Spacer(minLength: 0)
-                    if who.isMine { mine(now) } else if now.status == .ready, !player.isArchive { respond(now) }
+                    if who.isMine { mine(now) } else if canAnswer { respond(now) }
                 }
+                .opacity(isOpen ? 0 : 1).allowsHitTesting(!isOpen).accessibilityHidden(isOpen)
+                // One field that is always there, only unseen. Two of them would take the keyboard from each other for ever.
+                if canAnswer, player.feed.can.reply { writing(isOpen).opacity(isOpen ? 1 : 0.001).allowsHitTesting(isOpen).accessibilityHidden(!isOpen) }
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 12).padding(.vertical, 9)
         .overlay(alignment: .top) {
             if isPicking || isWriting, player.feed.can.react, player.who?.isMine == false {
                 emojis.offset(y: -66).transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
             }
         }
-        .animation(.snappy(duration: 0.25), value: isPicking).animation(.snappy(duration: 0.25), value: isWriting)
+        .animation(.snappy(duration: 0.25), value: isPicking).animation(.snappy(duration: 0.25), value: isOpen)
     }
 
     private func title(_ who: StoryPerson, _ now: Story) -> some View {
@@ -299,11 +305,9 @@ private struct StoryStage: View {
             }
         }
         .glassEffect(.regular.interactive(), in: .capsule)
-        // The field is always there, only unseen, so the keyboard opens at once.
-        .background { TextField("", text: $text).focused($isWriting).opacity(0.001).frame(width: 1, height: 1).accessibilityHidden(true) }
     }
 
-    private var writing: some View {
+    private func writing(_ isOpen: Bool) -> some View {
         HStack(spacing: 0) {
             TextField("Comment on story…", text: $text, axis: .vertical).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(
                 .vertical, 12
@@ -311,12 +315,16 @@ private struct StoryStage: View {
             .onChange(of: text) { if text.count > 1000 { text = String(text.prefix(1000)) } }
             Button("Send", systemImage: "arrow.up.circle.fill") {
                 let words = text
-                Task { if await player.reply(words) { text = ""; isWriting = false } }
+                isSending = true
+                Task {
+                    if await player.reply(words) { (text, isWriting) = ("", false) }
+                    isSending = false
+                }
             }
             .labelStyle(.iconOnly).font(.system(size: 30)).foregroundStyle(Look.cream).padding(.horizontal, 8).disabled(
-                text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                isSending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 25))
+        .glassEffect(isOpen ? .regular : .identity, in: .rect(cornerRadius: 25))
     }
 
     private var emojis: some View {
@@ -342,15 +350,56 @@ private struct StoryStage: View {
     }
 }
 
+/// Pulling a story down closes it, pushing it up opens what belongs to it. While a finger moves only this is drawn again.
+private struct PullAway: ViewModifier {
+    var isAllowed: Bool
+    @Binding var isPulled: Bool
+    var hold: (Bool) -> Void
+    var up: () -> Void
+    var away: () -> Void
+    @State private var pull: CGFloat = 0
+    @State private var isLeaving = false
+    @GestureState private var isMoving = false
+
+    func body(content: Content) -> some View {
+        content.offset(y: pull).scaleEffect(1 - min(0.12, pull / 2400)).opacity(1 - min(0.4, pull / 900))
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24).updating($isMoving) { _, now, _ in
+                    now = true
+                }.onChanged { drag in
+                    guard isAllowed, pull > 0 || drag.translation.height > abs(drag.translation.width) * 1.4 else { return }
+                    if !isPulled { isPulled = true; hold(true) }
+                    pull = max(0, drag.translation.height)
+                }.onEnded { drag in
+                    guard isAllowed else { return }
+                    if pull > 110 || (pull > 30 && drag.predictedEndTranslation.height > 420) {
+                        isLeaving = true
+                        return away()
+                    }
+                    if !isPulled, drag.translation.height < -70, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 { up() }
+                }
+            )
+            // Also when the system takes the finger away in the middle.
+            .onChange(of: isMoving) {
+                guard !isMoving, isPulled, !isLeaving else { return }
+                isPulled = false
+                hold(false)
+                withAnimation(.snappy) { pull = 0 }
+            }
+    }
+}
+
 /// Only this line redraws while a story runs.
 private struct StoryLine: View {
     var player: StoryPlayer?
     var isDone: Bool
 
     var body: some View {
-        GeometryReader { space in
-            Capsule().fill(.white.opacity(0.3))
-            Capsule().fill(.white).frame(width: space.size.width * (player?.progress ?? (isDone ? 1 : 0)))
+        let part = player?.progress ?? (isDone ? 1 : 0)
+        ZStack {
+            Color.white.opacity(0.3)
+            // Only drawn wider, nothing is laid out again.
+            Color.white.scaleEffect(x: max(0.0001, part), anchor: .leading).animation(player == nil ? nil : .linear(duration: 0.05), value: part)
         }
         .frame(height: 3).clipShape(.capsule).accessibilityHidden(true)
     }

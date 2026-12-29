@@ -143,7 +143,7 @@ case ${3:-all} in start | all)
   xcrun simctl ui "$phone" content_size large
 esac
 case ${3:-all} in client | all) tour client "home tools profile social-form support feedback services packages monthly-report" ;; esac
-case ${3:-all} in team | all) tour admin "home story-editor calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
+case ${3:-all} in team | all) tour admin "home story-editor story-editor-words story-editor-stickers story-editor-sound calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client" ;; esac
 case ${3:-all} in pages | all) tour admin "bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
