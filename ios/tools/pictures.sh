@@ -9,7 +9,19 @@ fixtures=$(cd "$(dirname "$0")/../../contract/fixtures" && pwd)
 turn=$(mktemp -d)
 say() { echo "$(date +%T) $*"; }
 # macOS has no timeout command, and a simulator that hangs would hold the build for an hour.
-within() { local seconds=$1; shift; perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; }
+# One that hangs too deep to be stopped is left behind.
+within() {
+  local left=$(($1 * 4)) job
+  shift
+  "$@" &
+  job=$!
+  while kill -0 "$job" 2>/dev/null; do
+    if [ "$left" -le 0 ]; then kill -9 "$job" 2>/dev/null; return 1; fi
+    left=$((left - 1))
+    sleep 0.25
+  done
+  wait "$job"
+}
 
 # The smallest promise of this app is an iPhone 12 Pro Max, so the pictures are of that one where Xcode still has it.
 newest() { xcrun simctl list devicetypes | sed -n "s/^\($1\) (.*/\1/p" | tail -1; }
