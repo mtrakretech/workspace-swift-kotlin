@@ -44,11 +44,22 @@ extension ButtonStyle where Self == PressStyle {
     static var press: PressStyle { PressStyle() }
 }
 
+extension View {
+    /// The name of a field over it, in a form. A field that is filled in still says what it is.
+    func named(_ title: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.small).foregroundStyle(Look.quiet).accessibilityHidden(true)
+            self.accessibilityLabel(title)
+        }
+    }
+}
+
 struct MainButton: View {
     var title: String
     var icon: String?
     var isBusy = false
     var action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button {
@@ -63,7 +74,7 @@ struct MainButton: View {
                 }
                 .labelStyle(TightLabel()).opacity(isBusy ? 0 : 1)
             }
-            .font(.title).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 34)
+            .font(.title).foregroundStyle(isEnabled ? Look.onCream : Look.quiet).frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(Look.cream)
     }
@@ -108,8 +119,10 @@ struct Words: View {
 /// A whole paragraph of it, as wide as its place.
 struct Paragraph: View {
     var text: String
-    init(_ text: String) { self.text = text }
-    var body: some View { Words(text).frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading) }
+    /// Without it the words take only the room they need, as in a bubble.
+    var isWide: Bool
+    init(_ text: String, isWide: Bool = true) { (self.text, self.isWide) = (text, isWide) }
+    var body: some View { Words(text).frame(maxWidth: isWide ? .infinity : nil, alignment: text.readsFromRight ? .trailing : .leading) }
 }
 
 nonisolated extension String {

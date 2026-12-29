@@ -21,9 +21,7 @@ struct CalendarSettingsView: View {
                 }
                 Section("Words") {
                     ForEach(page.words) { one in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(one.title).font(.small).foregroundStyle(Look.quiet); TextField(page.standard[one.id] ?? "", text: value(one.id).limited(to: 255))
-                        }.accessibilityElement(children: .contain)
+                        TextField(page.standard[one.id] ?? "", text: value(one.id).limited(to: 255)).named(one.title)
                     }
                 }
                 ForEach(page.colours) { group in

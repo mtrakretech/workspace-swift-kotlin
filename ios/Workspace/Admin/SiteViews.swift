@@ -22,8 +22,7 @@ struct SiteWordsView: View {
                 }
                 Section {
                     VStack(alignment: .leading, spacing: 0) {
-                        SitePictureView(upload: image, address: now.image).frame(maxWidth: .infinity).aspectRatio(1200 / 630, contentMode: .fit).background(Color(bio: now.colour))
-                            .clipped()
+                        Color(bio: now.colour).aspectRatio(1200 / 630, contentMode: .fit).overlay { SitePictureView(upload: image, address: now.image) }.clipped()
                         HStack(spacing: 10) {
                             SitePictureView(upload: icon, address: now.icon).frame(width: 26, height: 26).clipShape(.rect(cornerRadius: 6));
                             VStack(alignment: .leading, spacing: 2) {
@@ -36,10 +35,10 @@ struct SiteWordsView: View {
                     Text("How a link to the workspace looks when somebody sends it.")
                 }
                 Section("Words") {
-                    TextField("Title", text: bind.title.limited(to: 120))
-                    TextField("Description", text: bind.about.limited(to: 500), axis: .vertical).lineLimit(2 ... 6)
-                    TextField("What the share picture shows", text: bind.imageWords.limited(to: 300))
-                    TextField("Main address, https://", text: bind.address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField("Title", text: bind.title.limited(to: 120)).named("Title")
+                    TextField("Description", text: bind.about.limited(to: 500), axis: .vertical).lineLimit(2 ... 6).named("Description")
+                    TextField("For people who cannot see it", text: bind.imageWords.limited(to: 300)).named("What the share picture shows")
+                    TextField("https://", text: bind.address).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().named("Main address")
                 }
                 Section("Pictures") {
                     PictureChoice(title: "Tab icon", side: 512) { icon = $0 }

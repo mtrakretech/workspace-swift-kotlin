@@ -111,11 +111,11 @@ struct PresentationDetailsSheet: View {
             }
         ) {
             Section {
-                TextField("Title", text: $title.limited(to: 160))
-                TextField("Client or project", text: $client.limited(to: 160))
+                TextField("Title", text: $title.limited(to: 160)).named("Title")
+                TextField("Client or project", text: $client.limited(to: 160)).named("Client or project")
             }
             Section {
-                TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).lineLimit(3 ... 10)
+                TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).lineLimit(3 ... 10).named("Notes")
             } footer: {
                 Text("Only the studio sees the notes.")
             }

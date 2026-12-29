@@ -219,8 +219,8 @@ struct ClientForm: View {
             person.clients.page.refreshSoon()
         } content: {
             Section {
-                TextField("Name", text: $draft.name).font(.text)
-                TextField("Description", text: $draft.description, axis: .vertical).font(.text).lineLimit(2 ... 6)
+                TextField("Name", text: $draft.name).font(.text).named("Name")
+                TextField("Description", text: $draft.description, axis: .vertical).font(.text).lineLimit(2 ... 6).named("Description")
                 Toggle("Active client", isOn: $draft.isActive).font(.text)
             }
             Section("Planned for each month") {

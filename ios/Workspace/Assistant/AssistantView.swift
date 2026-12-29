@@ -137,9 +137,11 @@ private struct MessageRow: View {
         if message.role == .user {
             VStack(alignment: .trailing, spacing: 7) {
                 if !message.files.isEmpty { FileShelf(files: message.files) }
-                Paragraph(message.content).font(.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.vertical, 12)
-                    .background(Look.cream.opacity(0.11), in: .rect(cornerRadius: 20))
-                    .contextMenu { actions }
+                Paragraph(message.content, isWide: false).font(.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(
+                    .vertical, 12
+                )
+                .background(Look.cream.opacity(0.11), in: .rect(cornerRadius: 20))
+                .contextMenu { actions }
             }
             .padding(.leading, 44).frame(maxWidth: .infinity, alignment: .trailing)
         } else {

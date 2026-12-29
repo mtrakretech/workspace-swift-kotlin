@@ -90,7 +90,7 @@ private struct RoleSheet: View {
             }
         ) {
             Section {
-                TextField("Name", text: $name); TextField("What this role is for", text: $about, axis: .vertical).lineLimit(1 ... 4)
+                TextField("Manager", text: $name).named("Name"); TextField("Optional", text: $about, axis: .vertical).lineLimit(1 ... 4).named("What this role is for")
             }
             ForEach(groups) { group in
                 Section {
@@ -152,13 +152,13 @@ struct MailSettingsView: View {
                     settings = $0
                 }
                 Section {
-                    TextField("Server, like smtp.example.com", text: bind.host).keyboardType(.URL)
+                    TextField("smtp.example.com", text: bind.host).keyboardType(.URL).named("Server")
                     Picker("Connection", selection: bind.port) {
                         Text("587, STARTTLS").tag(587); Text("465, TLS").tag(465)
                     }
-                    TextField("User name", text: bind.username)
-                    SecretInput(text: bind.password)
-                    TextField("Sender's email", text: bind.from).keyboardType(.emailAddress)
+                    TextField("User name", text: bind.username).named("User name")
+                    SecretInput(text: bind.password).named("Password")
+                    TextField("Sender's email", text: bind.from).keyboardType(.emailAddress).named("Sender's email")
                 } header: {
                     Text("Mail server")
                 } footer: {
@@ -173,9 +173,9 @@ struct MailSettingsView: View {
                 }
                 ForEach(now.templates.indices, id: \.self) { one in
                     Section {
-                        TextField("Name", text: bind.templates[one].name)
-                        TextField("Subject", text: bind.templates[one].subject)
-                        TextField("Text", text: bind.templates[one].body, axis: .vertical).lineLimit(3 ... 12)
+                        TextField("Name", text: bind.templates[one].name).named("Name")
+                        TextField("Subject", text: bind.templates[one].subject).named("Subject")
+                        TextField("Text", text: bind.templates[one].body, axis: .vertical).lineLimit(3 ... 12).named("Text")
                         Button(now.selected == one ? "In use" : "Use this text", systemImage: now.selected == one ? "checkmark.circle.fill" : "circle") { settings?.selected = one }
                         if now.templates.count > 1 {
                             Button("Remove", role: .destructive) {

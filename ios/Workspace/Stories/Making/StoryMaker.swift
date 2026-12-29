@@ -118,6 +118,8 @@ struct StoryMaker: View {
     @Environment(SignedIn.self) private var person
     @Environment(\.dismiss) private var dismiss
     @State private var editor: StoryEditorModel?
+    /// The camera starts when it is on the page, so it waits until it is clear that a camera is wanted.
+    @State private var hasBegun = false
 
     var body: some View {
         let can = start.feed.can
@@ -129,13 +131,14 @@ struct StoryMaker: View {
                     share: { draft in share([draft] + start.rest) }
                 )
                 .transition(.opacity)
-            } else {
+            } else if hasBegun {
                 StoryCameraView(can: can, take: open, words: can.text ? { edit(StoryDraft(), nil, isTyping: true) } : nil, share: share).transition(.opacity)
             }
         }
         .foregroundStyle(.white).statusBarHidden()
         .onAppear {
-            guard editor == nil else { return }
+            guard !hasBegun else { return }
+            defer { hasBegun = true }
             if let draft = start.draft {
                 if case .photo(let data) = draft.file { edit(draft, UIImage(data: data)) } else { edit(draft, nil) }
                 editor?.problem = start.problem

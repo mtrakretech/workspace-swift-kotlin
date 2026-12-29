@@ -130,8 +130,8 @@ private struct MemberSheet: View {
                     }.foregroundStyle(Look.cream)
                         .modifier(PicturePick(isPhotos: $isPhotos, isFiles: $isFiles) { data, name, type in take(data, name, type) })
                 }
-                TextField("Name", text: $wish.name).textContentType(.name)
-                TextField("Email", text: $wish.email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Name", text: $wish.name).textContentType(.name).named("Name")
+                TextField("Email", text: $wish.email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().named("Email")
                 if member == nil { SecureField("Password, 6 signs or more", text: $wish.password).textContentType(.newPassword) }
             }
             Section {

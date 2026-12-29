@@ -21,7 +21,7 @@ struct ProductionView: View {
                         Quiet(icon: "movieclapper", title: "No production in these days")
                     } else {
                         SectionTitle(text: "Clients", count: clients.count)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 12)], spacing: 12) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 12, alignment: .top)], spacing: 12) {
                             ForEach(clients) { client in
                                 Button {
                                     navigator.open(.clientProduction(id: client.id, month: model.range.month?.text))

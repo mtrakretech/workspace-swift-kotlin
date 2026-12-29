@@ -75,6 +75,7 @@ struct CalendarView: View {
         .sheet(item: $day) { DaySheet(day: $0) }
         // A link or a notification led somewhere else, so nothing of this page stays open over it.
         .onChange(of: navigator.tab) { if navigator.tab != .calendar { (day, adding, choosing, printing, isImporting) = (nil, nil, nil, nil, false) } }
+        .onChange(of: navigator.stacks[.calendar]?.count) { if navigator.stacks[.calendar]?.isEmpty == false { day = nil } }
         .sheet(item: $adding) { $0.form(person.calendar.lists) }
         .sheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
         .onChange(of: model.dayToOpen, initial: true) {

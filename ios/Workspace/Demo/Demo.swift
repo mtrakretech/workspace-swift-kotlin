@@ -162,6 +162,14 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("notifications/daily-settings"): return try file("daily-messages")
         case _ where path.hasSuffix("notifications/reminder-settings"): return text(#"{"title":"Reminder","message":"{client} · {note}","sound":"chime","push":true}"#)
         case _ where path.hasSuffix("notifications/delivery-health"): return text(#"{"devices":{"apple":9,"android":6,"web":4},"queued":0,"failed":1,"recent":[]}"#)
+        case _ where path.hasSuffix("stories/archive"):
+            struct One: Decodable { var stories: JSON }
+            struct People: Decodable { var people: [One] }
+            struct Page<Stories: Decodable>: Decodable { struct Props: Decodable { var stories: Stories }; var props: Props }
+            let home = try file("dashboard").body
+            let feed = try JSONDecoder().decode(Page<JSON>.self, from: home).props.stories
+            let people = try JSONDecoder().decode(Page<People>.self, from: home).props.stories.people
+            return Answer(status: 200, body: try JSONEncoder().encode(["feed": feed, "stories": people.first?.stories ?? .list([])]))
         case _ where path.hasSuffix("stories/people"): return text(#"{"users":[{"id":3,"name":"Karo Test","avatar":null}]}"#)
         case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
         case _ where path.hasSuffix("workspace/seo"):

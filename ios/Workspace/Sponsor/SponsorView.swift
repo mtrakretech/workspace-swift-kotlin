@@ -117,16 +117,20 @@ struct SponsorDaysBar: View {
     @Binding var isChoosing: Bool
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach([SponsorSpan.today, .yesterday, .thisWeek, .last7, .thisMonth, .last30, .all]) { one in
-                    chip(one == .all ? "All time" : one.rawValue, isOn: days.span == one) { days.choose(one) }
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach([SponsorSpan.today, .yesterday, .thisWeek, .last7, .thisMonth, .last30, .all]) { one in
+                        chip(one == .all ? "All time" : one.rawValue, isOn: days.span == one) { days.choose(one) }.id(one.rawValue)
+                    }
+                    chip(days.span == nil ? days.words : "Other days", isOn: days.span == nil) { isChoosing = true }.id("")
                 }
-                chip(days.span == nil ? days.words : "Other days", isOn: days.span == nil) { isChoosing = true }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
+            .scrollIndicators(.hidden).padding(.vertical, 6).sensoryFeedback(.selection, trigger: days)
+            .onAppear { reader.scrollTo(days.span?.rawValue ?? "", anchor: .center) }
+            .onChange(of: days) { withAnimation(.snappy(duration: 0.25)) { reader.scrollTo(days.span?.rawValue ?? "", anchor: .center) } }
         }
-        .scrollIndicators(.hidden).padding(.vertical, 6).sensoryFeedback(.selection, trigger: days)
         .sheet(isPresented: $isChoosing) {
             DaysSheet(range: DayRange(days.span == .all ? Month(of: days.to).first : days.from, days.to)) { range in
                 days.span = nil; (days.from, days.to) = (range.from, range.to)

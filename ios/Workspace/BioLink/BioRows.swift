@@ -15,9 +15,9 @@ struct BioProfileRows: View {
                     .frame(width: 60, height: 60).background(Color(bio: page[.avatarBg])).clipShape(.rect(cornerRadius: page[.avatarShape] == "circle" ? 30 : 12))
                 BioPictureMenu(title: page.photo.isEmpty ? "Add a photo" : "Change the photo", use: .photo, editor: editor, place: editor.bind(\.photo))
             }
-            TextField("Name", text: editor.bind(\.title).limited(to: 64))
-            TextField("Short bio", text: editor.bind(\.words).limited(to: 180), axis: .vertical).lineLimit(2 ... 5)
-            TextField("Bottom line", text: editor.bind(\.[BioPage.Copy.bottomLine]).limited(to: 160), axis: .vertical).lineLimit(1 ... 4)
+            TextField("Name", text: editor.bind(\.title).limited(to: 64)).named("Name")
+            TextField("Short bio", text: editor.bind(\.words).limited(to: 180), axis: .vertical).lineLimit(2 ... 5).named("Short bio")
+            TextField("Bottom line", text: editor.bind(\.[BioPage.Copy.bottomLine]).limited(to: 160), axis: .vertical).lineLimit(1 ... 4).named("Bottom line")
         } header: {
             Text("Profile")
         } footer: {
@@ -289,8 +289,8 @@ private struct BioLinkSheet: View {
                     ).foregroundStyle(link.address.isEmpty && !link.value.isEmpty ? Look.design : Look.quiet)
                 }
                 Section("Words") {
-                    TextField("Title", text: bind(\.title).limited(to: 80))
-                    TextField("Short description", text: bind(\.words).limited(to: 120))
+                    TextField("Title", text: bind(\.title).limited(to: 80)).named("Title")
+                    TextField("Short description", text: bind(\.words).limited(to: 120)).named("Short description")
                 }
                 Section {
                     Picker("Show as", selection: bind(\.isSmall)) {
@@ -484,9 +484,9 @@ struct BioSharingRows: View {
             Text("Without its own icon the tab shows the page's photo. A square PNG looks best.")
         }
         Section {
-            TextField("Title, like your name and what you do", text: editor.bind(\.[BioPage.Search.title]).limited(to: 70))
-            TextField("A short summary of the page", text: editor.bind(\.[BioPage.Search.description]).limited(to: 160), axis: .vertical).lineLimit(2 ... 5)
-            TextField("Search words, with commas between them", text: editor.bind(\.[BioPage.Search.keywords]).limited(to: 300))
+            TextField("Like your name and what you do", text: editor.bind(\.[BioPage.Search.title]).limited(to: 70)).named("Title")
+            TextField("What the page is about", text: editor.bind(\.[BioPage.Search.description]).limited(to: 160), axis: .vertical).lineLimit(2 ... 5).named("Summary")
+            TextField("With commas between them", text: editor.bind(\.[BioPage.Search.keywords]).limited(to: 300)).named("Search words")
         } header: {
             Text("Search and sharing")
         } footer: {

@@ -14,7 +14,7 @@ struct FeedbackView: View {
             Panel(padding: 22, snow: 1) {
                 VStack(spacing: 10) {
                     Text(average, format: .number.precision(.fractionLength(1))).font(.viola(46, .semibold, .largeTitle)).foregroundStyle(Look.cream)
-                    Stars(rating: Int(average.rounded()), size: 20)
+                    Stars(rating: average, size: 20)
                     Text(wall.items.count == 1 ? "1 opinion" : "\(wall.items.count) opinions").font(.note).foregroundStyle(Look.quiet)
                     MainButton(title: wall.hasSubmitted ? "Edit your rating" : "Share your rating", icon: "star") { isWriting = true }.padding(.top, 8)
                 }
@@ -45,12 +45,18 @@ struct FeedbackView: View {
 }
 
 struct Stars: View {
-    var rating: Int
+    var rating: Double
     var size: CGFloat
+    init(rating: Double, size: CGFloat) { (self.rating, self.size) = (rating, size) }
+    init(rating: Int, size: CGFloat) { self.init(rating: Double(rating), size: size) }
+
     var body: some View {
         HStack(spacing: size / 6) {
-            ForEach(1 ... 5, id: \.self) { Image(systemName: $0 <= rating ? "star.fill" : "star").foregroundStyle($0 <= rating ? Look.cream : Look.faint) }
-        }.font(.system(size: size)).accessibilityElement().accessibilityLabel("\(rating) of 5 stars")
+            ForEach(1 ... 5, id: \.self) { star in
+                let part = rating - Double(star - 1)
+                Image(systemName: part >= 0.75 ? "star.fill" : part >= 0.25 ? "star.leadinghalf.filled" : "star").foregroundStyle(part >= 0.25 ? Look.cream : Look.faint)
+            }
+        }.font(.system(size: size)).accessibilityElement().accessibilityLabel("\(rating.formatted(.number.precision(.fractionLength(0 ... 1)))) of 5 stars")
     }
 }
 

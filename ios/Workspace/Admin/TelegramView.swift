@@ -287,9 +287,10 @@ private struct TelegramPlaceSheet: View {
             }
         ) {
             Section {
-                TextField("Name", text: $place.name.limited(to: 100))
+                TextField("Name", text: $place.name.limited(to: 100)).named("Name")
                 Picker("Kind", selection: $place.kind) { ForEach(TelegramPlace.Kind.allCases) { Text($0.title).tag($0) } }
-                TextField("Chat number or @channel", text: $place.chat).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("-100", text: $place.chat).keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled().named(
+                    "Chat number or @channel")
                 LabeledContent("Topic number") {
                     TextField(
                         "None",
@@ -385,7 +386,7 @@ private struct TelegramLayoutView: View {
             }
         ) {
             Section {
-                TextField("Name", text: $layout.name.limited(to: 100))
+                TextField("Name", text: $layout.name.limited(to: 100)).named("Name")
                 Picker("Kind", selection: $layout.kind) { ForEach(TelegramLayout.Kind.allCases) { Text($0.title).tag($0) } }
                 Toggle("Right to left", isOn: $layout.isRightToLeft).tint(Look.gold)
             }

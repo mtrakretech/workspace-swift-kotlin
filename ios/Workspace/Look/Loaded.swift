@@ -79,22 +79,27 @@ struct Choices<Value: Hashable>: View {
     @Namespace private var space
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 6) {
-                ForEach(all, id: \.value) { one in
-                    let isOn = one.value == chosen
-                    Button {
-                        withAnimation(.snappy(duration: 0.25)) { chosen = one.value }
-                    } label: {
-                        Text(one.title).font(.strong).foregroundStyle(isOn ? Look.onCream : .white).padding(.horizontal, 16).frame(minHeight: 38)
-                            .background { if isOn { Capsule().fill(Look.cream).matchedGeometryEffect(id: "chosen", in: space) } else { Capsule().fill(Look.inset) } }
-                            .contentShape(.capsule)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(all, id: \.value) { one in
+                        let isOn = one.value == chosen
+                        Button {
+                            withAnimation(.snappy(duration: 0.25)) { chosen = one.value }
+                        } label: {
+                            Text(one.title).font(.strong).foregroundStyle(isOn ? Look.onCream : .white).padding(.horizontal, 16).frame(minHeight: 38)
+                                .background { if isOn { Capsule().fill(Look.cream).matchedGeometryEffect(id: "chosen", in: space) } else { Capsule().fill(Look.inset) } }
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
                     }
-                    .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
+            .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: chosen)
+            // The chosen one is never half outside.
+            .onAppear { reader.scrollTo(chosen, anchor: .center) }
+            .onChange(of: chosen) { withAnimation(.snappy(duration: 0.25)) { reader.scrollTo(chosen, anchor: .center) } }
         }
-        .scrollIndicators(.hidden).scrollClipDisabled().sensoryFeedback(.selection, trigger: chosen)
     }
 }
 

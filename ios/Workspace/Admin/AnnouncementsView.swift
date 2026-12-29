@@ -185,6 +185,7 @@ struct DailyMessagesView: View {
             if isOff { Label("The server is set not to send these by itself now.", systemImage: "exclamationmark.triangle").font(.note).foregroundStyle(Look.design) }
             if let problem { Text(problem).foregroundStyle(Look.late) }
             if let messages {
+                Text("{name} becomes the name of the person who reads it.").font(.small).foregroundStyle(Look.quiet).listRowBackground(Color.clear)
                 ForEach(messages.indices, id: \.self) { one in
                     let bind = Binding {
                         self.messages?[one] ?? messages[one]
@@ -203,9 +204,9 @@ struct DailyMessagesView: View {
                                 }, displayedComponents: .hourAndMinute
                             ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
                             Picker("To", selection: bind.role) { ForEach(DailyMessage.groups, id: \.id) { Text($0.title).tag($0.id) } }
-                            TextField("Title", text: bind.title).multilineTextAlignment(messages[one].title.readsFromRight ? .trailing : .leading)
+                            TextField("Title", text: bind.title).multilineTextAlignment(messages[one].title.readsFromRight ? .trailing : .leading).named("Title")
                             TextField("Message", text: bind.description, axis: .vertical).multilineTextAlignment(messages[one].description.readsFromRight ? .trailing : .leading)
-                                .lineLimit(2 ... 8)
+                                .lineLimit(2 ... 8).named("Message")
                         }
                     }
                 }
@@ -225,7 +226,6 @@ struct DailyMessagesView: View {
         .font(.text).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
         .navigationTitle("Automatic messages").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { if isBusy { ProgressView() } else { Button("Save") { save() }.disabled(messages == nil || messages == saved) } } }
-        .safeAreaInset(edge: .bottom) { Text("{name} becomes the name of the person who reads it.").font(.small).foregroundStyle(Look.faint).padding(.bottom, 6) }
         .task {
             guard messages == nil else { return }
             do { let answer = try await person.workspace.dailyMessages(); (messages, saved, isOff) = (answer.templates, answer.templates, answer.automationEnabled == false) } catch
@@ -266,8 +266,8 @@ struct ReminderTextView: View {
                     message = $0
                 }
                 Section {
-                    TextField("Title", text: bind.title.limited(to: 120)).multilineTextAlignment(now.title.readsFromRight ? .trailing : .leading)
-                    TextField("Message", text: bind.message.limited(to: 1000), axis: .vertical).lineLimit(2 ... 8)
+                    TextField("Title", text: bind.title.limited(to: 120)).multilineTextAlignment(now.title.readsFromRight ? .trailing : .leading).named("Title")
+                    TextField("Message", text: bind.message.limited(to: 1000), axis: .vertical).lineLimit(2 ... 8).named("Message")
                 } footer: {
                     Text("These become the real words: {client}, {note}, {employee}, {name}, {date}, {time}.")
                 }

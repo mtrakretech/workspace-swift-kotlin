@@ -169,8 +169,18 @@ struct SitePicture: View {
 struct WinterHills: View {
     var body: some View {
         GeometryReader { space in
+            // On a tablet the hills are narrower than the page, so they end softly.
+            let height = min(space.size.width / 3, 144), isWhole = height * 3 >= space.size.width
             SitePicture(path: "/seasonal/uploaded-winter-landscape.webp", side: 600)
-                .frame(width: space.size.width, height: min(space.size.width / 3, 144)).frame(maxHeight: .infinity, alignment: .bottom)
+                .frame(width: height * 3, height: height)
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: isWhole ? .black : .clear, location: 0), .init(color: .black, location: 0.14), .init(color: .black, location: 0.86),
+                            .init(color: isWhole ? .black : .clear, location: 1)
+                        ], startPoint: .leading, endPoint: .trailing)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
         .ignoresSafeArea().allowsHitTesting(false)
     }
