@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pictures of every screen in the simulator, drawn from the invented answers in contract/fixtures.
-#   ios/tools/pictures.sh <Viola.app> <folder for the pictures> [start|team|tools|admin|tablet]
+#   ios/tools/pictures.sh <Viola.app> <folder for the pictures> [start|client|team|tools|pages|admin|tablet]
 set -euo pipefail
 app=$1
 mkdir -p "$2"
@@ -8,6 +8,7 @@ out=$(cd "$2" && pwd)
 fixtures=$(cd "$(dirname "$0")/../../contract/fixtures" && pwd)
 turn=$(mktemp -d)
 failed=0
+looked=0
 say() { echo "$(date +%T) $*"; }
 # macOS has no timeout command, and a simulator that hangs would hold the build for an hour.
 # One that hangs too deep to be stopped is left behind.
@@ -52,20 +53,23 @@ look_inside() {
   local app_id
   app_id=$(pgrep -x Viola | head -1 || true)
   if [ -z "$app_id" ]; then say "The app is gone"; return; fi
-  ps -o %cpu=,time= -p "$app_id" || true
-  within 60 sample "$app_id" 2 -file "$turn.txt" >/dev/null 2>&1 || true
+  ps -o state=,%cpu=,time= -p "$app_id" || true
+  # Reading all its names takes minutes on a busy Mac, so only the first time.
+  if [ "$looked" = 1 ]; then return; fi
+  looked=1
+  within 300 sample "$app_id" 1 -file "$turn.txt" >/dev/null 2>&1 || say "It could not be looked into"
   if [ -f "$turn.txt" ]; then
-    grep "(in Viola" "$turn.txt" | sed -E 's/^[ +!:|]*//' | cut -c1-220 | head -40 || true
+    grep -E "Thread_|\(in Viola|_wait|semaphore|psynch|mach_msg" "$turn.txt" | sed -E 's/^[ +!:|]*//' | cut -c1-200 | head -120 || true
     sed -n '/Sort by top of stack/,$p' "$turn.txt" | cut -c1-160 | head -14
     rm -f "$turn.txt"
   fi
 }
 
 # One start of the app goes through all the screens of one person: a start is the slow part. When a screen does not come,
-# the next start goes on behind it. The last two words of the start are a setting, as if this phone had answered the
+# it gets a second start, and the third goes on behind it. The last two words of the start are a setting, as if this phone had answered the
 # question about notifications already.
 tour() { # person, screens, a word behind the names
-  local left=$2 quiet found
+  local left=$2 again="" quiet found
   while [ -n "$left" ]; do
     rm -f "$turn"/*
     open_app "$1" "$left" -alerts-asked 9999999999 || say "The app did not start"
@@ -80,10 +84,11 @@ tour() { # person, screens, a word behind the names
       else
         sleep 0.3
         quiet=$((quiet + 1))
-        if [ "$quiet" -gt 200 ]; then
+        if [ "$quiet" -gt 150 ]; then
           say "${left%% *}-$1 does not come"
-          failed=1
           look_inside
+          if [ "$again" != "$left" ]; then again=$left; break; fi
+          failed=1
           shoot "stuck-${left%% *}-$1${3:-}"
           if [ "$left" = "${left#* }" ]; then left=""; else left=${left#* }; fi
           break
@@ -105,14 +110,15 @@ case ${3:-all} in start | all)
   open_app designer ""
   sleep 12
   shoot invite-designer
-  tour client "home tools profile social-form support feedback services packages monthly-report"
   tour designer "home inbox search assistant"
   xcrun simctl ui "$phone" content_size accessibility-medium
   tour designer "home profile" -large-text
   xcrun simctl ui "$phone" content_size large
 esac
+case ${3:-all} in client | all) tour client "home tools profile social-form support feedback services packages monthly-report" ;; esac
 case ${3:-all} in team | all) tour admin "home story-editor calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
-case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
+case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client" ;; esac
+case ${3:-all} in pages | all) tour admin "bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
 case ${3:-all} in tablet) tour admin "home calendar production reports tools notes board assistant-talk" -tablet ;; esac
 if [ "$failed" = 1 ]; then echo "Some screens did not come." >&2; exit 1; fi
