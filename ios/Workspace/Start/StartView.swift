@@ -157,28 +157,6 @@ private struct Glow: View {
     }
 }
 
-struct WelcomeView: View {
-    var model: StartModel
-    @State private var lifted = false
-    @Environment(\.accessibilityReduceMotion) private var still
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            ViolaFace().fill(Look.cream).frame(width: 78, height: 78).padding(28).glassEffect(.regular, in: .rect(cornerRadius: 42))
-                .offset(y: lifted ? -6 : 6).padding(.bottom, 24).accessibilityHidden(true)
-            Text("Your whole workspace,\nin your hand").font(.hero).multilineTextAlignment(.center)
-            Text("Tasks, clients, reports and your team, live.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center)
-            Spacer()
-            Spacer()
-            MainButton(title: "Open workspace") { model.go(.signIn) }
-            QuietButton(title: "Create account") { model.go(.signUp) }
-        }
-        .padding(24).frame(maxWidth: 480)
-        .onAppear { if !still { withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { lifted = true } } }
-    }
-}
-
 struct StartForm: View {
     @Bindable var model: StartModel
     var notice: String?

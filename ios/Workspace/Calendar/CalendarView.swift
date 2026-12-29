@@ -36,7 +36,7 @@ struct CalendarView: View {
         let remote = model.page(model.shown)
         ScrollView {
             VStack(spacing: 14) {
-                CalendarHead(page: remote?.value, choosing: $choosing, adding: $adding, go: go)
+                CalendarHead(page: remote?.value, choosing: $choosing, adding: $adding, isImporting: $isImporting, go: go, print: print)
                 if let problem = remote?.error, remote?.value != nil { OldNews(problem: problem) }
                 MonthGrid(month: model.shown, page: remote?.value, kind: kind) { day = $0 }
                     .id(model.shown)
@@ -50,16 +50,6 @@ struct CalendarView: View {
                         })
                 if let page = remote?.value {
                     Summary(page: page, kind: $kind)
-                    HStack(spacing: 10) {
-                        QuietButton(title: "Print", icon: "printer") {
-                            if let client = page.clientToPrint(isClient: person.access.isClient) {
-                                printing = Printing(page: page, client: client)
-                            } else {
-                                Task { if !(await PrintSheet.out(page, nil, isPortrait: false)) { person.tell("No client has work to print in this month.", isProblem: true) } }
-                            }
-                        }
-                        if person.access.isAdmin { QuietButton(title: "Import PDF", icon: "doc.badge.arrow.up") { isImporting = true } }
-                    }
                 } else if let problem = remote?.error {
                     Quiet(icon: "wifi.slash", title: "This month could not be loaded", words: problem, retry: remote?.refreshSoon)
                 } else {
@@ -84,6 +74,14 @@ struct CalendarView: View {
             day = wanted
         }
         .sensoryFeedback(.selection, trigger: model.shown)
+    }
+
+    private func print(_ page: CalendarPage) {
+        if let client = page.clientToPrint(isClient: person.access.isClient) {
+            printing = Printing(page: page, client: client)
+        } else {
+            Task { if !(await PrintSheet.out(page, nil, isPortrait: false)) { person.tell("No client has work to print in this month.", isProblem: true) } }
+        }
     }
 
     private func go(to month: Month) {
@@ -119,7 +117,9 @@ private struct CalendarHead: View {
     var page: CalendarPage?
     @Binding var choosing: Narrowing?
     @Binding var adding: Adding?
+    @Binding var isImporting: Bool
     var go: (Month) -> Void
+    var print: (CalendarPage) -> Void
     @Environment(SignedIn.self) private var person
 
     var body: some View {
@@ -140,7 +140,11 @@ private struct CalendarHead: View {
                     Spacer()
                     arrow("Next month", "arrow.right") { go(model.shown.adding(1)) }
                 }
-                if model.lists != nil { AddMenu(day: Day(at: .now), adding: $adding, isWide: true) }
+                HStack(spacing: 8) {
+                    if let page { Button("Print") { print(page) }.buttonStyle(HeadButton()) }
+                    if person.access.isAdmin { Button("Import PDF") { isImporting = true }.buttonStyle(HeadButton()) }
+                    if model.lists != nil { AddMenu(day: Day(at: .now), adding: $adding, isWide: true) }
+                }
                 if let page, page.canFilterOverview {
                     HStack(spacing: 8) {
                         let clients = page.clientPreviewClients.isEmpty ? page.clients : page.clientPreviewClients
