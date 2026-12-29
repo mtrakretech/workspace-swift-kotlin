@@ -10,6 +10,7 @@ Android. Both talk to the same server as the website and follow the same rules a
 | `android/app` | The Android screens, notifications, camera |
 | `ios/WorkspaceCore` | The same data, rules, roles and network in Swift |
 | `ios/Workspace` | The iPhone screens, notifications, camera |
+| `ios/Reminders`, `ios/Shared` | The reminder cards of the Lock Screen and the Dynamic Island |
 | `tools/` | The check for private data, and the script that writes the Android icons |
 
 ## Working on it
