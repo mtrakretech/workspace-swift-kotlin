@@ -101,7 +101,10 @@ struct SocialBriefsView: View {
                         if let industry = one.industry, !industry.isEmpty { Tag(text: industry) }
                     }
                     Words(one.name).font(.heading).foregroundStyle(.white).lineLimit(2)
-                    Text([one.date.map { Clock.shortDay($0) }, one.email, one.fileCount > 0 ? "\(one.fileCount) files" : nil].compactMap(\.self).joined(separator: " · ")).font(
+                    Text(
+                        [one.date.map { Clock.shortDay($0) }, one.email, one.fileCount > 0 ? "\(one.fileCount) \(one.fileCount == 1 ? "file" : "files")" : nil].compactMap(\.self)
+                            .joined(separator: " · ")
+                    ).font(
                         .note
                     ).foregroundStyle(Look.quiet).lineLimit(1)
                 }
