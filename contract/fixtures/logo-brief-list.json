@@ -1,0 +1,74 @@
+{
+  "submissions": [
+    {
+      "id": "b1",
+      "status": "in_progress",
+      "submittedAt": "2026-12-27T09:15:00.000Z",
+      "workspaceClientId": 11,
+      "data": {
+        "brandNameEnglish": "Lana Bakery",
+        "brandNameKurdish": "نانەواخانەی لانا",
+        "brandNameArabic": "",
+        "languages": [
+          "English",
+          "Kurdish"
+        ],
+        "industry": "Restaurant",
+        "aboutBusiness": "We bake \"fresh\" bread \\ cakes every morning.",
+        "personalityTraits": [
+          "Friendly",
+          "Elegant"
+        ],
+        "audienceAge": "20-45",
+        "audienceGender": "Both",
+        "audienceLocation": "Erbil",
+        "logoType": "Combination Mark",
+        "logoStyle": [
+          "Minimal"
+        ],
+        "logoIdea": "A loaf that looks like a sun.",
+        "preferredColors": "Gold and cream",
+        "avoidedColors": "Neon",
+        "uploadedLogos": [
+          {
+            "id": "p1",
+            "name": "sun.png",
+            "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+            "size": 70
+          }
+        ],
+        "logoLikes": [
+          "Simplicity"
+        ],
+        "slogan": "Fresh every day",
+        "fullName": "Lana Sample",
+        "companyName": "",
+        "phoneWhatsApp": "+964 750 000 0000",
+        "email": "lana@example.com",
+        "preferredContact": "WhatsApp"
+      }
+    },
+    {
+      "id": "b2",
+      "status": "new",
+      "submittedAt": "2026-12-20T09:15:00.000Z",
+      "workspaceClientId": null,
+      "data": {
+        "brandNameEnglish": "North Clinic",
+        "industry": "Medical",
+        "fullName": "Aram Sample",
+        "companyName": "North Group",
+        "email": "aram@example.com",
+        "languages": [],
+        "personalityTraits": [],
+        "logoStyle": [],
+        "symbolsIncluded": [],
+        "colorFeelings": [],
+        "uploadedLogos": [],
+        "logoLikes": [],
+        "usagePlacements": []
+      }
+    }
+  ],
+  "total": 2
+}

@@ -10,6 +10,8 @@ import com.violakrd.workspace.core.WorkspaceJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 /** The last answer of each main screen, so the app opens at once and still shows something without internet. */
 class SavedPages(context: Context) {
@@ -76,7 +78,14 @@ class Settings(context: Context) {
         get() = store.getBoolean("films-back", false)
         set(value) = store.edit { putBoolean("films-back", value) }
 
+    /** Names for fonts that somebody fills in often. */
+    var fontPresets: Map<String, Map<Int, String>>
+        get() = store.getString("font-presets", null)?.let { runCatching { WorkspaceJson.decodeFromString(presetsType, it) }.getOrNull() }.orEmpty()
+        set(value) = store.edit { putString("font-presets", WorkspaceJson.encodeToString(presetsType, value)) }
+
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)
         set(value) = store.edit { putBoolean("has-used-account", value) }
 }
+
+private val presetsType = MapSerializer(String.serializer(), MapSerializer(Int.serializer(), String.serializer()))

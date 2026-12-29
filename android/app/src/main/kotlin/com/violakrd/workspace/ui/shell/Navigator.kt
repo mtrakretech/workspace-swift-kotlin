@@ -74,6 +74,10 @@ sealed interface Place : NavKey {
     @Serializable data object WorkTimer : Place
     @Serializable data object ManageAttendance : Place
     @Serializable data object TalkWithManager : Place
+    @Serializable data object Fonts : Place
+    @Serializable data object LogoBriefs : Place
+    @Serializable data class OneLogoBrief(val id: String) : Place
+    @Serializable data object MonthlyReport : Place
     @Serializable data object Clients : Place
     @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
     @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
@@ -187,18 +191,18 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Passwords -> Tab.Tools to Place.Passwords
     Area.Feedback -> Tab.Tools to Place.Feedback
     Area.AttendanceRequests -> Tab.Tools to Place.TalkWithManager
-    Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
+    Area.LogoBrief -> Tab.Tools to Place.LogoBriefs
     Area.WorkTimer -> Tab.Tools to Place.WorkTimer
     Area.TeamAttendance -> Tab.Tools to Place.ManageAttendance
     Area.Notes -> Tab.Tools to Place.Notes
     Area.Services -> Tab.Tools to Place.Services
     Area.Packages -> Tab.Tools to Place.Packages
     Area.Support -> Tab.Tools to Place.Support
-    Area.MonthlyReport -> Tab.Tools to Place.Later("Monthly Report")
+    Area.MonthlyReport -> Tab.Tools to Place.MonthlyReport
     Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
     Area.LiveSponsor -> Tab.Tools to Place.Sponsor
     Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
-    Area.FontStudio -> Tab.Tools to Place.Later("Font")
+    Area.FontStudio -> Tab.Tools to Place.Fonts
     Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
     Area.Users -> Tab.Profile to Place.Users
     Area.Roles -> Tab.Profile to Place.Roles

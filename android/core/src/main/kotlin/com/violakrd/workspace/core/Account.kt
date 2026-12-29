@@ -66,6 +66,11 @@ public class Access(public val account: Account) {
     /** Screen Time shows them the whole team. */
     public val leadsTeam: Boolean = isAdmin || isManager
 
+    /** The builder of the Monthly Report, which changes one document for the whole agency. */
+    public val buildsReports: Boolean get() = isAdmin
+    /** The report service gives them the whole document and has no shorter answer for them. */
+    internal val readsWholeReport: Boolean get() = isAdmin || isStaff
+
     /** The list of filmed videos as a table for a computer. */
     public val canExportProduction: Boolean get() = !isClient && !isProductionOnly
 

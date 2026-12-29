@@ -720,6 +720,8 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public val assistant: Assistant = Assistant(http)
     public val admin: Administration = Administration(http)
+    public val fonts: FontLibrary = FontLibrary(http)
+    public val monthly: MonthlyReports = MonthlyReports(http)
 }
 
 @kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)

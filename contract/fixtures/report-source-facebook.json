@@ -1,0 +1,13 @@
+[
+ {
+  "posts": [
+   {
+    "post_id": "77",
+    "created_time": "2026-12-09T00:00:00+0000",
+    "displayUrl": "https://www.facebook.com/photo/?fbid=1",
+    "full_picture": "https://pictures.example/fb.jpg",
+    "permalink_url": "https://www.facebook.com/photo/?fbid=1"
+   }
+  ]
+ }
+]

@@ -1,0 +1,44 @@
+[
+ {
+  "latestPosts": [
+   {
+    "id": "900",
+    "type": "Sidecar",
+    "shortCode": "NEW9",
+    "timestamp": "2026-12-28T08:00:00.000Z",
+    "displayUrl": "https://pictures.example/new9.jpg",
+    "images": [
+     "https://pictures.example/new9b.jpg"
+    ],
+    "childPosts": [
+     {
+      "displayUrl": "https://pictures.example/new9c.jpg"
+     },
+     {}
+    ],
+    "likesCount": 7,
+    "commentsCount": null,
+    "url": "https://www.instagram.com/p/NEW9/"
+   },
+   {
+    "id": "1",
+    "type": "Video",
+    "shortCode": "AAA111",
+    "timestamp": "2026-12-27T18:30:00.000Z",
+    "displayUrl": "https://pictures.example/fresh1.jpg",
+    "likesCount": 99,
+    "url": "https://www.instagram.com/reel/AAA111/"
+   },
+   {
+    "id": "old",
+    "type": "Image",
+    "timestamp": "2026-11-02T08:00:00.000Z",
+    "url": "https://www.instagram.com/p/NOV/"
+   },
+   {
+    "id": "none",
+    "type": "Image"
+   }
+  ]
+ }
+]
