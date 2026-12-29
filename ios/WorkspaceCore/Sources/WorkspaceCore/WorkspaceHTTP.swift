@@ -64,6 +64,7 @@ public actor WorkspaceHTTP {
     private let store: (any AnswerStore)?
     private var token: String?
     private var pageVersion: String?
+    private var brandingToken: String?
 
     public init(site: URL, transport: any Transport, userAgent: String, browserCheck: (any BrowserCheckSolver)? = nil, store: (any AnswerStore)? = nil) {
         (self.site, self.transport, self.userAgent, self.browserCheck, self.store) = (site, transport, userAgent, browserCheck, store)
@@ -249,6 +250,24 @@ public actor WorkspaceHTTP {
         return try checked(answer).body
     }
 
+    /// Branding knows a change by a token of its own, which only its page holds.
+    public func sendBranding(_ action: String, _ body: Data, type: String = "application/json") async throws -> Data {
+        for isSecond in [false, true] {
+            if brandingToken == nil {
+                var request = URLRequest(url: URL(string: "\(Service.branding.rawValue)/", relativeTo: site.appending(path: "/"))?.absoluteURL ?? site)
+                request.setValue("text/html", forHTTPHeaderField: "Accept")
+                brandingToken = Self.pageToken(try checked(try await send(request)).body)
+                guard brandingToken != nil else { throw WorkspaceError.unreadable }
+            }
+            do { return try await call(.branding, "POST", "api.php", query: ["action": action], body: body, type: type, headers: ["X-CSRF-Token": brandingToken ?? ""]) } catch WorkspaceError.notAllowed(let words) {
+                // Its session ended, and a new one has a new token.
+                brandingToken = nil
+                if isSecond { throw WorkspaceError.notAllowed(words) }
+            }
+        }
+        throw WorkspaceError.unreadable
+    }
+
     public nonisolated func keep(_ value: some Encodable, as name: String) { if let data = try? JSONEncoder().encode(value) { store?.save(data, as: name) } }
 
     private struct SignInAnswer: Decodable { var pending: Bool? }
@@ -269,7 +288,7 @@ public actor WorkspaceHTTP {
     }
 
     public func use(token: String) { self.token = token }
-    private func forgetSession() { (token, pageVersion) = (nil, nil) }
+    private func forgetSession() { (token, pageVersion, brandingToken) = (nil, nil, nil) }
 
     private struct Token: Decodable, Sendable { var token: String }
 
@@ -308,7 +327,7 @@ public actor WorkspaceHTTP {
             throw WorkspaceError.offline
         }
         let wantsHTML = original.value(forHTTPHeaderField: "Accept") == "text/html"
-        let check = answer.isHTML && (!wantsHTML || Self.embeddedPage(answer.body) == nil)
+        let check = answer.isHTML && (!wantsHTML || (Self.embeddedPage(answer.body) == nil && Self.pageToken(answer.body) == nil))
         // A web page in place of data is the host's browser check, or its error page when it is overloaded.
         guard check, !(300 ..< 400).contains(answer.status), answer.status != 419 else { return answer }
         // A change is not sent twice, even when the check page seems to say that the first one never arrived.
@@ -343,6 +362,11 @@ public actor WorkspaceHTTP {
 
     private static func decode<Value: Decodable>(_ data: Data) throws -> Value {
         do { return try JSONDecoder().decode(Value.self, from: data) } catch { throw WorkspaceError.unreadable }
+    }
+
+    /// The token that a page carries for its own changes.
+    static func pageToken(_ html: Data) -> String? {
+        String(decoding: html.prefix(4096), as: UTF8.self).firstMatch(of: #/<meta name="csrf-token" content="([A-Za-z0-9]+)">/#).map { String($0.1) }
     }
 
     /// The data a page carries for its first drawing: JSON inside one attribute.

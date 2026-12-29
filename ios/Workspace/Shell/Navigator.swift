@@ -47,6 +47,8 @@ enum Place: Hashable {
     case sponsorSettings
     case monthlyReport
     case reportClient(id: String)
+    case branding
+    case presentation(id: String)
     case bioPages
     case bioPage(slug: String)
     /// A part whose own screen is still being built. It never opens the website instead.
@@ -205,7 +207,7 @@ extension Area {
         case .monthlyReport: (.tools, .monthlyReport)
         case .socialBrief: (.tools, .socialBriefs)
         case .liveSponsor: (.tools, .sponsor)
-        case .brandingPresentation: (.tools, .later(title: "Branding Presentation"))
+        case .brandingPresentation: (.tools, .branding)
         case .fontStudio: (.tools, .later(title: "Font"))
         case .bioLink: (.tools, .bioPages)
         case .calendarSettings: (.profile, .later(title: "Calendar settings"))

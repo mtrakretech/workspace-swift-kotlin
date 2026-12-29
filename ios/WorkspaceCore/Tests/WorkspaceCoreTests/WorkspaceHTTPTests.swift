@@ -53,6 +53,18 @@ struct WorkspaceHTTPTests {
         #expect(asked[1].value(forHTTPHeaderField: "User-Agent") == "ViolaTest/1")
     }
 
+    @Test func brandingTakesItsTokenFromItsPage() async throws {
+        let page = text("<!doctype html><html><head><meta name=\"csrf-token\" content=\"abc123\"></head></html>"), next = text("<html><meta name=\"csrf-token\" content=\"def456\"></html>")
+        let (workspace, script, _) = make(page, text("{\"ok\":true}"), text("{\"error\":\"Session check failed.\"}", 403), next, text("{\"ok\":true}"))
+        try await workspace.choosePresentationSound("a1", nil)
+        try await workspace.archivePresentation("a1")
+        let asked = await script.asked
+        #expect(asked.map { $0.httpMethod ?? "GET" } == ["GET", "POST", "POST", "GET", "POST"])
+        #expect(asked[0].url?.absoluteString == "https://workspace.violakrd.com/branding-presentation/")
+        #expect(asked[1].url?.absoluteString == "https://workspace.violakrd.com/branding-presentation/api.php?action=soundtrack")
+        #expect(asked[1].value(forHTTPHeaderField: "X-CSRF-Token") == "abc123" && asked[4].value(forHTTPHeaderField: "X-CSRF-Token") == "def456")
+    }
+
     @Test func aNewlyPublishedWebsiteIsReadInFullAgain() async throws {
         let page = Answer(status: 200, body: try Fixtures.html("dashboard"))
         let (workspace, script, _) = make(page, text("", 409), page)

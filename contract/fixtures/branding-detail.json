@@ -1,0 +1,13 @@
+{"presentation":{"id":"a1b2c3","title":"Cedar Cafe identity","client":"Cedar Cafe","description":"Second round, after the call on Monday.","archived":0,"soundtrack_id":"s1","created_at":1766900000,"updated_at":1766930000},
+ "assets":[
+  {"id":"f1","name":"identity.pdf","mime":"application/pdf","kind":"pdf","size":8400000,"position":1,"preview_for":null,"url":"media.php?id=f1"},
+  {"id":"p1","name":"identity-1.webp","mime":"image/webp","kind":"image","size":210000,"position":2,"preview_for":"f1","url":"media.php?id=p1"},
+  {"id":"p2","name":"identity-2.webp","mime":"image/webp","kind":"image","size":190000,"position":3,"preview_for":"f1","url":"media.php?id=p2"},
+  {"id":"i1","name":"shop-front.jpg","mime":"image/jpeg","kind":"image","size":940000,"position":4,"preview_for":null,"url":"media.php?id=i1"},
+  {"id":"s1","name":"piano.mp3","mime":"audio/mpeg","kind":"audio","size":3100000,"position":5,"preview_for":null,"url":"media.php?id=s1"}
+ ],
+ "links":[
+  {"id":"l1","presentation_id":"a1b2c3","label":"Cedar Cafe, second round","slug":"cedar-cafe","expires_at":null,"allow_download":1,"created_at":1766930000,"is_public":1,"revoked":0,"views":18,"url":"https://example.com/branding-presentation/cedar-cafe"},
+  {"id":"l2","presentation_id":"a1b2c3","label":"First round","slug":"cedar-first","expires_at":1766000000,"allow_download":0,"created_at":1765900000,"is_public":0,"revoked":0,"views":6,"url":"https://example.com/branding-presentation/share.php?slug=cedar-first&key=0"},
+  {"id":"l3","presentation_id":"a1b2c3","label":"Test","slug":"test","expires_at":null,"allow_download":0,"created_at":1765800000,"is_public":0,"revoked":1,"views":0,"url":"https://example.com/branding-presentation/share.php?slug=test&key=0"}
+ ]}
