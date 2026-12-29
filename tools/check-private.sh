@@ -10,7 +10,8 @@ files='\.(jks|keystore|p12|p8|pfx|cer|pem|key|mobileprovision|env|sqlite|db|ttf|
 secrets='-----BEGIN [A-Z ]*PRIVATE'' KEY|gh[pousr]_[A-Za-z0-9]{30,}|github''_pat_[A-Za-z0-9_]{30,}|AIza''[A-Za-z0-9_-]{30,}|AKIA''[A-Z0-9]{16}|xox''[abpr]-[A-Za-z0-9-]{10,}|sk''-[A-Za-z0-9_-]{30,}|eyJ''[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}'
 emails='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 paths='/home/u''[0-9]{6,}|/run''/media/'
-allowed='@(example\.(com|org)|[A-Za-z0-9.-]*\.example)\b|noreply@|git@github\.com|@[0-9.]+x?\.(png|json)'
+# `this@Name.member` is Kotlin and no address.
+allowed='(^|:)this@[A-Z][A-Za-z]*\.[a-z]+$|@(example\.(com|org)|[A-Za-z0-9.-]*\.example)\b|noreply@|git@github\.com|@[0-9.]+x?\.(png|json)'
 
 failed=0
 report() { echo "Found in $1:"; echo "$2" | sed 's/^/  /'; failed=1; }

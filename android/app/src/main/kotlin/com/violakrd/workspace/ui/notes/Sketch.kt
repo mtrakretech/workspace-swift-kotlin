@@ -70,15 +70,15 @@ class Sketch {
         return new
     }
 
-    inner class Stroke(private val pageWidth: Float, private val density: Float, private val from: Offset) {
+    inner class Stroke(private val pageWidth: Float, private val density: Float, private val from: Offset, chosen: SketchTool = tool, ink: Color = color) {
         private val path = Path()
         private var last = from
-        private val tool = this@Sketch.tool
+        private val tool = chosen
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            color = this@Sketch.color.toArgb()
+            color = ink.toArgb()
             strokeWidth = width * density * when (tool) { SketchTool.Marker -> 3f; SketchTool.Eraser -> 4f; else -> 1f }
             if (tool == SketchTool.Marker) alpha = 89
             if (tool == SketchTool.Eraser) xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
