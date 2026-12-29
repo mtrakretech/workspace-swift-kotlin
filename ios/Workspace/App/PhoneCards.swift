@@ -35,7 +35,7 @@ enum PhoneCards {
                 guard known.insert(id).inserted else { continue }
                 follow(id)
                 // The newest card of a reminder is the right one, never two of the same.
-                await end { $0.id != id && $0.attributes.reminder == reminder }
+                await end(all.filter { $0.id != id && $0.attributes.reminder == reminder }.map(\.id))
             }
         }
     }
@@ -80,7 +80,7 @@ enum PhoneCards {
         let shown = all.filter { $0.activityState == .active || $0.activityState == .stale }.map(\.attributes.id)
         guard let answer = try? await app.workspace.reminderCards(token: token, before: UserDefaults.standard.string(forKey: beforeKey), shown: shown) else { return }
         for card in answer.start { start(card) }
-        await end { !answer.keep.contains($0.attributes.id) }
+        await end(all.filter { !answer.keep.contains($0.attributes.id) }.map(\.id))
     }
 
     /// One that the system refuses is offered again the next time.
@@ -92,10 +92,10 @@ enum PhoneCards {
     }
 
     /// After signing out nothing of that person stays on the phone.
-    static func clear() { Task { await end { _ in true } } }
+    static func clear() { Task { await end(all.map(\.id)) } }
 
-    private static func end(_ isOver: (Activity<ViolaReminderAttributes>) -> Bool) async {
-        for one in all where isOver(one) { await one.end(nil, dismissalPolicy: .immediate) }
+    @concurrent private static func end(_ ids: [String]) async {
+        for one in Activity<ViolaReminderAttributes>.activities where ids.contains(one.id) { await one.end(nil, dismissalPolicy: .immediate) }
     }
 }
 
