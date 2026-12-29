@@ -53,7 +53,9 @@ jobs:
           path: build.log
           retention-days: 7
 
+  # The main branch gets what was drawn and looked at on a branch before.
   draw:
+    if: github.ref_name != 'main'
     needs: build
     runs-on: macos-26-intel
     permissions:
