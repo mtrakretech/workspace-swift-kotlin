@@ -11,31 +11,7 @@ struct RolesView: View {
         Loaded(areas: ["people"], width: 900) {
             try await person.workspace.roles()
         } content: { page, remote in
-            ForEach(page.roles.filter { !$0.isPlain }) { role in
-                Button {
-                    opened = Opened(role: role)
-                } label: {
-                    Panel(padding: 16, radius: 20) {
-                        HStack(alignment: .top, spacing: 13) {
-                            Image(systemName: role.isAdmin ? "lock" : "person").foregroundStyle(Look.cream).frame(width: 40, height: 40).background(
-                                Look.cream.opacity(0.12), in: .rect(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Words(role.name).font(.title)
-                                if let about = role.description, !about.isEmpty { Text(about).font(.note).foregroundStyle(Look.quiet).multilineTextAlignment(.leading) }
-                                Text(
-                                    role.isAdmin
-                                        ? "May do everything"
-                                        : role.permissions.isEmpty
-                                            ? "No permissions yet" : "\(role.permissions.count) \(role.permissions.count == 1 ? "permission" : "permissions")"
-                                ).font(.small).foregroundStyle(Look.faint)
-                            }
-                            Spacer(minLength: 0)
-                            if role.canChange { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint) }
-                        }
-                    }
-                }
-                .buttonStyle(.press).disabled(!role.canChange)
-            }
+            ForEach(page.roles.filter { !$0.isPlain }) { role in RoleCard(role: role) { opened = Opened(role: role) } }
         }
         .beside { page, remote in
             Color.clear
@@ -43,6 +19,49 @@ struct RolesView: View {
         }
         .navigationTitle("Roles").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New role", systemImage: "plus") { opened = Opened() } } }
+    }
+}
+
+/// One role. What it may do unfolds under its number.
+private struct RoleCard: View {
+    var role: WorkspaceRole
+    var change: () -> Void
+    @State private var isOpen = false
+
+    var body: some View {
+        Panel(padding: 16, radius: 20) {
+            HStack(alignment: .top, spacing: 13) {
+                Image(systemName: role.isAdmin ? "lock" : "person").foregroundStyle(Look.cream).frame(width: 36, height: 36).background(Look.inset, in: .circle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Words(role.name).font(.title)
+                    if let about = role.description, !about.isEmpty { Text(about).font(.note).foregroundStyle(Look.quiet) }
+                }
+                Spacer(minLength: 0)
+                if role.canChange {
+                    Button("Change \(role.name)", systemImage: "pencil", action: change).labelStyle(.iconOnly).foregroundStyle(Look.quiet).frame(width: 40, height: 40)
+                        .contentShape(.rect)
+                }
+            }
+            Button {
+                withAnimation(.smooth(duration: 0.28)) { isOpen.toggle() }
+            } label: {
+                Label(role.isAdmin ? "May do everything" : "\(role.permissions.count) \(role.permissions.count == 1 ? "permission" : "permissions")", systemImage: "key")
+                    .labelStyle(TightLabel())
+                    .font(.small).foregroundStyle(isOpen ? Look.cream : Look.quiet).padding(.horizontal, 13).frame(minHeight: 32)
+                    .background(isOpen ? Look.cream.opacity(0.12) : Look.inset, in: .capsule).contentShape(.capsule)
+            }
+            .disabled(role.permissions.isEmpty).accessibilityValue(isOpen ? "Open" : "Closed").padding(.top, 12)
+            if isOpen {
+                FlowRow {
+                    ForEach(role.permissions) { one in
+                        Text(one.name).font(.small).foregroundStyle(Color(hex: 0x6EE7B7)).padding(.horizontal, 11).padding(.vertical, 6).background(
+                            Look.done.opacity(0.14), in: .capsule)
+                    }
+                }
+                .padding(.top, 12).transition(.opacity)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
