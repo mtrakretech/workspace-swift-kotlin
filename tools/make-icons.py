@@ -36,6 +36,7 @@ ICONS = {
     "Flower": "flower-2", "Armchair": "armchair", "Building": "building-2", "Car": "car", "Gem": "gem", "Chip": "cpu", "Pulse": "heart-pulse", "Shirt": "shirt",
     "School": "graduation-cap", "Plane": "plane", "Bed": "bed-double", "Bank": "landmark", "Paw": "paw-print", "Game": "gamepad-2", "Package": "package",
     "Wrench": "wrench", "Bag": "shopping-bag", "Bulb": "lightbulb", "Code": "code-xml", "Store": "store", "Phone": "phone", "Copy": "copy", "Order": "arrow-down-wide-narrow",
+    "Scissors": "scissors", "Hand": "hand", "Redo": "redo-2", "Fit": "maximize", "Grid": "grid-3x3", "Library": "library", "Arrange": "layout-dashboard", "Cards": "layout-grid", "Sticky": "sticky-note",
 }
 
 

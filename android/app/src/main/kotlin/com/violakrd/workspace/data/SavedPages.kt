@@ -50,6 +50,15 @@ class Settings(context: Context) {
             store.edit { putBoolean("snow", value) }
         }
 
+    private var grid by mutableStateOf(store.getBoolean("board-grid", true))
+    /** The points behind the cards of a Space. */
+    var hasGrid: Boolean
+        get() = grid
+        set(value) {
+            grid = value
+            store.edit { putBoolean("board-grid", value) }
+        }
+
     /** When the moving introduction was last seen. It comes at most once a day. */
     var introSeenAt: Long
         get() = store.getLong("intro-seen-at", 0)

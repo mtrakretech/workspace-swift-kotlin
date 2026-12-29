@@ -18,6 +18,7 @@ import com.violakrd.workspace.ui.inbox.InboxModel
 import com.violakrd.workspace.ui.production.ProductionModel
 import com.violakrd.workspace.ui.reports.ReportsModel
 import com.violakrd.workspace.ui.notes.NotesModel
+import com.violakrd.workspace.ui.spaces.SpacesModel
 import com.violakrd.workspace.ui.sponsor.SponsorModel
 import com.violakrd.workspace.ui.time.TalkModel
 import com.violakrd.workspace.ui.time.WorkTimeModel
@@ -62,6 +63,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val passwords = PasswordsModel(this)
     val support = SupportModel(this)
     val sponsor = SponsorModel(this)
+    val spaces = SpacesModel(this)
     val feedback = Remote(this) { workspace.feedback() }
     /** People who wait for a yes. Only a super admin may ask for them. */
     val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
@@ -86,6 +88,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
                 if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
                 if ("inspiration" in areas && inspiration.board.value != null) inspiration.board.refresh()
+                if ("spaces" in areas && spaces.list.value != null) spaces.list.refresh()
+                if (areas.any { it in setOf("spaces", "space-content") }) spaces.refreshOpen()
                 if ("support" in areas) support.refresh()
                 if ("settings" in areas) toolOrder.refresh()
                 if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }

@@ -749,6 +749,58 @@ object Icons {
         "M11 8h7",
         "M11 12h4",
     )
+    val Scissors: ImageVector by outlined("Scissors",
+        "M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M8.12 8.12 12 12",
+        "M20 4 8.12 15.88",
+        "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M14.8 14.8 20 20",
+    )
+    val Hand: ImageVector by outlined("Hand",
+        "M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2",
+        "M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2",
+        "M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8",
+        "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15",
+    )
+    val Redo: ImageVector by outlined("Redo",
+        "m15 14 5-5-5-5",
+        "M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13",
+    )
+    val Fit: ImageVector by outlined("Fit",
+        "M8 3H5a2 2 0 0 0-2 2v3",
+        "M21 8V5a2 2 0 0 0-2-2h-3",
+        "M3 16v3a2 2 0 0 0 2 2h3",
+        "M16 21h3a2 2 0 0 0 2-2v-3",
+    )
+    val Grid: ImageVector by outlined("Grid",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z",
+        "M3 9h18",
+        "M3 15h18",
+        "M9 3v18",
+        "M15 3v18",
+    )
+    val Library: ImageVector by outlined("Library",
+        "m16 6 4 14",
+        "M12 6v14",
+        "M8 8v12",
+        "M4 4v16",
+    )
+    val Arrange: ImageVector by outlined("Arrange",
+        "M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1Z",
+        "M15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1Z",
+        "M15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1Z",
+        "M4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1Z",
+    )
+    val Cards: ImageVector by outlined("Cards",
+        "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+        "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+        "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+        "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1Z",
+    )
+    val Sticky: ImageVector by outlined("Sticky",
+        "M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z",
+        "M15 3v5a1 1 0 0 0 1 1h5",
+    )
 }
 
 private fun outlined(name: String, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {

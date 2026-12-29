@@ -120,6 +120,9 @@ public class Access(public val account: Account) {
     /** The server drops the note of a designer or of someone who is only in production, so they are not asked for one. */
     public val canNoteWhenFinishing: Boolean = isAdmin || !(isProductionOnly || has("designer") || account.roles == listOf("production-team"))
 
+    /** Changing a task on a Space. Designers and people who are only in production may not, whatever rights they have. */
+    public val canEditBoardTasks: Boolean = isAdmin || !isClient && !isProductionOnly && !has("designer") && can("edit-tasks")
+
     /** Notes that belong to a Space are the content writer's. */
     public val canEditSpaceNotes: Boolean = isAdmin || has("content-writer")
 

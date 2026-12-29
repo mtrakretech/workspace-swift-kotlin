@@ -33,6 +33,9 @@ sealed interface Place : NavKey {
     @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
+    @Serializable data object Spaces : Place
+    /** A whiteboard, with one card in the middle when a link names it. */
+    @Serializable data class Board(val id: Int, val name: String = "", val card: Int? = null) : Place
     @Serializable data object LateWork : Place
     @Serializable data object Notes : Place
     @Serializable data class OneNote(val id: String) : Place
@@ -74,10 +77,10 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
     val top: NavKey get() = stacks.getValue(tab).last()
 
     /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
-    val section: Area get() = when (val place = stacks.getValue(Tab.Calendar).getOrNull(1)) {
+    val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {
         Place.Production, is Place.ClientProduction -> Area.Production
         Place.Reports, Place.LateWork -> Area.Reports
-        is Place.Later -> if (place == Area.Spaces.place().second) Area.Spaces else Area.Calendar
+        Place.Spaces, is Place.Board -> Area.Spaces
         else -> Area.Calendar
     }
 
@@ -147,7 +150,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Inbox -> Tab.Home to Place.Inbox
     Area.Search -> Tab.Home to Place.Search
     Area.Production -> Tab.Calendar to Place.Production
-    Area.Spaces -> Tab.Calendar to Place.Later("Spaces")
+    Area.Spaces -> Tab.Calendar to Place.Spaces
     Area.Reports -> Tab.Calendar to Place.Reports
     Area.LateWork -> Tab.Calendar to Place.LateWork
     Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
@@ -207,6 +210,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
             val section = ClientSection.of(destination.section)
             if (opened && section != null) open(Place.ClientFiles(destination.clientId, section))
         }
+        is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
         is Destination.Conversation -> go(Area.Assistant)
         is Destination.Story -> go(Area.Home, Place.Later("Story"))
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))

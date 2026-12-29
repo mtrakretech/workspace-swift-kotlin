@@ -29,6 +29,7 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.planning.EditForm
 import com.violakrd.workspace.ui.planning.ReminderEditor
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -122,6 +123,7 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
             onReopen = { phase -> scope.launch { busy = phase; person.home.reopen(task, phase); busy = null } },
             onPublish = { published -> scope.launch { person.home.publish(task, published) } },
             onFile = { address, name -> person.workspace.file(address)?.takeIf { it.host == person.graph.site.host }?.let { person.openFile(it, name) } },
+            onBoard = { node -> onClose(); person.graph.links.open("/clients-calendar/spaces/${node.spaceId}#node-${node.id}") },
             onEdit = { editing = true },
             onDelete = { scope.launch { if (person.home.delete(task)) onClose() } },
         )
@@ -132,7 +134,7 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
 @Composable
 fun TaskDetails(
     task: WorkspaceTask, access: Access, busy: TaskPhase? = null,
-    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {},
+    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {}, onBoard: (SpaceNode) -> Unit = {},
     onFile: (String, String) -> Unit = { _, _ -> }, onEdit: () -> Unit = {}, onDelete: () -> Unit = {},
 ) {
     val links = LocalUriHandler.current
@@ -181,6 +183,7 @@ fun TaskDetails(
                 if (!node.url.isNullOrBlank()) Opener(node.fileName ?: node.url.orEmpty(), node.url.orEmpty(), node.fileName != null, onFile, links)
                 for (asset in node.assets) Opener(asset.name, asset.url, asset.kind == "file", onFile, links)
             }
+            if (access.canOpen(Area.Spaces)) for (node in task.spaceNodes.filter { it.spaceId != null }.distinctBy { it.spaceId }) QuietButton("Open its space", Modifier.fillMaxWidth(), DockIcons.Spaces.outline) { onBoard(node) }
             for (reference in task.references) Opener(reference.name, reference.url, reference.kind == "file", onFile, links)
         }
 

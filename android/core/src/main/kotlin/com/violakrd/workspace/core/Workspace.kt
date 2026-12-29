@@ -254,6 +254,81 @@ public class Workspace(public val http: WorkspaceHttp) {
     public suspend fun sponsorPages(client: Int): SponsorPages = http.get("workspace/meta-ads/users/$client", SponsorPages.serializer())
     public suspend fun saveSponsorPages(client: Int, pages: Set<String>) { http.post("workspace/meta-ads/users/$client", JsonObject(mapOf("page_ids" to JsonArray(pages.map(::JsonPrimitive))))) }
 
+    // Spaces
+
+    public suspend fun spaces(): SpacesPage = http.page("spaces", SpacesPage.serializer())
+
+    /** The server only says where the new board is by sending the reader there, so the list tells its number. */
+    public suspend fun addSpace(name: String): Space {
+        http.post("spaces", texts("name" to name.trim()))
+        return spaces().spaces.filter { it.name == name.trim() }.maxByOrNull { it.id } ?: throw WorkspaceError.Unreadable()
+    }
+
+    public suspend fun rename(space: Space, name: String) { http.put("spaces/${space.id}", texts("name" to name.trim())) }
+    public suspend fun delete(space: Space) { http.delete("spaces/${space.id}") }
+
+    public suspend fun board(space: Int): BoardPage = http.page("spaces/$space", BoardPage.serializer()).trimmed()
+
+    /** Only the cards and lines, without the lists of tasks and people that come with a whole board. */
+    public suspend fun boardCards(space: Int): BoardCards = http.page("spaces/$space", BoardCards.serializer(), component = "Spaces/Show", only = listOf("nodes", "connections"))
+
+    /** Puts a card on a board and returns the board's cards with it. */
+    public suspend fun addCard(space: Int, kind: String, spot: Spot, content: String? = null): BoardCards {
+        http.post("spaces/$space/nodes", JsonObject(place(spot) + mapOf("kind" to JsonPrimitive(kind), "content" to JsonPrimitive(content))))
+        return boardCards(space)
+    }
+
+    private fun place(spot: Spot) = mapOf("x" to JsonPrimitive(spot.x), "y" to JsonPrimitive(spot.y))
+
+    /** The server takes no change to a link's card without its address, not even a new place. */
+    private suspend fun change(space: Int, card: BoardCard, values: Map<String, JsonPrimitive>) {
+        http.put("spaces/$space/nodes/${card.id}", JsonObject(if (card.kind == CardKind.Link) values + ("content" to JsonPrimitive(card.content)) else values))
+    }
+
+    public suspend fun move(space: Int, card: BoardCard, to: Spot): Unit = change(space, card, place(to))
+    public suspend fun name(space: Int, card: BoardCard, title: String): Unit = change(space, card, mapOf("title" to JsonPrimitive(title.trim().ifEmpty { null })))
+    public suspend fun paint(space: Int, card: BoardCard, color: String): Unit = change(space, card, mapOf("wire_color" to JsonPrimitive(color)))
+
+    /**
+     * Does a step, or takes one back, only when the board is still as the step expects it. The server answers "saved" also
+     * when it refused, so the board itself is asked afterwards. Returns the board's cards.
+     */
+    public suspend fun replay(space: Int, step: BoardStep): BoardCards {
+        send(space, step)
+        val now = boardCards(space)
+        if (!now.shows(step)) throw WorkspaceError.Invalid("Someone changed this in the meantime.", emptyMap())
+        return now
+    }
+
+    private suspend fun send(space: Int, step: BoardStep) {
+        when (step) {
+            is BoardStep.Move -> http.put("spaces/$space/nodes/${step.card}/history-position", JsonObject(place(step.to) + mapOf("expected_x" to JsonPrimitive(step.from.x), "expected_y" to JsonPrimitive(step.from.y))))
+            is BoardStep.Write -> http.put("spaces/$space/nodes/${step.card}/history-content", texts("expected" to step.before, "content" to step.after))
+            is BoardStep.Line -> http.put("spaces/$space/connections/history", JsonObject(mapOf("source_id" to JsonPrimitive(step.source), "target_id" to JsonPrimitive(step.target), "present" to JsonPrimitive(step.present))))
+            is BoardStep.TaskLine -> http.put("spaces/$space/nodes/${step.card}/history-task", JsonObject(mapOf("expected" to JsonPrimitive(step.before), "task_id" to JsonPrimitive(step.after))))
+            is BoardStep.Several -> step.steps.forEach { send(space, it) }
+            is BoardStep.MoveTask -> Unit
+        }
+    }
+
+    public suspend fun duplicate(space: Int, card: BoardCard) { http.post("spaces/$space/nodes/${card.id}/duplicate") }
+    public suspend fun keep(space: Int, card: BoardCard, title: String) { http.post("spaces/$space/nodes/${card.id}/library", texts("title" to title.trim())) }
+    public suspend fun insert(space: Int, piece: BoardPage.Saved, spot: Spot) { http.post("spaces/$space/library/${piece.id}", JsonObject(place(spot))) }
+    public suspend fun delete(space: Int, card: BoardCard) { http.delete("spaces/$space/nodes/${card.id}") }
+
+    public suspend fun attach(space: Int, card: Int, file: Upload) {
+        http.write("POST", "spaces/$space/nodes/$card/assets", MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("files[]", file.name.take(255), file.body()).build())
+    }
+    public suspend fun attach(space: Int, card: Int, link: String) { http.post("spaces/$space/nodes/$card/assets", texts("link" to link.trim())) }
+
+    public suspend fun connect(space: Int, source: Int, target: Int): BoardLine =
+        WorkspaceJson.decodeFromJsonElement(BoardLine.serializer(), http.post("spaces/$space/connections", JsonObject(mapOf("source_id" to JsonPrimitive(source), "target_id" to JsonPrimitive(target)))))
+    public suspend fun cut(space: Int, line: BoardLine) { http.delete("spaces/$space/connections/${line.id}") }
+
+    private fun BoardTask.body() = mapOf("client_id" to JsonPrimitive(clientId), "user_id" to JsonPrimitive(personId), "work_type_id" to JsonPrimitive(workTypeId), "date" to JsonPrimitive("$day"))
+    public suspend fun addTask(space: Int, task: BoardTask) { http.post("spaces/$space/tasks", JsonObject(task.body() + ("phase" to JsonPrimitive("post")))) }
+    public suspend fun saveTask(space: Int, card: BoardCard, task: BoardTask) { http.put("spaces/$space/tasks/${card.id}", JsonObject(task.body())) }
+
     public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
 
     public suspend fun calendar(month: YearMonth, clientId: Int? = null, personId: Int? = null): CalendarPage = http.page(

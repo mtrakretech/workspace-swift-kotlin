@@ -73,6 +73,8 @@ import com.violakrd.workspace.ui.notes.NotesScreen
 import com.violakrd.workspace.ui.time.ManageAttendanceScreen
 import com.violakrd.workspace.ui.time.TalkScreen
 import com.violakrd.workspace.ui.time.WorkTimerScreen
+import com.violakrd.workspace.ui.spaces.BoardScreen
+import com.violakrd.workspace.ui.spaces.SpacesScreen
 import com.violakrd.workspace.ui.sponsor.*
 import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
@@ -85,7 +87,7 @@ val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
 /** Where it snows. The calendar and the work screens never wear winter colours. */
 private val withSnow = setOf<NavKey>(Place.Home, Place.Tools, Place.Profile, Place.Assistant)
-private val withoutDock = { place: NavKey -> place == Place.Search }
+private val withoutDock = { place: NavKey -> place == Place.Search || place is Place.Board }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -176,7 +178,7 @@ fun Shell(person: SignedIn) {
                 onSelect = { navigator.select(it) },
             )
         }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock) 92.dp else 16.dp)) { data ->
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
     }
@@ -222,6 +224,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
         is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
         Place.Reports -> ReportsScreen(person, { navigator.open(Place.LateWork) }, navigator::back)
+        Place.Spaces -> SpacesScreen(person, { navigator.open(Place.Board(it.id, it.name)) }, navigator::back)
+        is Place.Board -> BoardScreen(person, place.id, place.name, place.card, navigator::back)
         Place.LateWork -> LateWorkScreen(person, navigator::back)
         is Place.Later -> LaterScreen(place.title, navigator::back)
     }

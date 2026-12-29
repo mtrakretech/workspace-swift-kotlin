@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
@@ -318,5 +320,103 @@ class BehaviourTest {
         rule.onNodeWithText("Search campaigns").performTextInput("winter")
         rule.onNodeWithText("Show all 1").performClick()
         rule.onNodeWithText("Winter offer").assertExists()
+    }
+
+    // A board. One dp of the test's screen is 2.625 points, and the canvas begins at its top left corner.
+
+    private val boardPage = WorkspaceJson.decodeFromJsonElement(
+        BoardPage.serializer(), (WorkspaceJson.parseToJsonElement(java.io.File(System.getProperty("fixtures"), "space.json").readText()) as kotlinx.serialization.json.JsonObject).getValue("props"),
+    ).trimmed()
+    private val told = mutableListOf<String>()
+
+    private fun openBoard(isHand: Boolean = false, canEdit: Boolean = true): com.violakrd.workspace.ui.spaces.BoardScene {
+        val scene = com.violakrd.workspace.ui.spaces.BoardScene(BoardView(40f, 0f, 1f))
+        rule.setContent {
+            ViolaTheme {
+                com.violakrd.workspace.ui.spaces.BoardCanvas(
+                    boardPage.copy(canEdit = canEdit), scene, emptyMap(), true, isHand,
+                    com.violakrd.workspace.ui.spaces.BoardActions(
+                        { told += "open ${it.id}" }, { told += "hold ${it.id}" }, { item, from, to -> told += "drop ${item.id} $from $to" }, { from, isRight, to -> told += "join ${from.id} $isRight ${to.id}" }, { wire, _ -> told += "line ${wire.line?.id}" },
+                    ),
+                )
+            }
+        }
+        rule.waitForIdle()
+        return scene
+    }
+    private fun at(x: Int, y: Int) = Offset(x * 2.625f, y * 2.625f)
+
+    // The first card lies at 40, 80, so on this screen its title begins at 80, 80.
+    @Test fun `a card moves by its title and the board by everything else`() {
+        val scene = openBoard()
+        rule.onRoot().performTouchInput { swipe(at(200, 100), at(250, 140), 400) }
+        assertEquals(1, told.size)
+        assertTrue(told[0], told[0].startsWith("drop 31 Spot(x=40, y=80) Spot(x=90, y=120)"))
+        assertEquals(BoardView(40f, 0f, 1f), scene.view)
+        // Its words belong to the board.
+        rule.onRoot().performTouchInput { down(at(200, 190)); moveTo(at(180, 220)); moveTo(at(170, 250)); advanceEventTime(400); moveTo(at(170, 250)); up() }
+        rule.waitForIdle()
+        assertEquals(1, told.size)
+        assertEquals(10f, scene.view!!.x, 1f)
+        assertEquals(60f, scene.view!!.y, 1f)
+    }
+
+    @Test fun `touching and holding a card, and touching a line`() {
+        openBoard()
+        rule.onRoot().performTouchInput { click(at(200, 170)) }
+        rule.onRoot().performTouchInput { longClick(at(200, 170), 900) }
+        // Halfway between the handles of the first card and the reference beside it.
+        rule.onRoot().performTouchInput { click(at(400, 135)) }
+        assertEquals(listOf("open 31", "hold 31", "line 11"), told)
+    }
+
+    @Test fun `a handle pulls a line, or waits for the next card`() {
+        val scene = openBoard()
+        val handle = at(40 + 40 + 292, 80 + 65)
+        rule.onRoot().performTouchInput { swipe(handle, at(200, 420), 400) }
+        assertEquals(listOf("join 31 true 32"), told)
+        assertEquals(null, scene.pulled)
+        rule.onRoot().performTouchInput { click(handle) }
+        assertEquals(BoardItem(31) to true, scene.waiting)
+        rule.onRoot().performTouchInput { click(at(200, 420)) }
+        assertEquals("join 31 true 32", told.last())
+        assertEquals(null, scene.waiting)
+        // Pulled into nothing it changes nothing.
+        rule.onRoot().performTouchInput { swipe(handle, at(200, 1200), 400) }
+        assertEquals(2, told.size)
+    }
+
+    @Test fun `two fingers only bring the board closer`() {
+        val scene = openBoard()
+        rule.onRoot().performTouchInput {
+            down(0, at(150, 100)); down(1, at(250, 100))
+            repeat(5) { moveBy(0, Offset(-26f, 0f)); moveBy(1, Offset(26f, 0f)) }
+            up(0); moveBy(1, Offset(200f, 0f)); up(1)
+        }
+        assertEquals(2f, scene.view!!.zoom, 0.1f)
+        assertTrue(told.isEmpty())
+        assertTrue(scene.held.isEmpty())
+    }
+
+    @Test fun `someone who may only read moves the board and opens cards`() {
+        openBoard(canEdit = false)
+        rule.onRoot().performTouchInput { swipe(at(200, 100), at(250, 140), 400) }
+        rule.onRoot().performTouchInput { longClick(at(250, 220), 900) }
+        assertTrue(told.toString(), told.none { it.startsWith("drop") || it.startsWith("hold") })
+    }
+
+    @Test fun `the hand leaves every card where it is`() {
+        val scene = openBoard(isHand = true)
+        rule.onRoot().performTouchInput { swipe(at(200, 100), at(250, 140), 400) }
+        assertTrue(told.isEmpty())
+        assertTrue(scene.view!!.x > 85f)
+    }
+
+    @Test fun `a link to a card opens its board for those who may`() {
+        val navigator = navigator()
+        assertTrue(navigator.to("/clients-calendar/spaces/5#node-31", admin))
+        assertEquals(Place.Board(5, card = 31), navigator.top)
+        assertEquals(Area.Spaces, navigator.section)
+        assertFalse(navigator().to("/clients-calendar/spaces/5", client))
     }
 }

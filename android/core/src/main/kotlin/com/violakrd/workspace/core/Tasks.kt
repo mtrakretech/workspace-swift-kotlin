@@ -96,6 +96,7 @@ public data class PhaseStatuses(
 @Serializable
 public data class SpaceNode(
     val id: Int,
+    @SerialName("space_id") val spaceId: Int? = null,
     val kind: String = "",
     val title: String? = null,
     val content: String? = null,

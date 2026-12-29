@@ -53,6 +53,7 @@ import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
+import com.violakrd.workspace.ui.spaces.*
 import com.violakrd.workspace.ui.sponsor.*
 import com.violakrd.workspace.ui.tools.*
 import kotlinx.serialization.KSerializer
@@ -396,6 +397,27 @@ class ScreenPictures {
             listOf(SponsorClient(9, "Client Test", "client@example.com", business = "Test Cafe"), SponsorClient(10, "Old Test", "old@example.com", false)), null, {}, {}, {}, {}, {},
         )
     }
+
+    private val space get() = props("space", BoardPage.serializer()).trimmed()
+    private fun board(name: String, page: BoardPage?, view: BoardView, scene: BoardScene.() -> Unit = {}) = picture(name) {
+        val held = androidx.compose.runtime.remember { BoardScene(view).apply(scene) }
+        BoardContent(page, "Winter campaign", if (page == null) "You're offline." else null, held, emptyMap(), true, false, BoardTools(onTask = {}, onUndo = {}), BoardActions(), {}, {}, {}, {})
+    }
+    @Test fun spaces() = picture("b9-spaces", Tab.Calendar, section = Area.Spaces) { SpacesContent(props("spaces", SpacesPage.serializer()), null, now, {}, {}, {}, {}, {}) {} }
+    @Test @Config(fontScale = 1.3f) fun spacesAsList() = picture("b9-spaces-list", Tab.Calendar, section = Area.Spaces) { SpacesContent(props("spaces", SpacesPage.serializer()), null, now, {}, {}, {}, {}, {}, startsAsList = true) {} }
+    @Test fun spacesNone() = picture("b9-spaces-none", Tab.Calendar, section = Area.Spaces) { SpacesContent(SpacesPage(canEdit = true), null, now, {}, {}, {}, {}, {}) {} }
+    @Test fun boardWhole() = board("b9-board", space, BoardView(20f, 150f, 0.34f))
+    @Test fun boardNear() = board("b9-board-near", space, BoardView(12f, -20f, 0.95f)) { waiting = BoardItem(31) to true }
+    @Test fun boardRight() = board("b9-board-right", space, BoardView(-600f, 40f, 0.9f)) { pulled = Triple(BoardItem(33), true, BoardPoint(800f, 420f)) }
+    @Test fun boardOfReader() = board("b9-board-reader", space.copy(canEdit = false), BoardView(12f, 40f, 0.6f))
+    @Test fun boardEmpty() = board("b9-board-empty", space.copy(cards = emptyList(), lines = emptyList()), BoardView())
+    @Test fun boardOffline() = board("b9-board-offline", null, BoardView())
+    @Test fun cardOfText() = picture("b9-card") { Box(Modifier.background(Viola.raised).padding(top = 30.dp)) { CardDetails(space.cards[0], space, true, CardChoices()) } }
+    @Test fun cardOfReference() = picture("b9-card-reference") { Box(Modifier.background(Viola.raised).padding(top = 30.dp)) { CardDetails(space.cards[2], space, true, CardChoices()) } }
+    @Test fun cardOfTask() = picture("b9-card-task") { Box(Modifier.background(Viola.raised).padding(top = 30.dp)) { CardDetails(space.cards.last(), space, true, CardChoices()) } }
+    @Test fun cardText() = picture("b9-text-form") { FormBody("Opening line", "Save", null, false, {}, {}) { TextFields(com.violakrd.workspace.ui.notes.RichCursor(BoardText.read(space.cards[0].words + "\n" + space.cards[1].words))) } }
+    @Test fun cardFiles() = picture("b9-files-form") { FormBody("Add files or links", "Add", null, true, {}, {}) { ReferenceFields(emptyList(), {}, "https://example.com", {}, "Sending file 1 of 3…") } }
+    @Test fun cardTask() = picture("b9-task-form") { FormBody("New task", "Create", null, false, {}, {}) { TaskFields(BoardTask(1, 7, 2, today), space) {} } }
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

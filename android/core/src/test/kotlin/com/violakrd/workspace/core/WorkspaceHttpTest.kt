@@ -99,6 +99,39 @@ class WorkspaceHttpTest {
         assertEquals(5, server.requestCount)
     }
 
+    @Test fun `writing on a board's card never covers somebody else's words`() = runBlocking {
+        http.useToken("t1")
+        val workspace = Workspace(http)
+        val step = BoardStep.Write(31, "old", "new")
+        // The server sends the reader back in the same way whether it saved or refused.
+        answer("", 302, "Location" to "http://localhost/clients-calendar/spaces/5")
+        answer(html("space"))
+        val refused = fails<WorkspaceError.Invalid> { workspace.replay(5, step) }
+        assertEquals("Someone changed this in the meantime.", refused.message)
+        val sent = server.takeRequest()
+        assertEquals("PUT /clients-calendar/spaces/5/nodes/31/history-content", "${sent.method} ${sent.target}")
+        assertEquals("""{"expected":"old","content":"new"}""", sent.body!!.utf8())
+        server.takeRequest()
+        answer("", 302, "Location" to "http://localhost/clients-calendar/spaces/5")
+        answer(Fixtures.text("space"))
+        assertEquals(6, workspace.replay(5, BoardStep.Line(31, 33, true)).cards.size)
+        server.takeRequest()
+        // The long lists of tasks and people are not asked for again.
+        assertEquals("nodes,connections", server.takeRequest().headers["X-Inertia-Partial-Data"])
+    }
+
+    @Test fun `a link's card moves together with its address`() = runBlocking {
+        http.useToken("t1")
+        repeat(3) { answer("""{"ok":true}""") }
+        val link = BoardCard(34, "link", content = "https://example.com/music")
+        Workspace(http).move(5, link, Spot(7, 8))
+        Workspace(http).move(5, BoardCard(31, "text", content = "words"), Spot(7, 8))
+        Workspace(http).name(5, BoardCard(31), "  ")
+        assertEquals(
+            listOf("""{"x":7,"y":8,"content":"https://example.com/music"}""", """{"x":7,"y":8}""", """{"title":null}"""), List(3) { server.takeRequest().body!!.utf8() },
+        )
+    }
+
     @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
         answer(html("production-month"))
         http.useToken("t1")

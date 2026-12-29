@@ -18,6 +18,8 @@ public sealed interface Destination {
     public data class Conversation(val id: String) : Destination
     public data class ProductionClient(val clientId: Int, val month: String?) : Destination
     public data class ClientAssets(val clientId: Int, val section: String? = null) : Destination
+    /** A whiteboard, with one of its cards in the middle when one is named. */
+    public data class Board(val space: Int, val card: Int? = null) : Destination
     /** Nothing in the app fits, so the notification centre opens, as on the website. */
     public data object Unknown : Destination
 
@@ -65,7 +67,7 @@ public sealed interface Destination {
                 "clients" -> if (id != null) ClientAssets(id, url.queryParameter("section")) else Open(Area.ClientAssets)
                 "users" -> if (url.queryParameter("approvals") == "1") Approvals else Open(Area.Users)
                 "roles" -> Open(Area.Roles)
-                "spaces" -> Open(Area.Spaces)
+                "spaces" -> if (id != null) Board(id, url.fragment?.removePrefix("node-")?.toIntOrNull()) else Open(Area.Spaces)
                 "settings" -> Open(if (parts.getOrNull(2) == "telegram") Area.Telegram else Area.CalendarSettings)
                 "telegram" -> Open(Area.Telegram)
                 "activity-logs", "activity" -> Open(Area.ActivityLog)
