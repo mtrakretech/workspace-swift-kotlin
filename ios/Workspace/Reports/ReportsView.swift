@@ -16,18 +16,22 @@ struct ReportsView: View {
                 if let page = model.page.value {
                     if let problem = model.page.error { OldNews(problem: problem) }
                     if let late = page.lateWork { LateRow(count: late) { navigator.open(.lateWork) } }
-                    SummaryCard(
-                        title: "Designs", kind: .design, done: page.designs.completed, planned: page.designs.planned,
-                        parts: [Part(name: "Done", count: page.designs.completed, color: Look.design)],
-                        numbers: [("Done", page.designs.completed), ("Pending", page.designs.pending)])
-                    SummaryCard(
-                        title: "Reels", kind: .reel, done: page.reels.completed, planned: page.reels.planned,
-                        parts: [
-                            Part(name: "Posted", count: page.reels.completed, color: Look.reel),
-                            Part(name: "Edited, not posted", count: page.reels.edited, color: Look.reel.opacity(0.45))
-                        ],
-                        numbers: [("Posted", page.reels.completed), ("Edited, not posted", page.reels.edited), ("Pending", page.reels.pending)]
-                            + (page.reels.extra > 0 ? [("Extra", page.reels.extra)] : []))
+                    PaperButtons(page: page, model: model)
+                    ToneTiles(
+                        kind: .design,
+                        tiles: [
+                            ("Total designs", page.designs.planned, .design), ("Completed designs", page.designs.completed, .done),
+                            ("Pending designs", page.designs.pending, .pending)
+                        ])
+                    ToneTiles(
+                        kind: .reel,
+                        tiles: [
+                            ("Total reels", page.reels.planned, .reel), ("Completed reels", page.reels.completed, .done), ("Edited, not posted", page.reels.edited, .edited),
+                            ("Pending reels", page.reels.pending, .pending)
+                        ])
+                    if page.reels.extra > 0 {
+                        Text("\(page.reels.extra) more \(page.reels.extra == 1 ? "reel" : "reels") than planned").font(.note).foregroundStyle(Look.quiet).padding(.horizontal, 4)
+                    }
                     if showsTeam, !page.topClients.isEmpty, model.clientId == nil { Podium(top: page.topClients) }
                     if page.timeline.count > 1 {
                         ChartPanel(title: "Day by day") {
@@ -53,7 +57,6 @@ struct ReportsView: View {
                         .padding(.top, 8)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)], spacing: 12) { ForEach(page.clientPackages) { PackageCard(one: $0) } }
                     }
-                    PaperButtons(page: page, model: model)
                 } else if let problem = model.page.error {
                     Quiet(icon: "wifi.slash", title: "The report could not be loaded", words: problem, retry: model.page.refreshSoon)
                 } else {
@@ -127,34 +130,46 @@ private struct LateRow: View {
     }
 }
 
-private struct SummaryCard: View {
-    var title: String
+/// The numbers of designs or of reels, each on a colour of its own.
+private struct ToneTiles: View {
+    enum Tone {
+        case design, reel, done, edited, pending
+        var colors: (from: UInt32, to: UInt32, line: UInt32, number: UInt32) {
+            switch self {
+            case .design: (0x574400, 0x292000, 0xFACC15, 0xFFFFFF)
+            case .reel: (0x5C1428, 0x2C0A15, 0xFB7185, 0xFFFFFF)
+            case .done: (0x064D38, 0x03271E, 0x34D399, 0x9AF0CA)
+            case .edited: (0x17407A, 0x10233F, 0x3B82F6, 0xA9CEFF)
+            case .pending: (0x43206B, 0x211035, 0xA78BFA, 0xDEC7FF)
+            }
+        }
+    }
     var kind: WorkKind
-    var done: Int
-    var planned: Int
-    var parts: [Part]
-    var numbers: [(name: String, count: Int)]
+    var tiles: [(name: String, count: Int, tone: Tone)]
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        Panel {
-            Label(title, systemImage: kind.icon).labelStyle(TightLabel()).font(.heading).foregroundStyle(.white, kind.color)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("\(done)").font(.viola(44, .light, .largeTitle)).contentTransition(.numericText())
-                Text("of \(planned)").font(.title).foregroundStyle(Look.quiet)
+        let across = tiles.count == 4 && width != .regular ? 2 : tiles.count
+        VStack(alignment: .leading, spacing: 12) {
+            Label(kind == .design ? "Designs" : "Reels", systemImage: kind.icon).labelStyle(TightLabel()).font(.viola(20, .semibold, .title3)).foregroundStyle(.white, kind.color)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: across), spacing: 10) {
+                ForEach(tiles, id: \.name) { one in tile(one.name, one.count, one.tone.colors) }
             }
-            .padding(.top, 6).padding(.bottom, 10)
-            SplitBar(parts: parts, total: planned)
-            HStack(alignment: .top, spacing: 20) {
-                ForEach(numbers, id: \.name) { one in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(one.count)").font(.title)
-                        Text(one.name).font(.small).foregroundStyle(Look.quiet)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.top, 14)
         }
+        .padding(.top, 10)
+    }
+
+    private func tile(_ name: String, _ count: Int, _ colors: (from: UInt32, to: UInt32, line: UInt32, number: UInt32)) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(name).font(.small).foregroundStyle(Color(hex: 0xE4E4E7)).lineLimit(2, reservesSpace: tiles.count == 3)
+            Spacer(minLength: 0)
+            Text("\(count)").font(.viola(28, .bold, .title)).foregroundStyle(Color(hex: colors.number)).contentTransition(.numericText())
+        }
+        .padding(12).frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
+        .background(LinearGradient(colors: [Color(hex: colors.from), Color(hex: colors.to)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color(hex: colors.line).opacity(0.6)) }
+        .accessibilityElement(children: .ignore).accessibilityLabel("\(name): \(count)")
     }
 }
 

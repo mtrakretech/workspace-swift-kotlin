@@ -77,7 +77,7 @@ enum ReportSheet: Drawn {
     }
 }
 
-/// Paper and tables at the end of the numbers.
+/// Paper and the table, above the numbers.
 struct PaperButtons: View {
     var page: ReportPage
     var model: ReportsModel
@@ -93,7 +93,7 @@ struct PaperButtons: View {
             }
             if person.access.canExportProduction { QuietButton(title: "Production table", icon: "tablecells", tint: Look.cream) { fetch() } }
         }
-        .disabled(isBusy).padding(.top, 8)
+        .disabled(isBusy)
         .sheet(
             isPresented: Binding {
                 table != nil
