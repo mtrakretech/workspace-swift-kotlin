@@ -33,6 +33,9 @@ else
   phone=$(xcrun simctl create viola-phone "iPhone 12 Pro Max" 2>/dev/null) || phone=$(xcrun simctl create viola-phone "$(newest 'iPhone .* Pro Max')")
 fi
 trap 'xcrun simctl delete "$phone"; rm -rf "$turn"' EXIT
+# The Mac must not save power while nobody touches it: its timers would stop, and the app's with them.
+caffeinate -dimsu -w $$ &
+sudo -n sysctl kern.timer.coalescing_enabled=0 >/dev/null 2>&1 || true
 say "Starting the phone"
 within 600 xcrun simctl bootstatus "$phone" -b | tail -2
 xcrun simctl list devices | grep viola-phone
@@ -60,7 +63,7 @@ look_inside() {
   within 300 sample "$app_id" 1 -file "$turn.txt" >/dev/null 2>&1 || say "It could not be looked into"
   if [ -f "$turn.txt" ]; then
     grep -E "Thread_|\(in Viola|_wait|semaphore|psynch|mach_msg" "$turn.txt" | sed -E 's/^[ +!:|]*//' | cut -c1-200 | head -120 || true
-    sed -n '/Sort by top of stack/,$p' "$turn.txt" | cut -c1-160 | head -14
+    sed -n '/Sort by top of stack/,$p' "$turn.txt" | cut -c1-160 | head -14 || true
     rm -f "$turn.txt"
   fi
 }
@@ -84,6 +87,8 @@ tour() { # person, screens, a word behind the names
       else
         sleep 0.3
         quiet=$((quiet + 1))
+        # An app without a person in front of it is sometimes put to sleep. This asks for it again, and it goes on where it was.
+        if [ $((quiet % 40)) = 0 ]; then within 30 xcrun simctl launch "$phone" com.violakrd.workspace >/dev/null 2>&1 || true; fi
         if [ "$quiet" -gt 150 ]; then
           say "${left%% *}-$1 does not come"
           look_inside
