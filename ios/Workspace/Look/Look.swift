@@ -63,8 +63,9 @@ nonisolated extension WorkType {
     }
 }
 
-/// The brand's fonts are not in this public repository. The app gets them once from the website it belongs to and keeps
-/// them; until then the phone's own fonts stand in.
+/// The website writes in Outfit, which is free for everybody and comes with the app. Its Kurdish font is Viola's own and
+/// not in this public repository: the app gets it once from the website it belongs to and keeps it. Until then the
+/// phone's own Kurdish letters stand in.
 @Observable
 final class BrandFonts {
     /// Goes up when the fonts arrive, so the screens draw their texts again.
@@ -72,30 +73,35 @@ final class BrandFonts {
     private let folder = URL.applicationSupportDirectory.appending(path: "fonts", directoryHint: .isDirectory)
     private static let latin: [(String, Font.Weight)] = [("Light", .light), ("Regular", .regular), ("Medium", .medium), ("SemiBold", .semibold), ("Bold", .bold)]
     private static let arabic = ["ViolaKrd-Regular", "ViolaKrd-Bold"]
-    private static var files: [String] { latin.map { "ViolaEng-\($0.0)" } + arabic }
 
     fileprivate static var latinNames: [Font.Weight: String] = [:]
     fileprivate static var arabicNames: [String] = []
 
-    init() { register() }
+    init() {
+        for (style, weight) in Self.latin {
+            Self.latinNames[weight] = Bundle.main.url(forResource: "Outfit-\(style)", withExtension: "ttf").flatMap(Self.register)
+        }
+        registerKurdish()
+    }
 
     private func file(_ name: String) -> URL { folder.appending(path: "\(name).ttf") }
 
-    private func register() {
-        let files = Self.files.map(file)
+    private static func register(_ file: URL) -> String? {
+        CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        let found = CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor]
+        return found?.first.flatMap { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String }
+    }
+
+    private func registerKurdish() {
+        let files = Self.arabic.map(file)
         guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path()) }) else { return }
-        func name(of file: URL) -> String? {
-            CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
-            let found = CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor]
-            return found?.first.flatMap { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String }
-        }
-        for (style, weight) in Self.latin { Self.latinNames[weight] = name(of: file("ViolaEng-\(style)")) }
-        Self.arabicNames = Self.arabic.compactMap { name(of: file($0)) }
+        Self.arabicNames = files.compactMap(Self.register)
         version += 1
     }
 
+    /// Asked for at the start and again after a sign-in, because the website's host lets nobody in before its own check.
     func fetchMissing(from site: URL) async {
-        let missing = Self.files.filter { !FileManager.default.fileExists(atPath: file($0).path()) }
+        let missing = Self.arabic.filter { !FileManager.default.fileExists(atPath: file($0).path()) }
         guard !missing.isEmpty else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in missing {
@@ -104,7 +110,7 @@ final class BrandFonts {
             guard let (data, answer) = try? await URLSession.shared.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200, Self.isFont(data) else { return }
             try? data.write(to: file(name), options: .atomic)
         }
-        register()
+        registerKurdish()
     }
 
     /// The host's check page would arrive here as a web page.

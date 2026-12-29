@@ -126,6 +126,7 @@ final class AppModel {
         } else {
             state = .signedIn(SignedIn(app: self, account: account))
             Alerts.shared.entered(account)
+            Task { await fonts.fetchMissing(from: Self.site) }
         }
     }
 

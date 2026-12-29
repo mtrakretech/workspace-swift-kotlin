@@ -34,4 +34,4 @@ tools/check-private.sh --history
 - No keys, service files, real people, real clients or notes about the server. Examples use invented names.
 - Who may open what is decided in one place per app (`Access`), never inside a screen.
 - A write is never sent twice on its own.
-- The brand fonts are not stored here. The app gets them once from the website it belongs to.
+- The website writes in Outfit, a free font (`ios/Workspace/Look/Outfit`, with its licence). The Kurdish brand font is not stored here: the app gets it once from the website it belongs to.

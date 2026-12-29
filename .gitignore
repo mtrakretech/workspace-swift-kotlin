@@ -13,9 +13,10 @@ secrets/
 local.properties
 keystore.properties
 
-# The brand's fonts come from the website when the app runs
+# The brand's Kurdish font comes from the website when the app runs. Outfit is free for everybody.
 *.ttf
 *.otf
+!ios/Workspace/Look/Outfit/Outfit-*.ttf
 
 # Builds
 build/
