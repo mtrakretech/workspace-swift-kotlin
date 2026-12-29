@@ -39,6 +39,7 @@ struct ShellView: View {
         .onChange(of: navigator.tab) { navigator.grow() }
         #if DEBUG
         .task { await Demo.tour(navigator, app) }
+        .overlay(alignment: .center) { if Demo.cards.isShown { DemoCards() } }
         #endif
     }
 
@@ -79,6 +80,7 @@ struct ShellView: View {
                         case .security: SecurityView()
                         case .myReminders: MyRemindersView()
                         case .alerts: AlertsView()
+                        case .alertSounds: AlertSoundsView()
                         case .storyArchive: StoryArchiveView()
                         case .screenTime: ScreenTimeView()
                         case .activityLog: ActivityLogView()

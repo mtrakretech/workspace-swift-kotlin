@@ -18,6 +18,7 @@ enum Place: Hashable {
     case security
     case myReminders
     case alerts
+    case alertSounds
     case storyArchive
     case screenTime
     case activityLog

@@ -18,6 +18,10 @@ enum Demo {
         return app
     }
 
+    /// The cards of the Lock Screen, drawn inside the app because a picture of the Lock Screen cannot be asked for.
+    @Observable final class Cards { var isShown = false }
+    static let cards = Cards()
+
     static func tour(_ navigator: Navigator, _ app: AppModel) async {
         guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
         for screen in screens.split(separator: " ").map(String.init) {
@@ -42,7 +46,7 @@ enum Demo {
         ]
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
-            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
             "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []), "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
             "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]), "assistant-use": (.assistant, [.assistantAdmin, .assistantPart(.use)]),
             "daily": (.profile, [.dailyMessages]), "mail": (.profile, [.mailSettings]), "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]), "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
@@ -58,6 +62,7 @@ enum Demo {
         }
         if case .signedIn(let person) = app.state { person.poster.start = nil }
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
+        cards.isShown = screen == "reminder-card"
         if let area = areas[screen] { navigator.open(area) }
         else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
         else if screen == "day" { app.waitingLink = .calendarDay("2026-12-01") }
@@ -126,6 +131,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("monthly-report/api/keys"): return text(#"{"count":2}"#)
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
+        case _ where path.hasSuffix("notification-sounds/list"): return try file("alert-sounds")
         case _ where path.hasSuffix("settings/telegram"): return try page("telegram")
         case _ where path.hasSuffix("clients-calendar/settings"): return try page("calendar-settings")
         case _ where path.hasSuffix("/spaces"): return try page("ios-spaces")
@@ -177,6 +183,21 @@ private nonisolated struct DemoTransport: Transport {
         case "out": #"{"user":null,"pending":false}"#
         default: user("employee", "designer", "Rona Test")
         }
+    }
+}
+
+struct DemoCards: View {
+    private func card(_ name: String, _ note: String, _ minutes: Double, _ by: String, _ others: Int, _ more: Int?, _ colors: String?) -> some View {
+        ReminderCard(reminder: CardReminder(.init(ticket: "0.demo", reminder: "r1", logo: "", colors: colors), .init(name: name, note: note, due: Date.now.timeIntervalSince1970 + minutes * 60, by: by, others: others, late: minutes <= 0, more: more)))
+            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            card("Cedar Cafe", "Send the final reel and the cover to the client", 42, "Sara", 2, 3, "3b2116,7a4a2b,ffffff,f4c98b")
+            card("Blue Door Studio", "Call about the January plan", -18, "", 0, nil, "0d2a4d,2c66a8,ffffff,9ccbff")
+            card("North Star Gym", "", 180, "Omar", 0, nil, nil)
+        }
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Look.night)
     }
 }
 #endif

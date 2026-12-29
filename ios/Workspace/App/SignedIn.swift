@@ -83,6 +83,8 @@ final class SignedIn {
         let minutes = Task { await countMinutes() }
         defer { minutes.cancel() }
         await refreshAll()
+        await PhoneCards.report(app)
+        await PhoneSound.follow(workspace)
         var known: LiveMarks?
         var failures = 0
         var slow = Date.now
@@ -157,6 +159,7 @@ final class SignedIn {
             await home.refresh()
             await calendar.refresh()
         }
+        if areas.contains("tasks") { await PhoneCards.report(app) }
         if areas.contains("attendance") { await refreshAttendance() }
         if areas.contains("people") { await refreshWaiting() }
         if areas.contains("inbox") { await inbox.refresh() }

@@ -161,6 +161,14 @@ final class Pictures {
         return small
     }
 
+    func picture(file: URL, side: CGFloat) async -> UIImage? {
+        let name = "\(file.path())@\(Int(side))" as NSString
+        if let known = kept.object(forKey: name) { return known }
+        guard let data = try? Data(contentsOf: file), let small = await Self.small(data, side: side) else { return nil }
+        kept.setObject(small, forKey: name)
+        return small
+    }
+
     @concurrent private static func small(_ data: Data, side: CGFloat) async -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,

@@ -133,6 +133,8 @@ final class AppModel {
         state = .signedOut(notice)
         answers.clear()
         Pictures.shared.clear()
+        PhoneCards.clear()
+        StoriesAhead.clear()
         Browser.forget(Self.site)
     }
 }

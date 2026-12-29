@@ -1,0 +1,2 @@
+{ "start": [ { "attributes": { "ticket": "41.a1b2c3d4", "reminder": "r12", "logo": "", "colors": "3b2116,7a4a2b,ffffff,f4c98b" }, "state": { "name": "Cedar Cafe", "note": "Send the final reel and the cover", "due": 1796299200, "by": "Sara", "others": 2, "late": false, "more": 3 }, "score": 90 } ],
+  "keep": ["39", "40"] }

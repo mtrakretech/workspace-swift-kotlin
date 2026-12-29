@@ -3,6 +3,7 @@ import SwiftUI
 /// Alerts on this phone: on or off, and one to try them.
 struct AlertsView: View {
     @Environment(SignedIn.self) private var person
+    @Environment(Navigator.self) private var navigator
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
     @State private var isBusy = false
@@ -33,6 +34,7 @@ struct AlertsView: View {
                         }
                     }
                 }
+                if person.access.isAdmin { QuietButton(title: "The sound of everybody’s alerts", icon: "speaker.wave.2") { navigator.open(.alertSounds) } }
                 Text("You get alerts for your tasks, reminders, messages, stories and approvals. This choice is only for this phone and your account.").font(.note).foregroundStyle(Look.quiet).padding(.horizontal, 6)
             }
             .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: 560).frame(maxWidth: .infinity)

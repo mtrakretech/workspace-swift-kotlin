@@ -8,7 +8,17 @@ import WorkspaceCore
 final class PhoneEvents: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         UNUserNotificationCenter.current().delegate = Alerts.shared
+        PhoneCards.watch()
         return true
+    }
+
+    /// A push without words. It wakes the closed app for some seconds, to hand over the tokens of the reminder cards.
+    func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        if let ticket = info["stories"] as? String { return await StoriesAhead.fetch(ticket, site: AppModel.site) ? .newData : .noData }
+        await PhoneCards.handOverAll()
+        try? await Task.sleep(for: .seconds(6))
+        await PhoneCards.handOverAll()
+        return .newData
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { Alerts.shared.got(token) }

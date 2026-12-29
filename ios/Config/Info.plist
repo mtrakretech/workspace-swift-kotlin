@@ -15,6 +15,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>Viola uses the camera when you take a photo or video for a story, a client's files or your profile.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
@@ -23,6 +25,12 @@
 	<string>Viola uses the microphone when you record a video with sound or a voice message.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Viola saves the pictures and videos you download to your photo library.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

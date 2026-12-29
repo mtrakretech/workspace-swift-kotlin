@@ -96,17 +96,16 @@ final class StoryPlayer {
     }
 
     private func run(_ story: Story) async {
-        let side = 1920.0
-        if story.kind == .video, let poster = story.poster { picture = await Pictures.shared.picture(Self.address(poster).absoluteString, side: side) }
+        if story.kind == .video, let poster = story.poster { picture = await Self.picture(poster) }
         if Task.isCancelled { return }
         switch story.kind {
         case .text: break
         case .photo:
             guard let media = story.media else { isBroken = true; return }
-            var found = await Pictures.shared.picture(Self.address(media).absoluteString, side: side)
+            var found = await Self.picture(media)
             if found == nil, !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
-                found = await Pictures.shared.picture(Self.address(media).absoluteString, side: side)
+                found = await Self.picture(media)
             }
             if Task.isCancelled { return }
             picture = found
@@ -153,9 +152,15 @@ final class StoryPlayer {
     /// A film or a song of the workspace, asked for as this person.
     static func asset(_ address: URL) -> AVURLAsset { AVURLAsset(url: address, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? [], AVURLAssetHTTPUserAgentKey: Browser.userAgent]) }
 
+    /// What came ahead of time is read from the phone.
+    private static func picture(_ path: String) async -> UIImage? {
+        if let file = StoriesAhead.file(path), let found = await Pictures.shared.picture(file: file, side: 1920) { return found }
+        return await Pictures.shared.picture(address(path).absoluteString, side: 1920)
+    }
+
     private func load(_ path: String) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
-        film.replaceCurrentItem(with: AVPlayerItem(asset: Self.asset(Self.address(path))))
+        film.replaceCurrentItem(with: AVPlayerItem(asset: StoriesAhead.file(path).map { AVURLAsset(url: $0) } ?? Self.asset(Self.address(path))))
     }
 
     private func playOrPause() { if isPaused || film.currentItem == nil { film.pause() } else { film.play() } }
@@ -166,7 +171,7 @@ final class StoryPlayer {
         if let who { next += who.stories.dropFirst(story + 1).prefix(2) }
         if people.indices.contains(person + 1) { next.append(people[person + 1].stories[people[person + 1].firstNew]) }
         Task {
-            for story in next { if let path = story.kind == .photo ? story.media : story.poster { _ = await Pictures.shared.picture(Self.address(path).absoluteString, side: 1920) } }
+            for story in next { if let path = story.kind == .photo ? story.media : story.poster { _ = await Self.picture(path) } }
         }
     }
 
