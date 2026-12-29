@@ -7,7 +7,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -56,6 +60,57 @@ class BehaviourTest {
 
     private fun Navigator.to(link: String, access: Access, day: (String?, Int?) -> Unit = { _, _ -> }, reminders: (String?) -> Unit = {}) =
         follow(Destination.parse(link), access, day, reminders)
+
+    private fun openNote(body: String, isDrawing: Boolean = false): com.violakrd.workspace.ui.notes.NoteDraft {
+        val draft = com.violakrd.workspace.ui.notes.NoteDraft(Note("1", "Trip", body, "2026-12-28T10:00:00.000Z"), isNew = false)
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.notes.NoteContent(draft, androidx.compose.runtime.rememberCoroutineScope(), {}, {}, {}, {}, { null }, {}, startsDrawing = isDrawing) } }
+        return draft
+    }
+    private val com.violakrd.workspace.ui.notes.NoteDraft.html get() = note.body.removePrefix(NoteBody.PREFIX)
+
+    @Test fun `writing, bold and a step back in a note`() {
+        val draft = openNote("one")
+        assertFalse(draft.isChanged)
+        val field = rule.onNodeWithContentDescription("Note body")
+        field.performTextInputSelection(androidx.compose.ui.text.TextRange(3))
+        field.performTextInput(" two")
+        assertEquals("<div>one two</div>", draft.html)
+        rule.onNodeWithContentDescription("Bold").performClick()
+        field.performTextInput(" three")
+        assertEquals("<div>one two<b> three</b></div>", draft.html)
+        rule.onNodeWithContentDescription("Checklist").performClick()
+        assertTrue(draft.html, "checkbox" in draft.html)
+        while (draft.canUndo) rule.onNodeWithContentDescription("Undo").performClick()
+        rule.waitForIdle()
+        // Back at the start the old text is there letter for letter, also in the field.
+        assertEquals("one", draft.note.body)
+        field.performTextInput("!")
+        assertTrue(draft.html, "one" in draft.html && "two" !in draft.html)
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `a touch on a box ticks it and one on its words does not`() {
+        val draft = openNote(NoteBody.PREFIX + "<div><input type=\"checkbox\">Book the boat</div>")
+        val field = rule.onNodeWithContentDescription("Note body")
+        field.performTouchInput { click(Offset(width * 0.25f, 30f)) }
+        assertFalse("checked" in draft.html)
+        rule.mainClock.advanceTimeBy(1_000)
+        field.performTouchInput { click(Offset(12f, 30f)) }
+        rule.waitForIdle()
+        assertTrue(draft.html, "checked=\"\"" in draft.html)
+    }
+
+    @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `a stroke becomes a picture and can be taken back`() {
+        val draft = openNote("one", isDrawing = true)
+        rule.onNodeWithContentDescription("Note body").performTouchInput { down(Offset(60f, 60f)); moveTo(Offset(200f, 120f)); moveTo(Offset(300f, 90f)); up() }
+        rule.waitUntil(5_000) { draft.sketch != null }
+        assertTrue(draft.sketch!!.startsWith("data:image/png;base64,"))
+        assertTrue(com.violakrd.workspace.ui.notes.Sketch.read(draft.sketch)!!.width > 100)
+        rule.onNodeWithContentDescription("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(null, draft.sketch)
+    }
 
     @Test fun `every address of an alert opens a native screen`() {
         val links = listOf(

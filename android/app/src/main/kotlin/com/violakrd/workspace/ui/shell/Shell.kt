@@ -68,6 +68,8 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaFace
 import com.violakrd.workspace.ui.theme.Words
+import com.violakrd.workspace.ui.notes.NoteScreen
+import com.violakrd.workspace.ui.notes.NotesScreen
 import com.violakrd.workspace.ui.time.ManageAttendanceScreen
 import com.violakrd.workspace.ui.time.TalkScreen
 import com.violakrd.workspace.ui.time.WorkTimerScreen
@@ -200,6 +202,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         )
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
+        Place.Notes -> NotesScreen(person, { navigator.open(Place.OneNote(it)) }, navigator::back)
+        is Place.OneNote -> NoteScreen(person, place.id, navigator::back)
         Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, navigator::back)
         Place.ManageAttendance -> ManageAttendanceScreen(person, navigator::back)
         Place.TalkWithManager -> TalkScreen(person, navigator::back)

@@ -266,7 +266,7 @@ private fun EntryForm(person: SignedIn, clientId: Int, section: ClientSection, o
 }
 
 @Composable
-internal fun ZoomPicture(address: String?, words: String, isShown: Boolean, onZoom: (Boolean) -> Unit) {
+internal fun ZoomPicture(address: Any?, words: String, isShown: Boolean, onZoom: (Boolean) -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var move by remember { mutableStateOf(Offset.Zero) }
     fun set(newScale: Float, newMove: Offset, width: Int, height: Int) {

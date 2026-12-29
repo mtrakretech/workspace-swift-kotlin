@@ -61,6 +61,25 @@ class WorkspaceHttpTest {
         assertEquals(4, server.requestCount)
     }
 
+    @Test fun `a note goes into the list the server has at that moment`() = runBlocking {
+        http.useToken("t1")
+        val base = Note("11111111-1111-4111-8111-111111111111", "Trip", "x", "2026-12-28T10:00:00.000Z")
+        answer("""{"notes":[{"id":"22222222-2222-4222-8222-222222222222","title":"From the website","body":"y","updatedAt":"2026-12-28T10:05:00.000Z"},{"id":"11111111-1111-4111-8111-111111111111","title":"Trip","body":"x","updatedAt":"2026-12-28T10:00:00.000Z"}]}""")
+        answer("""{"ok":true}""")
+        Workspace(http).save(base.copy(body = "mine"), base)
+        assertEquals("GET", server.takeRequest().method)
+        val sent = server.takeRequest()
+        assertEquals("POST", sent.method)
+        assertEquals(listOf("y", "mine"), WorkspaceJson.decodeFromString(Notes.serializer(), sent.body!!.utf8()).notes.map { it.body })
+        // Without the newest list nothing is written, or another note would be lost.
+        answer("", 500)
+        fails<WorkspaceError> { Workspace(http).save(base, null) }
+        assertEquals(3, server.requestCount)
+        // Too long for the server: it would refuse every note with it.
+        fails<WorkspaceError.Invalid> { Workspace(http).save(base.copy(body = "x".repeat(100_001)), base) }
+        assertEquals(3, server.requestCount)
+    }
+
     @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
         answer(html("production-month"))
         http.useToken("t1")

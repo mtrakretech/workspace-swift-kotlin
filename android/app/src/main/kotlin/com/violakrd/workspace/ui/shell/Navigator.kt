@@ -34,6 +34,8 @@ sealed interface Place : NavKey {
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
     @Serializable data object LateWork : Place
+    @Serializable data object Notes : Place
+    @Serializable data class OneNote(val id: String) : Place
     @Serializable data object WorkTimer : Place
     @Serializable data object ManageAttendance : Place
     @Serializable data object TalkWithManager : Place
@@ -146,7 +148,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
     Area.WorkTimer -> Tab.Tools to Place.WorkTimer
     Area.TeamAttendance -> Tab.Tools to Place.ManageAttendance
-    Area.Notes -> Tab.Tools to Place.Later("Notes")
+    Area.Notes -> Tab.Tools to Place.Notes
     Area.Services -> Tab.Tools to Place.Later("Viola Services")
     Area.Packages -> Tab.Tools to Place.Later("Viola Packages")
     Area.Support -> Tab.Tools to Place.Later("Support")

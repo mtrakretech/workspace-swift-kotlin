@@ -103,6 +103,7 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.okhttp)
     implementation(libs.media3.compose)
+    implementation(libs.document.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

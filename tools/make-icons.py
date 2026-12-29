@@ -5,7 +5,9 @@
     tools/make-icons.py package/icon-nodes.json > android/app/src/main/kotlin/com/violakrd/workspace/ui/theme/Icons.kt
 """
 import json
+import pathlib
 import sys
+import xml.etree.ElementTree as xml
 
 ICONS = {
     # name in the app: name in Lucide
@@ -27,6 +29,9 @@ ICONS = {
     "Globe": "globe", "Filter": "list-filter", "Warning": "circle-exclamation-point", "Done": "circle-check", "More": "ellipsis",
     "Snowflake": "snowflake", "Heart": "heart", "Person": "user", "Calendar": "calendar-days",
     "SignIn": "log-in", "Inbox": "inbox", "Video": "video", "Up": "arrow-up", "CloudOff": "cloud-off", "Printer": "printer", "Music": "music",
+    "Bold": "bold", "Italic": "italic", "Heading": "heading", "Bullets": "list", "Numbers": "list-ordered", "Checks": "list-checks",
+    "Table": "table-2", "Marker": "highlighter", "Eraser": "eraser", "Minus": "minus", "Arrow": "arrow-up-right", "Square": "square",
+    "Circle": "circle", "Scan": "scan-line", "Compose": "square-pen", "Play": "play", "Pause": "pause",
 }
 
 
@@ -60,6 +65,11 @@ def path(kind, a):
 
 
 nodes = json.load(open(sys.argv[1]))
+# The list leaves out a few icons whose drawings are in the package.
+for lucide in ICONS.values():
+    drawing = pathlib.Path(sys.argv[1]).parent / "icons" / f"{lucide}.svg"
+    if lucide not in nodes and drawing.exists():
+        nodes[lucide] = [(shape.tag.split("}")[-1], shape.attrib) for shape in xml.parse(drawing).getroot()]
 missing = [lucide for lucide in ICONS.values() if lucide not in nodes]
 if missing:
     raise SystemExit(f"Not in this Lucide version: {', '.join(missing)}")

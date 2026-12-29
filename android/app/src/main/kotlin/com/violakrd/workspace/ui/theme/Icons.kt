@@ -463,7 +463,7 @@ object Icons {
     )
     val Inbox: ImageVector by outlined("Inbox",
         "M22 12L16 12L14 15L10 15L8 12L2 12",
-        "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+        "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
     )
     val Video: ImageVector by outlined("Video",
         "m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5",
@@ -474,16 +474,9 @@ object Icons {
         "M12 19V5",
     )
     val CloudOff: ImageVector by outlined("CloudOff",
+        "M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057",
+        "M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78",
         "m2 2 20 20",
-        "M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193",
-        "M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07",
-    )
-    val Play: ImageVector by outlined("Play",
-        "M7 4.5v15a.8.8 0 0 0 1.2.7l12-7.5a.8.8 0 0 0 0-1.4l-12-7.5a.8.8 0 0 0-1.2.7Z",
-    )
-    val Pause: ImageVector by outlined("Pause",
-        "M8 5v14",
-        "M16 5v14",
     )
     val Printer: ImageVector by outlined("Printer",
         "M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2",
@@ -491,9 +484,89 @@ object Icons {
         "M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z",
     )
     val Music: ImageVector by outlined("Music",
-        "M9 18V5l12-2v13",
-        "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19",
         "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+    )
+    val Bold: ImageVector by outlined("Bold",
+        "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
+    )
+    val Italic: ImageVector by outlined("Italic",
+        "M19 4L10 4",
+        "M14 20L5 20",
+        "M15 4L9 20",
+    )
+    val Heading: ImageVector by outlined("Heading",
+        "M18 20V4",
+        "M6 12h12",
+        "M6 20V4",
+    )
+    val Bullets: ImageVector by outlined("Bullets",
+        "M3 5h.01",
+        "M3 12h.01",
+        "M3 19h.01",
+        "M8 5h13",
+        "M8 12h13",
+        "M8 19h13",
+    )
+    val Numbers: ImageVector by outlined("Numbers",
+        "M11 5h10",
+        "M11 12h10",
+        "M11 19h10",
+        "M4 4h1v5",
+        "M4 9h2",
+        "M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02",
+    )
+    val Checks: ImageVector by outlined("Checks",
+        "M13 5h8",
+        "M13 12h8",
+        "M13 19h8",
+        "m3 17 2 2 4-4",
+        "m3 7 2 2 4-4",
+    )
+    val Table: ImageVector by outlined("Table",
+        "M3 9h18",
+        "M9 3v18",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z",
+    )
+    val Marker: ImageVector by outlined("Marker",
+        "m9 11-6 6v3h9l3-3",
+        "m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4",
+    )
+    val Eraser: ImageVector by outlined("Eraser",
+        "M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21",
+        "m5.082 11.09 8.828 8.828",
+    )
+    val Minus: ImageVector by outlined("Minus",
+        "M5 12h14",
+    )
+    val Arrow: ImageVector by outlined("Arrow",
+        "M7 7h10v10",
+        "M7 17 17 7",
+    )
+    val Square: ImageVector by outlined("Square",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2Z",
+    )
+    val Circle: ImageVector by outlined("Circle",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
+    )
+    val Scan: ImageVector by outlined("Scan",
+        "M3 7V5a2 2 0 0 1 2-2h2",
+        "M17 3h2a2 2 0 0 1 2 2v2",
+        "M21 17v2a2 2 0 0 1-2 2h-2",
+        "M7 21H5a2 2 0 0 1-2-2v-2",
+        "M7 12h10",
+    )
+    val Compose: ImageVector by outlined("Compose",
+        "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7",
+        "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z",
+    )
+    val Play: ImageVector by outlined("Play",
+        "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",
+    )
+    val Pause: ImageVector by outlined("Pause",
+        "M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1Z",
+        "M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1 0 0 1 1 -1Z",
     )
 }
 

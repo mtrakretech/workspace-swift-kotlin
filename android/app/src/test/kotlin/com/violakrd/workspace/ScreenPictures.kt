@@ -265,6 +265,22 @@ class ScreenPictures {
     }
     private fun <T> plain(name: String, type: kotlinx.serialization.KSerializer<T>): T = WorkspaceJson.decodeFromString(type, text(name))
     private val noon = java.time.Instant.parse("2026-12-28T10:41:00Z")
+    private val writtenNote = Note(
+        "1", "Shoot at the lake", NoteBody.PREFIX + "<h2>Plan</h2><div>Bring <b>two cameras</b> and <i>all</i> batteries.</div><div><input type=\"checkbox\" checked=\"\">Book the boat</div><div><input type=\"checkbox\">کامێراکان بار بکە</div><ul><li>Wide shot</li><li>گرتەی نزیک</li></ul><table><tbody><tr><th>Time</th><th>What</th></tr><tr><td>10:00</td><td>Arrive</td></tr></tbody></table><div>See you there.</div>",
+        "2026-12-28T09:20:00.000Z", attachments = listOf(NoteFile("f", "Permit.pdf")),
+    )
+    @Test fun notesList() = picture("7-notes", Tab.Tools) {
+        com.violakrd.workspace.ui.notes.NotesContent(
+            Notes(listOf(writtenNote, Note("2", "", NoteBody.PREFIX + "<div>بیرۆکە بۆ ڤیدیۆی نوێ</div><div>سبەی قسە دەکەین</div>", "2026-12-28T07:00:00.000Z"), Note("3", "Music ideas", "Slow piano", "2026-12-24T07:00:00.000Z"), Note("4", "Old list", "", "2026-10-02T07:00:00.000Z", sketch = "x"))),
+            null, { it == "2" }, {}, {}, {}, {}, {}, noon,
+        )
+    }
+    private fun notePicture(name: String, isDrawing: Boolean, note: Note = writtenNote) = picture(name, Tab.Tools) {
+        com.violakrd.workspace.ui.notes.NoteContent(com.violakrd.workspace.ui.notes.NoteDraft(note, false), kotlinx.coroutines.MainScope(), {}, {}, {}, {}, { null }, {}, startsDrawing = isDrawing)
+    }
+    @Test fun note() = notePicture("7-note", false)
+    @Test fun noteDrawing() = notePicture("7-note-draw", true)
+    @Test fun noteNew() = notePicture("7-note-new", false, Note("9", updatedAt = "2026-12-28T09:20:00.000Z"))
     @Test fun workTimer() = picture("6-timer-team", Tab.Tools) {
         com.violakrd.workspace.ui.time.WorkTimerContent(plain("attendance", Attendance.serializer()), 0, true, false, plain("attendance-team", TeamDay.serializer()), null, 0, noon, true, {}, {}, {}, {})
     }

@@ -147,6 +147,26 @@ public class Workspace(public val http: WorkspaceHttp) {
         return WorkspaceJson.decodeFromJsonElement(RequestStatus.serializer(), (answer as? JsonObject)?.get("status") ?: throw WorkspaceError.Unreadable())
     }
 
+    public suspend fun notes(): Notes = http.get("workspace/notes", Notes.serializer())
+
+    /** The server keeps all notes as one list, so the newest list is read right before a change goes into it. */
+    public suspend fun save(note: Note, base: Note?): Notes.Merged {
+        note.problem?.let { throw WorkspaceError.Invalid(it, emptyMap()) }
+        val merged = notes().with(note, base)
+        if (merged.notes.notes.size > Note.MOST) throw WorkspaceError.Invalid("You have ${Note.MOST} notes. Delete one first.", emptyMap())
+        write(merged.notes)
+        return merged
+    }
+
+    public suspend fun delete(note: Note): Notes = Notes(notes().notes.filter { it.id != note.id }).also { write(it) }
+
+    private suspend fun write(notes: Notes) { http.post("workspace/notes", WorkspaceJson.encodeToJsonElement(Notes.serializer(), notes) as JsonObject) }
+
+    public suspend fun attach(file: Upload): NoteFile {
+        if (file.size !in 1..(10L shl 20)) throw WorkspaceError.Invalid("Choose a file of 10 MB at most.", emptyMap())
+        return WorkspaceJson.decodeFromJsonElement(NoteFile.serializer(), http.write("POST", "workspace/note-attachments", noteForm(file)))
+    }
+
     public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
 
     public suspend fun calendar(month: YearMonth, clientId: Int? = null, personId: Int? = null): CalendarPage = http.page(
