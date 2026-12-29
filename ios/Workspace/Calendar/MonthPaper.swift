@@ -3,10 +3,7 @@ import UIKit
 import WorkspaceCore
 
 /// One client's month on an A4 sheet, in the two layouts of the website. The sizes are its millimetres and points.
-enum MonthPaper {
-    private static func mm(_ value: CGFloat) -> CGFloat { value * 72 / 25.4 }
-    private enum At { case start, center, end }
-
+enum MonthPaper: Drawn {
     static func pdf(_ sheets: [PrintedMonth], isPortrait: Bool, logo: UIImage?) -> Data {
         let page = CGRect(x: 0, y: 0, width: mm(isPortrait ? 210 : 297), height: mm(isPortrait ? 297 : 210))
         return UIGraphicsPDFRenderer(bounds: page).pdfData { file in
@@ -17,18 +14,6 @@ enum MonthPaper {
         }
     }
 
-    // MARK: Words
-
-    private static func text(_ words: String, _ size: CGFloat, _ color: UIColor, bold: Bool = false, most: CGFloat = .infinity, spacing: CGFloat = 0) -> NSAttributedString {
-        func make(_ size: CGFloat) -> NSAttributedString { NSAttributedString(string: words, attributes: [.font: UIFont.viola(size, bold ? .bold : .medium).withSize(size), .foregroundColor: color, .kern: size * spacing]) }
-        let whole = make(size), width = whole.size().width
-        return width > most ? make(max(6, size * most / width)) : whole
-    }
-    /// The words stand with their middle on `y`.
-    private static func write(_ words: NSAttributedString, _ x: CGFloat, _ y: CGFloat, _ at: At = .start) {
-        let size = words.size()
-        words.draw(at: CGPoint(x: switch at { case .start: x; case .center: x - size.width / 2; case .end: x - size.width }, y: y - size.height / 2))
-    }
     private static func color(_ value: String?, _ usual: UInt32) -> UIColor { UIColor(value.flatMap { $0.wholeMatch(of: #/\#[0-9A-Fa-f]{6}/#) == nil ? nil : Color(server: $0) } ?? Color(hex: usual)) }
     private static func shape(_ outline: String, _ width: CGFloat, _ height: CGFloat, in rect: CGRect) -> CGPath {
         // The outline is drawn on a square of its own size, then stretched to the place it gets.
@@ -36,10 +21,6 @@ enum MonthPaper {
         let path = Outline(outline).path(in: square, field: side)
         return path.applying(CGAffineTransform(a: rect.width / width, b: 0, c: 0, d: rect.height / height, tx: rect.minX, ty: rect.minY)).cgPath
     }
-    private static func fill(_ path: CGPath, _ color: UIColor, _ context: CGContext) { context.addPath(path); context.setFillColor(color.cgColor); context.fillPath() }
-    private static func pill(_ rect: CGRect, _ color: UIColor, _ context: CGContext) { fill(CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil), color, context) }
-    private static func dot(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ color: UIColor, _ context: CGContext) { fill(CGPath(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2), transform: nil), color, context) }
-
     // MARK: Landscape
 
     private static func landscape(_ context: CGContext, _ sheet: PrintedMonth) {
@@ -82,8 +63,7 @@ enum MonthPaper {
         let size: CGFloat = switch name.count { case 0 ... 10: 52; case 11 ... 16: 38; case 17 ... 22: 31; case 23 ... 30: 25; case 31 ... 40: 20; default: 16 }
         let title = text(name, size, ink, most: mm(121)), start = top.midX - (mm(37) + title.size().width) / 2, frame = CGRect(x: start, y: top.midY - mm(11), width: mm(27), height: mm(22))
         if let logo {
-            let share = min(frame.width / logo.size.width, frame.height / logo.size.height), room = CGSize(width: logo.size.width * share, height: logo.size.height * share)
-            logo.draw(in: CGRect(x: frame.midX - room.width / 2, y: frame.midY - room.height / 2, width: room.width, height: room.height))
+            picture(logo, in: frame)
         } else { write(text(String(name.prefix(1)).uppercased().ifEmpty("C"), 16, ink), frame.midX, frame.midY, .center) }
         write(title, start + mm(37), top.midY)
 

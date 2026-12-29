@@ -45,6 +45,7 @@ struct ReportsView: View {
                         .padding(.top, 8)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)], spacing: 12) { ForEach(page.clientPackages) { PackageCard(one: $0) } }
                     }
+                    PaperButtons(page: page, model: model)
                 } else if let problem = model.page.error {
                     Quiet(icon: "wifi.slash", title: "The report could not be loaded", words: problem, retry: model.page.refreshSoon)
                 } else {

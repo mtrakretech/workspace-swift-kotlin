@@ -134,17 +134,21 @@ public struct ReportPage: Decodable, Sendable {
     private var production: Production
     @Fallback<Empty<Package>> private var packages: [Package]
     @Fallback<Empty<TopClient>> public var topClients: [TopClient]
+    @Fallback<Blank> public var packageMonth: String
     @Fallback<Blank> private var start: String
     @Fallback<Blank> private var end: String
     private var stats: Stats
     enum CodingKeys: String, CodingKey {
-        case lateWork, designs = "designSummary", reels = "reelSummary", production = "productionReport", packages = "packageProgress", topClients, start = "startDate", end = "endDate", stats
+        case lateWork, designs = "designSummary", reels = "reelSummary", production = "productionReport", packages = "packageProgress", topClients, packageMonth, start = "startDate", end = "endDate", stats
     }
 
     public var from: Day? { Day(start) }
     public var through: Day? { Day(end) }
     public var clients: [Choice] { production.clients }
     public var clientId: Int? { production.filters?.clientId }
+
+    /// In the order of the server, as they are printed.
+    public var printedPackages: [Package] { packages }
 
     /// The full packages first, then the ones nearest to it.
     public var clientPackages: [Package] {
@@ -230,3 +234,11 @@ public extension Workspace {
         try await http.post("reports/late-work/handover", body)
     }
 }
+
+public extension Workspace {
+    /// The filmed videos of a month as a CSV file.
+    nonisolated func productionTable(_ month: Month, client: Int?) -> URL {
+        http.site.appending(path: "clients-calendar/reports/production-team/export").appending(queryItems: [.init(name: "month", value: month.text), .init(name: "client_id", value: client.map(String.init) ?? ""), .init(name: "status", value: "all")])
+    }
+}
+public extension Access { var canExportProduction: Bool { !isClient && !isProductionOnly } }
