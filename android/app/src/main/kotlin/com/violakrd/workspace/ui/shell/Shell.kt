@@ -280,6 +280,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Fonts -> FontScreen(person, navigator::back)
         Place.LogoBriefs -> LogoBriefScreen(person, { navigator.open(Place.OneLogoBrief(it)) }, navigator::back)
         is Place.OneLogoBrief -> LogoBriefDetailsScreen(person, place.id, navigator::back)
+        Place.BioPages -> BioPagesScreen(person, { navigator.open(Place.OneBioPage(it)) }, navigator::back)
+        is Place.OneBioPage -> BioEditorScreen(person, place.slug, navigator::back)
         Place.MonthlyReport -> if (person.access.buildsReports) ReportStudioScreen(person, navigator::back) else PublishedScreen(person, navigator::back)
         is Place.Later -> LaterScreen(place.title, navigator::back)
     }

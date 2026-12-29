@@ -78,6 +78,8 @@ sealed interface Place : NavKey {
     @Serializable data object LogoBriefs : Place
     @Serializable data class OneLogoBrief(val id: String) : Place
     @Serializable data object MonthlyReport : Place
+    @Serializable data object BioPages : Place
+    @Serializable data class OneBioPage(val slug: String) : Place
     @Serializable data object Clients : Place
     @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
     @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
@@ -203,7 +205,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.LiveSponsor -> Tab.Tools to Place.Sponsor
     Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
     Area.FontStudio -> Tab.Tools to Place.Fonts
-    Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
+    Area.BioLink -> Tab.Tools to Place.BioPages
     Area.Users -> Tab.Profile to Place.Users
     Area.Roles -> Tab.Profile to Place.Roles
     Area.Telegram -> Tab.Profile to Place.Telegram

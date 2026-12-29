@@ -91,4 +91,53 @@ class BrandPictures : Pictures() {
         for (page in paper.sheets.indices) { canvas.save(); canvas.translate(604f * page, 0f); canvas.clipRect(0f, 0f, 595f, 842f); paper.draw(canvas, page, 595f, 842f); canvas.restore() }
         File("build/pictures/g17-report-paper.png").outputStream().use { sheets.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    // Bio Link
+
+    @Serializable private data class BioList(val profiles: List<BioSummary>)
+    @Serializable private data class BioOwners(val clients: List<BioClient>)
+    private val bioPages get() = read("bio-pages", BioList.serializer()).profiles
+    private val bioClients get() = read("bio-clients", BioOwners.serializer()).clients
+    private val cedar get() = BioPage(json("bio-page") as kotlinx.serialization.json.JsonObject).with("avatar", "")
+    private fun bioAddress(page: BioSummary) = if (page.address?.ready == true) "https://${page.address!!.host}" else "https://workspace.example/bio-link/${page.slug}"
+    private fun bio(name: String, section: BioSection, page: BioPage? = cedar, change: (BioState) -> BioState = { it }) = picture(name, Tab.Tools) {
+        BioEditorContent(change(BioState("cedar-cafe", page, section = section, address = "https://cedar.violakrd.com", clients = bioClients, stats = read("bio-stats", BioStats.serializer()))), briefNow, BioActions())
+    }
+    private fun bioList(name: String, pages: List<BioSummary>?, problem: String? = null) = picture(name, Tab.Tools) { BioPagesContent(pages, problem, briefNow, ::bioAddress, BioPagesActions()) }
+    @Test fun bioList() = bioList("g17-bio-list", bioPages)
+    @Test @Config(fontScale = 1.6f) fun bioListLarge() = bioList("g17-bio-list-large-text", bioPages)
+    @Test fun bioListEmpty() = bioList("g17-bio-list-empty", emptyList())
+    @Test fun bioListOffline() = bioList("g17-bio-list-offline", null, "You're offline.")
+    @Test fun bioOverview() = bio("g17-bio-overview", BioSection.Overview) { it.copy(isChanged = true, problem = "You're offline.") }
+    @Test @Config(qualifiers = "w412dp-h4600dp-xhdpi") fun bioProfile() = bio("g17-bio-profile", BioSection.Profile)
+    @Test @Config(qualifiers = "w412dp-h2600dp-xhdpi") fun bioLinks() = bio("g17-bio-links", BioSection.Links, cedar.linked(cedar.links + BioLink.new()))
+    @Test fun bioInsights() = bio("g17-bio-insights", BioSection.Insights, cedar.showing("monthlySummary", true)) { it.copy(message = BioMessage("پوختەی مانگ", "سڵاو {name}، مانگی پێشوو ١٢٤٠ کەس پەڕەکەتیان بینیوە.", 1240)) }
+    @Test @Config(qualifiers = "w412dp-h6400dp-xhdpi") fun bioLooks() = bio("g17-bio-appearance", BioSection.Looks) { it.copy(isPhotoHard = true) }
+    @Test fun bioSearch() = bio("g17-bio-search", BioSection.Search)
+    @Test @Config(qualifiers = "w412dp-h2600dp-xhdpi", fontScale = 1.6f) fun bioLinksLarge() = bio("g17-bio-links-large-text", BioSection.Links)
+    @Test @Config(qualifiers = "w1100dp-h900dp-xhdpi") fun bioTablet() = bio("g17-bio-tablet", BioSection.Overview)
+
+    private fun preview(name: String, page: BioPage) = picture(name, Tab.Tools) { BioSheetBody("Preview", {}) { BioPreview(page, briefNow, androidx.compose.ui.Modifier) } }
+    @Test fun bioPreview() = preview("g17-bio-preview-modern", cedar)
+    private fun styled(id: String, theme: Int) = BioLooks.styles.first { it.id == id }.let { style -> style.shows.entries.fold(cedar.looking(style.theme).looking(BioLooks.themes[theme].colors)) { page, (key, on) -> page.showing(key, on) } }
+    @Test fun bioPreviewClassic() = preview("g17-bio-preview-classic", styled("classic", 1).saying("footerText", "Made with care"))
+    @Test fun bioPreviewTiles() = preview("g17-bio-preview-tiles", styled("tiles", 5))
+    @Test fun bioPreviewKurdish() = preview("g17-bio-preview-kurdish", styled("modern", 7).with("language", "ckb").with("title", "کافێی سێدار").with("description", "قاوەی لەسەرخۆ و کێکی تازە.").let { page -> page.linked(page.links.mapIndexed { place, link -> link.titled(listOf("مینیو", "واتساپ", "شوێنمان", "ئینستاگرام", "کۆن")[place]).described(if (place == 0) "خواردنەوەی زستان" else "") }) })
+
+    @Test fun bioNew() = picture("g17-bio-new", Tab.Tools) { BioSheetBody("New page", {}) { NewBioForm(NewBioState(bioClients, null, bioPages, "Nova Gym", "nova-gym", bioClients[2], problem = "Could not load this logo. Press Create again to make the page without the logo."), {}, {}, {}) {} } }
+    @Test fun bioAddresses() = picture("g17-bio-address", Tab.Tools) { BioSheetBody("Address · Blue Hill Homes", {}) { BioAddressContent(bioPages[2], bioPages[2].address, "https://workspace.example/bio-link", null, false, {}, {}) {} } }
+    private val mark get() = LogoArt.of(android.graphics.Bitmap.createBitmap(200, 120, android.graphics.Bitmap.Config.ARGB_8888).also { android.graphics.Canvas(it).drawOval(20f, 10f, 180f, 110f, android.graphics.Paint(1).apply { color = 0xFF6B3F22.toInt() }) })
+    private fun face(@Suppress("UNUSED_PARAMETER") arabic: Boolean, bold: Boolean) = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+    @Test fun bioCode() = picture("g17-bio-code", Tab.Tools) { BioSheetBody("QR code · Cedar Cafe", {}) { BioCodeContent(bioPages[1], "https://cedar.violakrd.com", mark, ::face, {}) {} } }
+    @Test fun bioLogo() = picture("g17-bio-logo", Tab.Tools) { BioSheetBody(LogoUse.Photo.title, {}) { ClientLogoContent(LogoUse.Photo, cedar, bioClients, null, bioClients[0], mark, false, {}) { _, _ -> } } }
+
+    /** The files that people print. A separate reader checks them. */
+    @Test fun bioCodeFiles() {
+        for (shape in QrShape.entries) for (card in listOf(null, QrCard("#3b271c", "#fbeee0", "کافێی سێدار", "cedar.violakrd.com"))) {
+            val art = QrArt("https://cedar.violakrd.com", "#17131b", shape, mark, card, ::face)
+            val name = "build/pictures/qr-${shape.name.lowercase()}-${if (card == null) "code" else "card"}"
+            File("$name.png").apply { parentFile!!.mkdirs() }.outputStream().use { art.bitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            File("$name.svg").writeText(art.svg())
+        }
+    }
 }

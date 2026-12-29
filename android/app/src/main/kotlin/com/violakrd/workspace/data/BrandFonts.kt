@@ -13,13 +13,14 @@ import com.violakrd.workspace.ui.theme.Brand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import java.io.File
 import java.io.IOException
 
 /**
  * The brand's fonts are not in this public repository. The app gets them once from the website it belongs to and keeps
  * them; until then the phone's own fonts stand in.
  */
-class BrandFonts(context: Context, private val http: WorkspaceHttp) {
+class BrandFonts(private val context: Context, private val http: WorkspaceHttp) {
     private val folder = context.noBackupFilesDir.resolve("fonts")
     private val latin = listOf(
         "ViolaEng-Light" to FontWeight.Light, "ViolaEng-Regular" to FontWeight.Normal, "ViolaEng-Medium" to FontWeight.Medium,
@@ -41,6 +42,20 @@ class BrandFonts(context: Context, private val http: WorkspaceHttp) {
     fun typeface(isArabic: Boolean, isBold: Boolean): Typeface {
         val file = folder.resolve((if (isArabic) "ViolaKrd" else "ViolaEng") + (if (isBold) "-Bold" else "-Regular") + ".ttf")
         return if (file.exists()) Typeface.createFromFile(file) else if (isBold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+
+    /** An own font of a Bio Link page, for its preview. Null when this phone cannot read it. */
+    suspend fun ofPage(address: String): FontFamily? = withContext(Dispatchers.IO) {
+        try {
+            val file = File(context.cacheDir, "opened/bio-fonts/${address.hashCode().toUInt()}.ttf")
+            if (!file.exists()) http.client.newCall(Request.Builder().url(address).build()).execute().use { answer ->
+                val bytes = answer.body.bytes()
+                if (!answer.isSuccessful || !isFont(bytes)) return@withContext null
+                file.parentFile?.mkdirs()
+                file.writeBytes(bytes)
+            }
+            FontFamily(Typeface.createFromFile(file))
+        } catch (_: IOException) { null } catch (_: RuntimeException) { null }
     }
 
     suspend fun fetchMissing() {
