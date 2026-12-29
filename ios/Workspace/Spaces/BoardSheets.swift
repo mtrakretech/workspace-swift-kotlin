@@ -25,6 +25,11 @@ struct CardSheet: View {
     private var now: SpaceCard { model.board?.card(card.id) ?? card }
     private var canEdit: Bool { model.board?.canEdit == true }
 
+    private var address: URL {
+        let board = person.workspace.site.appending(path: "clients-calendar/spaces/\(model.id)")
+        return URL(string: "#node-\(card.id)", relativeTo: board)?.absoluteURL ?? board
+    }
+
     @ViewBuilder private var joined: some View {
         let wires = model.wires.filter { $0.from == card.id || $0.to == card.id }
         if !wires.isEmpty {
@@ -51,7 +56,7 @@ struct CardSheet: View {
                             Button("Duplicate", systemImage: "plus.square.on.square") { run("A copy is beside it.") { try await person.workspace.duplicateCard(card.id, in: model.id) } }
                             Button("Save to the library", systemImage: "books.vertical") { let words = title.trimmingCharacters(in: .whitespaces).ifEmpty(String(text.prefix(40))).ifEmpty(card.kind.title); run("It is in the library.") { try await person.workspace.keepCard(card.id, as: words, in: model.id) } }
                         }
-                        ShareLink("Share a link to it", item: person.workspace.site.appending(path: "clients-calendar/spaces/\(model.id)").appending(fragment: "node-\(card.id)"))
+                        ShareLink("Share a link to it", item: address)
                         Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }
                     }
                 }

@@ -266,8 +266,9 @@ struct StartForm: View {
     }
 
     private var photoPicker: some View {
-        PhotosPicker(selection: $chosen, matching: .images) {
-            PhotoCircle(photo: model.photo)
+        let photo = model.photo
+        return PhotosPicker(selection: $chosen, matching: .images) {
+            PhotoCircle(photo: photo)
         }
         .accessibilityLabel("Profile photo").frame(maxWidth: .infinity)
         .onChange(of: chosen) { if let chosen { Task { await model.choose(chosen) } } }

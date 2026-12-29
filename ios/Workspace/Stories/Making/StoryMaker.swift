@@ -204,7 +204,7 @@ struct StoryCameraView: View {
         if isNear || camera.isFilming {
             HStack {
                 if camera.isFilming { Text(Duration.seconds(camera.seconds).formatted(.time(pattern: .minuteSecond))) }
-                if isNear { Text(camera.zoom.formatted(.number.precision(.fractionLength(1))) + "×") }
+                if isNear { Text("\(Double(camera.zoom).formatted(.number.precision(.fractionLength(1))))×") }
             }
             .font(.strong).monospacedDigit().padding(.horizontal, 13).padding(.vertical, 6).background(.black.opacity(0.55), in: .capsule).padding(14)
         }
