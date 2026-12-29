@@ -105,6 +105,10 @@ final class AppModel {
         guard let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), let oldest = try? await workspace.versions().ios?.oldest else { return }
         needsUpdate = build < oldest
     }
+    #if DEBUG
+    /// Shows the card about a new version for a picture of it.
+    func pretendUpdate(_ isOut: Bool) { needsUpdate = isOut }
+    #endif
 
     private func take(_ session: Session) {
         if let account = session.user {

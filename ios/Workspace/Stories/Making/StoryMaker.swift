@@ -183,11 +183,12 @@ struct StoryCameraView: View {
     private enum Press { case none, waiting, filming }
 
     var body: some View {
-        VStack(spacing: 0) {
+        ZStack {
+            // The picture takes the whole screen, and every button floats over it.
             ZStack {
                 Color(hex: 0x18181B)
                 if camera.isReady { CameraScreen(camera: camera) }
-                if camera.isScreenLit { RoundedRectangle(cornerRadius: 18).strokeBorder(.white, lineWidth: 58).blur(radius: 14).allowsHitTesting(false) }
+                if camera.isScreenLit { RoundedRectangle(cornerRadius: 50).strokeBorder(.white, lineWidth: 58).blur(radius: 14).allowsHitTesting(false) }
                 Color.black.opacity(isShooting ? 0.4 : 0).animation(.easeOut(duration: 0.12), value: isShooting).allowsHitTesting(false)
                 if let words = problem ?? camera.problem {
                     VStack(spacing: 14) {
@@ -199,12 +200,15 @@ struct StoryCameraView: View {
                     .padding(22).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 18)).padding(34)
                 }
             }
-            .clipShape(.rect(cornerRadius: 18))
+            .ignoresSafeArea()
             .gesture(MagnifyGesture().onChanged { camera.zoom(to: zoomBefore * $0.magnification) }.onEnded { _ in zoomBefore = camera.zoom })
             .onTapGesture(count: 2) { Task { await flip() } }
-            .overlay(alignment: .top) { top }
-            .overlay(alignment: .bottom) { readings }
-            bottom.frame(height: 132)
+            VStack(spacing: 0) {
+                top
+                Spacer(minLength: 0).allowsHitTesting(false)
+                readings
+                bottom.frame(height: 124)
+            }
         }
         .task { if can.photo || can.video { await camera.open(withSound: can.video) } }
         .onDisappear {

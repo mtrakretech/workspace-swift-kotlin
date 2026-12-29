@@ -356,7 +356,7 @@ struct Chooser: View {
                 }
             }.accessibilityAddTraits(chosen.contains(one.id) ? .isSelected : [])
         }
-        .font(.text).searchable(text: $search).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .font(.text).searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always)).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }
 

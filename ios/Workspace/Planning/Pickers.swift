@@ -97,9 +97,16 @@ private struct ChoiceList<ID: Hashable>: View {
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: options.count > 8 ? .always : .automatic), prompt: "Name")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } } }
+            .toolbar {
+                // Where only one can be chosen a tap has done it already.
+                if most == 1 {
+                    ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
+                } else {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } }
+                }
+            }
         }
         .presentationDetents([.medium, .large])
     }

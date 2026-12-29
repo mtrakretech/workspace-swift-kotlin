@@ -550,7 +550,7 @@ private struct AssistantHistoryView: View {
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Search your talks").refreshable { await model.talks.refresh() }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your talks").refreshable { await model.talks.refresh() }
             .navigationTitle("Your talks").navigationBarTitleDisplayMode(.inline).disabled(model.isAnswering)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
             .alert(

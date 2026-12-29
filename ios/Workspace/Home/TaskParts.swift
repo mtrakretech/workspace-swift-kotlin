@@ -16,7 +16,7 @@ struct TaskRow: View {
                 HStack(spacing: 12) {
                     Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 46)
                     VStack(alignment: .leading, spacing: 5) {
-                        Words(task.clientName).font(.title).strikethrough(isDone).foregroundStyle(isDone ? Look.quiet : .white).lineLimit(1)
+                        Words(task.clientName).font(.title).foregroundStyle(.white).lineLimit(1)
                         if showsPeople, !task.people.isEmpty {
                             HStack(spacing: 8) {
                                 Faces(people: task.people.map { ($0.name, $0.avatarUrl) })
@@ -25,13 +25,18 @@ struct TaskRow: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    if isDone { Image(systemName: "checkmark.circle.fill").font(.system(size: 20)).foregroundStyle(Look.done).accessibilityLabel("Done") }
                     KindTag(type: task.workType)
                 }
+                .finished(isDone)
             }
         }
         .buttonStyle(.press)
     }
+}
+
+extension View {
+    /// Finished work stays readable and steps back: no colour and half as bright, as on the website.
+    func finished(_ isDone: Bool) -> some View { grayscale(isDone ? 1 : 0).opacity(isDone ? 0.45 : 1).accessibilityValue(isDone ? "Done" : "") }
 }
 
 struct ReminderRow: View {
@@ -87,18 +92,12 @@ struct TaskSheet: View {
     @Environment(SignedIn.self) private var person
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var notes: String
-    @State private var tellsTeam = false
     @State private var busy: TaskPhase?
     @State private var isEditing = false
     @State private var isAsking = false
     @State private var previewed: URL?
 
-    /// Finishing sends the note back in place of the old one, so it starts as the task's own.
-    init(task: WorkspaceTask) {
-        opened = task
-        notes = task.notes ?? ""
-    }
+    init(task: WorkspaceTask) { opened = task }
 
     /// After a change the sheet shows the server's fresh copy of the same task.
     private var task: WorkspaceTask {
@@ -180,8 +179,7 @@ struct TaskSheet: View {
                 }
             }
         }
-        // While the task can still be finished with a note, the field below shows it.
-        if let note = task.notes, !note.isEmpty, task.openSteps.isEmpty || !person.access.canNoteWhenFinishing { said("Note", note) }
+        if let note = task.notes, !note.isEmpty { said("Note", note) }
         ForEach(task.spaceNodes) { node in
             if node.isText, let words = node.content, !words.isEmpty { said(node.title.flatMap { $0.isEmpty ? nil : $0 } ?? "From the Space", words) }
             if let url = node.url, !url.isEmpty { opener(node.fileName ?? url, url, isFile: node.fileName != nil) }
@@ -214,12 +212,11 @@ struct TaskSheet: View {
 
     private var finish: some View {
         VStack(spacing: 14) {
-            if person.access.canNoteWhenFinishing { Field(label: "Note") { TextField("Optional", text: $notes, axis: .vertical).lineLimit(1 ... 6).padding(.vertical, 14) } }
-            if task.openSteps.contains(.post) { Toggle("Tell the team it is done", isOn: $tellsTeam).font(.text).tint(Look.done).padding(.horizontal, 4) }
             ForEach(task.openSteps, id: \.self) { phase in
                 MainButton(title: phase == .prepare ? "Preparing is done" : phase == .production ? "Production is done" : "Mark as done", icon: "checkmark", isBusy: busy == phase)
                 {
-                    run(phase) { if await person.finish(task, phase, notes: notes, tellTeam: tellsTeam) { dismiss() } }
+                    // Finishing sends the note back in place of the old one, so the task keeps its own.
+                    run(phase) { if await person.finish(task, phase, notes: task.notes ?? "", tellTeam: false) { dismiss() } }
                 }
                 .disabled(busy != nil && busy != phase)
             }

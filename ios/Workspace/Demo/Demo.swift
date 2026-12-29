@@ -19,7 +19,7 @@ enum Demo {
     }
 
     /// The cards of the Lock Screen, drawn inside the app because a picture of the Lock Screen cannot be asked for.
-    @Observable final class Cards { var isShown = false }
+    @Observable final class Cards { var isShown = false; var story: StoryStart?; var isFiltering = false }
     static let cards = Cards()
 
     /// A logo wider than it is high, so a picture shows when one is cut. It stands in for every logo of the invented clients.
@@ -79,6 +79,13 @@ enum Demo {
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
+        app.pretendUpdate(screen == "update")
+        (cards.story, cards.isFiltering) = (nil, screen == "calendar-clients")
+        if screen == "story-viewer" || screen == "story-camera", case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
+            person.poster.start = screen == "story-camera" ? StoryPoster.Start(feed: feed) : nil
+            if screen == "story-viewer" { cards.story = StoryStart(feed: feed, person: 9) }
+            return
+        }
         if screen.hasPrefix("story-editor"), case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
             var draft = StoryDraft()
             (draft.caption, draft.words.back, draft.words.y) = ("Winter menu", 1, 24)

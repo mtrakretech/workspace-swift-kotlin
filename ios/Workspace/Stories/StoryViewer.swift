@@ -11,7 +11,8 @@ struct StoryViewer: View {
     var body: some View {
         ZStack {
             Color(hex: 0x0B0F12).ignoresSafeArea()
-            if let player { StoryStage(player: player) }
+            // Measured here, outside of what moves with the finger. At the bottom this is also the keyboard.
+            if let player { GeometryReader { room in StoryStage(player: player, edge: room.safeAreaInsets).ignoresSafeArea() } }
         }
         .task {
             guard player == nil else { return }
@@ -40,6 +41,8 @@ private enum StorySheet: Identifiable {
 
 private struct StoryStage: View {
     var player: StoryPlayer
+    /// What the clock, the camera of the phone and the keyboard take. The story lies under them, the buttons keep clear.
+    var edge: EdgeInsets
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -55,13 +58,9 @@ private struct StoryStage: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // The keyboard moves only the bar. The story behind it keeps its size.
-            VStack(spacing: 0) {
-                sides
-                Color.clear.frame(height: 68)
-            }
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            bar.frame(minHeight: 68)
+            // The keyboard moves only the bar. The story behind it keeps its size: the whole screen.
+            sides
+            bar.frame(minHeight: 68).padding(.bottom, isWriting ? edge.bottom : foot)
         }
         .modifier(
             PullAway(
@@ -87,6 +86,8 @@ private struct StoryStage: View {
         .sensoryFeedback(.impact(weight: .light), trigger: player.now?.id)
         .foregroundStyle(.white)
     }
+
+    private var foot: CGFloat { min(edge.bottom, 40) }
 
     private var sides: some View {
         ScrollView(.horizontal) {
@@ -117,15 +118,26 @@ private struct StoryStage: View {
         // Read, so that a neighbour is drawn again when its picture arrived.
         _ = player.prepared
         return GeometryReader { space in
+            // Filling a tall phone cuts a little from the sides. Where something was placed on the story, or on a wide screen,
+            // it stays whole, and its own colours fill the rest.
+            let isPlaced = story.map { $0.kind != .text && ($0.words != nil || !$0.extras.stickers.isEmpty || !$0.extras.lines.isEmpty) } ?? false
+            let isWhole = isPlaced || (story?.kind != .text && space.size.width / max(1, space.size.height) > 0.6)
+            let side = min(space.size.width, space.size.height * 9 / 16), size = isWhole ? CGSize(width: side, height: side * 16 / 9) : space.size
+            let picture = isShown ? player.picture : StoryCache.known(story?.still)
             ZStack {
                 if let story {
-                    StoryBack(story: story, picture: isShown ? player.picture : StoryCache.known(story.still), film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
+                    if isWhole, let picture {
+                        Image(uiImage: picture).resizable().scaledToFill().frame(width: space.size.width, height: space.size.height).clipped().blur(radius: 36, opaque: true)
+                            .overlay(.black.opacity(0.35)).accessibilityHidden(true)
+                    }
+                    StoryBack(story: story, picture: picture, film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
+                        .frame(width: size.width, height: size.height)
                     StoryTop(
                         story: story, isLive: isShown, vote: one.isMine || player.isArchive ? nil : { id, choice in Task { await player.vote(id, choice) } },
                         ask: one.isMine || player.isArchive ? nil : { sheet = .question($0) }, show: open
                     )
                     .aspectRatio(9 / 16, contentMode: .fit)
-                    if story.words == nil, let caption = story.caption, !caption.isEmpty { StoryCaption(text: caption, isWhole: story.kind == .text) }
+                    if story.words == nil, let caption = story.caption, !caption.isEmpty { StoryCaption(text: caption, isWhole: story.kind == .text, foot: 68 + foot) }
                     status(story, isShown: isShown)
                 }
             }
@@ -144,7 +156,7 @@ private struct StoryStage: View {
             }
             .overlay { if let cheer, isShown { CheerView(cheer: cheer).id(cheer.id) } }
         }
-        .background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 18))
+        .background(Color(hex: 0x18181B)).clipped()
         .accessibilityElement(children: .contain).accessibilityLabel("Story by \(one.name)")
     }
 
@@ -171,7 +183,11 @@ private struct StoryStage: View {
                     Button {
                         sheet = .song(song)
                     } label: {
-                        Label(song.title, systemImage: "music.note").labelStyle(TightLabel()).font(.small).lineLimit(1).padding(.horizontal, 12).frame(height: 32).contentShape(.capsule)
+                        HStack(spacing: 7) {
+                            SongCover(song: song, size: 22)
+                            Words(song.title).font(.small).lineLimit(1)
+                        }
+                        .padding(.leading, 6).padding(.trailing, 12).frame(height: 34).contentShape(.capsule)
                     }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
                 }
                 Spacer(minLength: 0)
@@ -184,7 +200,7 @@ private struct StoryStage: View {
                     .opacity)
             }
         }
-        .padding(12).background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).padding(.bottom, -24).allowsHitTesting(false))
+        .padding(12).padding(.top, edge.top).background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).padding(.bottom, -24).allowsHitTesting(false))
         .animation(.smooth(duration: 0.2), value: player.notice)
     }
 
@@ -208,7 +224,7 @@ private struct StoryStage: View {
                 Label("Add to your story", systemImage: "plus").labelStyle(TightLabel()).font(.strong).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 44)
                     .background(.white, in: .capsule)
             }
-            .buttonStyle(.press).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 14)
+            .buttonStyle(.press).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 82 + foot)
         }
     }
 
@@ -469,12 +485,14 @@ struct FilmView: UIViewRepresentable {
 struct StoryCaption: View {
     var text: String
     var isWhole: Bool
+    /// The room that the buttons over the story take.
+    var foot: CGFloat = 0
 
     var body: some View {
         if isWhole {
             Words(text).font(.viola(26, .bold)).multilineTextAlignment(.center).padding(.horizontal, 28).padding(.vertical, 90)
         } else {
-            Words(text).font(.text).multilineTextAlignment(.center).lineLimit(8).padding(.horizontal, 20).padding(.top, 40).padding(.bottom, 24).frame(maxWidth: .infinity)
+            Words(text).font(.text).multilineTextAlignment(.center).lineLimit(8).padding(.horizontal, 20).padding(.top, 40).padding(.bottom, 24 + foot).frame(maxWidth: .infinity)
                 .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .center)).frame(maxHeight: .infinity, alignment: .bottom)
                 .allowsHitTesting(false)
         }
@@ -517,32 +535,25 @@ private struct CheerView: View {
 
 private struct SongCard: View {
     var song: StoryExtras.Song
-    @Environment(\.openURL) private var openURL
     @Environment(SignedIn.self) private var person
     @State private var isSaved = false
 
     var body: some View {
         FittedSheet {
             Text("Song").font(.heading)
-            // The songs are free to use as long as the artist is named and the source, with its licence, can be reached.
-            Button {
-                if let page = song.page.flatMap(URL.init(string:)), page.scheme == "https" { openURL(page) }
-            } label: {
-                Inset {
-                    HStack(spacing: 12) {
-                        Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(Look.cream).frame(width: 48, height: 48).background(
-                            Look.inset, in: .rect(cornerRadius: 12))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Words(song.title).font(.title)
-                            Words(song.artist).font(.note).foregroundStyle(Look.quiet)
-                            if let license = song.license { Text(license).font(.small).foregroundStyle(Look.faint) }
-                        }
-                        Spacer()
-                        if song.page != nil { Image(systemName: "arrow.up.right").foregroundStyle(Look.quiet) }
+            // The songs are free to use as long as the artist and the licence are named.
+            Inset {
+                HStack(spacing: 12) {
+                    SongCover(song: song, size: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Words(song.title).font(.title)
+                        Words(song.artist).font(.note).foregroundStyle(Look.quiet)
+                        if let license = song.license { Text(license).font(.small).foregroundStyle(Look.faint) }
                     }
+                    Spacer(minLength: 0)
                 }
             }
-            .buttonStyle(.press).foregroundStyle(.white)
+            .accessibilityElement(children: .combine)
             QuietButton(title: isSaved ? "Saved for your stories" : "Save for your stories", icon: isSaved ? "bookmark.fill" : "bookmark") {
                 isSaved.toggle()
                 Task { [isSaved] in if !(await person.change(nil, { try await person.workspace.saveSong(song.id, isSaved) })) { self.isSaved = !isSaved } }

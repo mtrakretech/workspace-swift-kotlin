@@ -30,6 +30,13 @@ struct StoriesTests {
         #expect(feed.others[1].stories[0].extras.stickers.isEmpty)
     }
 
+    @Test func aSongShowsItsPictureWhenTheServerHasOne() throws {
+        let read = { try JSONDecoder().decode(StoryExtras.Song.self, from: Data($0.utf8)) }
+        #expect(try read(#"{"id":7,"title":"Slow Morning","artist":"Test Band","cover":true}"#).picture == "stories/music/7/cover")
+        #expect(try read(#"{"id":7,"title":"Slow Morning","artist":"Test Band","cover":false}"#).picture == nil)
+        #expect(try read(#"{"id":7}"#).picture == nil)
+    }
+
     @Test func thePackedWordsAreReadAndWrittenAlike() {
         let words = StoryWords("T21207f3a50483601230")
         #expect(words?.color == "#07f3a5" && words?.x == 4 && words?.y == 83 && words?.size == 60 && words?.turn == 123)

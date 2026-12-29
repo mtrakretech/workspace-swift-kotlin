@@ -205,12 +205,20 @@ private struct SongList: View {
 }
 
 struct SongCover: View {
-    var song: StoryTrack
+    var image: String?
     var size: CGFloat
+    init(song: StoryTrack, size: CGFloat) {
+        image = song.image
+        self.size = size
+    }
+    init(song: StoryExtras.Song, size: CGFloat) {
+        image = song.picture.map { StoryPlayer.address($0).absoluteString }
+        self.size = size
+    }
     var body: some View {
         ZStack {
             Look.inset;
-            if let image = song.image { AssetPicture(address: image) } else { Image(systemName: "music.note").font(.system(size: size * 0.4)).foregroundStyle(Look.faint) }
+            if let image { AssetPicture(address: image) } else { Image(systemName: "music.note").font(.system(size: size * 0.4)).foregroundStyle(Look.faint) }
         }.frame(width: size, height: size).clipShape(.rect(cornerRadius: size * 0.22))
     }
 }

@@ -42,6 +42,10 @@ struct ShellView: View {
         #if DEBUG
         .task { await Demo.tour(navigator, app) }
         .overlay(alignment: .center) { if Demo.cards.isShown { DemoCards() } }
+        .background { Color.clear.fullScreenCover(item: Bindable(Demo.cards).story) { StoryViewer(start: $0) } }
+        .background {
+            Color.clear.sheet(isPresented: Bindable(Demo.cards).isFiltering) { if let page = person.calendar.page(.now)?.value { FilterSheet(page: page, what: .clients) } }
+        }
         #endif
     }
 

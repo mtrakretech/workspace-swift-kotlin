@@ -245,6 +245,6 @@ private struct BusinessPicker: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: "Client").navigationTitle("Also sees").navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Client").navigationTitle("Also sees").navigationBarTitleDisplayMode(.inline)
     }
 }

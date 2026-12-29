@@ -514,7 +514,7 @@ private struct SponsorPagesSheet: View {
                     if pages != nil { Text(selected.isEmpty ? "This client sees no campaigns until a page is chosen." : "\(selected.count) pages chosen") }
                 }
             }
-            .font(.text).searchable(text: $search, prompt: "Page or Instagram").navigationTitle(client.clientName ?? client.name).navigationBarTitleDisplayMode(.inline)
+            .font(.text).searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Page or Instagram").navigationTitle(client.clientName ?? client.name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

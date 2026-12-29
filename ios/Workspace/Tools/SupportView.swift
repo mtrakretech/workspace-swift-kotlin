@@ -255,7 +255,7 @@ struct PeopleSheet: View {
                     ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden).background(Look.night).searchable(text: $search, prompt: "Name")
+            .scrollContentBackground(.hidden).background(Look.night).searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }
