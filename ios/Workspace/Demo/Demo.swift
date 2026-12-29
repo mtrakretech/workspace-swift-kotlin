@@ -38,7 +38,7 @@ enum Demo {
         let areas: [String: Area] = [
             "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
             "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
-            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio,
         ]
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
@@ -107,6 +107,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("monthly-report/api/keys"): return text(#"{"count":2}"#)
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
+        case _ where path.hasSuffix("workspace/fonts"): return text(#"{"files":[{"id":"1","name":"Cedar Sans Bold.ttf"}]}"#)
         case _ where path.hasSuffix("branding-presentation/api.php"):
             let query = request.url?.query() ?? ""
             if query.contains("action=list") { return try file("branding") }

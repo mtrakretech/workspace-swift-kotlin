@@ -103,6 +103,7 @@ struct ShellView: View {
                         case .sponsorSettings: SponsorSettingsView()
                         case .monthlyReport: MonthlyReportView()
                         case .reportClient(let id): ReportClientView(id: id)
+                        case .fontStudio: FontStudioView()
                         case .branding: BrandingView()
                         case .presentation(let id): PresentationView(id: id)
                         case .bioPages: BioPagesView()

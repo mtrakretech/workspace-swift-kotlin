@@ -47,6 +47,7 @@ enum Place: Hashable {
     case sponsorSettings
     case monthlyReport
     case reportClient(id: String)
+    case fontStudio
     case branding
     case presentation(id: String)
     case bioPages
@@ -208,7 +209,7 @@ extension Area {
         case .socialBrief: (.tools, .socialBriefs)
         case .liveSponsor: (.tools, .sponsor)
         case .brandingPresentation: (.tools, .branding)
-        case .fontStudio: (.tools, .later(title: "Font"))
+        case .fontStudio: (.tools, .fontStudio)
         case .bioLink: (.tools, .bioPages)
         case .calendarSettings: (.profile, .later(title: "Calendar settings"))
         case .users: (.profile, .later(title: "Users"))
