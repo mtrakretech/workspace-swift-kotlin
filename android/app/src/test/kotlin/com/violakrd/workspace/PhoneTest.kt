@@ -13,6 +13,7 @@ import com.violakrd.workspace.core.WorkspaceJson
 import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.data.AppUpdate
 import com.violakrd.workspace.data.Downloads
+import com.violakrd.workspace.data.Leftovers
 import com.violakrd.workspace.ui.share.Shared
 import com.violakrd.workspace.widget.TodayWidget
 import java.time.LocalTime
@@ -65,6 +66,24 @@ class PhoneTest {
         assertNull(Shared.of(Intent(Intent.ACTION_MAIN), context))
         assertNull(send(text = "  "))
         assertEquals("https://www.example.com/p/1", send(text = "Nice https://www.example.com/p/1")!!.words.link)
+    }
+
+    // The first start after the app before this one
+
+    @Test fun `what the old app kept is gone after the first start, and only then`() = runBlocking {
+        val old = context.getSharedPreferences("viola", 0).also { it.edit().putString("fcm_token", "old").commit() }
+        assertTrue(old.contains("fcm_token"))
+        val prefs = context.filesDir.parentFile!!.resolve("shared_prefs").apply { mkdirs() }
+        prefs.resolve("viola.xml").writeText("<map />")
+        val stories = context.noBackupFilesDir.resolve("stories")
+        val his = stories.resolve("12").apply { mkdirs() }.resolve("media").apply { writeText("film") }
+        val ours = stories.resolve("abc").apply { writeText("film") }
+        val app = context.cacheDir.resolve("updates").apply { mkdirs() }.resolve("viola.apk").apply { writeText("app") }
+        Leftovers(context).clear()
+        assertTrue(!his.exists() && !app.exists() && ours.exists() && !prefs.resolve("viola.xml").exists())
+        // The next start of the same version leaves a new download alone.
+        app.parentFile!!.mkdirs(); app.writeText("next"); Leftovers(context).clear()
+        assertTrue(app.exists())
     }
 
     // Files that stay

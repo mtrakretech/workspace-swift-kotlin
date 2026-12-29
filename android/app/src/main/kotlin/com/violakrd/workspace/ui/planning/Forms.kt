@@ -136,7 +136,7 @@ fun PlanForm(day: LocalDate, lists: CalendarPage, person: SignedIn, onClose: () 
     fun row(place: Int, change: (WorkPlan.Row) -> WorkPlan.Row) { plan = plan.copy(rows = plan.rows.mapIndexed { index, row -> if (index == place) change(row) else row }) }
 
     val count = plan.count
-    FormSheet("New work", if (count == 1) "Add the task" else "Add $count tasks", { plan.problem }, person, if (count == 1) "The task is planned." else "$count tasks are planned.", { person.workspace.add(plan) }, onClose) {
+    FormSheet("New task", if (count == 1) "Add the task" else "Add $count tasks", { plan.problem }, person, if (count == 1) "The task is planned." else "$count tasks are planned.", { person.workspace.add(plan) }, onClose) {
         Group {
             ChoiceRow("Client", lists.clients.asOptions(), setOfNotNull(plan.clientId)) { plan = plan.copy(clientId = it.first()) }
             ChoiceRow("Person", lists.employees.asOptions(), setOfNotNull((plan.assignee as? WorkPlan.Assignee.Person)?.id)) { plan = plan.copy(assignee = WorkPlan.Assignee.Person(it.first())) }
@@ -180,7 +180,7 @@ fun PlanForm(day: LocalDate, lists: CalendarPage, person: SignedIn, onClose: () 
 fun EditForm(task: WorkspaceTask, lists: CalendarPage?, person: SignedIn, onClose: () -> Unit) {
     var edit by remember { mutableStateOf(WorkEdit.of(task, Clock.local(Instant.now()).toLocalDate())) }
     var files by remember { mutableStateOf(emptyList<Chosen>()) }
-    FormSheet("Edit work", "Save", { edit.problem }, person, "The task is changed.", { person.workspace.save(edit) }, onClose) {
+    FormSheet("Edit task", "Save", { edit.problem }, person, "The task is changed.", { person.workspace.save(edit) }, onClose) {
         if (lists != null && person.access.canReassignTasks) Group {
             ChoiceRow("Client", lists.clients.asOptions(), setOfNotNull(edit.clientId)) { edit = edit.copy(clientId = it.first()) }
             ChoiceRow("Person", lists.employees.asOptions(), setOfNotNull(edit.personId)) { edit = edit.copy(personId = it.first()) }

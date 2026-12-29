@@ -116,7 +116,7 @@ class StoryFiles(private val context: Context, private val http: WorkspaceHttp, 
         folder.deleteRecursively()
     }
 
-    private companion object {
+    internal companion object {
         const val WORK = "stories"
         const val ONE = 40L * 1024 * 1024
         const val ALL = 200L * 1024 * 1024

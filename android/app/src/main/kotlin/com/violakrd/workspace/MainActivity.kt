@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.violakrd.workspace.session.SessionState
 import com.violakrd.workspace.ui.Root
@@ -20,11 +21,20 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        askForTheFastestScreen()
         splash.setKeepOnScreenCondition { graph.session.state == SessionState.Starting }
         graph.session.start()
         // After a rotation the same link must not open a second time.
         if (savedInstanceState == null) open(intent)
         setContent { ViolaTheme(graph.fonts.brand) { Root(graph) } }
+    }
+
+    /** Some phones keep apps that do not ask at 60 pictures a second. The phone still decides, for example to save power. */
+    private fun askForTheFastestScreen() {
+        val screen = ContextCompat.getDisplayOrDefault(this)
+        val now = screen.mode
+        val fastest = screen.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxOfOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredRefreshRate = fastest }
     }
 
     override fun onNewIntent(intent: Intent) {

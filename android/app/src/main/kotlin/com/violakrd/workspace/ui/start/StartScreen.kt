@@ -1,5 +1,8 @@
 package com.violakrd.workspace.ui.start
 
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -39,7 +42,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +50,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.violakrd.workspace.R
 import com.violakrd.workspace.core.PersonCard
 import com.violakrd.workspace.core.Session
 import com.violakrd.workspace.data.AppUpdate
@@ -105,17 +106,20 @@ fun StartForm(step: StartStep, model: SignInModel, notice: String?) {
     Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(24.dp), Arrangement.spacedBy(18.dp)) {
             if (step != StartStep.SignIn) RoundButton(Icons.Back, "Back", size = 44.dp) { model.back() } else Spacer(Modifier.height(44.dp))
-            Image(painterResource(R.drawable.wordmark), "Viola", Modifier.height(26.dp), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart)
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+                Icon(ViolaFace, null, Modifier.size(44.dp), Viola.cream)
+                Text("VIOLA WORKSPACE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.em), color = Viola.cream)
+            }
             val (title, words) = when (step) {
                 StartStep.SignUp -> "Create your account" to "An administrator says yes before you can come in."
                 StartStep.SignUpCode -> "Check your email" to "We sent four digits to ${model.email.trim()}."
                 StartStep.Forgot -> "Forgot your password?" to "We send four digits to your email."
                 StartStep.ForgotCode -> "Choose a new password" to "Enter the four digits from the email first."
-                else -> "Welcome back" to "Sign in to your workspace."
+                else -> "Sign in to Viola" to "Sign in to continue to your workspace."
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, style = MaterialTheme.typography.headlineLarge)
-                Text(words, style = MaterialTheme.typography.bodyLarge, color = Viola.quiet)
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold), textAlign = TextAlign.Center)
+                Text(words, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, textAlign = TextAlign.Center)
             }
             Message(model.problem, isProblem = true)
             Message(model.notice ?: notice.takeIf { step == StartStep.SignIn && model.problem == null }, isProblem = false)
@@ -124,12 +128,12 @@ fun StartForm(step: StartStep, model: SignInModel, notice: String?) {
                 StartStep.SignIn -> {
                     Field("Email", model.email, { model.email = it }, hint = "you@example.com", keyboard = KeyboardType.Email, fills = ContentType.Username)
                     Field("Password", model.password, { model.password = it }, secret = true, next = ImeAction.Go, fills = ContentType.Password, onDone = act(model::signIn))
-                    TextButton(onClick = { model.go(StartStep.Forgot) }, Modifier.align(Alignment.End)) { Text("Forgot password?", color = Viola.cream) }
+                    TextButton(onClick = { model.go(StartStep.Forgot) }, Modifier.align(Alignment.End)) { Text("Forgot password?", color = Viola.quiet) }
                     MainButton("Sign in", Modifier.fillMaxWidth(), busy = model.busy, onClick = act(model::signIn))
-                    TextButton(onClick = { model.go(StartStep.SignUp) }, Modifier.align(Alignment.CenterHorizontally)) { Text("Create an account", color = Viola.quiet) }
+                    QuietButton("Create an account", Modifier.fillMaxWidth()) { model.go(StartStep.SignUp) }
                 }
                 StartStep.SignUp -> {
-                    PhotoPicker(model, Modifier.align(Alignment.CenterHorizontally))
+                    PhotoPicker(model)
                     Field("Name", model.name, { model.name = it }, hint = "First and last name", fills = ContentType.PersonFullName)
                     Field("Email", model.email, { model.email = it }, hint = "you@example.com", keyboard = KeyboardType.Email, fills = ContentType.NewUsername)
                     Field("Password", model.password, { model.password = it }, secret = true, fills = ContentType.NewPassword)
@@ -175,21 +179,21 @@ private fun Message(text: String?, isProblem: Boolean) {
 }
 
 @Composable
-private fun PhotoPicker(model: SignInModel, modifier: Modifier = Modifier) {
+private fun PhotoPicker(model: SignInModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { address -> if (address != null) scope.launch { model.choose(context, address) } }
     val photo = model.photo
+    val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.size(104.dp).clip(CircleShape).background(Viola.raised).border(1.dp, if (photo == null) Viola.line else Viola.cream, CircleShape)
-            .clickable(onClickLabel = "Choose a photo") { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+        Modifier.fillMaxWidth().height(104.dp).clip(shape).background(Color(0xFF101010)).border(1.dp, Color(0xFF242424), shape)
+            .clickable(onClickLabel = "Choose a photo", role = Role.Button) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
             .semantics { contentDescription = "Profile photo" },
         Alignment.Center,
     ) {
-        if (photo != null) Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Camera, null, Modifier.size(26.dp), Viola.cream)
-            Text("Add photo", style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
+        Box(Modifier.size(74.dp).clip(CircleShape).background(Color(0xFF252727)).border(1.dp, Viola.cream.copy(alpha = if (photo == null) 0.27f else 1f), CircleShape), Alignment.Center) {
+            if (photo != null) Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Icon(Icons.Camera, null, Modifier.size(24.dp), Color(0xFFC9C6BD))
         }
     }
 }

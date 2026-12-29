@@ -70,14 +70,6 @@ internal fun ListPage(title: String, onBack: () -> Unit, actions: @Composable Ro
     }
 }
 
-/** A page with a form that is loaded first. */
-@Composable
-internal fun <T : Any> LoadedPage(title: String, words: String?, page: Remote<T>, onBack: () -> Unit, content: @Composable ColumnScope.(T) -> Unit) {
-    LaunchedEffect(page) { page.refresh() }
-    val value = page.value
-    if (value == null) ProfilePage(title, null, onBack) { Loaded(value, page.error, "The settings", { page.refresh() }) {} } else ProfilePage(title, words, onBack) { content(value) }
-}
-
 @Composable internal fun Hint(words: String, modifier: Modifier = Modifier) = Words(words, modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
 @Composable internal fun Wrong(words: String?) { if (words != null) Words(words, Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = Viola.late) }
 

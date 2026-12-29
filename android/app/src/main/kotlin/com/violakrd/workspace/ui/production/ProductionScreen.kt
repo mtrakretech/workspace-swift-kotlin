@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -120,7 +121,7 @@ private fun WaitingCard(video: WaitingVideo, isFirst: Boolean, onClick: () -> Un
 @Composable
 private fun ClientCard(client: ProductionBoard.Client, onClick: () -> Unit) {
     val own = client.primaryColor?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) }
-    Panel(onClick = onClick, padding = PaddingValues(14.dp)) {
+    Panel(onClick = onClick, padding = PaddingValues(14.dp), fill = if (client.isComplete) finished else null, line = if (client.isComplete) Color(0xFF319B64) else null) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Box(Modifier.size(56.dp).semantics { contentDescription = "${client.postedCount} of ${client.rowCount} posted" }, Alignment.Center) {
                 CircularProgressIndicator(
@@ -132,7 +133,7 @@ private fun ClientCard(client: ProductionBoard.Client, onClick: () -> Unit) {
             if (client.isComplete) Icon(Icons.Done, "Everything is posted", Modifier.size(22.dp), Viola.done)
             else Text("${client.postedCount}/${client.rowCount}", style = MaterialTheme.typography.titleLarge)
         }
-        Words(client.name, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+        Words(client.name, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleSmall, color = if (client.isComplete) Color(0xFFB7F4CF) else Viola.text, maxLines = 1)
         Text(
             "Package ${client.packageCount}" + if (client.extraCount > 0) " +${client.extraCount} extra" else "",
             style = MaterialTheme.typography.bodySmall, color = Viola.quiet,
@@ -145,6 +146,8 @@ private fun ClientCard(client: ProductionBoard.Client, onClick: () -> Unit) {
         }
     }
 }
+
+private val finished = Brush.linearGradient(listOf(Color(0xFF123B2C), Color(0xFF10271F)))
 
 /** A client's own color can be nearly black. */
 private fun Color.readable(): Color = if (red * 0.3f + green * 0.59f + blue * 0.11f > 0.25f) this else Viola.cream

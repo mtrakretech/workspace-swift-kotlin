@@ -1,6 +1,7 @@
 package com.violakrd.workspace.session
 
 import android.webkit.CookieManager
+import com.violakrd.workspace.data.Leftovers
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -45,6 +46,7 @@ class SessionHolder(private val graph: AppGraph) {
             val old = runCatching { CookieManager.getInstance().getCookie(graph.site.toString()) }.getOrNull()
             graph.cookies.adopt(old, System.currentTimeMillis() + 30.days.inWholeMilliseconds)
         }
+        scope.launch { Leftovers(graph.context).clear() }
         val known = if (graph.cookies.isEmpty) null else graph.pages.read("account", Account.serializer())
         if (known != null) enter(known)
         check()

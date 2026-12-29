@@ -143,7 +143,8 @@ private fun MonthBar(page: ProductionMonth, onStep: (Long) -> Unit, notice: @Com
                 }
                 RoundButton(Icons.Right, "Next month", size = 40.dp) { onStep(1) }
             }
-            LinearWavyProgressIndicator(
+            // Not a wavy one: it would never stand still, and the bars would be blurred again for each picture.
+            LinearProgressIndicator(
                 progress = { if (page.rowCount == 0) 0f else done.toFloat() / page.rowCount }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), color = Viola.done, trackColor = Viola.line,
             )
         }

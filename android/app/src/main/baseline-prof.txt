@@ -1,0 +1,23 @@
+# Code that Android prepares when the app is installed from a file, so the first start and the first scroll are smooth.
+# Compose, Media3 and the androidx parts bring their own lists. These are ours and those of parts that bring none.
+HSPLcom/violakrd/workspace/*;->**(**)**
+HSPLcom/violakrd/workspace/core/**;->**(**)**
+HSPLcom/violakrd/workspace/data/**;->**(**)**
+HSPLcom/violakrd/workspace/session/**;->**(**)**
+HSPLcom/violakrd/workspace/ui/*;->**(**)**
+HSPLcom/violakrd/workspace/ui/shell/**;->**(**)**
+HSPLcom/violakrd/workspace/ui/theme/**;->**(**)**
+HSPLcom/violakrd/workspace/ui/parts/**;->**(**)**
+HSPLcom/violakrd/workspace/ui/home/**;->**(**)**
+HPLcom/violakrd/workspace/**;->**(**)**
+HPLcoil3/**;->**(**)**
+HPLdev/chrisbanes/haze/**;->**(**)**
+HPLokhttp3/**;->**(**)**
+HPLokio/**;->**(**)**
+HPLkotlinx/serialization/json/**;->**(**)**
+HPLkotlinx/coroutines/**;->**(**)**
+Lcom/violakrd/workspace/**;
+Lcoil3/**;
+Ldev/chrisbanes/haze/**;
+Lokhttp3/**;
+Lokio/**;
