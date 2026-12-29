@@ -37,6 +37,7 @@ struct RootView: View {
                 }
             }
         }
+        .font(.text)
         // A newly arrived brand font redraws every text once.
         .id(app.fonts.version)
         .animation(.smooth(duration: 0.32), value: app.state.name)

@@ -82,6 +82,15 @@ final class BrandFonts {
             Self.latinNames[weight] = Bundle.main.url(forResource: "Outfit-\(style)", withExtension: "ttf").flatMap(Self.register)
         }
         registerKurdish()
+        dressBars()
+    }
+
+    /// The bars and switches that the system draws itself.
+    private func dressBars() {
+        UINavigationBar.appearance().titleTextAttributes = [.font: UIFont.viola(17, .semibold, .headline)]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: UIFont.viola(30, .semibold, .largeTitle)]
+        UIBarButtonItem.appearance().setTitleTextAttributes([.font: UIFont.viola(16, .medium, .body)], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: UIFont.viola(13, .medium, .footnote)], for: .normal)
     }
 
     private func file(_ name: String) -> URL { folder.appending(path: "\(name).ttf") }
@@ -96,6 +105,7 @@ final class BrandFonts {
         let files = Self.arabic.map(file)
         guard files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path()) }) else { return }
         Self.arabicNames = files.compactMap(Self.register)
+        dressBars()
         version += 1
     }
 
