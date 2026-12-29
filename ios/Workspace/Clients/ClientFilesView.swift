@@ -173,7 +173,7 @@ private struct AddFiles: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PhotosPicker(selection: $photos, maxSelectionCount: 30, matching: .any(of: [.images, .videos])) { Label("Photos", systemImage: "photo").font(.strong).frame(maxWidth: .infinity, minHeight: 28) }
+            PhotosPicker(selection: $photos, maxSelectionCount: 30, matching: .any(of: [.images, .videos])) { PhotosLabel() }
             Button { isChoosing = true } label: { Label("Files", systemImage: "folder").font(.strong).frame(maxWidth: .infinity, minHeight: 28) }
             if isReading { ProgressView() }
         }
@@ -269,3 +269,5 @@ private struct EntryForm: View {
         }
     }
 }
+
+private struct PhotosLabel: View { var body: some View { Label("Photos", systemImage: "photo").font(.strong).frame(maxWidth: .infinity, minHeight: 28) } }

@@ -108,7 +108,7 @@ private struct QuestionField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if question.kind != .confirm { (Text(question.label) + Text(question.isRequired ? " *" : "").foregroundStyle(Look.cream)).font(.strong).fixedSize(horizontal: false, vertical: true) }
+            if question.kind != .confirm { Text("\(question.label)\(Text(question.isRequired ? " *" : "").foregroundStyle(Look.cream))").font(.strong).fixedSize(horizontal: false, vertical: true) }
             input
             if let problem { Label(problem, systemImage: "exclamationmark.circle").labelStyle(TightLabel()).font(.note).foregroundStyle(Look.late).transition(.opacity) }
         }
@@ -274,7 +274,7 @@ private struct PictureAnswers: View {
             }
             if pictures.count < 10 {
                 PhotosPicker(selection: $chosen, maxSelectionCount: 10 - pictures.count, matching: .images) {
-                    HStack(spacing: 10) { if isReading { ProgressView() } else { Image(systemName: "photo.badge.plus") }; Text("Choose pictures") }.font(.strong).foregroundStyle(Look.cream).frame(maxWidth: .infinity, minHeight: 56).background(Look.cream.opacity(0.07), in: .rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Look.cream.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
+                    AddPicturesLabel(isReading: isReading)
                 }
                 .buttonStyle(.plain)
             }
@@ -323,5 +323,12 @@ private struct FileAnswers: View {
                 if let data = try? Data(contentsOf: place) { files?.add(key, Upload(name: place.lastPathComponent, type: UTType(filenameExtension: place.pathExtension)?.preferredMIMEType ?? "application/octet-stream", data: data)) }
             }
         }
+    }
+}
+
+private struct AddPicturesLabel: View {
+    var isReading: Bool
+    var body: some View {
+        HStack(spacing: 10) { if isReading { ProgressView() } else { Image(systemName: "photo.badge.plus") }; Text("Choose pictures") }.font(.strong).foregroundStyle(Look.cream).frame(maxWidth: .infinity, minHeight: 56).background(Look.cream.opacity(0.07), in: .rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Look.cream.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [5, 4])) }
     }
 }

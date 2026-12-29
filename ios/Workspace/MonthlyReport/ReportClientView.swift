@@ -67,7 +67,7 @@ struct ReportClientView: View {
 
     private func line(_ name: String, _ done: Int, _ target: Int?, _ tint: Color) -> some View {
         VStack(spacing: 8) {
-            HStack { Text(name).font(.strong); Spacer(); Text("\(done)").font(.title).foregroundStyle(tint) + Text(target.map { " of \($0)" } ?? "").font(.note).foregroundStyle(Look.quiet) }.monospacedDigit()
+            HStack { Text(name).font(.strong); Spacer(); Text("\(Text("\(done)").font(.title).foregroundStyle(tint))\(Text(target.map { " of \($0)" } ?? "").font(.note).foregroundStyle(Look.quiet))") }.monospacedDigit()
             if let target, target > 0 { GeometryReader { room in Capsule().fill(Look.inset).overlay(alignment: .leading) { Capsule().fill(tint).frame(width: room.size.width * min(1, Double(done) / Double(target))) } }.frame(height: 6).accessibilityHidden(true) }
         }
         .accessibilityElement(children: .combine)
