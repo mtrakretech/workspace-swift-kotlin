@@ -4,7 +4,7 @@ import Testing
 
 struct AdminTests {
     private struct Page<Props: Decodable>: Decodable { var props: Props }
-    private var members: MembersPage { get throws { try Fixtures.read("users", as: Page<MembersPage>.self).props } }
+    private var members: MembersPage { get throws { try Fixtures.read("ios-users", as: Page<MembersPage>.self).props } }
 
     @Test func people() throws {
         let page = try members
@@ -29,22 +29,22 @@ struct AdminTests {
     }
 
     @Test func roles() throws {
-        let page = try Fixtures.read("roles", as: Page<RolesPage>.self).props
+        let page = try Fixtures.read("ios-roles", as: Page<RolesPage>.self).props
         #expect(page.groups.map(\.id) == ["Reports", "Tasks"] && page.roles[3].canDelete && !page.roles[2].canDelete && !page.roles[0].canChange)
         #expect(RolesPage.slug("Video Editor 2!") == "video-editor-2")
     }
 
     @Test func mailAndAnnouncements() throws {
         struct Mail: Decodable { var settings: [String: JSON] }
-        var mail = MailSettings(try Fixtures.read("mail-settings", as: Mail.self).settings)
+        var mail = MailSettings(try Fixtures.read("ios-mail-settings", as: Mail.self).settings)
         #expect(mail.hasPassword && mail.password.isEmpty && mail.problem == nil)
         mail.templates[0].body = "No code"
         #expect(mail.problem != nil)
-        let page = try Fixtures.read("announcements", as: AnnouncementPage.self), reach = try Fixtures.read("announcement-reach", as: AnnouncementReach.self)
+        let page = try Fixtures.read("ios-announcements", as: AnnouncementPage.self), reach = try Fixtures.read("announcement-reach", as: AnnouncementReach.self)
         #expect(
             page.items.map(\.audience) == ["Everyone", "Team"] && page.items[0].date == ErbilTime.moment("2026-12-27 10:05:00")
                 && reach.recipients.filter { $0.readAt != nil }.count == 1)
-        #expect(try Fixtures.read("daily-messages", as: DailyMessages.self).templates.count == 6)
+        #expect(try Fixtures.read("ios-daily-messages", as: DailyMessages.self).templates.count == 6)
     }
 
     @Test func storyRules() throws {
@@ -68,7 +68,7 @@ struct AdminTests {
     }
 
     @Test func telegram() throws {
-        let page = try Fixtures.read("telegram", as: Page<TelegramPage>.self).props
+        let page = try Fixtures.read("ios-telegram", as: Page<TelegramPage>.self).props
         var settings = page.settings
         #expect(
             settings.isOn && settings.isTeam && settings.teams == [1] && settings.rules == ["editing": .both, "posted": .checked, "cancelled": .off] && settings.date == "set"
@@ -106,7 +106,7 @@ struct AdminTests {
     }
 
     @Test func calendarSettings() throws {
-        var page = try Fixtures.read("calendar-settings", as: Page<CalendarSettingsPage>.self).props
+        var page = try Fixtures.read("ios-calendar-settings", as: Page<CalendarSettingsPage>.self).props
         #expect(
             page.values["calendar_page_title"] == "Our calendar" && page.values["calendar_add_task_text"] == "Add Task" && page.values["day_color_post"] == "#1FAF57"
                 && page.opacity == 100 && page.values["footer_text"] == nil)

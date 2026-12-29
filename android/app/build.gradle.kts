@@ -124,6 +124,12 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.okhttp)
     implementation(libs.media3.compose)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.video)
+    implementation(libs.camera.compose)
+    // Loads new stories before the app is opened, also when the push message came without a connection.
+    implementation(libs.androidx.work)
     implementation(libs.document.scanner)
     implementation(libs.firebase.messaging)
 

@@ -1,0 +1,20 @@
+{
+  "devices": {
+    "apple": 6,
+    "android": 4
+  },
+  "queued": 2,
+  "failed": 1,
+  "recent": [
+    {
+      "platform": "apple",
+      "status": "accepted",
+      "total": 52
+    },
+    {
+      "platform": "android",
+      "status": "failed",
+      "total": 1
+    }
+  ]
+}

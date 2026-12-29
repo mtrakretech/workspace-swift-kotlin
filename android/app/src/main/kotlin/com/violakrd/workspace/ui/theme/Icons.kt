@@ -833,6 +833,78 @@ object Icons {
         "M12 5v16",
         "M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z",
     )
+    val Bookmark: ImageVector by outlined("Bookmark",
+        "M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z",
+    )
+    val At: ImageVector by outlined("At",
+        "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z",
+        "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8",
+    )
+    val Ask: ImageVector by outlined("Ask",
+        "M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719",
+        "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5",
+        "M12 17h.01",
+    )
+    val Hourglass: ImageVector by outlined("Hourglass",
+        "M5 22h14",
+        "M5 2h14",
+        "M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22",
+        "M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2",
+    )
+    val Locate: ImageVector by outlined("Locate",
+        "M2 12L5 12",
+        "M19 12L22 12",
+        "M12 2L12 5",
+        "M12 19L12 22",
+        "M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z",
+        "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+    )
+    val Smile: ImageVector by outlined("Smile",
+        "M15 10V9",
+        "M16.472 15a6 6 0 0 1-8.943 0",
+        "M9 10V9",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
+    )
+    val Flash: ImageVector by outlined("Flash",
+        "M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z",
+    )
+    val FlashOff: ImageVector by outlined("FlashOff",
+        "M10.768 5.111 13.44 2.44a1.5 1.5 0 0 1 2.474 1.561l-1.633 4.625",
+        "m18.889 13.232.672-.672A1.5 1.5 0 0 0 18.5 10h-2.844",
+        "m2 2 20 20",
+        "m7.94 7.94-3.5 3.499A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l5.5-5.5",
+    )
+    val AlignCenter: ImageVector by outlined("AlignCenter",
+        "M21 5H3",
+        "M17 12H7",
+        "M19 19H5",
+    )
+    val AlignLeft: ImageVector by outlined("AlignLeft",
+        "M21 5H3",
+        "M15 12H3",
+        "M17 19H3",
+    )
+    val AlignRight: ImageVector by outlined("AlignRight",
+        "M21 5H3",
+        "M21 12H9",
+        "M21 19H7",
+    )
+    val SpeakerOff: ImageVector by outlined("SpeakerOff",
+        "M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z",
+        "m16.5 14.5 5-5",
+        "m16.5 9.5 5 5",
+    )
+    val Expand: ImageVector by outlined("Expand",
+        "m18 15-6-6-6 6",
+    )
+    val Grip: ImageVector by outlined("Grip",
+        "M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+        "M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+        "M8 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+        "M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+        "M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+        "M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
+    )
 }
 
 private fun outlined(name: String, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {

@@ -131,8 +131,11 @@ class SessionHolder(private val graph: AppGraph) {
         graph.cookies.clear()
         graph.pages.clear()
         graph.shared.value = null
+        graph.settings.storyPlace = null
         TodayWidget.draw(graph.context, null)
         graph.downloads.clear()
+        graph.stories.clear()
+        graph.context.cacheDir.resolve("making").deleteRecursively()
         graph.pictures.memoryCache?.clear()
         graph.pictures.diskCache?.clear()
         runCatching { CookieManager.getInstance().removeAllCookies(null) }

@@ -1,0 +1,21 @@
+{
+  "sounds": [
+    {
+      "id": 0,
+      "name": "Default",
+      "active": false,
+      "durationMs": 0,
+      "size": 0,
+      "url": "/clients-calendar/workspace/notification-sounds/0"
+    },
+    {
+      "id": 3,
+      "name": "Bell",
+      "active": true,
+      "durationMs": 2400,
+      "size": 211680,
+      "url": "/clients-calendar/workspace/notification-sounds/3"
+    }
+  ],
+  "default": 0
+}

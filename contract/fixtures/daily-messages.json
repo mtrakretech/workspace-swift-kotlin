@@ -1,1 +1,53 @@
-{"templates":[{"id":"morning","enabled":true,"time":"10:10","role":"viola-staff","title":"بەیانی باش","description":"ئەمڕۆ چی بکەین؟"},{"id":"design","enabled":true,"time":"18:00","role":"designer","title":"Designs","description":"Send today's designs."},{"id":"production","enabled":false,"time":"18:00","role":"production-team","title":"Production","description":"Write down today's work."},{"id":"manager","enabled":true,"time":"18:00","role":"manager","title":"Managers","description":"Look at the day."},{"id":"tomorrow","enabled":true,"time":"22:00","role":"viola-staff","title":"Tomorrow","description":"Look at tomorrow."},{"id":"updates","enabled":true,"time":"23:00","role":"viola-staff","title":"Updates","description":"What changed today."}],"timezone":"Asia/Baghdad","automationEnabled":true}
+{
+  "automationEnabled": true,
+  "templates": [
+    {
+      "id": "morning",
+      "enabled": true,
+      "time": "10:10",
+      "role": "viola-staff",
+      "title": "بەیانی باش 🔔",
+      "description": "{name}، کارەکانی ئەمڕۆت ببینە."
+    },
+    {
+      "id": "evening",
+      "enabled": true,
+      "time": "18:00",
+      "role": "designer",
+      "title": "Evening check",
+      "description": "Is everything of today done?"
+    },
+    {
+      "id": "evening-production",
+      "enabled": true,
+      "time": "18:00",
+      "role": "production-team",
+      "title": "Production",
+      "description": "Write what was filmed today."
+    },
+    {
+      "id": "evening-manager",
+      "enabled": true,
+      "time": "18:00",
+      "role": "manager",
+      "title": "Managers",
+      "description": "Look at the late work."
+    },
+    {
+      "id": "night",
+      "enabled": false,
+      "time": "22:00",
+      "role": "viola-staff",
+      "title": "Night",
+      "description": "Plan tomorrow."
+    },
+    {
+      "id": "late",
+      "enabled": true,
+      "time": "23:00",
+      "role": "viola-staff",
+      "title": "Update",
+      "description": "Close the finished tasks."
+    }
+  ]
+}

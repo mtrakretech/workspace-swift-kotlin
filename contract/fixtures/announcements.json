@@ -1,4 +1,32 @@
-{"items":[
- {"id":41,"title":"Office closed on Thursday","body":"The office stays closed on the last day of the year. Happy new year!","audience":"everyone","sound":"chime","recipient_count":24,"created_at":"2026-12-27T10:05:00+03:00"},
- {"id":38,"title":"ڕۆژباش","body":"تکایە کارەکانی ئەمڕۆ پێش کاتژمێر ٥ تەواو بکەن.","audience":"employees","sound":"chime","recipient_count":11,"created_at":"2026-12-21T09:00:00+03:00"}
-],"nextBefore":null}
+{
+  "items": [
+    {
+      "id": 22,
+      "title": "کۆبوونەوەی هەفتانە",
+      "body": "سبەی کاتژمێر ١٠ لە ئۆفیس کۆدەبینەوە.",
+      "audience": "employees",
+      "sound": "chime",
+      "recipient_count": 9,
+      "created_at": "2026-12-28T15:00:00.000000Z"
+    },
+    {
+      "id": 21,
+      "title": "Office closed",
+      "body": "The office is closed on the first of January.",
+      "audience": "everyone",
+      "sound": "chime",
+      "recipient_count": 24,
+      "created_at": "2026-12-27T09:30:00.000000Z"
+    },
+    {
+      "id": 20,
+      "title": "Task ready",
+      "body": "Winter menu is ready.",
+      "audience": "task-update",
+      "sound": "chime",
+      "recipient_count": null,
+      "created_at": "2026-12-27T08:00:00.000000Z"
+    }
+  ],
+  "nextBefore": 20
+}

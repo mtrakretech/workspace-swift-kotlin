@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.home.RemindersAsked
 import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Snowfall
@@ -62,9 +63,7 @@ import com.violakrd.workspace.ui.production.ClientProductionScreen
 import com.violakrd.workspace.ui.production.ProductionScreen
 import com.violakrd.workspace.ui.reports.LateWorkScreen
 import com.violakrd.workspace.ui.reports.ReportsScreen
-import com.violakrd.workspace.ui.profile.AlertsOffer
-import com.violakrd.workspace.ui.profile.AlertsScreen
-import com.violakrd.workspace.ui.profile.ProfileScreen
+import com.violakrd.workspace.ui.profile.*
 import com.violakrd.workspace.ui.share.ShareScreen
 import com.violakrd.workspace.alerts.AnswerService
 import com.violakrd.workspace.ui.assistant.*
@@ -81,10 +80,13 @@ import com.violakrd.workspace.ui.time.WorkTimerScreen
 import com.violakrd.workspace.ui.spaces.BoardScreen
 import com.violakrd.workspace.ui.spaces.SpacesScreen
 import com.violakrd.workspace.ui.sponsor.*
+import com.violakrd.workspace.ui.stories.*
 import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** The room the floating bars take. Every screen leaves it free at its ends. */
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
@@ -120,6 +122,7 @@ fun Shell(person: SignedIn) {
             openDay = { day, task -> parseWorkspaceDay(day)?.let { person.calendar.open(it, task) } },
             showReminders = { person.home.asked = RemindersAsked(it) },
             openChat = person.assistant::open,
+            openStory = { story -> person.scope.launch { person.stories.open(story) } },
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
@@ -137,6 +140,8 @@ fun Shell(person: SignedIn) {
     val hasTopBar = top in withTopBar
     val isTyping = WindowInsets.isImeVisible
     val hasDock = !withoutDock(top) && !isTyping
+    // Writing is use of the app too, and Android does not count the keyboard as a touch.
+    LaunchedEffect(person, isTyping) { while (isTyping) { person.pulse.touch(); delay(60_000) } }
     val today = Clock.local(rememberNow(60_000).value).toLocalDate()
     val isWinter = isSnowSeason(today) && person.graph.settings.hasSnow
     val snows = isWinter && top in withSnow
@@ -197,6 +202,10 @@ fun Shell(person: SignedIn) {
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
+
+        // Stories cover everything, the bars too.
+        person.stories.opening?.let { opening -> StoryViewer(opening, person, onAdd = { person.stories.watched(); person.stories.add() }, onClose = person.stories::watched) }
+        person.stories.making?.let { making -> StoryComposer(person, making) }
     }
 }
 
@@ -207,11 +216,28 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     // Home and the calendar belong to a business. Profile and Tools stay open while an administrator still has to link one.
     if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
     when (place) {
-        Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
+        Place.Home -> HomeScreen(person)
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
-        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(if (it == "Notifications") Place.Alerts else Place.Later(it)) }
+        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(it) }
         Place.Alerts -> AlertsScreen(person, navigator::back)
+        Place.Personal -> PersonalScreen(person, navigator::back)
+        Place.Security -> SecurityScreen(person, navigator::back)
+        Place.PastReminders -> PastRemindersScreen(person, navigator::back)
+        Place.ScreenTime -> ScreenTimeScreen(person, navigator::back)
+        Place.Storage -> StorageScreen(person, navigator::back)
+        Place.StoryArchive -> StoryArchiveScreen(person, navigator::back)
+        Place.StorySettings -> StorySettingsScreen(person, navigator::back)
+        Place.Users -> UsersScreen(person, { openArea(Area.Mail) }, navigator::back)
+        Place.Roles -> RolesScreen(person, navigator::back)
+        Place.Telegram -> TelegramScreen(person, navigator::back)
+        Place.Activity -> ActivityScreen(person, navigator::back)
+        Place.CalendarSettings -> CalendarSettingsScreen(person, if (person.access.canOpen(Area.Telegram)) ({ openArea(Area.Telegram) }) else null, navigator::back)
+        Place.Announcements -> AnnouncementsScreen(person, navigator::back)
+        Place.Seo -> SeoScreen(person, navigator::back)
+        Place.Mail -> MailScreen(person, navigator::back)
+        Place.Branding -> BrandingScreen(person, navigator::back)
+        Place.Appearance -> AppearanceScreen(person, navigator::back)
         Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }
         is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
             AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)

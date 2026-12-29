@@ -67,7 +67,10 @@ fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) 
         BackHandler(way != null) { way = null }
         when (way) {
             null -> ShareContent(
-                files, shared, person.access, onClose,
+                files, shared, person.access, onClose, onStory = person.stories.feed?.can?.takeIf { it.post }?.let { can ->
+                    val fit = files.orEmpty().filter { can.photo && it.upload.type.startsWith("image/") || can.video && it.upload.type.startsWith("video/") }.map { it.address }
+                    if (fit.isEmpty()) null else ({ person.stories.add(fit); onClose() })
+                },
                 onClient = { way = Way.Client }, onIdea = { way = Way.Idea },
                 onNote = {
                     val id = person.notes.create()
@@ -119,7 +122,7 @@ fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) 
 }
 
 @Composable
-fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: () -> Unit, onClient: () -> Unit, onIdea: () -> Unit, onNote: () -> Unit, onChat: () -> Unit) {
+fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: () -> Unit, onClient: () -> Unit, onIdea: () -> Unit, onNote: () -> Unit, onChat: () -> Unit, onStory: (() -> Unit)? = null) {
     FormBody("Add to Viola", "Cancel", null, false, onClose, onClose) {
         if (files == null) return@FormBody Waiting()
         Panel(Modifier.fillMaxWidth()) {
@@ -133,6 +136,7 @@ fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: 
         }
         val hasPictures = files.any { it.upload.type.startsWith("image/") }
         if (files.isNotEmpty() && access.canOpen(Area.ClientAssets) && access.canUploadAssets) Way(Icons.Folder, "Client folder", "Upload the files for a client", onClient)
+        if (onStory != null) Way(Icons.Camera, "Story", "Add it to your story", onStory)
         if (access.canOpen(Area.Assistant)) Way(Icons.Sparkles, "Viola AI", "Ask something about it", onChat)
         if (access.canOpen(Area.Notes)) Way(Icons.Note, "New note", "Only you can see your notes", onNote)
         if (access.canOpen(Area.Inspiration) && (hasPictures || shared.words.text.isNotBlank())) Way(Icons.Bulb, "Inspiration", "Save it as an idea", onIdea)

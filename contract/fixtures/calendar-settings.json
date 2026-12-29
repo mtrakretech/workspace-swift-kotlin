@@ -1,5 +1,59 @@
-{"component":"Settings/Index","props":{"settings":{"calendar_page_title":{"id":1,"key":"calendar_page_title","value":"Our calendar","type":"text"},"day_color_post":{"id":2,"key":"day_color_post","value":"#1FAF57","type":"color"},"footer_text":{"id":3,"key":"footer_text","value":null,"type":"text"}},
-"calendarSettingsSchema":{"defaults":{"calendar_header_border_color":"#13294B","calendar_month_number_color":"#F0B90B","calendar_month_name_color":"#F8FAFC","calendar_year_color":"#7D8EA8","calendar_filter_bg_color":"#0C1E3A","calendar_filter_text_color":"#E2E8F0","calendar_filter_border_color":"#28446D","calendar_action_button_bg_color":"#F0B90B","calendar_action_button_text_color":"#08111F","calendar_action_button_border_color":"#F0B90B","calendar_legend_chip_bg_color":"#102341","calendar_legend_chip_text_color":"#C8D2E4","calendar_legend_chip_border_color":"#1E3A63","calendar_grid_bg_color":"#07111E","calendar_grid_border_color":"#172D4B","calendar_weekday_bg_color":"#091728","calendar_weekday_text_color":"#F0B90B","calendar_day_bg_color":"#071833","calendar_day_hover_bg_color":"#0C2347","calendar_today_bg_color":"#112745","calendar_today_badge_bg_color":"#F0B90B","calendar_today_badge_text_color":"#08111F","calendar_date_badge_bg_color":"#192C4A","calendar_date_badge_text_color":"#F8FAFC","calendar_date_badge_muted_bg_color":"#0E1A2C","calendar_date_badge_muted_text_color":"#71819C","calendar_logo_tile_bg_color":"#0B1A2D","calendar_marker_fallback_text_color":"#F8FAFC","calendar_day_sheet_bg_color":"#081423","calendar_day_sheet_border_color":"#1A3251","calendar_day_sheet_section_bg_color":"#0C1B30","day_color_production":"#2563EB","day_color_cgi":"#F97316",
-"calendar_page_title":"Calendar","calendar_add_task_text":"Add Task","calendar_weekday_opacity":"100","calendar_header_bg_color":"#071833","day_color_prepare":"#FF4D4F","day_color_post":"#22C55E"},
-"textFields":[{"key":"calendar_page_title","label":"Page Title","description":"Shown in the top bar.","placeholder":"Calendar"},{"key":"calendar_add_task_text","label":"Add Task Button","description":"Used for the main button.","placeholder":"Add Task"}],
-"colorGroups":[{"title":"Header","fields":[{"key":"calendar_header_bg_color","label":"Header Panel Background","description":"The month's card."}]},{"title":"Phases","fields":[{"key":"day_color_prepare","label":"Preparing Day","description":"Colour of preparing."},{"key":"day_color_post","label":"Posting Day","description":"Colour of posting."}]}]}}}
+{
+  "component": "Settings/Index",
+  "version": "v1",
+  "props": {
+    "settings": {
+      "calendar_title": {
+        "value": "Our plan"
+      },
+      "calendar_weekday_opacity": {
+        "value": "80"
+      }
+    },
+    "calendarSettingsSchema": {
+      "defaults": {
+        "calendar_title": "Calendar",
+        "calendar_empty_text": "No work",
+        "calendar_today_color": "#f4e8be",
+        "calendar_post_color": "#6366f1",
+        "calendar_weekday_opacity": "100"
+      },
+      "textFields": [
+        {
+          "key": "calendar_title",
+          "label": "Calendar title",
+          "description": "Above the month",
+          "placeholder": "Calendar"
+        },
+        {
+          "key": "calendar_empty_text",
+          "label": "Empty day text",
+          "description": "",
+          "placeholder": "No work"
+        }
+      ],
+      "colorGroups": [
+        {
+          "title": "Calendar colors",
+          "fields": [
+            {
+              "key": "calendar_today_color",
+              "label": "Today",
+              "description": "The ring around today"
+            },
+            {
+              "key": "calendar_post_color",
+              "label": "Post",
+              "description": ""
+            },
+            {
+              "key": "calendar_weekday_opacity",
+              "label": "Weekday opacity",
+              "description": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

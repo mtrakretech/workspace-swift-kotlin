@@ -1,0 +1,145 @@
+{
+  "general": {
+    "enabled": true,
+    "photo_seconds": 6,
+    "hours": [
+      6,
+      24,
+      48
+    ],
+    "max_hours": 168,
+    "ring_new": [
+      "#f6d365",
+      "#fb4b55"
+    ],
+    "ring_clients": [
+      "#34d399",
+      "#38bdf8"
+    ],
+    "emojis": [
+      "❤️",
+      "🔥",
+      "👏"
+    ],
+    "clients_see_clients": false
+  },
+  "base": {
+    "watch": true,
+    "post": false,
+    "photo": true,
+    "video": true,
+    "text": true,
+    "custom_hours": false,
+    "react": true,
+    "reply": true,
+    "seen": true,
+    "manage": false,
+    "per_day": 20,
+    "video_seconds": 60,
+    "video_mb": 100,
+    "watch_from": {
+      "team": true,
+      "clients": false,
+      "roles": [],
+      "users": []
+    },
+    "share": [
+      "team"
+    ],
+    "share_default": [
+      "team"
+    ],
+    "hours": [
+      24
+    ],
+    "ring": null
+  },
+  "rules": [
+    {
+      "scope": "team",
+      "subject_id": 0,
+      "permissions": {
+        "watch": true,
+        "post": true
+      }
+    },
+    {
+      "scope": "clients",
+      "subject_id": 0,
+      "permissions": []
+    },
+    {
+      "scope": "role",
+      "subject_id": 3,
+      "permissions": {
+        "manage": true,
+        "per_day": 40
+      }
+    },
+    {
+      "scope": "role",
+      "subject_id": 4,
+      "permissions": {
+        "video_seconds": 90
+      }
+    },
+    {
+      "scope": "user",
+      "subject_id": 11,
+      "permissions": {
+        "post": false,
+        "ring": [
+          "#7c3aed",
+          "#db2777"
+        ]
+      }
+    }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "name": "Super Admin",
+      "slug": "super-admin"
+    },
+    {
+      "id": 3,
+      "name": "Manager",
+      "slug": "manager"
+    },
+    {
+      "id": 4,
+      "name": "Designer",
+      "slug": "designer"
+    },
+    {
+      "id": 5,
+      "name": "Editor",
+      "slug": "editor"
+    },
+    {
+      "id": 6,
+      "name": "Client",
+      "slug": "client"
+    }
+  ],
+  "users": [
+    {
+      "id": 9,
+      "name": "Karo Test",
+      "avatar": null,
+      "client": false
+    },
+    {
+      "id": 11,
+      "name": "Lana Test",
+      "avatar": null,
+      "client": false
+    },
+    {
+      "id": 21,
+      "name": "Cedar Cafe",
+      "avatar": null,
+      "client": true
+    }
+  ]
+}

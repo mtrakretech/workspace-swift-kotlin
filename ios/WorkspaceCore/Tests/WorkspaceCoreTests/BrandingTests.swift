@@ -5,7 +5,7 @@ import Testing
 struct BrandingTests {
     @Test func aPresentation() throws {
         struct Library: Decodable { var presentations: [Presentation] }
-        let all = try Fixtures.read("branding", as: Library.self).presentations, page = try Fixtures.read("branding-detail", as: PresentationPage.self)
+        let all = try Fixtures.read("ios-branding", as: Library.self).presentations, page = try Fixtures.read("branding-detail", as: PresentationPage.self)
         #expect(all.map(\.views) == [18, 4, 0] && all[2].client.isEmpty)
         #expect(page.pages.map(\.id) == ["f1", "p1", "p2", "i1"] && page.sounds.map(\.id) == ["s1"] && page.presentation.soundId == "s1")
         // The PDF has pictures of its pages, so a client sees those in its place.

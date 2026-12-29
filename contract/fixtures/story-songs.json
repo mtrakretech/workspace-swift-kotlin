@@ -1,0 +1,53 @@
+{
+  "tracks": [
+    {
+      "id": 1,
+      "title": "Morning Light",
+      "artist": "The Examples",
+      "cover": false,
+      "page": "https://songs.example/1",
+      "license": "CC BY",
+      "license_url": "https://songs.example/licence",
+      "seconds": 184,
+      "image": null,
+      "saved": true
+    },
+    {
+      "id": 2,
+      "title": "شەوی ئارام",
+      "artist": "Nali Test",
+      "cover": false,
+      "page": "https://songs.example/2",
+      "license": "CC BY",
+      "license_url": "https://songs.example/licence",
+      "seconds": 212,
+      "image": null,
+      "saved": false
+    },
+    {
+      "id": 3,
+      "title": "City Walk",
+      "artist": "Sample Trio",
+      "cover": false,
+      "page": "https://songs.example/3",
+      "license": "CC BY",
+      "license_url": "https://songs.example/licence",
+      "seconds": 96,
+      "image": null,
+      "saved": false
+    },
+    {
+      "id": 4,
+      "title": "Long Road Home With A Very Long Name",
+      "artist": "Placeholder Band",
+      "cover": false,
+      "page": "https://songs.example/4",
+      "license": "CC BY",
+      "license_url": "https://songs.example/licence",
+      "seconds": 241,
+      "image": null,
+      "saved": false
+    }
+  ],
+  "limited": false
+}

@@ -49,7 +49,7 @@ public enum class Area {
     MonthlyReport, LogoBrief, SocialBrief, Feedback, LiveSponsor,
     BrandingPresentation, FontStudio, BioLink,
     TeamAttendance, AttendanceRequests, ScreenTime, StoryArchive,
-    Users, Roles, ActivityLog, Telegram, CalendarSettings, Announcements, StorySettings, Seo, Storage,
+    Users, Roles, ActivityLog, Telegram, CalendarSettings, Announcements, StorySettings, Seo, Storage, Mail, Branding, Appearance,
 }
 
 /**
@@ -62,6 +62,9 @@ public class Access(public val account: Account) {
     public val isProductionOnly: Boolean = account.accountType == AccountType.Production
     private val isStaff = !isClient && has("viola-staff")
     private val isManager = !isClient && has("manager")
+
+    /** Screen Time shows them the whole team. */
+    public val leadsTeam: Boolean = isAdmin || isManager
 
     /** The list of filmed videos as a table for a computer. */
     public val canExportProduction: Boolean get() = !isClient && !isProductionOnly
@@ -96,7 +99,7 @@ public class Access(public val account: Account) {
         Area.CalendarSettings -> !isClient && can("edit-settings")
 
         Area.LateWork, Area.BrandingPresentation, Area.FontStudio, Area.Users, Area.Roles, Area.Telegram,
-        Area.Announcements, Area.StorySettings, Area.Seo, Area.Storage -> false
+        Area.Announcements, Area.StorySettings, Area.Seo, Area.Storage, Area.Mail, Area.Branding, Area.Appearance -> false
     }
 
     /** Adding work to the calendar. The page's own `canCreateTasks` wins when it has loaded. */

@@ -4,7 +4,7 @@ import Testing
 
 struct ProfileTests {
     @Test func remindersStandOnTheirSide() throws {
-        let page = try Fixtures.read("reminder-history", as: ReminderHistory.self)
+        let page = try Fixtures.read("ios-reminder-history", as: ReminderHistory.self)
         #expect(page.list(.own).map(\.id) == ["r41", "r42", "h12"])
         #expect(page.list(.set).map(\.id) == ["h11"])
         #expect(page.list(.own, .open).count == 2 && page.list(.own, .done).count == 1 && page.list(.set, .removed).count == 1)
@@ -14,7 +14,7 @@ struct ProfileTests {
     }
 
     @Test func timeInTheApp() throws {
-        let page = try Fixtures.read("screen-time", as: ScreenTime.self)
+        let page = try Fixtures.read("ios-screen-time", as: ScreenTime.self)
         #expect(page.items.map(\.daySeconds) == [15240, 9120, 0])
         #expect(page.items[0].online && page.items[2].lastActive == nil)
     }

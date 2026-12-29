@@ -127,7 +127,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")
         case _ where path.hasSuffix("section-updates"): return try file("section-updates")
         case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
-        case _ where path.hasSuffix("workspace/reminders"): return try file("reminder-history")
+        case _ where path.hasSuffix("workspace/reminders"): return try file("ios-reminder-history")
         case _ where path.hasSuffix("attendance/team-today"): return try file("team-today")
         case _ where path.hasSuffix("attendance/requests"): return try file("ios-attendance-requests")
         case _ where path.hasSuffix("requests/chat"): return try file("ios-attendance-chat")
@@ -149,17 +149,17 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
         case _ where path.hasSuffix("notification-sounds/list"): return try file("alert-sounds")
-        case _ where path.hasSuffix("settings/telegram"): return try page("telegram")
-        case _ where path.hasSuffix("clients-calendar/settings"): return try page("calendar-settings")
+        case _ where path.hasSuffix("settings/telegram"): return try page("ios-telegram")
+        case _ where path.hasSuffix("clients-calendar/settings"): return try page("ios-calendar-settings")
         case _ where path.hasSuffix("/spaces"): return try page("ios-spaces")
         case _ where path.contains("/spaces/"): return try page("ios-space")
-        case _ where path.hasSuffix("/users"): return try page("users")
-        case _ where path.hasSuffix("/roles"): return try page("roles")
+        case _ where path.hasSuffix("/users"): return try page("ios-users")
+        case _ where path.hasSuffix("/roles"): return try page("ios-roles")
         case _ where path.hasSuffix("approval-requests"): return text(#"{"users":[{"id":10,"name":"Lana Test","email":"lana@example.com"}]}"#)
         case _ where path.hasSuffix("attendance/employees"): return text(#"{"employees":[{"employee_id":"7","name":"Rona Test"},{"employee_id":"9","name":"Dilan Test"}]}"#)
-        case _ where path.hasSuffix("workspace/mail-settings"): return try file("mail-settings")
-        case _ where path.hasSuffix("notifications/campaigns"): return try file(request.url?.query()?.contains("id=") == true ? "announcement-reach" : "announcements")
-        case _ where path.hasSuffix("notifications/daily-settings"): return try file("daily-messages")
+        case _ where path.hasSuffix("workspace/mail-settings"): return try file("ios-mail-settings")
+        case _ where path.hasSuffix("notifications/campaigns"): return try file(request.url?.query()?.contains("id=") == true ? "announcement-reach" : "ios-announcements")
+        case _ where path.hasSuffix("notifications/daily-settings"): return try file("ios-daily-messages")
         case _ where path.hasSuffix("notifications/reminder-settings"): return text(#"{"title":"Reminder","message":"{client} · {note}","sound":"chime","push":true}"#)
         case _ where path.hasSuffix("notifications/delivery-health"): return text(#"{"devices":{"apple":9,"android":6,"web":4},"queued":0,"failed":1,"recent":[]}"#)
         case _ where path.hasSuffix("stories/archive"):
@@ -181,13 +181,13 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("workspace/fonts"): return text(#"{"files":[{"id":"1","name":"Cedar Sans Bold.ttf"}]}"#)
         case _ where path.hasSuffix("branding-presentation/api.php"):
             let query = request.url?.query() ?? ""
-            if query.contains("action=list") { return try file("branding") }
+            if query.contains("action=list") { return try file("ios-branding") }
             return query.contains("action=detail") ? try file("branding-detail") : text(#"{"links":[]}"#)
         case _ where path.hasSuffix("bio-link/api/admin/profiles"): return try file("bio-pages")
         case _ where path.hasSuffix("bio-link/api/profile"): return try file("bio-page")
         case _ where path.hasSuffix("bio-link/api/admin/client-logos"): return try file("bio-clients")
         case _ where path.hasSuffix("bio-link/api/admin/stats"): return try file("bio-stats")
-        case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")
+        case _ where path.hasSuffix("activity/tracker"): return try file("ios-screen-time")
         case _ where path.hasSuffix("activity-logs/feed"):
             struct Page: Decodable { struct Props: Decodable { var logs: JSON }; var props: Props }
             let logs = try JSONDecoder().decode(Page.self, from: try file("activity-logs").body).props.logs

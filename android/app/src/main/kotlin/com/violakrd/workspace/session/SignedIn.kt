@@ -1,5 +1,6 @@
 package com.violakrd.workspace.session
 
+import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,8 +9,10 @@ import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Account
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.Live
+import com.violakrd.workspace.core.Pulse
 import com.violakrd.workspace.core.SectionUpdates
 import com.violakrd.workspace.core.Workspace
+import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.data.AppGraph
 import com.violakrd.workspace.ui.assistant.AssistantModel
 import com.violakrd.workspace.ui.calendar.CalendarModel
@@ -21,11 +24,13 @@ import com.violakrd.workspace.ui.reports.ReportsModel
 import com.violakrd.workspace.ui.notes.NotesModel
 import com.violakrd.workspace.ui.spaces.SpacesModel
 import com.violakrd.workspace.ui.sponsor.SponsorModel
+import com.violakrd.workspace.ui.stories.StoriesModel
 import com.violakrd.workspace.ui.time.TalkModel
 import com.violakrd.workspace.ui.time.WorkTimeModel
 import com.violakrd.workspace.ui.tools.InspirationModel
 import com.violakrd.workspace.ui.tools.PasswordsModel
 import com.violakrd.workspace.ui.tools.SupportModel
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -66,6 +71,9 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val sponsor = SponsorModel(this)
     val spaces = SpacesModel(this)
     val assistant = AssistantModel(this)
+    val stories = StoriesModel(this)
+    /** Something about stories changed: a new one, a view, a comment or an answer. */
+    val storyMarks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val feedback = Remote(this) { workspace.feedback() }
     /** People who wait for a yes. Only a super admin may ask for them. */
     val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
@@ -74,10 +82,15 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
     val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
 
+    private val phone = UUID.randomUUID()
+    /** Counts the time in the app for Screen Time. */
+    val pulse = Pulse(SystemClock::elapsedRealtime) { active, flush -> workspace.pulse(phone, active, flush) }
+
     /** Runs while the app is on screen. Push does the rest. */
     suspend fun follow() = coroutineScope {
         refreshAll()
         // The phone's permission may have changed while the app was away.
+        launch { try { pulse.run() } finally { scope.launch { try { workspace.pulse(phone, active = false, flush = true) } catch (_: WorkspaceError) { /* The server ends it by itself after a minute. */ } } } }
         launch { graph.alerts.look(account.id); graph.alerts.showReminders() }
         launch {
             Live { workspace.liveMarks() }.changes().collect { areas ->
@@ -85,6 +98,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                     home.page.refresh()
                     calendar.refresh()
                 }
+                if (areas.any { it in setOf("stories", "story-activity") }) { home.page.refresh(); storyMarks.tryEmit(Unit) }
                 if ("tasks" in areas) launch { graph.alerts.showReminders() }
                 if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
                 if ("inbox" in areas) inbox.refresh()

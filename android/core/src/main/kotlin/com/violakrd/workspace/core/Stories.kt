@@ -122,14 +122,14 @@ public data class StoryExtras(
     public data class Sticker(
         val type: String = "emoji", val text: String = "", val id: String? = null, val x: Float = 50f, val y: Float = 50f, val size: Float = 48f, val turn: Float = 0f,
         val options: List<String> = emptyList(), val move: String? = null, val look: Int = 0, val temp: Int? = null, val icon: String? = null, val until: String? = null,
-        val url: String? = null, val lat: Double? = null, val lng: Double? = null,
+        val url: String? = null, val lat: Double? = null, val lng: Double? = null, val user: Int? = null,
     )
 
     /** Points on a field of 1000 by 1778: x, y, x, y and so on. */
     @Serializable public data class Line(val color: String = "#ffffff", val width: Float = 12f, val points: List<Float> = emptyList())
     @Serializable public data class Tag(val user: Int = 0, val text: String = "")
     @Serializable public data class From(val id: Int = 0, val name: String = "")
-    @Serializable public data class Song(val id: Int = 0, val title: String = "", val artist: String = "", val license: String? = null, val page: String? = null)
+    @Serializable public data class Song(val id: Int = 0, val title: String = "", val artist: String = "", val license: String? = null, val page: String? = null, val cover: Boolean = false)
 }
 
 internal object StoryExtrasOrNothing : kotlinx.serialization.json.JsonTransformingSerializer<StoryExtras>(StoryExtras.serializer()) {

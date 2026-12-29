@@ -11,8 +11,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -50,6 +48,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.WorkspaceZone
@@ -154,11 +154,13 @@ internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>,
 @Composable
 fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
     // The chosen one can be further along the row than the screen is wide.
-    val place = remember { BringIntoViewRequester() }
-    LaunchedEffect(Unit) { place.bringIntoView() }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
+    // Only the row itself moves: the page around it stays where it is.
+    val scroll = rememberScrollState()
+    var end by remember { mutableIntStateOf(0) }
+    LaunchedEffect(end > 0) { if (end > scroll.viewportSize) scroll.scrollTo(end - scroll.viewportSize) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
         for ((value, name) in options) FilterChip(
-            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.bringIntoViewRequester(place) else Modifier, shape = CircleShape,
+            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.onPlaced { end = it.boundsInParent().right.toInt() } else Modifier, shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
         )
     }
@@ -292,9 +294,9 @@ private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = run
 /** The picture formats the server reads. */
 private val readable = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
 
-/** Any other picture, and a very large one, becomes a JPEG of at most 3000 points. */
-internal fun Context.smaller(address: Uri, name: String, most: Int = 3000, quality: Int = 88): Upload? {
-    val picture = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, address)) { decoder, info, _ ->
+/** A photo, upright and no longer than [most] at its longer side. */
+internal fun Context.picture(address: Uri, most: Int): Bitmap? {
+    return if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, address)) { decoder, info, _ ->
         val scale = minOf(1f, most / maxOf(info.size.width, info.size.height).toFloat())
         decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -309,6 +311,11 @@ internal fun Context.smaller(address: Uri, name: String, most: Int = 3000, quali
             if (turn == 0f) it else Bitmap.createBitmap(it, 0, 0, it.width, it.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
         }
     }
+}
+
+/** Any other picture, and a very large one, becomes a JPEG of at most 3000 points. */
+internal fun Context.smaller(address: Uri, name: String, most: Int = 3000, quality: Int = 88): Upload? {
+    val picture = picture(address, most)
     val bytes = ByteArrayOutputStream().also { picture?.compress(Bitmap.CompressFormat.JPEG, quality, it) ?: return null }.toByteArray()
     return Upload(name.substringBeforeLast('.') + ".jpg", "image/jpeg", bytes.size.toLong()) { bytes.inputStream() }
 }

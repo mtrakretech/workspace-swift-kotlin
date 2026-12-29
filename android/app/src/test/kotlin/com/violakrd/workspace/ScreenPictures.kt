@@ -315,7 +315,7 @@ class ScreenPictures : Pictures() {
     fun toolsOfClient() = picture("5-tools-client-large-text", Tab.Tools, topBar = true, content = tools(client))
 
     private fun profile(account: Account, isWinter: Boolean = false) = @Composable {
-        ProfileContent(account, Access(account), mapOf("users" to 2, "activity-log" to 14), SnowChoices(isWinter, WinterMusic.State.Off), {}, {}, {})
+        ProfileContent(account, Access(account), mapOf("users" to 2, "activity-log" to 14), SnowChoices(isWinter, WinterMusic.State.Off), {}, {}, {}, {})
     }
 
     @Test

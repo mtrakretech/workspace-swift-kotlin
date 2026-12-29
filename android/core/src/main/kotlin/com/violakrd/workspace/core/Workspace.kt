@@ -12,11 +12,13 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.InputStream
 import java.time.LocalDate
@@ -55,6 +57,9 @@ public data class AppVersions(val android: PlatformVersion = PlatformVersion(), 
 private data class CardOrder(val order: List<String> = emptyList())
 
 @Serializable
+private data class Available(val available: Boolean = false)
+
+@Serializable
 public data class Finding(
     val id: String = "",
     val title: String = "",
@@ -75,7 +80,7 @@ private data class Applicants(val users: List<Applicant> = emptyList())
 @Serializable
 private data class Findings(val items: List<Finding> = emptyList())
 
-private fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
+internal fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
 
 /** Every request the screens make, by the name of what a person does. */
 public class Workspace(public val http: WorkspaceHttp) {
@@ -112,6 +117,40 @@ public class Workspace(public val http: WorkspaceHttp) {
     }
 
     public suspend fun signOut(pushEndpoint: String?): Unit = http.signOut(pushEndpoint)
+
+    // The person's own account
+
+    public suspend fun save(profile: ProfileDraft, email: String) { http.post("workspace/profile", profile.body(email)) }
+
+    /** Whether nobody else has it. */
+    public suspend fun isFree(username: String): Boolean =
+        http.get("workspace/profile/username-availability", Available.serializer(), mapOf("username" to username)).available
+
+    /** Mails six digits to the address the account has now, which is how the server knows that it is the same person. */
+    public suspend fun askEmailCode(newEmail: String) { http.post("workspace/profile/email-code", texts("email" to newEmail.trim().lowercase())) }
+    /** The server takes the address only together with the rest of the profile. */
+    public suspend fun changeEmail(account: Account, newEmail: String, code: String) { http.post("workspace/profile", ProfileDraft(account).body(newEmail, code)) }
+
+    public suspend fun change(password: PasswordDraft) {
+        http.post("workspace/password", texts("current_password" to password.current, "password" to password.fresh, "password_confirmation" to password.again))
+    }
+
+    public suspend fun setPhoto(photo: ByteArray) {
+        http.write("POST", "profile/avatar", MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("avatar", "profile-photo.jpg", photo.toRequestBody("image/jpeg".toMediaType())).build())
+    }
+    public suspend fun removePhoto() { http.delete("profile/avatar") }
+
+    /** Everybody sees their own. An administrator can name [person]. */
+    public suspend fun reminderHistory(person: Int? = null): ReminderHistory = http.get("workspace/reminders", ReminderHistory.serializer(), mapOf("user" to person?.toString()))
+    public suspend fun finish(past: ReminderHistory.Past) { http.post("workspace/reminders/${past.finish ?: return}/done") }
+
+    public suspend fun screenTime(): ScreenTime = http.get("workspace/activity/tracker", ScreenTime.serializer())
+    /** [phone] is one start of the app, so two devices of a person are not counted twice. */
+    public suspend fun pulse(phone: UUID, active: Boolean, flush: Boolean) {
+        http.post("workspace/activity/heartbeat", JsonObject(mapOf("active" to JsonPrimitive(active), "flush" to JsonPrimitive(flush), "source" to JsonPrimitive("$phone"))))
+    }
+    public suspend fun storage(): StorageReport = http.get("workspace/storage", StorageReport.serializer())
 
     public suspend fun versions(): AppVersions = http.getFromSite("app-versions.json", AppVersions.serializer())
     public suspend fun liveMarks(): LiveMarks = http.getFromSite("workspace-live", LiveMarks.serializer())
@@ -427,8 +466,68 @@ public class Workspace(public val http: WorkspaceHttp) {
     /** A story that mentions you, copied to your own. */
     public suspend fun shareStory(story: Int) { http.post("workspace/stories/$story/share") }
     public suspend fun repostStory(story: Int) { http.post("workspace/stories/$story/repost") }
-    public suspend fun storyArchive(before: Int? = null): StoryArchivePage =
-        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString()))
+    /** The newest ones, those older than [before], or a whole [month]. */
+    public suspend fun storyArchive(before: Int? = null, month: YearMonth? = null): StoryArchivePage =
+        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString(), "month" to month?.toString()))
+
+    /** A file goes up in parts. A part that arrived twice does no harm, so a lost connection only costs that part. */
+    public suspend fun uploadForStory(file: java.io.File, kind: String, retryAfter: Long = 1_500, progress: (Long) -> Unit = {}): String {
+        val upload = UUID.randomUUID().toString()
+        val size = file.length()
+        var offset = 0L
+        while (offset < size) {
+            val length = minOf(STORY_PART, size - offset)
+            val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("upload", upload).addFormDataPart("kind", kind).addFormDataPart("offset", "$offset").addFormDataPart("size", "$size")
+                .addFormDataPart("file", "part", FilePart(file, offset, length)).build()
+            var attempt = 0
+            while (true) try {
+                http.write("POST", "workspace/stories/upload", form)
+                break
+            } catch (problem: WorkspaceError) {
+                val mayPass = problem is WorkspaceError.Offline || problem is WorkspaceError.BrowserCheck || problem is WorkspaceError.Server && problem.status >= 500
+                if (!mayPass || attempt >= 3) throw problem
+                delay(retryAfter * ++attempt)
+            }
+            offset += length
+            progress(offset)
+        }
+        return upload
+    }
+
+    public suspend fun postStory(story: NewStory, upload: String?) { http.post("workspace/stories", story.body(upload)) }
+
+    /** The people who can be mentioned. */
+    public suspend fun storyPeople(): List<StoryMember> = http.get("workspace/stories/people", StoryMembers.serializer()).users
+
+    /** Only asked when the person presses Search: the words go to a map service. */
+    public suspend fun storyPlaces(words: String): List<StoryPlace> = http.get("workspace/stories/places", StoryPlaces.serializer(), mapOf("q" to words.trim())).places
+    public suspend fun storyPlaces(lat: Double, lng: Double): List<StoryPlace> = http.get(
+        "workspace/stories/places", StoryPlaces.serializer(), listOf("lat" to lat, "lng" to lng).associate { (name, value) -> name to "%.5f".format(java.util.Locale.ROOT, value) },
+    ).places
+
+    /** Songs for a word or a mood, or with null the person's own collection. */
+    public suspend fun storySongs(words: String?): StorySongs =
+        http.get("workspace/stories/music", StorySongs.serializer(), if (words == null) mapOf("saved" to "1") else mapOf("online" to "1", "q" to words))
+    public suspend fun keepSong(song: Int, saved: Boolean) { http.post("workspace/stories/music/$song/favorite", JsonObject(mapOf("saved" to JsonPrimitive(saved)))) }
+    /** Brings the song to our server, so posting does not wait for it. The answer is how loud each half second is. */
+    public suspend fun prepareSong(song: Int): List<Int> =
+        WorkspaceJson.decodeFromJsonElement(StoryWave.serializer(), http.post("workspace/stories/music/$song/prepare")).wave.map { it.toInt() }
+
+    /** The server lays the words and stickers, a picture of 1080 by 1920, over the film. */
+    public suspend fun makeStoryFilm(story: Int, overlay: ByteArray) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("overlay", "overlay.png", overlay.toRequestBody("image/png".toMediaType())).build()
+        http.write("POST", "workspace/stories/$story/film", form)
+    }
+
+    public suspend fun storySettings(): StorySettingsPage = http.get("workspace/stories/settings", StorySettingsPage.serializer())
+    public suspend fun saveStorySettings(general: StoryGeneral): StorySettingsPage = settings("", WorkspaceJson.encodeToJsonElement(StoryGeneral.serializer(), general).jsonObject)
+    public suspend fun saveStoryRule(rule: StoryRule, remove: Boolean = false): StorySettingsPage = settings("/rule", rule.body(remove))
+    public suspend fun orderStoryRoles(roles: List<Int>): StorySettingsPage = settings("/order", JsonObject(mapOf("roles" to JsonArray(roles.map(::JsonPrimitive)))))
+    public suspend fun storyPreset(name: String): StorySettingsPage = settings("/preset", texts("preset" to name))
+    public suspend fun checkStoryPerson(id: Int): StoryCheck = http.get("workspace/stories/settings/check/$id", StoryCheck.serializer())
+    private suspend fun settings(path: String, body: JsonObject): StorySettingsPage = WorkspaceJson.decodeFromJsonElement(StorySettingsPage.serializer(), http.post("workspace/stories/settings$path", body))
 
     // Reports
 
@@ -620,6 +719,7 @@ public class Workspace(public val http: WorkspaceHttp) {
     public fun file(link: String?): HttpUrl? = http.resolve(link)
 
     public val assistant: Assistant = Assistant(http)
+    public val admin: Administration = Administration(http)
 }
 
 @kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)
