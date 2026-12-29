@@ -30,6 +30,7 @@ sealed interface Place : NavKey {
     @Serializable data object Profile : Place
     @Serializable data object Assistant : Place
     @Serializable data object Inbox : Place
+    @Serializable data object Alerts : Place
     @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place

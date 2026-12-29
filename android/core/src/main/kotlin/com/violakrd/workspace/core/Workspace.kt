@@ -584,6 +584,27 @@ public class Workspace(public val http: WorkspaceHttp) {
         http.post("workspace/notifications/read-all")
     }
 
+    // Alerts on this phone
+
+    public suspend fun getsAlerts(endpoint: String): Boolean =
+        ((http.post("workspace/notifications/push/status", texts("endpoint" to endpoint)) as? JsonObject)?.get("subscribed") as? JsonPrimitive)?.content == "true"
+
+    /** From now on alerts for the person who is signed in come to this phone, also when it was somebody else's before. */
+    public suspend fun startAlerts(phone: PhoneAddress) {
+        http.post("workspace/notifications/push/subscribe", buildJsonObject {
+            put("endpoint", JsonPrimitive(phone.endpoint))
+            put("keys", texts("p256dh" to phone.key, "auth" to phone.secret))
+            put("replace_device", JsonPrimitive(true))
+        })
+    }
+
+    public suspend fun stopAlerts(endpoint: String) { http.post("workspace/notifications/push/unsubscribe", texts("endpoint" to endpoint)) }
+
+    public suspend fun testAlert(endpoint: String) { http.post("workspace/notifications/push/test", texts("endpoint" to endpoint)) }
+
+    /** The sound of everyone's alerts. It can be asked for without being signed in. */
+    public suspend fun alertSound(): AlertSound = http.get("workspace/notification-sounds/active", AlertSound.serializer())
+
     public suspend fun sectionUpdates(): SectionUpdates = http.get("workspace/section-updates", SectionUpdates.serializer())
 
     public suspend fun toolOrder(): List<String> = http.get("workspace/card-order", CardOrder.serializer()).order

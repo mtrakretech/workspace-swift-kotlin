@@ -53,6 +53,8 @@ import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
+import com.violakrd.workspace.alerts.AlertState
+import com.violakrd.workspace.ui.profile.AlertsContent
 import com.violakrd.workspace.ui.spaces.*
 import com.violakrd.workspace.ui.sponsor.*
 import com.violakrd.workspace.ui.tools.*
@@ -418,6 +420,12 @@ class ScreenPictures {
     @Test fun cardText() = picture("b9-text-form") { FormBody("Opening line", "Save", null, false, {}, {}) { TextFields(com.violakrd.workspace.ui.notes.RichCursor(BoardText.read(space.cards[0].words + "\n" + space.cards[1].words))) } }
     @Test fun cardFiles() = picture("b9-files-form") { FormBody("Add files or links", "Add", null, true, {}, {}) { ReferenceFields(emptyList(), {}, "https://example.com", {}, "Sending file 1 of 3…") } }
     @Test fun cardTask() = picture("b9-task-form") { FormBody("New task", "Create", null, false, {}, {}) { TaskFields(BoardTask(1, 7, 2, today), space) {} } }
+
+    private fun alerts(name: String, state: AlertState, problem: String? = null) = picture(name, Tab.Profile) { AlertsContent(state, false, problem, {}, {}, {}, {}, {}) }
+    @Test fun alertsOn() = alerts("c10-alerts-on", AlertState.On)
+    @Test @Config(fontScale = 1.5f) fun alertsBlocked() = alerts("c10-alerts-blocked", AlertState.Blocked)
+    @Test fun alertsProblem() = alerts("c10-alerts-problem", AlertState.Off, "You're offline.")
+    @Test fun alertsUnavailable() = alerts("c10-alerts-none", AlertState.Unavailable)
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

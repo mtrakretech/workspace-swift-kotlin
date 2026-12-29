@@ -62,6 +62,8 @@ import com.violakrd.workspace.ui.production.ClientProductionScreen
 import com.violakrd.workspace.ui.production.ProductionScreen
 import com.violakrd.workspace.ui.reports.LateWorkScreen
 import com.violakrd.workspace.ui.reports.ReportsScreen
+import com.violakrd.workspace.ui.profile.AlertsOffer
+import com.violakrd.workspace.ui.profile.AlertsScreen
 import com.violakrd.workspace.ui.profile.ProfileScreen
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
@@ -115,6 +117,7 @@ fun Shell(person: SignedIn) {
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
+    AlertsOffer(person)
 
     val top = navigator.top
     val bars = WindowInsets.safeDrawing.asPaddingValues()
@@ -194,7 +197,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
-        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(Place.Later(it)) }
+        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(if (it == "Notifications") Place.Alerts else Place.Later(it)) }
+        Place.Alerts -> AlertsScreen(person, navigator::back)
         Place.Assistant -> LaterScreen("Viola AI", null)
         Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)

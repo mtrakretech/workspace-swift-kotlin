@@ -1,2 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths><cache-path name="opened" path="opened/" /></paths>
+<!-- "sounds" keeps the name and place it had in the app before this one: sound channels point to it. -->
+<paths><cache-path name="opened" path="opened/" /><files-path name="sounds" path="sounds/" /></paths>

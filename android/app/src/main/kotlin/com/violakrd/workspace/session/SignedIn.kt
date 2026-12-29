@@ -75,6 +75,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
     /** Runs while the app is on screen. Push does the rest. */
     suspend fun follow() = coroutineScope {
         refreshAll()
+        // The phone's permission may have changed while the app was away.
+        launch { graph.alerts.look(account.id) }
         launch {
             Live { workspace.liveMarks() }.changes().collect { areas ->
                 if (areas.any { it in setOf("tasks", "clients", "people") }) {
