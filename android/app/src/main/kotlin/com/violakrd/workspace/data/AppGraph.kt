@@ -36,7 +36,6 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
     val workspace = Workspace(http)
     val pages = SavedPages(context)
     val settings = Settings(context)
-    val music by lazy { WinterMusic(context) }
     val links = Links()
     val shade = AlertShade(context)
     val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context), ::newStories)

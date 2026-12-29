@@ -32,7 +32,7 @@ class Leftovers(private val context: Context) {
         if (isOldApp) runCatching { WebStorage.getInstance().deleteAllData() }
         withContext(Dispatchers.IO) { if (isOldApp) OLD_SETTINGS.forEach { context.deleteSharedPreferences(it) } }
         // The last is where a story's map stood, from the time when stories could be made with a place on them.
-        store.edit { putInt(BUILD, BuildConfig.VERSION_CODE); remove("story-place") }
+        store.edit { putInt(BUILD, BuildConfig.VERSION_CODE); remove("story-place"); remove("snow") }
     }
 
     private fun Context.dataDir() = filesDir.parentFile!!

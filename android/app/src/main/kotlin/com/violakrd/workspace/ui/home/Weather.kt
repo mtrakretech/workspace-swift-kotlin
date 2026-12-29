@@ -50,8 +50,8 @@ private val dateForm = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 fun WeatherCards(weather: Weather?, failed: Boolean, city: City, now: Instant, onCity: (City) -> Unit) {
     val today = Clock.local(now).toLocalDate()
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
-        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp), snow = 0) { Current(weather, failed, city, now, onCity) }
-        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp), snow = 1) { Week(weather, failed, city, today) }
+        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp)) { Current(weather, failed, city, now, onCity) }
+        Panel(Modifier.weight(1f).fillMaxHeight().heightIn(min = 190.dp), shape = cardShape, padding = PaddingValues(12.dp)) { Week(weather, failed, city, today) }
     }
 }
 

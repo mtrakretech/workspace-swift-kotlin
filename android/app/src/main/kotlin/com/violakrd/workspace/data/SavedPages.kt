@@ -46,14 +46,6 @@ class Settings(context: Context) {
         get() = City.entries.firstOrNull { it.name == store.getString("city", null) } ?: City.Erbil
         set(value) = store.edit { putString("city", value.name) }
 
-    private var snow by mutableStateOf(store.getBoolean("snow", true))
-    var hasSnow: Boolean
-        get() = snow
-        set(value) {
-            snow = value
-            store.edit { putBoolean("snow", value) }
-        }
-
     private var grid by mutableStateOf(store.getBoolean("board-grid", true))
     /** The points behind the cards of a Space. */
     var hasGrid: Boolean

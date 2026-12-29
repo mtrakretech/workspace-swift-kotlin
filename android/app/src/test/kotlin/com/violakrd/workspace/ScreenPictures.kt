@@ -36,9 +36,7 @@ import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.production.ClientProductionContent
 import com.violakrd.workspace.ui.production.ProductionContent
 import com.violakrd.workspace.ui.production.RowCard
-import com.violakrd.workspace.data.WinterMusic
 import com.violakrd.workspace.ui.profile.ProfileContent
-import com.violakrd.workspace.ui.profile.SnowChoices
 import com.violakrd.workspace.ui.reports.LateWorkContent
 import com.violakrd.workspace.ui.reports.ReportsContent
 import com.violakrd.workspace.ui.shell.Dock
@@ -46,10 +44,6 @@ import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.TopBar
 import com.violakrd.workspace.ui.shell.calendarSections
-import com.violakrd.workspace.ui.theme.LocalWinter
-import com.violakrd.workspace.ui.theme.Snowfall
-import com.violakrd.workspace.ui.theme.Winter
-import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
@@ -104,15 +98,10 @@ class ScreenPictures : Pictures() {
 
     @Test fun homeOfStaff() = picture("2-home-designer", Tab.Home, topBar = true) { HomeContent(home(designer), HomeActions()) }
     @Test fun homeOfClient() = picture("2-home-client", Tab.Home, topBar = true) { HomeContent(home(client).copy(attendance = null), HomeActions()) }
-    @Test fun homeInWinter() = picture("2-home-winter", Tab.Home, topBar = true, winter = true) { HomeContent(home(designer), HomeActions()) }
 
     @Test
     @Config(qualifiers = "w411dp-h2300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
     fun homeWhole() = picture("2-home-whole", Tab.Home, topBar = true) { HomeContent(busyHome(), HomeActions()) }
-
-    @Test
-    @Config(qualifiers = "w411dp-h2300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
-    fun homeWholeInWinter() = picture("2-home-whole-winter", Tab.Home, topBar = true, winter = true) { HomeContent(busyHome(), HomeActions()) }
 
     @Test
     @Config(qualifiers = "w360dp-h2600dp-normal-long-notround-any-420dpi-keyshidden-nonav", fontScale = 1.3f)
@@ -308,22 +297,16 @@ class ScreenPictures : Pictures() {
     @Config(qualifiers = tall)
     fun toolsOfAdmin() = picture("5-tools-admin", Tab.Tools, topBar = true, content = tools(admin))
     @Test
-    @Config(qualifiers = tall)
-    fun toolsInWinter() = picture("5-tools-winter", Tab.Tools, topBar = true, winter = true, content = tools(designer))
-    @Test
     @Config(qualifiers = tall, fontScale = 1.3f)
     fun toolsOfClient() = picture("5-tools-client-large-text", Tab.Tools, topBar = true, content = tools(client))
 
-    private fun profile(account: Account, isWinter: Boolean = false) = @Composable {
-        ProfileContent(account, Access(account), mapOf("users" to 2, "activity-log" to 14), SnowChoices(isWinter, WinterMusic.State.Off), {}, {}, {}, {})
+    private fun profile(account: Account) = @Composable {
+        ProfileContent(account, Access(account), mapOf("users" to 2, "activity-log" to 14), {}, {}, {}, {})
     }
 
     @Test
     @Config(qualifiers = tall)
     fun profileOfAdmin() = picture("6-profile-admin", Tab.Profile, topBar = true, content = profile(admin))
-    @Test
-    @Config(qualifiers = tall)
-    fun profileInWinter() = picture("6-profile-winter", Tab.Profile, topBar = true, winter = true, content = profile(designer, isWinter = true))
     @Test
     @Config(qualifiers = tall, fontScale = 1.3f)
     fun profileOfClient() = picture("6-profile-client-large-text", Tab.Profile, topBar = true, content = profile(client))

@@ -25,16 +25,14 @@ import com.violakrd.workspace.core.AttendanceWords
 import com.violakrd.workspace.core.parseWorkspaceDay
 import com.violakrd.workspace.ui.parts.Panel
 import com.violakrd.workspace.ui.theme.Icons
-import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.Winter
 import com.violakrd.workspace.ui.theme.Words
 
 /** The person's own day at the fingerprint clock. In Sorani, so it reads from the right. */
 @Composable
 fun AttendanceCard(attendance: Attendance?, failed: Boolean = false) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), padding = PaddingValues(0.dp), snow = 2) {
+        Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), padding = PaddingValues(0.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Words(if (attendance == null && failed) AttendanceWords.unavailable else AttendanceWords.headline(attendance), style = MaterialTheme.typography.titleMedium, maxLines = 3)
@@ -59,9 +57,8 @@ fun AttendanceCard(attendance: Attendance?, failed: Boolean = false) {
 @Composable
 private fun Cell(name: String, value: String, icon: ImageVector, color: Color, modifier: Modifier) {
     val shape = RoundedCornerShape(12.dp)
-    val isWinter = LocalWinter.current
     Column(
-        modifier.clip(shape).background(if (isWinter) Winter.inset else Color(0x08FFFFFF)).then(if (isWinter) Modifier.border(1.dp, Winter.inset, shape) else Modifier).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(shape).background(Color(0x08FFFFFF)).padding(horizontal = 12.dp, vertical = 10.dp),
         Arrangement.spacedBy(4.dp),
     ) {
         Words(name, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Color(0xFFC7C7C7))

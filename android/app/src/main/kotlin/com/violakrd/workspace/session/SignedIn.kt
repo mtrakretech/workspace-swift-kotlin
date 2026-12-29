@@ -197,7 +197,6 @@ class SignedIn(val graph: AppGraph, account: Account) {
     fun expired() = graph.session.expired()
 
     fun close() {
-        graph.music.stop()
         passwords.lock()
         scope.cancel()
     }

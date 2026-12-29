@@ -255,8 +255,8 @@ class BehaviourTest {
 
     @Test fun `the profile shows administration to an administrator only, and asks before the log out`() {
         var out = 0
-        rule.setContent { ViolaTheme { ProfileContent(client.account, client, emptyMap(), null, {}, {}, {}, { out++ }) } }
-        for (hidden in listOf("Users", "Roles", "Announcements", "SEO Viola", "Telegram", "Calendar settings", "Stories archive", "Snow Mode")) rule.onNodeWithText(hidden).assertDoesNotExist()
+        rule.setContent { ViolaTheme { ProfileContent(client.account, client, emptyMap(), {}, {}, {}, { out++ }) } }
+        for (hidden in listOf("Users", "Roles", "Announcements", "SEO Viola", "Telegram", "Calendar settings", "Stories archive")) rule.onNodeWithText(hidden).assertDoesNotExist()
         rule.onNodeWithText("Log Out").performScrollTo().performClick()
         assertEquals(0, out)
         rule.onNodeWithText("Log out of Viola?").assertIsDisplayed()

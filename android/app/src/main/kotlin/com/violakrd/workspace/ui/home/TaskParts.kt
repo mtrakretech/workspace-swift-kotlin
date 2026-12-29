@@ -30,8 +30,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.ui.theme.Paragraph
-import com.violakrd.workspace.ui.theme.LocalWinter
-import com.violakrd.workspace.ui.theme.Winter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.unit.dp
@@ -88,13 +86,12 @@ private fun Modifier.greyed(): Modifier = drawWithCache {
 @Composable
 fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.status, onClick: () -> Unit) {
     val isDone = status == TaskStatus.Completed
-    val isWinter = LocalWinter.current
     val shape = RoundedCornerShape(16.dp)
     val view = LocalView.current
     val kind = task.workType?.kind ?: WorkKind.Other
     Row(
         // Finished work steps back whole, as the grey rows of the website do.
-        Modifier.fillMaxWidth().then(if (isDone) Modifier.semantics { stateDescription = "Done" }.greyed() else Modifier).clip(shape).background(if (isWinter) Winter.inset else Color(0xFF1D1D1D)).border(1.dp, if (isWinter) Color(0x1ABCD9F0) else Color(0x12FFFFFF), shape)
+        Modifier.fillMaxWidth().then(if (isDone) Modifier.semantics { stateDescription = "Done" }.greyed() else Modifier).clip(shape).background(Color(0xFF1D1D1D)).border(1.dp, Color(0x12FFFFFF), shape)
             .clickable(role = Role.Button) { view.tick(); onClick() }
             .padding(12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,

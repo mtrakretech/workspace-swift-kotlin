@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import com.violakrd.workspace.ui.theme.Winter
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -36,6 +35,5 @@ private val glass = HazeBlurStyle {
 
 private val glassLine = Brush.verticalGradient(listOf(Color(0x3DFFFFFF), Color(0x1FFFFFFF)))
 
-/** Over falling snow a blur would be worked out again for every frame, so in winter the bars are nearly solid. */
-fun Modifier.glass(behind: HazeState, shape: Shape, isWinter: Boolean = false): Modifier =
-    (if (isWinter) clip(shape).background(Winter.bar) else clip(shape).hazeBlur(HazeInput.Sources(behind), glass)).border(1.dp, glassLine, shape)
+fun Modifier.glass(behind: HazeState, shape: Shape): Modifier =
+    clip(shape).hazeBlur(HazeInput.Sources(behind), glass).border(1.dp, glassLine, shape)

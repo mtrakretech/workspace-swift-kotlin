@@ -28,11 +28,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.home.RemindersAsked
-import com.violakrd.workspace.ui.theme.LocalWinter
-import com.violakrd.workspace.ui.theme.Snowfall
-import com.violakrd.workspace.ui.theme.WinterHills
-import com.violakrd.workspace.ui.theme.isSnowSeason
-import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.theme.rememberMoves
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,8 +95,6 @@ import kotlinx.coroutines.launch
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
-/** Where it snows. The calendar and the work screens never wear winter colours. */
-private val withSnow = setOf<NavKey>(Place.Home, Place.Tools, Place.Profile, Place.Assistant)
 private val withoutDock = { place: NavKey -> place is Place.Board }
 
 @Composable
@@ -118,8 +111,6 @@ fun Shell(person: SignedIn) {
             snackbars.showSnackbar(NoticeVisuals(notice))
         }
     }
-    // The winter music rests while the app is away, and ends with the season or the switch.
-    LifecycleStartEffect(person) { person.graph.music.goOn(); onStopOrDispose { person.graph.music.rest() } }
     // An answer of Viola AI goes on while the person looks at something else.
     LifecycleStartEffect(person) { AnswerService.seen(person.graph.context); onStopOrDispose { if (person.assistant.isAnswering) AnswerService.begin(person.graph.context) } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
@@ -150,10 +141,6 @@ fun Shell(person: SignedIn) {
     val hasDock = !withoutDock(top) && !isTyping && !navigator.isSearching
     // Writing is use of the app too, and Android does not count the keyboard as a touch.
     LaunchedEffect(person, isTyping) { while (isTyping) { person.pulse.touch(); delay(60_000) } }
-    val today = Clock.local(rememberNow(60_000).value).toLocalDate()
-    val isWinter = isSnowSeason(today) && person.graph.settings.hasSnow
-    val snows = isWinter && top in withSnow
-    val moves = rememberMoves()
     var menu by remember { mutableStateOf(false) }
     val fold = remember { DockFold() }
     val search = remember { Animatable(if (navigator.isSearching) 1f else 0f) }
@@ -164,15 +151,14 @@ fun Shell(person: SignedIn) {
     SideEffect { navigator.isWide = isWide }
     val columns = remember(isWide) { listOf(TwoColumnStrategy(isWide), SinglePaneSceneStrategy<NavKey>()) }
 
-    CompositionLocalProvider(LocalUnsaved provides navigator.unsaved) { Box(Modifier.fillMaxSize().night(snows).nestedScroll(fold)) {
+    CompositionLocalProvider(LocalUnsaved provides navigator.unsaved) { Box(Modifier.fillMaxSize().background(Viola.night).nestedScroll(fold)) {
         val entries = navigator.entries { place ->
             NavEntry(place, metadata = placeOf(place)) {
                 val room = PaddingValues(
                     top = bars.calculateTopPadding() + if (place in withTopBar && (hasTopBar || !isWide)) 72.dp else 0.dp,
-                    // In winter the hills stand at the bottom, and the last card ends above them.
-                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else if (isWinter && place in withSnow && place != Place.Assistant) 190.dp else 96.dp,
+                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else 96.dp,
                 )
-                CompositionLocalProvider(LocalRoom provides room, LocalWinter provides (isWinter && place in withSnow)) { Screen(place as Place, person, navigator) }
+                CompositionLocalProvider(LocalRoom provides room) { Screen(place as Place, person, navigator) }
             }
         }
         NavDisplay(
@@ -185,36 +171,30 @@ fun Shell(person: SignedIn) {
             onBack = navigator::back,
         )
 
-        if (snows) {
-            WinterHills(Modifier.align(Alignment.BottomCenter))
-            Snowfall(moves)
-        }
         if (menu) MenuBackdrop { menu = false }
-        CompositionLocalProvider(LocalWinter provides snows) {
-            val surface = { shape: Shape -> Modifier.glass(behind, shape, snows) }
-            if (hasTopBar) TopBar(
-                unread = person.inbox.unread,
-                reminders = person.home.page.value?.calendarReminders?.size ?: 0,
-                // Its capsule grows into the search. Each piece fades by itself: a layer around them all would cut the numbers off.
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp).graphicsLayer { alpha = 1 - (search.value * 2.5f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha },
-                surface = surface,
-                onSearch = { menu = false; navigator.isSearching = true },
-                onInbox = { navigator.open(Place.Inbox) },
-                onReminders = { navigator.home(); person.home.asked = RemindersAsked(null) },
-            )
-            if (hasDock) Dock(
-                selected = navigator.tab,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + 12.dp),
-                surface = surface,
-                section = navigator.section,
-                parts = calendarSections(person.access::canOpen),
-                badge = person.updates.value?.production?.takeIf { person.access.canOpen(Area.Production) } ?: 0,
-                folded = fold.folded, open = menu, onOpen = { menu = it }, onUnfold = fold::unfold,
-                onSection = { menu = false; navigator.openSection(it) },
-                onSelect = { navigator.select(it) },
-            )
-            SearchOver(person, navigator.isSearching, search, surface, top = bars.calculateTopPadding() + 12.dp, onClose = { navigator.isSearching = false }) { person.graph.links.open(it) }
-        }
+        val surface = { shape: Shape -> Modifier.glass(behind, shape) }
+        if (hasTopBar) TopBar(
+            unread = person.inbox.unread,
+            reminders = person.home.page.value?.calendarReminders?.size ?: 0,
+            // Its capsule grows into the search. Each piece fades by itself: a layer around them all would cut the numbers off.
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp).graphicsLayer { alpha = 1 - (search.value * 2.5f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha },
+            surface = surface,
+            onSearch = { menu = false; navigator.isSearching = true },
+            onInbox = { navigator.open(Place.Inbox) },
+            onReminders = { navigator.home(); person.home.asked = RemindersAsked(null) },
+        )
+        if (hasDock) Dock(
+            selected = navigator.tab,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + 12.dp),
+            surface = surface,
+            section = navigator.section,
+            parts = calendarSections(person.access::canOpen),
+            badge = person.updates.value?.production?.takeIf { person.access.canOpen(Area.Production) } ?: 0,
+            folded = fold.folded, open = menu, onOpen = { menu = it }, onUnfold = fold::unfold,
+            onSection = { menu = false; navigator.openSection(it) },
+            onSelect = { navigator.select(it) },
+        )
+        SearchOver(person, navigator.isSearching, search, surface, top = bars.calculateTopPadding() + 12.dp, onClose = { navigator.isSearching = false }) { person.graph.links.open(it) }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }

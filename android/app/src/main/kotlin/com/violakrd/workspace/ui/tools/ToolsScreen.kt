@@ -172,7 +172,7 @@ fun ToolsContent(
                 )
                 Box(if (moves.isEmpty()) place else place.semantics { customActions = moves }) {
                     if (tool == Tool.WorkTimer) TimerCard(attendance, attendanceAt, if (access.canOpen(Area.AttendanceRequests)) ({ open(Area.AttendanceRequests) }) else null) { open(Area.WorkTimer) }
-                    else ToolCard(tool, group, index, updates?.unread(tool) ?: 0, area?.isBuilt == false, if (area == null) null else ({ open(area) }))
+                    else ToolCard(tool, group, updates?.unread(tool) ?: 0, area?.isBuilt == false, if (area == null) null else ({ open(area) }))
                 }
             }
         }
@@ -184,13 +184,13 @@ private val adminFill = Brush.linearGradient(listOf(Color(0xFF321B22), Color(0xF
 private val cardShape = RoundedCornerShape(18.dp)
 
 @Composable
-private fun ToolCard(tool: Tool, group: ToolGroup, index: Int, unread: Int, isLater: Boolean, onClick: (() -> Unit)?) {
+private fun ToolCard(tool: Tool, group: ToolGroup, unread: Int, isLater: Boolean, onClick: (() -> Unit)?) {
     val isAdmin = group == ToolGroup.Admin
     val isSoon = group == ToolGroup.ComingSoon
     val color = when { isSoon -> Color(0xFF62656D); isAdmin -> Color(0xFFE7A4B1); else -> Viola.cream }
     Box {
         Panel(
-            Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp), snow = index,
+            Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp),
             fill = if (isAdmin) adminFill else if (isSoon) SolidColor(Color(0xFF101113)) else null, line = if (isAdmin) Color(0x4DA34B57) else if (isSoon) Color(0x0FFFFFFF) else null,
         ) {
             Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -216,7 +216,7 @@ private fun TimerCard(attendance: Attendance?, at: Long, onTalk: (() -> Unit)?, 
     val overtime = seconds >= com.violakrd.workspace.core.WorkDay.overtime
     val color = if (overtime) Color(0xFFF07171) else Viola.cream
     Box {
-        Panel(Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp), snow = 0) {
+        Panel(Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp)) {
             Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), Alignment.Center) {
                     val part = (seconds / (8f * 3600)).coerceIn(0f, 1f)

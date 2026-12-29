@@ -36,9 +36,7 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.ReminderEditor
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
-import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.Winter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -195,8 +193,8 @@ private val doneFill = Brush.linearGradient(0f to Color(0xFF20362B), 0.55f to Co
 @Composable
 private fun Stats(stats: DashboardStats, wide: Boolean) {
     val tiles = listOf<@Composable (Modifier) -> Unit>(
-        { Tile("Today’s designs", stats.designsToday, Viola.design, null, 0, it) }, { Tile("Today’s reels", stats.reelsToday, Viola.reel, null, 1, it) },
-        { Tile("Designs completed", stats.designsDone, null, doneFill, 2, it) }, { Tile("Reels completed", stats.reelsDone, null, doneFill, 0, it) },
+        { Tile("Today’s designs", stats.designsToday, Viola.design, null, it) }, { Tile("Today’s reels", stats.reelsToday, Viola.reel, null, it) },
+        { Tile("Designs completed", stats.designsDone, null, doneFill, it) }, { Tile("Reels completed", stats.reelsDone, null, doneFill, it) },
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (row in tiles.chunked(if (wide) 4 else 2)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
@@ -206,16 +204,15 @@ private fun Stats(stats: DashboardStats, wide: Boolean) {
 }
 
 @Composable
-private fun Tile(name: String, count: Int, accent: Color?, fill: Brush?, snow: Int, modifier: Modifier) {
-    val isWinter = LocalWinter.current
+private fun Tile(name: String, count: Int, accent: Color?, fill: Brush?, modifier: Modifier) {
     Panel(
-        modifier.heightIn(min = 96.dp), shape = RoundedCornerShape(24.dp), snow = snow,
-        fill = if (isWinter) null else accent?.let { SolidColor(it.copy(alpha = 0.08f)) } ?: fill,
-        line = if (isWinter) null else accent?.copy(alpha = 0.25f) ?: Color(0x5553735E),
+        modifier.heightIn(min = 96.dp), shape = RoundedCornerShape(24.dp),
+        fill = accent?.let { SolidColor(it.copy(alpha = 0.08f)) } ?: fill,
+        line = accent?.copy(alpha = 0.25f) ?: Color(0x5553735E),
     ) {
-        Text("${counted(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = if (isWinter) Winter.text else accent ?: Color(0xFFC6E6CE))
+        Text("${counted(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = accent ?: Color(0xFFC6E6CE))
         Spacer(Modifier.height(5.dp))
-        Text(name.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold), color = if (isWinter) Winter.quiet else Viola.quiet)
+        Text(name.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold), color = Viola.quiet)
     }
 }
 
@@ -238,7 +235,7 @@ private fun DayCard(day: DayOfWork, index: Int, state: HomeState, onOpen: (Works
     val isToday = index == 1
     // A client reads the list as the team planned it. Everyone else finds their own work first.
     val tasks = remember(day.tasks, state.account) { if (state.access.isClient) day.tasks else day.tasks.inOrderFor(state.account) }
-    Panel(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), snow = index) {
+    Panel(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(day.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = if (isToday) Color(0xFFD4A017) else Viola.text)
             GoldCount(tasks.size)
