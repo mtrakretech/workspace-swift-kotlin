@@ -137,6 +137,8 @@ public struct Fallback<Source: FallbackSource>: Decodable, Sendable where Source
     public init(from decoder: any Decoder) throws { wrappedValue = (try? Source.Value(from: decoder)) ?? Source.value }
 }
 
+extension Fallback: Equatable where Source.Value: Equatable {}
+
 public protocol FallbackSource: Sendable {
     associatedtype Value
     static var value: Value { get }

@@ -405,3 +405,25 @@ public enum JSON: Codable, Sendable, Equatable {
         }
     }
 }
+
+// Short ways into a value of an unknown shape.
+extension JSON {
+    var object: [String: JSON]? { if case .object(let all) = self { all } else { nil } }
+    var isNothing: Bool { self == .null || self == .string("") }
+    var words: String { Optional(self).words }
+}
+
+extension JSON? {
+    var words: String {
+        switch self { case .string(let text)?: text; case .int(let number)?: String(number); case .number(let number)?: String(number); default: "" }
+    }
+    var number: Int? {
+        switch self { case .int(let number)?: number; case .number(let number)?: Int(number); case .string(let text)?: Int(text); default: nil }
+    }
+    var decimal: Double? {
+        switch self { case .int(let number)?: Double(number); case .number(let number)?: number; case .string(let text)?: Double(text); default: nil }
+    }
+    var isOn: Bool? { if case .bool(let value)? = self { value } else { nil } }
+    var items: [JSON] { if case .list(let all)? = self { all } else { [] } }
+    var fields: [String: JSON] { self?.object ?? [:] }
+}

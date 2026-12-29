@@ -1,0 +1,18 @@
+{"title":"Cedar Cafe","description":"Slow coffee and fresh cake in the old town.","avatar":"/uploads/cedar.png","language":"en","clientId":"12","address":{"name":"cedar","ready":true},
+ "links":[
+  {"id":"a1","title":"Our menu","subtitle":"Winter drinks are here","url":"https://example.com/menu","icon":"menu","kind":"link","value":"https://example.com/menu","enabled":true},
+  {"id":"a2","title":"WhatsApp","subtitle":"","url":"https://wa.me/9647500000000","icon":"whatsapp","kind":"whatsapp","value":"0750 000 0000","enabled":true,"place":"button"},
+  {"id":"a3","title":"Find us","url":"https://www.google.com/maps/search/?api=1&query=Cedar%20Cafe","icon":"location","kind":"maps","value":"Cedar Cafe","enabled":true},
+  {"id":"a4","title":"Instagram","url":"https://instagram.com/cedar.example","icon":"instagram","kind":"link","value":"https://instagram.com/cedar.example","enabled":true,"place":"icon"},
+  {"id":"a5","title":"Old offer","url":"https://example.com/offer","icon":"gift","kind":"link","value":"https://example.com/offer","enabled":false}
+ ],
+ "hours":[{"open":"09:00","close":"23:00"},{"open":"09:00","close":"23:00"},{"open":"09:00","close":"23:00"},{"open":"09:00","close":"23:00"},{"open":"09:00","close":"01:00"},null,{"open":"10:00","close":"01:00"}],
+ "specialDays":[{"from":"2026-12-31","to":"2027-01-01","name":"New Year","hours":null}],
+ "copy":{"brandName":"Cedar Cafe","brandTag":"Coffee and cake","kicker":"Welcome","sectionTitle":"Links","linkCountSuffix":"links","footerText":"","footerBrand":"","bottomLine":"Call us: 0750 000 0000","emptyLinks":"New links are on their way."},
+ "visibility":{"avatar":true,"title":true,"bio":true,"shareButton":true,"links":true,"brand":true,"brandTag":false,"kicker":false,"linksHeading":false,"linkCount":false,"emptyLinks":true,"footer":false,"footerRule":true,"footerBrand":true,"madeBy":true,"hoursWeek":true,"contactStats":true,"monthlySummary":false},
+ "seo":{"title":"Cedar Cafe","description":"Coffee in the old town","image":"","favicon":"/uploads/cedar.png","keywords":"coffee, cake"},
+ "theme":{"page":"#1f1510","panel":"#3b271c","button":"#4d3527","text":"#fbeee0","muted":"#cdb39e","accent":"#e9b887","line":"#64483a","iconText":"#fbeee0","iconBg":"#5d4231","accentSoft":"#5d4231","avatarBg":"#5d4231","cardBorder":"#3b271c","glow1":"#3b271c","glow2":"#5d4231","browserTheme":"#3b271c","topButton":"#4d3527","topButtonText":"#fbeee0",
+  "cardStyle":"sheet","glow":false,"deco":false,"brandStyle":"viola","radius":24,"width":580,"shadow":42,"linkLayout":"center","linkAction":"menu","linkHeight":64,"linkGap":14,"linkRadius":32,"linkBorder":false,"iconSize":48,"iconTile":false,"avatarSize":96,"avatarRing":false,"avatarShape":"circle","avatarFit":"cover",
+  "customFonts":[{"id":"f1","family":"Cedar Sans","src":"/uploads/fonts/cedar.woff2","format":"woff2","weight":"400","style":"normal"}],
+  "typography":{"title":{"font":"Cedar Sans","size":28,"weight":700,"letterSpacing":0,"lineHeight":1.2,"uppercase":false},"bio":{"font":"albert","size":0,"weight":0,"letterSpacing":0,"lineHeight":0,"uppercase":false}}},
+ "somethingNew":{"kept":true}}

@@ -9,6 +9,8 @@ final class WinterMusic {
     private(set) var state = State.off
     @ObservationIgnored private var engine: AVAudioEngine?
 
+    private static func repeating(_ sound: AVAudioPCMBuffer, on player: AVAudioPlayerNode) { player.scheduleBuffer(sound, at: nil, options: .loops) }
+
     func turn(_ isOn: Bool) async {
         guard isOn else { return stop() }
         guard engine == nil, state != .starting else { return }
@@ -25,7 +27,7 @@ final class WinterMusic {
             made.connect(player, to: made.mainMixerNode, format: format)
             try AVAudioSession.sharedInstance().setCategory(.ambient)
             try made.start()
-            player.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
+            Self.repeating(buffer, on: player)
             player.play()
             (engine, state) = (made, .playing)
         } catch {

@@ -30,7 +30,7 @@ struct ReportClientView: View {
                     }
                     SectionTitle(text: "Posts", count: posts.count).padding(.top, 6)
                     if posts.isEmpty { Quiet(icon: "square.grid.3x3", title: "No posts in these days", words: client.fetched == nil ? "Read the posts from the client's channels first." : nil) }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], spacing: 8) { ForEach(posts) { PostTile(post: $0) { leave($0, out: client) } } }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 8)], spacing: 8) { ForEach(posts) { post in PostTile(post: post) { leave(post, out: client) } } }
                     PostLinks(title: "Left out", words: "These posts are in no report.", empty: "No posts are left out.", links: client.excluded, check: { ReportStudio.key($0).isEmpty ? "Paste a link to an Instagram, TikTok or Facebook post." : nil }) { change in await links(client, \.excluded, change) }
                     PostLinks(title: "Missing posts", words: "Instagram leaves some posts out of a profile. These are read on their own.", empty: "No links yet.", links: client.recovery, check: { ReportStudio.isInstagramPost($0) ? nil : "Paste a link to an Instagram post or reel." }) { change in await links(client, \.recovery, change) }
                 }

@@ -376,21 +376,6 @@ private func isMedia(_ address: String) -> Bool {
     return !ReportStudio.Channel.allCases.contains { $0.owns(address) }
 }
 
-private extension JSON {
-    var object: [String: JSON]? { if case .object(let all) = self { all } else { nil } }
-    var isNothing: Bool { self == .null || self == .string("") }
-}
-private extension JSON? {
-    var words: String {
-        switch self { case .string(let text)?: text; case .int(let number)?: String(number); case .number(let number)?: String(number); default: "" }
-    }
-    var number: Int? {
-        switch self { case .int(let number)?: number; case .number(let number)?: Int(number); case .string(let text)?: Int(text); default: nil }
-    }
-    var items: [JSON] { if case .list(let all)? = self { all } else { [] } }
-}
-private extension JSON { var words: String { Optional(self).words } }
-
 /// A client of the calendar with its package and what is planned for each day.
 public struct ReportPlan: Decodable, Identifiable, Sendable {
     public private(set) var id: String

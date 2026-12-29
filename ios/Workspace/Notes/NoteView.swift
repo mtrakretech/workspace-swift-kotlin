@@ -324,7 +324,12 @@ private struct NoteTable: View {
 private struct DrawingBoard: UIViewRepresentable {
     var canvas: PKCanvasView
 
-    final class Helper { let tools = PKToolPicker() }
+    final class Helper {
+        let tools = PKToolPicker(toolItems: [
+            PKToolPickerInkingItem(type: .pen, color: NoteLook.cream, width: 4), PKToolPickerInkingItem(type: .marker), PKToolPickerInkingItem(type: .pencil),
+            PKToolPickerEraserItem(type: .vector), PKToolPickerLassoItem(), PKToolPickerRulerItem(),
+        ])
+    }
     func makeCoordinator() -> Helper { Helper() }
 
     func makeUIView(context: Context) -> PKCanvasView {
@@ -334,7 +339,6 @@ private struct DrawingBoard: UIViewRepresentable {
         canvas.overrideUserInterfaceStyle = .dark
         canvas.tool = PKInkingTool(.pen, color: NoteLook.cream, width: 4)
         context.coordinator.tools.colorUserInterfaceStyle = .dark
-        context.coordinator.tools.selectedTool = canvas.tool
         context.coordinator.tools.setVisible(true, forFirstResponder: canvas)
         context.coordinator.tools.addObserver(canvas)
         Task { canvas.becomeFirstResponder() }
