@@ -267,16 +267,7 @@ struct StartForm: View {
 
     private var photoPicker: some View {
         PhotosPicker(selection: $chosen, matching: .images) {
-            ZStack {
-                Circle().fill(Look.raised)
-                if let photo = model.photo { Image(uiImage: photo).resizable().scaledToFill() } else {
-                    VStack(spacing: 4) {
-                        Image(systemName: "camera").font(.system(size: 24)).foregroundStyle(Look.cream)
-                        Text("Add photo").font(.small).foregroundStyle(Look.quiet)
-                    }
-                }
-            }
-            .frame(width: 104, height: 104).clipShape(.circle).overlay { Circle().strokeBorder(model.photo == nil ? Look.line : Look.cream) }
+            PhotoCircle(photo: model.photo)
         }
         .accessibilityLabel("Profile photo").frame(maxWidth: .infinity)
         .onChange(of: chosen) { if let chosen { Task { await model.choose(chosen) } } }
@@ -401,5 +392,22 @@ struct UpdateView: View {
             }
         }
         .padding(24).frame(maxWidth: 440)
+    }
+}
+
+/// The chosen photo, or where to press for one.
+private struct PhotoCircle: View {
+    var photo: UIImage?
+    var body: some View {
+        ZStack {
+            Circle().fill(Look.raised)
+            if let photo { Image(uiImage: photo).resizable().scaledToFill() } else {
+                VStack(spacing: 4) {
+                    Image(systemName: "camera").font(.system(size: 24)).foregroundStyle(Look.cream)
+                    Text("Add photo").font(.small).foregroundStyle(Look.quiet)
+                }
+            }
+        }
+        .frame(width: 104, height: 104).clipShape(.circle).overlay { Circle().strokeBorder(photo == nil ? Look.line : Look.cream) }
     }
 }

@@ -58,7 +58,7 @@ private struct StoryStage: View {
                 LazyHStack(spacing: 0) {
                     ForEach(player.people) { one in
                         page(one).containerRelativeFrame(.horizontal)
-                            .scrollTransition(.interactive, axis: .horizontal) { view, phase in
+                            .scrollTransition(.interactive, axis: .horizontal) { [isCalm] view, phase in
                                 view.rotation3DEffect(.degrees(isCalm ? 0 : phase.value * 70), axis: (0, 1, 0), anchor: phase.value > 0 ? .leading : .trailing, perspective: 0.45)
                             }
                             .id(one.id)

@@ -181,7 +181,7 @@ struct StoryCameraView: View {
             .gesture(MagnifyGesture().onChanged { camera.zoom(to: zoomBefore * $0.magnification) }.onEnded { _ in zoomBefore = camera.zoom })
             .onTapGesture(count: 2) { Task { await flip() } }
             .overlay(alignment: .top) { top }
-            .overlay(alignment: .bottom) { if camera.zoom > 1.05 || camera.zoom < 0.95 || camera.isFilming { HStack { if camera.isFilming { Text(Duration.seconds(camera.seconds).formatted(.time(pattern: .minuteSecond))) }; if abs(camera.zoom - 1) > 0.05 { Text(camera.zoom.formatted(.number.precision(.fractionLength(1))) + "×") } }.font(.strong).monospacedDigit().padding(.horizontal, 13).padding(.vertical, 6).background(.black.opacity(0.55), in: .capsule).padding(14) } }
+            .overlay(alignment: .bottom) { readings }
             bottom.frame(height: 132)
         }
         .task { if can.photo || can.video { await camera.open(withSound: can.video) } }
@@ -196,6 +196,18 @@ struct StoryCameraView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: camera.isFilming)
+    }
+
+    /// How long the film is by now, and how near the camera looks.
+    @ViewBuilder private var readings: some View {
+        let isNear = abs(camera.zoom - 1) > 0.05
+        if isNear || camera.isFilming {
+            HStack {
+                if camera.isFilming { Text(Duration.seconds(camera.seconds).formatted(.time(pattern: .minuteSecond))) }
+                if isNear { Text(camera.zoom.formatted(.number.precision(.fractionLength(1))) + "×") }
+            }
+            .font(.strong).monospacedDigit().padding(.horizontal, 13).padding(.vertical, 6).background(.black.opacity(0.55), in: .capsule).padding(14)
+        }
     }
 
     private var top: some View {

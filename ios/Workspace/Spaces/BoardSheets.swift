@@ -25,6 +25,19 @@ struct CardSheet: View {
     private var now: SpaceCard { model.board?.card(card.id) ?? card }
     private var canEdit: Bool { model.board?.canEdit == true }
 
+    @ViewBuilder private var joined: some View {
+        let wires = model.wires.filter { $0.from == card.id || $0.to == card.id }
+        if !wires.isEmpty {
+            Section("Joined with") {
+                ForEach(wires) { wire in
+                    LabeledContent(name(of: wire.from == card.id ? wire.to : wire.from)) {
+                        Button("Cut", systemImage: "scissors") { model.cut(wire) }.labelStyle(.iconOnly).foregroundStyle(Look.late)
+                    }
+                }
+            }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -32,8 +45,7 @@ struct CardSheet: View {
                 if card.kind.isWritten { words } else { references }
                 if canEdit {
                     Section { ColourRow(title: "Colour of its lines", colour: $colour) }
-                    let wires = model.wires.filter { $0.from == card.id || $0.to == card.id }
-                    if !wires.isEmpty { Section("Joined with") { ForEach(wires) { wire in LabeledContent(name(of: wire.from == card.id ? wire.to : wire.from)) { Button("Cut", systemImage: "scissors") { model.cut(wire) }.labelStyle(.iconOnly).foregroundStyle(Look.late) } } } }
+                    joined
                     Section {
                         if card.kind.isWritten {
                             Button("Duplicate", systemImage: "plus.square.on.square") { run("A copy is beside it.") { try await person.workspace.duplicateCard(card.id, in: model.id) } }

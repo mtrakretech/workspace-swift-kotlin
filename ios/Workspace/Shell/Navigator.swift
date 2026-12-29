@@ -243,8 +243,4 @@ extension Area {
         }
     }
 
-    var isBuilt: Bool {
-        if case .later = place.place { return false }
-        return self != .assistant
-    }
 }

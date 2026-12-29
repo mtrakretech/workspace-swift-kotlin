@@ -177,7 +177,7 @@ private struct PlacePicker: View {
                 if let found {
                     VStack(alignment: .leading, spacing: 0) {
                         if found.isEmpty { Text("Nothing found. Try another name, or move the map.").font(.note).padding(14) }
-                        ForEach(Array(found.prefix(6).enumerated()), id: \.offset) { _, one in Button { show(one) } label: { VStack(alignment: .leading, spacing: 2) { Words(one.name).font(.strong); if let about = one.about, !about.isEmpty { Text(about).font(.small).foregroundStyle(Look.quiet).lineLimit(1) } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).contentShape(.rect) }.buttonStyle(.press) }
+                        ForEach(Array(found.prefix(6).enumerated()), id: \.offset) { _, one in Button { show(one) } label: { row(one) }.buttonStyle(.press) }
                     }
                     .background(Look.panel, in: .rect(cornerRadius: 18)).padding(12)
                 }
@@ -203,6 +203,13 @@ private struct PlacePicker: View {
     private func look(at lat: Double, _ lng: Double, _ meters: Double) {
         middle = CLLocationCoordinate2D(latitude: lat, longitude: lng)
         withAnimation(.smooth) { camera = .region(MKCoordinateRegion(center: middle, latitudinalMeters: meters, longitudinalMeters: meters)) }
+    }
+    private func row(_ place: StoryPlace) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Words(place.name).font(.strong)
+            if let about = place.about, !about.isEmpty { Text(about).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).contentShape(.rect)
     }
     private func show(_ place: StoryPlace) { (found, name) = (nil, place.name); look(at: place.lat, place.lng, 900) }
     private func locate() {

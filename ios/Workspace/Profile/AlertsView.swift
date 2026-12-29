@@ -1,4 +1,5 @@
 import SwiftUI
+import WorkspaceCore
 
 /// Alerts on this phone: on or off, and one to try them.
 struct AlertsView: View {
