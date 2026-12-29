@@ -187,8 +187,8 @@ private struct RowCard: View {
                 Paragraph(draft.has(.named) ? draft.recordingName : "No name yet").font(.text).foregroundStyle(draft.has(.named) ? .white : Look.faint).padding(.top, 8)
             }
             HStack(alignment: .top, spacing: 0) {
-                step("movieclapper", "Named", .named) { isNaming = true }
-                step("calendar", draft.day.map { Clock.shortDay($0.start) } ?? "Filmed", .registered) { named { isPicking = true } }
+                step("movieclapper", "XAM", .named) { isNaming = true }
+                step("calendar", draft.day.map { Clock.shortDay($0.start) } ?? "Registered", .registered) { named { isPicking = true } }
                 step("scissors", "Edited", .edited) { named { editor.change { $0.toggle(.edited) } } }
                 step(draft.cancelled ? "xmark" : "checkmark", draft.cancelled ? "Cancelled" : "Posted", .posted) { named { editor.change { $0.toggle(.posted) } } }
             }

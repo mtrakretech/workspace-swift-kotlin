@@ -17,7 +17,7 @@ struct ProductionTests {
         #expect(month.waiting.map(\.recordingName) == ["First snow", "Winter coffee"])
         let people = month.rows[0].people
         #expect(people.map(\.name) == ["Karo Test", "Rona Test"])
-        #expect(people.map(\.steps) == [["Edited"], ["Name", "Day"]])
+        #expect(people.map(\.steps) == [["Edited"], ["XAM", "Date"]])
         #expect(month.rows[1].isBlank && month.rows[2].extra)
     }
 

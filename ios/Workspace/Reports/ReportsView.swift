@@ -248,14 +248,14 @@ private struct RecordingsCard: View {
     var rows: [ReportPage.Recordings]
 
     var body: some View {
-        ChartPanel(title: "Filmed videos", words: "Named recordings inside these days") {
+        ChartPanel(title: "XAM", words: "Named recordings inside these days") {
             Longest(all: rows) { one in
                 let edited = max(0, one.edited - one.posted)
                 NamedBar(
-                    name: one.name, end: "\(one.filmed) filmed",
+                    name: one.name, end: "\(one.filmed) XAM",
                     parts: [
                         Part(name: "Posted", count: one.posted, color: Look.done), Part(name: "Edited", count: edited, color: Look.edited),
-                        Part(name: "Filmed", count: max(0, one.filmed - one.posted - edited), color: Look.reel)
+                        Part(name: "XAM", count: max(0, one.filmed - one.posted - edited), color: Look.reel)
                     ], total: rows[0].filmed)
             }
             Legend(parts: [Part(name: "Posted", color: Look.done), Part(name: "Edited, not posted", color: Look.edited), Part(name: "Only filmed", color: Look.reel)]).padding(

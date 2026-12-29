@@ -292,7 +292,7 @@ private struct PlacePicker: View {
                 }.buttonStyle(.press)
             }
         }
-        .background(Look.panel, in: .rect(cornerRadius: 18)).padding(12)
+        .background(Look.raised, in: .rect(cornerRadius: 18)).padding(12)
     }
     private func row(_ place: StoryPlace) -> some View {
         VStack(alignment: .leading, spacing: 2) {

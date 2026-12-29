@@ -141,7 +141,7 @@ public struct ProductionRow: Decodable, Sendable, Identifiable, Video {
 
     /// Who did which of its steps, the newest first. A step that was undone is nobody's.
     public var people: [(name: String, avatar: String?, steps: [String])] {
-        let fields = [("recording_name", "Name"), ("recorded_at", "Day"), ("editing", "Edited"), ("posted", "Posted"), ("cancelled", "Cancelled")]
+        let fields = [("recording_name", "XAM"), ("recorded_at", "Date"), ("editing", "Edited"), ("posted", "Posted"), ("cancelled", "Cancelled")]
         var seen = Set<String>(), order: [String] = [], people: [String: (name: String, avatar: String?, steps: [String])] = [:]
         for item in activity {
             let key = item.actorId.map(String.init) ?? "name:\(item.actor)"
