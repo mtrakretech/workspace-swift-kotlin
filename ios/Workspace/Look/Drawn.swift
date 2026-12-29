@@ -17,7 +17,8 @@ extension Drawn {
     /// The words stand with their middle on `y`.
     static func write(_ words: NSAttributedString, _ x: CGFloat, _ y: CGFloat, _ at: At = .start) {
         let size = words.size()
-        words.draw(at: CGPoint(x: switch at { case .start: x; case .center: x - size.width / 2; case .end: x - size.width }, y: y - size.height / 2))
+        let left = switch at { case .start: x; case .center: x - size.width / 2; case .end: x - size.width }
+        words.draw(at: CGPoint(x: left, y: y - size.height / 2))
     }
     static func fill(_ path: CGPath, _ color: UIColor, _ context: CGContext) { context.addPath(path); context.setFillColor(color.cgColor); context.fillPath() }
     static func pill(_ rect: CGRect, _ color: UIColor, _ context: CGContext) { fill(CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil), color, context) }
