@@ -77,6 +77,10 @@ sealed interface Place : NavKey {
     @Serializable data object Fonts : Place
     @Serializable data object LogoBriefs : Place
     @Serializable data class OneLogoBrief(val id: String) : Place
+    @Serializable data object SocialBriefs : Place
+    @Serializable data class OneSocialBrief(val id: Int) : Place
+    @Serializable data object Presentations : Place
+    @Serializable data class OnePresentation(val id: String) : Place
     @Serializable data object MonthlyReport : Place
     @Serializable data object BioPages : Place
     @Serializable data class OneBioPage(val slug: String) : Place
@@ -201,9 +205,9 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Packages -> Tab.Tools to Place.Packages
     Area.Support -> Tab.Tools to Place.Support
     Area.MonthlyReport -> Tab.Tools to Place.MonthlyReport
-    Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
+    Area.SocialBrief -> Tab.Tools to Place.SocialBriefs
     Area.LiveSponsor -> Tab.Tools to Place.Sponsor
-    Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
+    Area.BrandingPresentation -> Tab.Tools to Place.Presentations
     Area.FontStudio -> Tab.Tools to Place.Fonts
     Area.BioLink -> Tab.Tools to Place.BioPages
     Area.Users -> Tab.Profile to Place.Users

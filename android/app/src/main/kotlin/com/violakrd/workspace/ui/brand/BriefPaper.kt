@@ -15,9 +15,13 @@ import com.violakrd.workspace.core.sections
 import com.violakrd.workspace.ui.parts.Clock
 import com.violakrd.workspace.ui.parts.Paper
 import com.violakrd.workspace.ui.theme.isArabic
+import java.time.Instant
 
-/** A logo brief on as many A4 sheets as its answers need. */
-class BriefPaper(private val brief: LogoBrief, pictures: List<Bitmap>, private val face: (isArabic: Boolean, isBold: Boolean) -> Typeface) : Paper(face) {
+/** A brief on as many A4 sheets as its answers need. */
+class BriefPaper(heading: String, name: String, sent: Instant?, parts: List<Pair<String, List<Pair<String, String?>>>>, pictures: List<Bitmap>, private val face: (isArabic: Boolean, isBold: Boolean) -> Typeface) : Paper(face) {
+    constructor(brief: LogoBrief, pictures: List<Bitmap>, face: (isArabic: Boolean, isBold: Boolean) -> Typeface) :
+        this("VIOLA AGENCY / LOGO DESIGN BRIEF", brief.data.brandNameEnglish.ifBlank { "Untitled brand" }, brief.sentAt, brief.data.sections(), pictures, face)
+
     private class Piece(val height: Float, val draw: Canvas.(y: Float) -> Unit)
 
     private val ink = 0xFF191919.toInt()
@@ -33,12 +37,12 @@ class BriefPaper(private val brief: LogoBrief, pictures: List<Bitmap>, private v
     init {
         val pieces = buildList<Piece> {
             add(Piece(mm(34f)) { y ->
-                write(words("VIOLA AGENCY / LOGO DESIGN BRIEF", 8.5f, soft), left, y, At.Start)
-                write(words(brief.data.brandNameEnglish.ifBlank { "Untitled brand" }, 26f, ink, isBold = true, most = right - left), left, y + mm(11f), At.Start)
-                brief.sentAt?.let { write(words("Submitted on ${Clock.local(it).format(Clock.day)}, ${Clock.local(it).format(Clock.time)} (Baghdad)", 9.5f, soft), left, y + mm(20f), At.Start) }
+                write(words(heading, 8.5f, soft), left, y, At.Start)
+                write(words(name, 26f, ink, isBold = true, most = right - left), left, y + mm(11f), At.Start)
+                sent?.let { write(words("Submitted on ${Clock.local(it).format(Clock.day)}, ${Clock.local(it).format(Clock.time)} (Baghdad)", 9.5f, soft), left, y + mm(20f), At.Start) }
                 drawRect(left, y + mm(26f), right, y + mm(26f) + 2f, this@BriefPaper.fill(0xFF9B7D42.toInt()))
             })
-            for ((title, rows) in brief.data.sections()) {
+            for ((title, rows) in parts) {
                 val first = rows.flatMap { (name, value) -> row(name, value) }
                 // A title never stands alone at the end of a sheet.
                 add(Piece(mm(13f) + first.first().height) { y -> write(words(title, 13f, ink, isBold = true), left, y + mm(6f), At.Start); first.first().draw(this, y + mm(13f)) })

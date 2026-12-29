@@ -14,6 +14,8 @@ class DestinationTest {
         assertEquals(Destination.Open(Area.Home), to("/?tool=stories"))
         assertEquals(Destination.Open(Area.Passwords), to("/?tool=password-manager"))
         assertEquals(Destination.Open(Area.LogoBrief), to("/?tool=logo-branding-brief"))
+        assertEquals(Destination.Open(Area.SocialBrief), to("/clients-calendar/social-brief/admin/submissions"))
+        assertEquals(Destination.Unknown, to("/clients-calendar/social-brief/b/cedar"))
         assertEquals(Destination.Reminders(), to("/clients-calendar/dashboard#reminder-overdue"))
         assertEquals(Destination.Open(Area.Reports), to("/clients-calendar/reports"))
         assertEquals(Destination.ProductionClient(4, "2026-12"), to("/clients-calendar/production-team/4?month=2026-12&page=1#production-row-5"))

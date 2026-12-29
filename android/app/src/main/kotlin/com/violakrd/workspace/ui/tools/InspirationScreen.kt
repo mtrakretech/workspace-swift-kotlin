@@ -69,7 +69,7 @@ private val CategorySign.icon: ImageVector
 fun InspirationScreen(person: SignedIn, onOpen: (String) -> Unit, onBack: () -> Unit) {
     val model = person.inspiration
     var adds by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(model) { model.board.refresh(); person.seen(Tool.Inspiration.id) }
+    LaunchedEffect(model) { model.board.refresh() }
     InspirationContent(model.board.value, model.board.error, onBack, { onOpen(it.id) }, { adds = true }) { model.board.refresh() }
     if (adds) CategoryForm(person, null) { adds = false }
 }

@@ -213,7 +213,7 @@ public class WorkspaceHttp(
             ?.also { token = it } ?: throw WorkspaceError.Unreadable()
     }
 
-    // The smaller services beside the calendar: Logo Brief, Bio Link and Monthly Report
+    // The smaller services beside the calendar: Logo Brief, Bio Link, Monthly Report and Branding Presentation
 
     /** Where one of them starts, such as `bio-link/uploads/a.png`. */
     public fun beside(path: String, query: Map<String, String?> = emptyMap()): HttpUrl =
@@ -223,8 +223,9 @@ public class WorkspaceHttp(
      * One call to a smaller service. They know the person by the workspace cookie, and take a change only from the
      * site's own address. A 401 from them can also mean that they could not ask the workspace, so the workspace decides.
      */
-    public suspend fun service(method: String, path: String, body: RequestBody? = null, pictures: PictureSieve? = null, query: Map<String, String?> = emptyMap(), isLong: Boolean = pictures != null): JsonElement {
+    public suspend fun service(method: String, path: String, body: RequestBody? = null, pictures: PictureSieve? = null, query: Map<String, String?> = emptyMap(), isLong: Boolean = pictures != null, headers: Map<String, String> = emptyMap()): JsonElement {
         val request = Request.Builder().url(beside(path, query)).header("Accept", "application/json").method(method, body)
+        for ((name, value) in headers) request.header(name, value)
         if (method != "GET") request.header("Origin", site.toString().trimEnd('/'))
         val answer = send(request.build(), pictures = pictures, isLong = isLong)
         if (answer.status == 401) {

@@ -117,7 +117,7 @@ fun PasswordsScreen(person: SignedIn, onBack: () -> Unit) {
         keyguard.createConfirmDeviceCredentialIntent("Password Manager", "Show that it is you.")?.let { runCatching { ask.launch(it) } }
     }
     var hasAsked by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { person.seen(Tool.Passwords.id); if (!model.isOpen && !hasAsked) { hasAsked = true; unlock() } }
+    LaunchedEffect(Unit) { if (!model.isOpen && !hasAsked) { hasAsked = true; unlock() } }
 
     val list = model.list
     if (!model.isOpen || list == null) {

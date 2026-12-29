@@ -67,7 +67,7 @@ fun FileViewer(files: List<ClientAsset>, first: ClientAsset, actions: FileAction
 }
 
 /** The phone's own reader draws one page at a time and is not made for two at once. */
-private class PdfPages(file: File) : AutoCloseable {
+internal class PdfPages(file: File) : AutoCloseable {
     private val reader = PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY))
     private val turn = Mutex()
     private var isClosed = false

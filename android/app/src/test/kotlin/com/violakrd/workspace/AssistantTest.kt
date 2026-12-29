@@ -37,6 +37,8 @@ internal class AiServer : Dispatcher() {
     val server = MockWebServer().also { it.dispatcher = this; it.start() }
     val answers = mutableMapOf<String, MockResponse>()
     val asked = ConcurrentLinkedQueue<Pair<String, String>>()
+    /** For an address that answers by what stands behind its question mark. */
+    val byQuery = mutableMapOf<String, (okhttp3.HttpUrl) -> String?>()
 
     fun answer(call: String, body: String, code: Int = 200) { answers[call] = MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build() }
     fun stream(vararg events: String, slowly: Boolean = false) {
@@ -48,6 +50,7 @@ internal class AiServer : Dispatcher() {
     override fun dispatch(request: RecordedRequest): MockResponse {
         val call = "${request.method} ${request.url.encodedPath}"
         asked += call to request.body?.utf8().orEmpty()
+        byQuery[call]?.invoke(request.url)?.let { return MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(it).build() }
         return answers["$call?${request.url.encodedQuery}"] ?: answers[call] ?: MockResponse.Builder().code(404).addHeader("Content-Type", "application/json").body("""{"error":"Nothing here"}""").build()
     }
 

@@ -157,11 +157,11 @@ private fun Progress(step: Int, onStep: (Int) -> Unit) = Panel(Wide) {
 
 /** One question with the answers that can stand together. */
 @Composable
-internal fun Many(title: String, choices: List<String>, chosen: List<String>, problem: String? = null, onlyOne: Boolean = false, onChange: (List<String>) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(title, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+internal fun Many(title: String, choices: List<String>, chosen: List<String>, problem: String? = null, onlyOne: Boolean = false, names: (String) -> String = { it }, onChange: (List<String>) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Words(title, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (one in choices) FilterChip(
-            one in chosen, { onChange(if (one in chosen) (if (onlyOne) chosen else chosen - one) else if (onlyOne) listOf(one) else chosen + one) }, { Text(one) }, shape = CircleShape,
+            one in chosen, { onChange(if (one in chosen) (if (onlyOne) chosen else chosen - one) else if (onlyOne) listOf(one) else chosen + one) }, { Words(names(one)) }, shape = CircleShape,
             leadingIcon = if (one in chosen) ({ Icon(Icons.Check, null, Modifier.size(16.dp)) }) else null,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream, selectedLeadingIconColor = Viola.onCream),
         )

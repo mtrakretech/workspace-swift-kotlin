@@ -40,7 +40,7 @@ private const val MAPS_REVIEW = "https://g.page/r/CcstW-vvSOsYEBM/review"
 fun FeedbackScreen(person: SignedIn, onBack: () -> Unit) {
     val feedback = person.feedback
     var writes by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { feedback.refresh(); person.seen(Tool.Feedback.id) }
+    LaunchedEffect(Unit) { feedback.refresh() }
     FeedbackContent(feedback.value, feedback.error, onBack, { writes = true }) { feedback.refresh() }
     if (writes) FeedbackForm(person, feedback.value?.own.takeIf { feedback.value?.hasOwn == true }) { writes = false }
 }

@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.planning
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -157,10 +159,12 @@ fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) 
     // Only the row itself moves: the page around it stays where it is.
     val scroll = rememberScrollState()
     var end by remember { mutableIntStateOf(0) }
+    // Kurdish and Arabic rows begin at the right, and the scroll counts from there.
+    val isFromRight = LocalLayoutDirection.current == LayoutDirection.Rtl
     LaunchedEffect(end > 0) { if (end > scroll.viewportSize) scroll.scrollTo(end - scroll.viewportSize) }
     Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
         for ((value, name) in options) FilterChip(
-            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.onPlaced { end = it.boundsInParent().right.toInt() } else Modifier, shape = CircleShape,
+            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.onPlaced { place -> val bounds = place.boundsInParent(); end = (if (isFromRight) (place.parentLayoutCoordinates?.size?.width ?: 0) - bounds.left else bounds.right).toInt() } else Modifier, shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
         )
     }

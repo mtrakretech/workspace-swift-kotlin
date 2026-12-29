@@ -47,6 +47,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.Tool
 import com.violakrd.workspace.core.parseWorkspaceDay
 import com.violakrd.workspace.session.Notice
 import com.violakrd.workspace.session.SignedIn
@@ -210,12 +211,21 @@ fun Shell(person: SignedIn) {
     }
 }
 
+/** Whoever opens a tool has seen its news. Client Assets counts for each client by itself. */
+@Composable
+internal fun SeenNews(place: Place, person: SignedIn) {
+    val tool = remember(place) { Tool.entries.firstOrNull { it != Tool.ClientAssets && it.area?.place()?.second == place } } ?: return
+    val knowsNews = person.updates.value != null
+    LaunchedEffect(tool, knowsNews) { person.seen(tool.id) }
+}
+
 @Composable
 private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     val openArea = { area: Area -> navigator.open(area) }
     val openLink = { link: String? -> person.graph.links.open(link) }
     // Home and the calendar belong to a business. Profile and Tools stay open while an administrator still has to link one.
     if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
+    SeenNews(place, person)
     when (place) {
         Place.Home -> HomeScreen(person)
         Place.Calendar -> CalendarScreen(person)
@@ -280,6 +290,10 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Fonts -> FontScreen(person, navigator::back)
         Place.LogoBriefs -> LogoBriefScreen(person, { navigator.open(Place.OneLogoBrief(it)) }, navigator::back)
         is Place.OneLogoBrief -> LogoBriefDetailsScreen(person, place.id, navigator::back)
+        Place.SocialBriefs -> SocialBriefScreen(person, { navigator.open(Place.OneSocialBrief(it)) }, navigator::back)
+        is Place.OneSocialBrief -> SocialBriefPageScreen(person, place.id, navigator::back)
+        Place.Presentations -> PresentationsScreen(person, { navigator.open(Place.OnePresentation(it)) }, navigator::back)
+        is Place.OnePresentation -> PresentationScreen(person, place.id, navigator::back)
         Place.BioPages -> BioPagesScreen(person, { navigator.open(Place.OneBioPage(it)) }, navigator::back)
         is Place.OneBioPage -> BioEditorScreen(person, place.slug, navigator::back)
         Place.MonthlyReport -> if (person.access.buildsReports) ReportStudioScreen(person, navigator::back) else PublishedScreen(person, navigator::back)

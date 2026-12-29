@@ -140,4 +140,47 @@ class BrandPictures : Pictures() {
             File("$name.svg").writeText(art.svg())
         }
     }
+
+    // Social Media Brief and Branding Presentation
+    private val socialForm = SocialForm(File("src/main/assets/social-brief.json").readText())
+    private val socialPage get() = read("social-brief", SocialBriefPage.serializer())
+    private val socialList get() = SocialList(kotlinx.serialization.json.Json.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(SocialBrief.serializer()), json("social-briefs").getValue("briefs")))
+    private fun social(name: String, step: Int, language: String = "en", answers: SocialAnswers = socialPage.brief.answers, change: (SocialState) -> SocialState = { it }) =
+        picture(name, Tab.Tools) { SocialFormContent(change(SocialState(socialForm, answers, step, language, saying = socialForm.word(language, "saved"))), false, SocialActions(onReset = {}), {}, {}, {}) }
+    private fun socialList(name: String, list: SocialList?, isAdmin: Boolean = true, canFill: Boolean = isAdmin, problem: String? = null, picked: Set<Int>? = null) = picture(name, Tab.Tools) { SocialListContent(SocialListState(list, problem, isAdmin, canFill, SocialFilter(), picked, briefNow), SocialListActions()) }
+    @Test fun social1() = social("g18-social-1", 0)
+    @Test fun social1Missing() = social("g18-social-1-missing", 0, answers = SocialAnswers()) { it.copy(problems = socialForm.problems(SocialAnswers(), 0, "en"), saying = "") }
+    @Test fun social1Kurdish() = social("g18-social-1-kurdish", 0, "ku") { it.copy(problems = socialForm.problems(SocialAnswers(), 0, "ku")) }
+    @Test @Config(fontScale = 1.6f) fun social1Large() = social("g18-social-1-large-text", 0)
+    @Test fun social3Arabic() = social("g18-social-3-arabic", 2, "ar")
+    @Test fun social5() = social("g18-social-5", 4)
+    @Test fun social6() = social("g18-social-6", 5) { it.copy(files = socialPage.brief.files, lost = listOf("fonts.zip")) }
+    @Test @Config(qualifiers = "w412dp-h2000dp-xhdpi") fun social7() = social("g18-social-7", 6)
+    @Test @Config(qualifiers = "w412dp-h2000dp-xhdpi", fontScale = 1.6f) fun social7Large() = social("g18-social-7-large-text", 6, "ku")
+    @Test fun social11() = social("g18-social-11", 10)
+    @Test fun social14() = social("g18-social-14", 13, "ku")
+    @Test fun socialSent() = picture("g18-social-sent", Tab.Tools) { SocialFormContent(SocialState(socialForm, SocialAnswers()), true, SocialActions(), {}, {}, {}) }
+    @Test fun socialListAdmin() = socialList("g18-social-list", socialList)
+    @Test fun socialListPicked() = socialList("g18-social-list-select", socialList, picked = setOf(12))
+    @Test fun socialListStaff() = socialList("g18-social-list-staff", socialList, isAdmin = false, problem = "You're offline.")
+    @Test fun socialListClient() = socialList("g18-social-list-client-empty", SocialList(emptyList()), isAdmin = false, canFill = true)
+    @Test fun socialListLater() = socialList("g18-social-list-not-ready", SocialList(null))
+    @Test fun socialListOffline() = socialList("g18-social-list-offline", null, problem = "You're offline.")
+    @Test @Config(qualifiers = "w412dp-h6400dp-xhdpi") fun socialDetails() = picture("g18-social-details", Tab.Tools) { SocialPageContent(socialPage, socialForm, null, true, listOf(BriefBusiness("1", "Cedar Cafe")), briefNow, SocialPageActions()) }
+    @Test fun socialInvite() = picture("g18-social-invite", Tab.Tools) { FormBody("Invite a client", "Create link", null, false, {}, {}) { InvitationFields(InvitationDraft(label = "Cedar Cafe", slug = "cedar-cafe", code = "123456", expires = java.time.LocalDateTime.of(2027, 1, 20, 18, 0)), true) {} } }
+    @Test fun socialFilter() = picture("g18-social-filter", Tab.Tools) { BioSheetBody("Filter and sort", {}) { SocialFilterRows(SocialFilter(from = java.time.LocalDate.of(2026, 12, 1)), listOf("Coffee shop")) {} } }
+
+    private val works get() = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(Presentation.serializer()), json("branding-list").getValue("presentations"))
+    private val workLinks get() = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(PresentationLink.serializer()), json("branding-links").getValue("links"))
+    private val show get() = read("branding-detail", PresentationPage.serializer())
+    private fun works(name: String, all: List<Presentation>?, canChange: Boolean? = true, part: Int = 0, problem: String? = null) = picture(name, Tab.Tools) { PresentationsContent(PresentationsState(all, problem, workLinks, null, canChange, part, briefNow), PresentationsActions()) }
+    @Test fun works() = works("g18-branding", works)
+    @Test fun worksLater() = works("g18-branding-not-ready", works, canChange = false)
+    @Test @Config(fontScale = 1.6f) fun worksLarge() = works("g18-branding-large-text", works)
+    @Test fun worksEmpty() = works("g18-branding-empty", emptyList())
+    @Test fun worksOffline() = works("g18-branding-offline", null, problem = "You're offline.")
+    @Test fun worksLinks() = works("g18-branding-links", works, part = 1)
+    @Test @Config(qualifiers = "w412dp-h2200dp-xhdpi") fun work() = picture("g18-branding-one", Tab.Tools) { PresentationContent(PresentationState(show, null, true, briefNow), PresentationActions()) }
+    @Test @Config(qualifiers = "w412dp-h2200dp-xhdpi") fun workLater() = picture("g18-branding-one-not-ready", Tab.Tools) { PresentationContent(PresentationState(show, null, false, briefNow), PresentationActions()) }
+    @Test fun workLink() = picture("g18-branding-link", Tab.Tools) { FormBody("New link", "Create link", null, false, {}, {}) { PresentationLinkFields(PresentationLinkDraft(label = "Cedar team", slug = "cedar-cafe", ends = java.time.LocalDateTime.of(2027, 1, 20, 18, 0))) {} } }
 }

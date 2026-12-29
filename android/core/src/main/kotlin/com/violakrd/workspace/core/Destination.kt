@@ -70,6 +70,8 @@ public sealed interface Destination {
                 "spaces" -> if (id != null) Board(id, url.fragment?.removePrefix("node-")?.toIntOrNull()) else Open(Area.Spaces)
                 "settings" -> Open(if (parts.getOrNull(2) == "telegram") Area.Telegram else Area.CalendarSettings)
                 "telegram" -> Open(Area.Telegram)
+                // An invitation under the same name belongs to somebody without an account.
+                "social-brief" -> if (parts.getOrNull(2) in setOf("admin", "workspace")) Open(Area.SocialBrief) else Unknown
                 "activity-logs", "activity" -> Open(Area.ActivityLog)
                 else -> Unknown
             }

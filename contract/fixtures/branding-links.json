@@ -1,0 +1,4 @@
+{"links":[
+  {"id":"l1","presentation_id":"a1b2c3","presentation_title":"Cedar Cafe identity","label":"Cedar Cafe, second round","slug":"cedar-cafe","expires_at":null,"allow_download":1,"created_at":1766930000,"is_public":1,"revoked":0,"views":18,"url":"https://example.com/branding-presentation/cedar-cafe"},
+  {"id":"l2","presentation_id":"a1b2c3","presentation_title":"Cedar Cafe identity","label":"First round","slug":"cedar-first","expires_at":1766000000,"allow_download":0,"created_at":1765900000,"is_public":0,"revoked":0,"views":6,"url":"https://example.com/branding-presentation/share.php?slug=cedar-first&key=0"}
+]}

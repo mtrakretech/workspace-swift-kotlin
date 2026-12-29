@@ -18,7 +18,9 @@ import com.violakrd.workspace.ui.assistant.AssistantModel
 import com.violakrd.workspace.ui.brand.BriefDesk
 import com.violakrd.workspace.ui.brand.BioDesk
 import com.violakrd.workspace.ui.brand.FontDesk
+import com.violakrd.workspace.ui.brand.PresentationDesk
 import com.violakrd.workspace.ui.brand.ReportDesk
+import com.violakrd.workspace.ui.brand.SocialDesk
 import com.violakrd.workspace.ui.calendar.CalendarModel
 import com.violakrd.workspace.ui.clients.ClientsModel
 import com.violakrd.workspace.ui.home.HomeModel
@@ -80,6 +82,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val briefs by lazy { BriefDesk(this) }
     val studio by lazy { ReportDesk(this) }
     val bio by lazy { BioDesk(this) }
+    val social by lazy { SocialDesk(this) }
+    val presentations by lazy { PresentationDesk(this) }
     /** Something about stories changed: a new one, a view, a comment or an answer. */
     val storyMarks = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val feedback = Remote(this) { workspace.feedback() }
@@ -121,6 +125,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 // Never while something is being fetched or saved here: that reads the newest document by itself.
                 if ("report" in areas && access.buildsReports && studio.book.value != null && !studio.isBusy) studio.book.refresh()
                 if ("bio" in areas && access.canOpen(Area.BioLink)) bio.changedElsewhere()
+                if ("updates" in areas && social.list.value != null) social.list.refresh()
+                if ("branding" in areas && presentations.all.value != null) presentations.refresh()
                 if ("ai" in areas) assistant.changedElsewhere()
                 if (areas.any { it in setOf("clients", "tasks", "people") } && assistant.clients.value != null) assistant.clients.refresh()
                 if ("settings" in areas) toolOrder.refresh()

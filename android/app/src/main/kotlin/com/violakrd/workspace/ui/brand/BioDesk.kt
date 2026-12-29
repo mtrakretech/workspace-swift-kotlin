@@ -128,6 +128,6 @@ class BioEditor(private val person: SignedIn, private val slug: String) {
 }
 
 /** Like `attempt`, but the reason goes to the page itself instead of a message over it. */
-private suspend fun SignedIn.quietly(onProblem: (String) -> Unit, work: suspend () -> Unit) {
+internal suspend fun SignedIn.quietly(onProblem: (String) -> Unit, work: suspend () -> Unit) {
     try { work() } catch (error: WorkspaceError) { if (error is WorkspaceError.SignedOut) attempt { throw error } else onProblem(error.message.orEmpty()) }
 }
