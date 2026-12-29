@@ -76,13 +76,14 @@ class SignedIn(val graph: AppGraph, account: Account) {
     suspend fun follow() = coroutineScope {
         refreshAll()
         // The phone's permission may have changed while the app was away.
-        launch { graph.alerts.look(account.id) }
+        launch { graph.alerts.look(account.id); graph.alerts.showReminders() }
         launch {
             Live { workspace.liveMarks() }.changes().collect { areas ->
                 if (areas.any { it in setOf("tasks", "clients", "people") }) {
                     home.page.refresh()
                     calendar.refresh()
                 }
+                if ("tasks" in areas) launch { graph.alerts.showReminders() }
                 if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
                 if ("inbox" in areas) inbox.refresh()
                 if ("production" in areas) production.refresh()

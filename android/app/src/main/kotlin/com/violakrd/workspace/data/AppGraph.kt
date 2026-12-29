@@ -15,6 +15,7 @@ import com.violakrd.workspace.core.Workspace
 import com.violakrd.workspace.alerts.AlertShade
 import com.violakrd.workspace.alerts.FirebaseTokens
 import com.violakrd.workspace.alerts.PhoneAlerts
+import com.violakrd.workspace.alerts.ReminderShade
 import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.session.SessionHolder
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,7 @@ class AppGraph(val context: Context) {
     val music by lazy { WinterMusic(context) }
     val links = Links()
     val shade = AlertShade(context)
-    val alerts = PhoneAlerts(context, workspace, shade, FirebaseTokens.of(context))
+    val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context))
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
 

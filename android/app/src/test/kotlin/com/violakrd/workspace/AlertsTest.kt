@@ -7,6 +7,10 @@ import com.violakrd.workspace.alerts.AlertShade
 import com.violakrd.workspace.alerts.AlertState
 import com.violakrd.workspace.alerts.PhoneAlerts
 import com.violakrd.workspace.alerts.PushTokens
+import com.violakrd.workspace.alerts.ReminderReceiver
+import com.violakrd.workspace.alerts.ReminderShade
+import com.violakrd.workspace.core.ReminderCard
+import com.violakrd.workspace.core.ReminderStack
 import com.violakrd.workspace.core.CookieVault
 import com.violakrd.workspace.core.PushMessage
 import com.violakrd.workspace.core.SessionCookies
@@ -63,6 +67,7 @@ class AlertsTest {
                     "status" -> 200 to """{"subscribed":${address in known}}"""
                     "subscribe" -> if (address == belongsToAnother) 409 to """{"message":"Subscription keys do not match this device."}""" else { known += address; 200 to """{"ok":true}""" }
                     "unsubscribe" -> { known -= address; 200 to """{"ok":true}""" }
+                    "android" -> 200 to """{"at":50,"cards":${ReminderStack.write(listOf(card("r12", 60), card("t5", 90)))},"logos":{"0123456789ab":"UklG"}}"""
                     "test" -> 202 to """{"ok":true}"""
                     "4.wav" -> return MockResponse.Builder().code(200).body(Buffer().write(sound)).build()
                     else -> 200 to """{"token":"t"}"""
@@ -78,7 +83,7 @@ class AlertsTest {
     private fun alerts(): PhoneAlerts {
         val vault = object : CookieVault { override fun read() = emptyList<String>(); override fun write(cookies: List<String>) = Unit }
         val site = server.url("/")
-        return PhoneAlerts(context, Workspace(WorkspaceHttp(site, SessionCookies(site, vault), "ViolaTest/1")), shade, tokens)
+        return PhoneAlerts(context, Workspace(WorkspaceHttp(site, SessionCookies(site, vault), "ViolaTest/1")), shade, ReminderShade(context), tokens)
     }
     private val shown: List<Notification> get() = manager.activeNotifications.map { it.notification }
     private val Notification.title get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
@@ -183,5 +188,78 @@ class AlertsTest {
         assertEquals(AlertShade.ALERTS, shown.single().channelId)
         assertNull(manager.getNotificationChannel("alerts_snd_4"))
         assertNotNull(manager.getNotificationChannel(AlertShade.ALERTS))
+    }
+
+    // The reminder card
+
+    private fun card(id: String, minutes: Long) = ReminderCard(id, "Test Cafe", "Send the video", System.currentTimeMillis() / 1000 + minutes * 60, colors = "0f5c3a,0a3a25,ffffff,8fe0b8")
+    private fun push(at: Long, vararg cards: ReminderCard) = PushMessage.of(mapOf("kind" to "reminders", "at" to "$at", "cards" to ReminderStack.write(cards.toList())))
+    private val cards get() = manager.activeNotifications.filter { it.id in setOf(ReminderShade.LIST, ReminderShade.NEXT) }
+    private fun words(row: android.view.View): List<String> = when (row) {
+        is android.view.ViewGroup -> (0 until row.childCount).flatMap { words(row.getChildAt(it)) }
+        is android.widget.TextView -> if (row.visibility == android.view.View.VISIBLE) listOf(row.text.toString()) else emptyList()
+        else -> emptyList()
+    }
+    @Suppress("DEPRECATION")
+    private fun opened() = words(cards.first { it.id == ReminderShade.LIST }.notification.bigContentView.apply(context, android.widget.FrameLayout(context)))
+
+    @Test fun `the day's reminders come from the server and by push, and only the newest list counts`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.showReminders()
+        assertEquals(2, opened().count { it == "Test Cafe" })
+        alerts.received(push(60, card("r12", -5)), 0)
+        assertTrue(opened().toString(), "Overdue" in opened())
+        alerts.received(push(55, card("r1", 5), card("r2", 5)), 0)
+        assertEquals(1, opened().count { it == "Test Cafe" })
+        // It leads to its own reminder.
+        val sent = shadowOf(cards.single().notification.contentIntent).savedIntent
+        assertEquals("viola://reminder/r12", sent.getStringExtra("url"))
+        alerts.received(push(70), 0)
+        assertTrue(cards.isEmpty())
+    }
+
+    @Test fun `a card swiped away or lost in a restart comes back, and a sign-out ends it`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.received(push(60, card("r12", 30)), 0)
+        val note = cards.single().notification
+        assertEquals(ReminderShade.CHANNEL, note.channelId)
+        assertTrue(note.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        manager.cancelAll()
+        ReminderReceiver().onReceive(context, android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(1, cards.size)
+        assertEquals(2, shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.size)
+        alerts.leave()
+        assertTrue(cards.isEmpty())
+        alerts.received(push(80, card("r12", 30)), 0)
+        assertTrue(cards.isEmpty())
+        assertTrue(shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.isEmpty())
+    }
+
+    @Test fun `alerts turned off leave the reminder card`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.turnOff(7)
+        alerts.received(alert(), 0)
+        assertTrue(shown.isEmpty())
+        alerts.received(push(60, card("r12", 30)), 0)
+        assertEquals(1, cards.size)
+    }
+
+    @Test @Config(sdk = [36]) fun `on Android 16 the next one stands alone`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.received(push(60, card("r12", 30), card("r13", 60)), 0)
+        val next = cards.first { it.id == ReminderShade.NEXT }.notification
+        assertTrue(next.extras.getBoolean("android.requestPromotedOngoing"))
+        // What Android asks of a live update since it shows them: it stays, has a title and a plain style, and is not painted.
+        assertTrue(next.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals("Test Cafe", next.title)
+        assertEquals("android.app.Notification\$BigTextStyle", next.extras.getString(Notification.EXTRA_TEMPLATE))
+        assertFalse(next.extras.getBoolean(Notification.EXTRA_COLORIZED))
+        assertEquals(1, opened().count { it == "Test Cafe" })
+        alerts.received(push(70, card("r12", 30)), 0)
+        assertEquals(listOf(ReminderShade.NEXT), cards.map { it.id })
     }
 }

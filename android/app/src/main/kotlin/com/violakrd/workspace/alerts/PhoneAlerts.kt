@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.violakrd.workspace.core.PhoneAddress
 import com.violakrd.workspace.core.PushMessage
+import com.violakrd.workspace.core.ReminderStack
 import com.violakrd.workspace.core.Workspace
 import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.core.soundAddress
@@ -14,6 +15,7 @@ import java.io.IOException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.SerializationException
 
 /** Where the phone's push address comes from. */
 interface PushTokens {
@@ -35,7 +37,7 @@ enum class AlertState {
 }
 
 /** Whether alerts reach this phone, and for whom. */
-class PhoneAlerts(context: Context, private val workspace: Workspace, private val shade: AlertShade, private val tokens: PushTokens?) {
+class PhoneAlerts(context: Context, private val workspace: Workspace, private val shade: AlertShade, private val reminders: ReminderShade, private val tokens: PushTokens?) {
     private val store = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val line = Mutex()
 
@@ -47,10 +49,15 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     var problem: String? by mutableStateOf(null)
         private set
 
-    /** Whose alerts this phone gets. Nobody's after a sign-out, also when the server could not be told. */
+    /** Who is signed in here. After a sign-out nobody, and nothing is shown, also when the server could not be told. */
     private var owner: Int
         get() = store.getInt("owner", 0)
         set(value) = store.edit(commit = true) { putInt("owner", value) }
+
+    /** Who the server sends this phone's alerts to, as far as the phone knows. */
+    private var receiver: Int
+        get() = store.getInt("receiver", 0)
+        set(value) = store.edit(commit = true) { putInt("receiver", value) }
 
     private fun isOff(person: Int) = store.getBoolean("off-$person", false)
 
@@ -61,17 +68,18 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     /** At every start, return to the app and new address: the server must know this phone as it is now. */
     suspend fun look(person: Int) = line.withLock {
         if (tokens == null) return@withLock
+        owner = person
         state = when {
             !shade.isAllowed -> AlertState.Blocked
             isOff(person) -> AlertState.Off
             else -> try {
-                if (owner != person || !workspace.getsAlerts(address())) register(person)
+                if (receiver != person || !workspace.getsAlerts(address())) register(person)
                 problem = null
                 AlertState.On
             } catch (error: IOException) {
                 if (error !is WorkspaceError.Offline) problem = error.message
                 // What was on before stays on: the server still knows this phone.
-                if (owner == person) AlertState.On else AlertState.Checking
+                if (receiver == person) AlertState.On else AlertState.Checking
             }
         }
     }
@@ -86,7 +94,7 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     suspend fun turnOff(person: Int) = step {
         workspace.stopAlerts(address())
         store.edit { putBoolean("off-$person", true) }
-        owner = 0
+        receiver = 0
         state = AlertState.Off
     }
 
@@ -117,7 +125,7 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
             tokens?.forget()
             workspace.startAlerts(phone())
         }
-        owner = person
+        receiver = person
     }
 
     private suspend fun address(): String {
@@ -140,7 +148,9 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     suspend fun leave(): String? {
         val had = owner != 0
         owner = 0
+        receiver = 0
         shade.clear()
+        reminders.clear()
         if (tokens != null) state = AlertState.Checking
         return if (had) withTimeoutOrNull(4_000) { try { address() } catch (_: IOException) { null } } else null
     }
@@ -148,7 +158,22 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     /** The push service gave the phone a new address, perhaps while the app was closed. */
     suspend fun renewed() {
         val person = owner
-        if (person != 0) look(person)
+        if (person == 0) return
+        look(person)
+        showReminders()
+    }
+
+    /** At every start, return to the app and change of a task: the day's reminders in the notifications. */
+    suspend fun showReminders() {
+        if (tokens == null || owner == 0) return
+        try {
+            address()
+            val list = workspace.reminderCards(tokens.current())
+            if (owner != 0) reminders.take(list)
+        } catch (_: IOException) {
+            // The card on the phone goes on by itself. The next change or start asks again.
+        } catch (_: SerializationException) {
+        }
     }
 
     suspend fun received(message: PushMessage, sentAt: Long) {
@@ -156,10 +181,13 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
         when (message) {
             is PushMessage.Alert -> {
                 // A new sound may come with its first alert. The alert does not wait long for it.
+                if (isOff(owner)) return
                 message.sound?.let { sound -> withTimeoutOrNull(8_000) { shade.use(sound, workspace.soundAddress(sound), workspace.http.client) } }
                 shade.show(message, sentAt)
             }
-            is PushMessage.Reminders, is PushMessage.ReminderLogo, is PushMessage.Stories, PushMessage.Unknown -> Unit
+            is PushMessage.Reminders -> ReminderStack.read(message.cards)?.let { reminders.take(message.at, it) }
+            is PushMessage.ReminderLogo -> reminders.keepLogo(message.name, message.logo)
+            is PushMessage.Stories, PushMessage.Unknown -> Unit
         }
     }
 

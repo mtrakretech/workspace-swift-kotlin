@@ -602,6 +602,10 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun testAlert(endpoint: String) { http.post("workspace/notifications/push/test", texts("endpoint" to endpoint)) }
 
+    /** Tells the server that this phone shows the day's reminders, and gets all that it should show now. */
+    public suspend fun reminderCards(token: String): ReminderCardList =
+        WorkspaceJson.decodeFromJsonElement(ReminderCardList.serializer(), http.post("workspace/live-activities/android", texts("token" to token)))
+
     /** The sound of everyone's alerts. It can be asked for without being signed in. */
     public suspend fun alertSound(): AlertSound = http.get("workspace/notification-sounds/active", AlertSound.serializer())
 
