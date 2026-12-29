@@ -20,11 +20,11 @@ import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.session.SessionHolder
 import com.violakrd.workspace.ui.share.Shared
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** The parts of the app and how they hang together. Written by hand: there are few of them, and this shows them all. */
-class AppGraph(val context: Context) {
-    val site = BuildConfig.SITE.toHttpUrl()
+class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttpUrl()) {
     val cookies = SessionCookies(site, SecureVault(context))
 
     // The host's browser check gives its pass to one browser name, so the app and its web views share theirs.

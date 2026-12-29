@@ -114,6 +114,24 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
         }
     }
 
+    /** Hands a copy to another app that the person chooses. Null when it worked. */
+    suspend fun share(address: HttpUrl, name: String): String? {
+        send(copy(address, name) ?: return "This file could not be opened.")
+        return null
+    }
+
+    /** The same for something the app wrote itself, such as a table. */
+    suspend fun share(name: String, text: String) {
+        val file = File(folder, "${System.nanoTime()}/${clean(name)}")
+        withContext(Dispatchers.IO) { file.parentFile!!.mkdirs(); file.writeText(text) }
+        send(file)
+    }
+
+    private fun send(file: File) {
+        val send = Intent(Intent.ACTION_SEND).setType(typeOf(file.name)).putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", file)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     fun clear() {
         folder.deleteRecursively()
     }

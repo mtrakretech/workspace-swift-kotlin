@@ -126,6 +126,15 @@ public class Access(public val account: Account) {
     /** Notes that belong to a Space are the content writer's. */
     public val canEditSpaceNotes: Boolean = isAdmin || has("content-writer")
 
+    /** Viola AI's Work, which answers with what is known about a client. */
+    public val canWorkWithAi: Boolean = isAdmin || !isClient && !has("ai-no-client-info")
+    /** Viola AI's memory. */
+    public val hasAiMemory: Boolean = can("workspace-memory")
+    /** Viola AI's keys for other programs. */
+    public val hasAiKeys: Boolean = can("workspace-developer")
+    /** Who may use Viola AI, its models, settings and costs. */
+    public val runsAi: Boolean = isAdmin
+
     /** An account linked to the fingerprint clock sees its own day on Home. */
     public val hasAttendance: Boolean = account.attendanceEmployeeId != null
 

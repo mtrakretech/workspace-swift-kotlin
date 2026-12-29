@@ -28,6 +28,7 @@ import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
 import com.violakrd.workspace.ui.tools.IdeaForm
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What another app handed over, until the person says where it goes. */
@@ -53,7 +54,7 @@ private enum class Way { Client, Idea }
 
 /** Asks where the shared things belong. Each way ends in the same form or list that the section itself has. */
 @Composable
-fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) -> Unit, onNote: (String) -> Unit, onClose: () -> Unit) {
+fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) -> Unit, onNote: (String) -> Unit, onChat: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var way by remember { mutableStateOf<Way?>(null) }
     var category by remember { mutableStateOf<InspirationBoard.Category?>(null) }
@@ -78,6 +79,14 @@ fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) 
                     person.notes.attachAll(draft, files.orEmpty().map { it.upload })
                     onNote(id)
                     onClose()
+                },
+                onChat = {
+                    person.scope.launch {
+                        val fit = withContext(Dispatchers.IO) { shared.files.take(AiQuestion.MOST_FILES).mapNotNull { one -> context.readable(one)?.let { Chosen(one, it) } } }
+                        person.assistant.startWith(shared.words.text, fit)
+                        onChat()
+                        onClose()
+                    }
                 },
             )
             Way.Client -> {
@@ -110,7 +119,7 @@ fun ShareScreen(person: SignedIn, shared: Shared, onFiles: (Int, ClientSection) 
 }
 
 @Composable
-fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: () -> Unit, onClient: () -> Unit, onIdea: () -> Unit, onNote: () -> Unit) {
+fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: () -> Unit, onClient: () -> Unit, onIdea: () -> Unit, onNote: () -> Unit, onChat: () -> Unit) {
     FormBody("Add to Viola", "Cancel", null, false, onClose, onClose) {
         if (files == null) return@FormBody Waiting()
         Panel(Modifier.fillMaxWidth()) {
@@ -124,6 +133,7 @@ fun ShareContent(files: List<Chosen>?, shared: Shared, access: Access, onClose: 
         }
         val hasPictures = files.any { it.upload.type.startsWith("image/") }
         if (files.isNotEmpty() && access.canOpen(Area.ClientAssets) && access.canUploadAssets) Way(Icons.Folder, "Client folder", "Upload the files for a client", onClient)
+        if (access.canOpen(Area.Assistant)) Way(Icons.Sparkles, "Viola AI", "Ask something about it", onChat)
         if (access.canOpen(Area.Notes)) Way(Icons.Note, "New note", "Only you can see your notes", onNote)
         if (access.canOpen(Area.Inspiration) && (hasPictures || shared.words.text.isNotBlank())) Way(Icons.Bulb, "Inspiration", "Save it as an idea", onIdea)
     }

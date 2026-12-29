@@ -19,6 +19,7 @@ import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.ClientSection
 import com.violakrd.workspace.core.Destination
+import com.violakrd.workspace.ui.assistant.AiPage
 import kotlinx.serialization.Serializable
 
 /** Every screen that can stand on a tab's stack. */
@@ -29,6 +30,8 @@ sealed interface Place : NavKey {
     @Serializable data object Tools : Place
     @Serializable data object Profile : Place
     @Serializable data object Assistant : Place
+    /** Another page of Viola AI, above its chat. */
+    @Serializable data class Ai(val page: AiPage) : Place
     @Serializable data object Inbox : Place
     @Serializable data object Alerts : Place
     @Serializable data object Search : Place
@@ -120,6 +123,13 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         tab = Tab.Home
     }
 
+    /** The chat with Viola AI, without the pages above it. */
+    fun chat() {
+        val stack = stacks.getValue(Tab.Assistant)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        tab = Tab.Assistant
+    }
+
     fun back() {
         val stack = stacks.getValue(tab)
         if (stack.size > 1) stack.removeAt(stack.lastIndex) else tab = Tab.Home
@@ -181,7 +191,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
         Tab.Profile to Place.Later(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
 }
 
-val Area.isBuilt: Boolean get() = place().second !is Place.Later && this != Area.Assistant
+val Area.isBuilt: Boolean get() = place().second !is Place.Later
 
 fun Navigator.open(area: Area) {
     val (tab, place) = area.place()
@@ -191,7 +201,7 @@ fun Navigator.open(area: Area) {
 }
 
 /** Follows an alert or a link. False when this account may not open it. */
-fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit): Boolean {
+fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit, openChat: (String) -> Unit = {}): Boolean {
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
         if (place == null) open(area) else open(place, area.place().first)
@@ -212,7 +222,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
             if (opened && section != null) open(Place.ClientFiles(destination.clientId, section))
         }
         is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
-        is Destination.Conversation -> go(Area.Assistant)
+        is Destination.Conversation -> access.canOpen(Area.Assistant).also { if (it) { chat(); openChat(destination.id) } }
         is Destination.Story -> go(Area.Home, Place.Later("Story"))
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users, Place.Later("Users"))

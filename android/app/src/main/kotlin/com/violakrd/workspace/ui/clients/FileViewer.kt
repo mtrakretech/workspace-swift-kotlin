@@ -94,7 +94,7 @@ private class PdfPages(file: File) : AutoCloseable {
 }
 
 @Composable
-private fun Pages(downloads: Downloads, address: HttpUrl, name: String, onOutside: () -> Unit) {
+internal fun Pages(downloads: Downloads, address: HttpUrl, name: String, onOutside: () -> Unit) {
     var pages by remember { mutableStateOf<PdfPages?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(address) {
