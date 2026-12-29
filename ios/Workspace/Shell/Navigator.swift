@@ -71,7 +71,6 @@ enum Place: Hashable {
     case bioPages
     case bioPage(slug: String)
     /// A part whose own screen is still being built. It never opens the website instead.
-    case later(title: String)
 }
 
 enum AppTab: String, Hashable, CaseIterable {

@@ -67,7 +67,7 @@ case ${3:-all} in start | all)
   tour designer "home profile" -large-text
   xcrun simctl ui "$phone" content_size large
 esac
-case ${3:-all} in team | all) tour admin "home calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
+case ${3:-all} in team | all) tour admin "home story-editor calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
 if xcrun simctl spawn "$phone" launchctl list | grep -q com.violakrd.workspace; then echo "The app is still running after the last picture."; else echo "The app closed itself." >&2; exit 1; fi

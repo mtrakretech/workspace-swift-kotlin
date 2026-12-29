@@ -32,6 +32,7 @@ final class SignedIn {
     @ObservationIgnored private(set) lazy var studio = StudioModel(person: self)
     @ObservationIgnored private(set) lazy var bio = BioDesk(person: self)
     @ObservationIgnored private(set) lazy var assistant = AssistantModel(self)
+    @ObservationIgnored private(set) lazy var poster = StoryPoster(self)
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
 

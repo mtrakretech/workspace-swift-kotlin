@@ -152,6 +152,7 @@ public struct StoryExtras: Decodable, Sendable {
         public var type: String
         @Fallback<Blank> public var text: String
         public var id: String?
+        public var user: Int?
         public var x: Double
         public var y: Double
         public var size: Double
@@ -165,7 +166,7 @@ public struct StoryExtras: Decodable, Sendable {
         public var url: String?
         public var lat: Double?
         public var lng: Double?
-        enum CodingKeys: CodingKey { case type, text, id, x, y, size, turn, options, move, look, temp, icon, until, url, lat, lng }
+        enum CodingKeys: CodingKey { case type, text, id, user, x, y, size, turn, options, move, look, temp, icon, until, url, lat, lng }
     }
 
     /// Points on a field of 1000 by 1778: x, y, x, y and so on.
@@ -173,9 +174,10 @@ public struct StoryExtras: Decodable, Sendable {
         public var color: String
         public var width: Double
         public var points: [Double]
+        public init(color: String, width: Double, points: [Double]) { (self.color, self.width, self.points) = (color, width, points) }
     }
 
-    public struct Tag: Decodable, Sendable { public var user: Int; public var text: String }
+    public struct Tag: Decodable, Sendable, Equatable { public var user: Int; public var text: String }
     public struct Source: Decodable, Sendable { public var id: Int?; public var name: String }
     public struct Song: Decodable, Sendable, Equatable {
         public var id: Int

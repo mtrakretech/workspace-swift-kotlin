@@ -31,6 +31,7 @@ struct ShellView: View {
         .environment(navigator)
         .overlay(alignment: .top) { NoticeCard() }
         .overlay { AlertsInvite() }
+        .fullScreenCover(item: Bindable(person.poster).start) { StoryMaker(start: $0) }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isWriting = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isWriting = false }
         .task(id: phase == .active) { if phase == .active { await person.follow() } }
@@ -129,7 +130,6 @@ struct ShellView: View {
                         case .presentation(let id): PresentationView(id: id)
                         case .bioPages: BioPagesView()
                         case .bioPage(let slug): BioEditorView(slug: slug)
-                        case .later(let title): LaterView(title: title)
                         }
                     }
                     .page()
@@ -168,15 +168,5 @@ struct NoticeCard: View {
         }
         .animation(.smooth(duration: 0.3), value: person.notice)
         .sensoryFeedback(trigger: person.notice) { _, now in now.map { $0.isProblem ? .error : .success } }
-    }
-}
-
-/// Stands in for a screen that is still being built.
-struct LaterView: View {
-    var title: String
-
-    var body: some View {
-        Quiet(icon: "hammer", title: "This part is being built", words: "It comes to the app in one of the next test versions.")
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
     }
 }

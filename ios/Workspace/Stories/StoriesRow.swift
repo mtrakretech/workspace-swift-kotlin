@@ -44,13 +44,19 @@ struct StoriesRow: View {
     private var own: some View {
         let mine = feed.mine
         let isPreparing = mine?.stories.contains { $0.status == .preparing } ?? false
-        return circle(feed.me.name, feed.me.avatar, mine, caption: isPreparing ? "Preparing…" : "Your story") {
-            if let mine { open(StoryStart(feed: feed, person: mine.id)) } else { navigator.open(.later(title: "New story")) }
+        return circle(feed.me.name, feed.me.avatar, mine, caption: person.poster.progress != nil ? "Posting…" : isPreparing ? "Preparing…" : "Your story") {
+            if let mine { open(StoryStart(feed: feed, person: mine.id)) } else { person.poster.open(feed) }
+        }
+        .overlay(alignment: .top) {
+            if let progress = person.poster.progress {
+                ZStack { Circle().stroke(Look.night, lineWidth: 6); Circle().stroke(Color(hex: 0x3F3F46), lineWidth: 3); Circle().trim(from: 0, to: max(0.03, progress)).stroke(Color(server: feed.settings.ringNew.first ?? "") ?? Look.cream, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
+                    .frame(width: 73, height: 73).padding(.top, 1.5).animation(.smooth, value: progress).allowsHitTesting(false)
+            }
         }
         .overlay(alignment: .topTrailing) { Unread(count: mine?.unread ?? 0) }
         .overlay(alignment: .top) {
-            if feed.can.post {
-                Button { navigator.open(.later(title: "New story")) } label: {
+            if feed.can.post, person.poster.progress == nil {
+                Button { person.poster.open(feed) } label: {
                     Image(systemName: "plus").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black).frame(width: 22, height: 22).background(.white, in: .circle)
                         .overlay { Circle().stroke(Look.night, lineWidth: 2) }.frame(width: 40, height: 40).contentShape(.circle)
                 }

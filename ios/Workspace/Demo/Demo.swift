@@ -49,6 +49,14 @@ enum Demo {
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
+        if screen.hasPrefix("story-editor"), case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
+            var draft = StoryDraft()
+            (draft.caption, draft.words.back, draft.words.y) = ("Winter menu", 1, 24)
+            draft.stickers = [.init("poll", "Which one first?", y: 52, options: ["Hot chocolate", "Cinnamon tea"]), .init("badge", "NEW", x: 72, y: 34, look: 0)]
+            person.poster.start = .init(feed: feed, draft: draft)
+            return
+        }
+        if case .signedIn(let person) = app.state { person.poster.start = nil }
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         if let area = areas[screen] { navigator.open(area) }
         else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
@@ -130,6 +138,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("notifications/daily-settings"): return try file("daily-messages")
         case _ where path.hasSuffix("notifications/reminder-settings"): return text(#"{"title":"Reminder","message":"{client} · {note}","sound":"chime","push":true}"#)
         case _ where path.hasSuffix("notifications/delivery-health"): return text(#"{"devices":{"apple":9,"android":6,"web":4},"queued":0,"failed":1,"recent":[]}"#)
+        case _ where path.hasSuffix("stories/people"): return text(#"{"users":[{"id":3,"name":"Karo Test","avatar":null}]}"#)
         case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
         case _ where path.hasSuffix("workspace/seo"): return text(##"{"title":"Viola Workspace","description":"One place for the whole team.","theme_color":"#080808","robots":"noindex"}"##)
         case _ where path.hasSuffix("workspace/storage"): return text(#"{"rows":[{"label":"Private Calendar files","bytes":2400000000,"guidance":"Keep: workspace uploads and private files."},{"label":"Logs","bytes":84000000,"guidance":"Check retention before rotating."}],"measuredAt":"2026-12-28T11:20:00Z"}"#)

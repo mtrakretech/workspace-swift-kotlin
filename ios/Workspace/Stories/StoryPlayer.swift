@@ -150,11 +150,12 @@ final class StoryPlayer {
         next()
     }
 
+    /// A film or a song of the workspace, asked for as this person.
+    static func asset(_ address: URL) -> AVURLAsset { AVURLAsset(url: address, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? [], AVURLAssetHTTPUserAgentKey: Browser.userAgent]) }
+
     private func load(_ path: String) {
-        let cookies = HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? []
-        let asset = AVURLAsset(url: Self.address(path), options: [AVURLAssetHTTPCookiesKey: cookies, AVURLAssetHTTPUserAgentKey: Browser.userAgent])
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
-        film.replaceCurrentItem(with: AVPlayerItem(asset: asset))
+        film.replaceCurrentItem(with: AVPlayerItem(asset: Self.asset(Self.address(path))))
     }
 
     private func playOrPause() { if isPaused || film.currentItem == nil { film.pause() } else { film.play() } }

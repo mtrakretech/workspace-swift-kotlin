@@ -327,7 +327,7 @@ struct StoryBack: View {
     }
 }
 
-private struct FilmView: UIViewRepresentable {
+struct FilmView: UIViewRepresentable {
     var player: AVPlayer
 
     final class Screen: UIView {
@@ -365,7 +365,7 @@ private struct FilmView: UIViewRepresentable {
     }
 }
 
-private struct StoryCaption: View {
+struct StoryCaption: View {
     var text: String
     var isWhole: Bool
 
@@ -414,6 +414,8 @@ private struct CheerView: View {
 private struct SongCard: View {
     var song: StoryExtras.Song
     @Environment(\.openURL) private var openURL
+    @Environment(SignedIn.self) private var person
+    @State private var isSaved = false
 
     var body: some View {
         FittedSheet {
@@ -434,7 +436,12 @@ private struct SongCard: View {
                 }
             }
             .buttonStyle(.press).foregroundStyle(.white)
+            QuietButton(title: isSaved ? "Saved for your stories" : "Save for your stories", icon: isSaved ? "bookmark.fill" : "bookmark") {
+                isSaved.toggle()
+                Task { [isSaved] in if !(await person.change(nil, { try await person.workspace.saveSong(song.id, isSaved) })) { self.isSaved = !isSaved } }
+            }
         }
+        .task { isSaved = (try? await person.workspace.songs(nil))?.songs.contains { $0.id == song.id } ?? false }
     }
 }
 

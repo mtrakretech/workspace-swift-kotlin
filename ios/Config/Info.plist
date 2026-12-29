@@ -17,6 +17,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Viola uses the camera when you take a photo or video for a story, a client's files or your profile.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Viola shows where you are on the map when you put a place on a story.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Viola uses the microphone when you record a video with sound or a voice message.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

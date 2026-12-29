@@ -6,6 +6,8 @@ struct StoryActivityView: View {
     var player: StoryPlayer
     @Environment(SignedIn.self) private var person
     @Environment(\.dismiss) private var dismiss
+    @State private var isSaving = false
+    @State private var note: String?
     @State private var activity: StoryActivity?
     @State private var problem: String?
     @State private var isAsking = false
@@ -30,12 +32,23 @@ struct StoryActivityView: View {
             .navigationTitle("Story insights").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }
+                if let now, now.status == .ready {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if isSaving { ProgressView() } else {
+                            Button("Save to your photos", systemImage: "square.and.arrow.down") {
+                                isSaving = true
+                                Task { do { try await StorySaver.save(now, picture: player.picture, person.workspace); note = "Saved to your photos." } catch { note = error.localizedDescription }; isSaving = false }
+                            }
+                        }
+                    }
+                }
                 if now?.canManage == true { ToolbarItem(placement: .topBarTrailing) { Button("Delete story", systemImage: "trash", role: .destructive) { isAsking = true }.tint(Look.late) } }
             }
             .confirmationDialog(player.isArchive ? "Delete this story from your archive? This cannot be undone." : "Delete this story for everyone? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
                 Button("Delete story", role: .destructive) { Task { await player.delete(); dismiss() } }
             }
         }
+        .alert(note ?? "", isPresented: Binding { note != nil } set: { if !$0 { note = nil } }) { Button("OK") {} }
         .presentationDetents([.medium, .large])
         .task(id: now?.id) {
             guard let id = now?.id else { return }
