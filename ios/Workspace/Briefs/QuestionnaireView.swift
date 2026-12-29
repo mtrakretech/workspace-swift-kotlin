@@ -273,6 +273,7 @@ private struct PictureAnswers: View {
                 }
             }
             if pictures.count < 10 {
+                let isReading = isReading
                 PhotosPicker(selection: $chosen, maxSelectionCount: 10 - pictures.count, matching: .images) {
                     AddPicturesLabel(isReading: isReading)
                 }

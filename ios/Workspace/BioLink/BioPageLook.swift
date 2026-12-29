@@ -274,8 +274,9 @@ struct ViolaMark: View {
         Canvas { canvas, size in
             canvas.scaleBy(x: size.width / 208, y: size.height / 208)
             canvas.translateBy(x: -28, y: -22)
-            canvas.fill(Self.back, with: .foreground.opacity(0.62))
             canvas.fill(Self.front, with: .foreground)
+            canvas.opacity = 0.62
+            canvas.fill(Self.back, with: .foreground)
         }
     }
 }

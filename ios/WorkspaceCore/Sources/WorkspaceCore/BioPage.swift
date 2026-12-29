@@ -5,6 +5,7 @@ import Foundation
 public struct BioPage: Sendable, Equatable {
     var raw: [String: JSON]
     init(raw: [String: JSON]) { self.raw = raw }
+    public static let empty = BioPage(raw: [:])
 
     /// A backup that somebody saved here or on the website.
     public init?(backup: Data) {
@@ -16,6 +17,14 @@ public struct BioPage: Sendable, Equatable {
         let writer = JSONEncoder()
         writer.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? writer.encode(JSON.object(["format": "viola-profile", "version": 1, "profile": .object(raw)]))) ?? Data()
+    }
+
+    /// A backup of another page keeps the address and the client of the page that it replaces.
+    public func at(_ address: BioAddress?, clientId: String?) -> BioPage {
+        var page = self
+        page.raw["address"] = address.map { .object(["name": .string($0.name), "ready": .bool($0.isReady)]) }
+        page.clientId = clientId
+        return page
     }
 
     // MARK: What it says
@@ -430,6 +439,9 @@ public struct BioStats: Decodable, Sendable, Equatable {
 public struct BioMessage: Decodable, Sendable, Equatable { public var title: String; public var body: String; @Fallback<Zero> public private(set) var views: Int }
 
 public extension Workspace {
+    /// The website that this app belongs to.
+    nonisolated var site: URL { http.site }
+
     func bioPages() async throws -> [BioSummary] {
         struct Answer: Decodable, Sendable { var profiles: [BioSummary] }
         let answer: Answer = try await http.read(.bioLink, "admin/profiles")
@@ -500,5 +512,7 @@ public extension Workspace {
         if place.hasPrefix("/uploads/") { return http.resolve("/bio-link" + place)?.absoluteString }
         return place.isEmpty || place.hasPrefix("data:") ? nil : http.resolve(place)?.absoluteString
     }
+    /// A client's logo as the file it is.
+    func bioLogoFile(_ client: BioClient) async throws -> Data { try await http.call(.bioLink, "GET", "admin/client-logos", query: ["id": client.id]) }
     nonisolated func bioLogo(_ client: BioClient) -> String { http.site.appending(path: "bio-link/api/admin/client-logos").appending(queryItems: [URLQueryItem(name: "id", value: client.id)]).absoluteString }
 }

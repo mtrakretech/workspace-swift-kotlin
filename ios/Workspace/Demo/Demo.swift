@@ -38,12 +38,15 @@ enum Demo {
         let areas: [String: Area] = [
             "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
             "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
-            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink,
         ]
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
             "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
         ]
+        let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
+        if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
         if let area = areas[screen] { navigator.open(area) }
         else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
         else if screen == "day" { app.waitingLink = .calendarDay("2026-12-01") }
@@ -104,6 +107,10 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("monthly-report/api/keys"): return text(#"{"count":2}"#)
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
+        case _ where path.hasSuffix("bio-link/api/admin/profiles"): return try file("bio-pages")
+        case _ where path.hasSuffix("bio-link/api/profile"): return try file("bio-page")
+        case _ where path.hasSuffix("bio-link/api/admin/client-logos"): return try file("bio-clients")
+        case _ where path.hasSuffix("bio-link/api/admin/stats"): return try file("bio-stats")
         case _ where path.hasSuffix("activity/tracker"): return try file("screen-time")
         case _ where path.hasSuffix("activity-logs/feed"):
             struct Page: Decodable { struct Props: Decodable { var logs: JSON }; var props: Props }

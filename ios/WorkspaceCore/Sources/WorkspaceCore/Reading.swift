@@ -86,6 +86,7 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
     public var start: Date { ErbilTime.calendar.date(from: DateComponents(year: year, month: month, day: day)) ?? .distantPast }
     /// 1 is Sunday and 7 is Saturday.
     public var weekday: Int { ErbilTime.calendar.component(.weekday, from: start) }
+    public func days(to other: Day) -> Int { ErbilTime.calendar.dateComponents([.day], from: start, to: other.start).day ?? 0 }
     public func adding(days: Int) -> Day { Day(at: ErbilTime.calendar.date(byAdding: .day, value: days, to: start) ?? start) }
 
     public static func < (left: Day, right: Day) -> Bool { (left.year, left.month, left.day) < (right.year, right.month, right.day) }

@@ -28,6 +28,7 @@ final class SignedIn {
     @ObservationIgnored private(set) var clients: ClientsModel!
     @ObservationIgnored private(set) var reports: ReportsModel!
     @ObservationIgnored private(set) lazy var studio = StudioModel(person: self)
+    @ObservationIgnored private(set) lazy var bio = BioDesk(person: self)
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
 
