@@ -56,6 +56,8 @@ jobs:
   draw:
     needs: build
     runs-on: macos-26-intel
+    permissions:
+      contents: write
     timeout-minutes: 55
     strategy:
       fail-fast: false
@@ -81,27 +83,24 @@ jobs:
           path: build/pictures
           if-no-files-found: ignore
           retention-days: 14
-
-  # The pictures of every build go to a branch, to be looked at before the app goes anywhere. They show invented data.
-  pictures:
-    if: always() && github.event_name != 'pull_request' && needs.build.result == 'success'
-    needs: [build, draw]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - run: |
-          gh run download "$GITHUB_RUN_ID" -p 'iphone-pictures-*' -D parts || exit 0
-          mkdir built
-          for one in parts/*/*.png; do mv -f "$one" built/; done
-          cd built
-          git init -q -b pictures-iphone
-          git add -- *.png
-          git -c user.name="github-actions[bot]" -c user.email="github-actions@localhost" commit -qm "Screens of iPhone build ${{ github.run_number }}, with invented data"
+      # The pictures of every build go to a branch, to be looked at before the app goes anywhere. They show invented data.
+      # Each group changes its own pictures there as soon as it has them, and the branch stays one commit long.
+      - name: Publish the pictures
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls build/pictures/*.png >/dev/null 2>&1 || exit 0
           gh auth setup-git
-          git push -qf "https://github.com/$GITHUB_REPOSITORY" pictures-iphone
+          address="https://github.com/$GITHUB_REPOSITORY"
+          git init -q -b pictures-iphone published && cd published
+          git config user.name "github-actions[bot]" && git config user.email "github-actions@localhost"
+          for try in 1 2 3 4 5 6; do
+            before=$(git ls-remote "$address" refs/heads/pictures-iphone | cut -f1)
+            git fetch -q --depth 1 "$address" pictures-iphone && git reset -q --hard FETCH_HEAD
+            cp ../build/pictures/*.png . && git add -- *.png
+            git commit -q --amend --allow-empty -m "Screens of iPhone build ${{ github.run_number }}, with invented data"
+            git push -q --force-with-lease=refs/heads/pictures-iphone:"$before" "$address" HEAD:refs/heads/pictures-iphone && exit 0
+            sleep $((try * 3))
+          done
+          exit 1
