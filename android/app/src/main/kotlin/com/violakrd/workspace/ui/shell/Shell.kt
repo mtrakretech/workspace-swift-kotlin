@@ -62,9 +62,7 @@ import com.violakrd.workspace.ui.production.ClientProductionScreen
 import com.violakrd.workspace.ui.production.ProductionScreen
 import com.violakrd.workspace.ui.reports.LateWorkScreen
 import com.violakrd.workspace.ui.reports.ReportsScreen
-import com.violakrd.workspace.ui.profile.AlertsOffer
-import com.violakrd.workspace.ui.profile.AlertsScreen
-import com.violakrd.workspace.ui.profile.ProfileScreen
+import com.violakrd.workspace.ui.profile.*
 import com.violakrd.workspace.ui.share.ShareScreen
 import com.violakrd.workspace.alerts.AnswerService
 import com.violakrd.workspace.ui.assistant.*
@@ -86,6 +84,7 @@ import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The room the floating bars take. Every screen leaves it free at its ends. */
@@ -140,6 +139,8 @@ fun Shell(person: SignedIn) {
     val hasTopBar = top in withTopBar
     val isTyping = WindowInsets.isImeVisible
     val hasDock = !withoutDock(top) && !isTyping
+    // Writing is use of the app too, and Android does not count the keyboard as a touch.
+    LaunchedEffect(person, isTyping) { while (isTyping) { person.pulse.touch(); delay(60_000) } }
     val today = Clock.local(rememberNow(60_000).value).toLocalDate()
     val isWinter = isSnowSeason(today) && person.graph.settings.hasSnow
     val snows = isWinter && top in withSnow
@@ -217,8 +218,13 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Home -> HomeScreen(person)
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
-        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(if (it == "Notifications") Place.Alerts else Place.Later(it)) }
+        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(it) }
         Place.Alerts -> AlertsScreen(person, navigator::back)
+        Place.Personal -> PersonalScreen(person, navigator::back)
+        Place.Security -> SecurityScreen(person, navigator::back)
+        Place.PastReminders -> PastRemindersScreen(person, navigator::back)
+        Place.ScreenTime -> ScreenTimeScreen(person, navigator::back)
+        Place.Storage -> StorageScreen(person, navigator::back)
         Place.StoryArchive -> StoryArchiveScreen(person, navigator::back)
         Place.StorySettings -> StorySettingsScreen(person, navigator::back)
         Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }

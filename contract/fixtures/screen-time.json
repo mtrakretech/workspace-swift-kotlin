@@ -1,0 +1,5 @@
+{"timezone":"Asia/Baghdad","today":"2026-12-28","weekStart":"2026-12-28","monthStart":"2026-12-01","refreshedAt":"2026-12-28T14:20:00+03:00","items":[
+{"id":9,"name":"Karo Test","avatar":null,"role":"Manager","daySeconds":15125,"weekSeconds":15125,"monthSeconds":402300,"online":true,"lastActiveAt":"2026-12-28T14:19:30+03:00"},
+{"id":7,"name":"Rona Test","avatar":null,"role":"Designer","daySeconds":7384,"weekSeconds":7384,"monthSeconds":260000,"online":false,"lastActiveAt":"2026-12-28T12:02:00+03:00"},
+{"id":11,"name":"شیلان نموونە","avatar":null,"role":"Workspace member","daySeconds":0,"weekSeconds":0,"monthSeconds":0,"online":false,"lastActiveAt":null}
+]}

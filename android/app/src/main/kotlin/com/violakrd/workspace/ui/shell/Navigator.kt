@@ -34,6 +34,11 @@ sealed interface Place : NavKey {
     @Serializable data class Ai(val page: AiPage) : Place
     @Serializable data object Inbox : Place
     @Serializable data object Alerts : Place
+    @Serializable data object Personal : Place
+    @Serializable data object Security : Place
+    @Serializable data object PastReminders : Place
+    @Serializable data object ScreenTime : Place
+    @Serializable data object Storage : Place
     @Serializable data object StoryArchive : Place
     @Serializable data object StorySettings : Place
     @Serializable data object Search : Place
@@ -191,8 +196,10 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.ActivityLog -> Tab.Profile to Place.Later("Activity log")
     Area.StoryArchive -> Tab.Profile to Place.StoryArchive
     Area.StorySettings -> Tab.Profile to Place.StorySettings
-    Area.ScreenTime, Area.Announcements, Area.Seo, Area.Storage ->
-        Tab.Profile to Place.Later(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
+    Area.ScreenTime -> Tab.Profile to Place.ScreenTime
+    Area.Storage -> Tab.Profile to Place.Storage
+    Area.Announcements -> Tab.Profile to Place.Later("Announcements")
+    Area.Seo -> Tab.Profile to Place.Later("SEO Viola")
 }
 
 val Area.isBuilt: Boolean get() = place().second !is Place.Later

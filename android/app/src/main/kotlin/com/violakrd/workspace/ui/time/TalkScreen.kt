@@ -1,6 +1,5 @@
 package com.violakrd.workspace.ui.time
 
-import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -197,17 +196,9 @@ private fun RequestForm(person: SignedIn, onClose: () -> Unit) {
     var lastDay by rememberSaveable { mutableStateOf("$today") }
     var words by rememberSaveable { mutableStateOf("") }
     var file by rememberSaveable { mutableStateOf<String?>(null) }
-    var isTaken by rememberSaveable { mutableStateOf(false) }
-    fun addressOf(path: String): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", File(path))
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { done -> isTaken = done }
-    fun forget() { file?.let { File(it).delete() }; file = null; isTaken = false }
-    fun takePhoto() {
-        forget()
-        val fresh = File(File(context.cacheDir, "opened").apply { mkdirs() }, "proof-${System.currentTimeMillis()}.jpg")
-        file = fresh.path
-        try { camera.launch(addressOf(fresh.path)) } catch (_: ActivityNotFoundException) { person.tell("This phone has no camera app.", isProblem = true) }
-    }
-    val photo = file?.takeIf { isTaken }?.let(::addressOf)
+    fun forget() { file?.let { File(it).delete() }; file = null }
+    val takePhoto = rememberPhotoTaker(person, "proof") { shot -> forget(); file = shot.file.path }
+    val photo = file?.let { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it)) }
     fun draft(upload: Upload? = null) = RequestDraft(kind, LocalDate.parse(lastDay), words, upload)
     FormSheet(
         "New attendance request", "Send request",
@@ -217,7 +208,7 @@ private fun RequestForm(person: SignedIn, onClose: () -> Unit) {
             person.workspace.send(draft(small))
             person.talk.load()
         }, { forget(); onClose() },
-    ) { RequestFields(kind, { kind = it; forget() }, LocalDate.parse(lastDay), { lastDay = "$it" }, words, { words = it.take(2000) }, photo, ::takePhoto) }
+    ) { RequestFields(kind, { kind = it; forget() }, LocalDate.parse(lastDay), { lastDay = "$it" }, words, { words = it.take(2000) }, photo, takePhoto) }
 }
 
 @Composable

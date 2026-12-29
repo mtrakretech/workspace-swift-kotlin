@@ -36,6 +36,7 @@ import com.violakrd.workspace.data.WinterMusic
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.shell.Place
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
@@ -47,7 +48,7 @@ import kotlinx.coroutines.launch
 class SnowChoices(val isOn: Boolean, val music: WinterMusic.State, val onSnow: (Boolean) -> Unit = {}, val onMusic: (Boolean) -> Unit = {})
 
 @Composable
-fun ProfileScreen(person: SignedIn, openArea: (Area) -> Unit, openPage: (String) -> Unit) {
+fun ProfileScreen(person: SignedIn, openArea: (Area) -> Unit, openPage: (Place) -> Unit) {
     val settings = person.graph.settings
     val music = person.graph.music
     val today = Clock.local(rememberNow(60_000).value).toLocalDate()
@@ -56,13 +57,13 @@ fun ProfileScreen(person: SignedIn, openArea: (Area) -> Unit, openPage: (String)
         onSnow = { settings.hasSnow = it; if (!it) music.stop() },
         onMusic = { if (it) person.scope.launch { music.start() } else music.stop() },
     )
-    ProfileContent(person.account, person.access, person.updates.value?.counts.orEmpty(), snow, openArea, openPage, person.graph.session::signOut)
+    ProfileContent(person.account, person.access, person.updates.value?.counts.orEmpty(), snow, openArea, openPage, rememberPhotoChange(person), person.graph.session::signOut)
 }
 
 private class Line(val icon: ImageVector, val title: String, val words: String, val badge: Int = 0, val open: () -> Unit)
 
 @Composable
-fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, snow: SnowChoices?, openArea: (Area) -> Unit, openPage: (String) -> Unit, onSignOut: () -> Unit) {
+fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, snow: SnowChoices?, openArea: (Area) -> Unit, openPage: (Place) -> Unit, onPhoto: () -> Unit, onSignOut: () -> Unit) {
     val room = LocalRoom.current
     var asking by remember { mutableStateOf(false) }
     fun row(area: Area, icon: ImageVector, title: String, words: String, badge: Int = 0) = if (access.canOpen(area)) Line(icon, title, words, badge) { openArea(area) } else null
@@ -71,25 +72,25 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, s
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-            Person(account) { openPage("Profile photo") }
+            Person(account, onPhoto)
             if (snow != null) {
                 Card(Icons.Snowflake, "Snow Mode", "Winter appearance on this device", 0, switch = snow.isOn) { snow.onSnow(!snow.isOn) }
                 Card(Icons.Music, "Winter Music", if (snow.isOn) snow.music.words else "Turn on Snow Mode to play", 1, switch = snow.music.isOn, enabled = snow.isOn) { snow.onMusic(!snow.music.isOn) }
             }
             Group(null, listOfNotNull(
-                Line(Icons.Person, "Personal Information", "Your name and contact details") { openPage("Personal Information") },
-                Line(Icons.Alarm, "Reminders", "History, status and who set them") { openPage("Reminders") },
+                Line(Icons.Person, "Personal Information", "Your name and contact details") { openPage(Place.Personal) },
+                Line(Icons.Alarm, "Reminders", "History, status and who set them") { openPage(Place.PastReminders) },
                 row(Area.StoryArchive, Icons.Archive, "Stories archive", "Your old stories, only you can see them"),
             ))
             Title("Account preferences")
             Card(Icons.Globe, "Language", "English", 0)
             Group(null, listOf(
-                Line(Icons.Lock, "Security", "Account password") { openPage("Security") },
-                Line(Icons.Bell, "Notifications", "Device alerts & permissions") { openPage("Notifications") },
+                Line(Icons.Lock, "Security", "Account password") { openPage(Place.Security) },
+                Line(Icons.Bell, "Notifications", "Device alerts & permissions") { openPage(Place.Alerts) },
             ))
             Group("Advanced Features", listOfNotNull(
                 row(Area.ActivityLog, Icons.Clock, "Activity log", "Your workspace actions"),
-                row(Area.ScreenTime, Icons.Screen, "Screen Time", if (access.isAdmin || "manager" in account.roles) "Team workspace screen time" else "Your workspace screen time"),
+                row(Area.ScreenTime, Icons.Screen, "Screen Time", if (access.leadsTeam) "Team workspace screen time" else "Your workspace screen time"),
                 row(Area.Announcements, Icons.Megaphone, "Announcements", "Manage workspace announcements"),
             ))
             Group("Workspace administration", listOfNotNull(
@@ -101,7 +102,7 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, s
                 row(Area.CalendarSettings, Icons.Calendar, "Calendar settings", "Words and colours of the calendar"),
                 row(Area.Telegram, Icons.Send, "Telegram", "Alerts and reports in Telegram"),
             ))
-            Card(Icons.Database, "Storage", if (access.isAdmin) "Review disk usage and safe cleanup guidance" else "What this app keeps on your phone", 2) { if (access.isAdmin) openArea(Area.Storage) else openPage("Storage") }
+            Card(Icons.Database, "Storage", if (access.isAdmin) "Review disk usage and safe cleanup guidance" else "What this app keeps on your phone", 2) { openPage(Place.Storage) }
             Card(Icons.SignOut, "Log Out", null, 3, color = Color(0xFFFB7185)) { asking = true }
             Text("Viola ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall, color = Viola.faint)
         }

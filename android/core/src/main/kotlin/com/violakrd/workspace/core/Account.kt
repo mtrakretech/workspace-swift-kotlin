@@ -63,6 +63,9 @@ public class Access(public val account: Account) {
     private val isStaff = !isClient && has("viola-staff")
     private val isManager = !isClient && has("manager")
 
+    /** Screen Time shows them the whole team. */
+    public val leadsTeam: Boolean = isAdmin || isManager
+
     /** The list of filmed videos as a table for a computer. */
     public val canExportProduction: Boolean get() = !isClient && !isProductionOnly
 

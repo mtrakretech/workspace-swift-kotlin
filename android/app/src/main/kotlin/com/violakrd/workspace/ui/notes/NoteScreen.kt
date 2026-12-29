@@ -1,7 +1,6 @@
 package com.violakrd.workspace.ui.notes
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
@@ -102,16 +100,7 @@ fun NoteScreen(person: SignedIn, id: String, onBack: () -> Unit) {
     val today = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { one -> attach(one) { context.asItIs(one)?.let { file -> if (file.size > 10L shl 20) context.smaller(one, file.name) else file } } } }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let { one -> attach(one) { context.asItIs(one) } } }
-    var shot by rememberSaveable { mutableStateOf<String?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { done ->
-        val path = shot
-        if (done && path != null) FileProvider.getUriForFile(context, "${context.packageName}.files", File(path)).let { one -> attach(one) { context.smaller(one, "Photo $today.jpg").also { File(path).delete() } } }
-    }
-    fun takePhoto() {
-        val fresh = File(File(context.cacheDir, "opened").apply { mkdirs() }, "note-${System.currentTimeMillis()}.jpg")
-        shot = fresh.path
-        try { camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", fresh)) } catch (_: ActivityNotFoundException) { person.tell("This phone has no camera app.", isProblem = true) }
-    }
+    val takePhoto = rememberPhotoTaker(person, "note") { shot -> attach(shot.address) { context.smaller(shot.address, "Photo $today.jpg").also { shot.file.delete() } } }
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { answer ->
         if (answer.resultCode == Activity.RESULT_OK) GmsDocumentScanningResult.fromActivityResultIntent(answer.data)?.pdf?.uri?.let { one ->
             attach(one) { context.contentResolver.openInputStream(one)?.use { it.readBytes() }?.let { bytes -> Upload("Scan $today.pdf", "application/pdf", bytes.size.toLong()) { bytes.inputStream() } } }

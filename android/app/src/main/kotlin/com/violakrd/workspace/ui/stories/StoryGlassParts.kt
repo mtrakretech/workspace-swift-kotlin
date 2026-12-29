@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,12 +47,12 @@ internal val PaneGround: Brush = Brush.verticalGradient(0f to Color(0xFF2A2822),
 @Composable
 internal fun Segments(names: List<String>, chosen: Int, modifier: Modifier = Modifier, onChoose: (Int) -> Unit) {
     val view = LocalView.current
-    Row(modifier.fillMaxWidth().height(44.dp).pane(CircleShape).padding(3.dp)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).pane(RoundedCornerShape(22.dp)).padding(3.dp)) {
         names.forEachIndexed { index, name ->
             Box(
-                Modifier.weight(1f).fillMaxHeight().clip(CircleShape).then(if (index == chosen) Modifier.background(Cream) else Modifier).clickable(role = Role.Tab) { view.tick(); onChoose(index) }.semantics { selected = index == chosen },
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 38.dp).clip(CircleShape).then(if (index == chosen) Modifier.background(Cream) else Modifier).clickable(role = Role.Tab) { view.tick(); onChoose(index) }.semantics { selected = index == chosen },
                 Alignment.Center,
-            ) { Text(name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = if (index == chosen) FontWeight.SemiBold else FontWeight.Normal), color = if (index == chosen) OnCream else Color.White, maxLines = 1) }
+            ) { Text(name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = if (index == chosen) FontWeight.SemiBold else FontWeight.Normal), color = if (index == chosen) OnCream else Color.White, maxLines = 2, textAlign = TextAlign.Center) }
         }
     }
 }

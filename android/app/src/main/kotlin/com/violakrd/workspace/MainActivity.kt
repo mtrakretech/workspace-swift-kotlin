@@ -32,6 +32,11 @@ class MainActivity : ComponentActivity() {
         open(intent)
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        (graph.session.state as? SessionState.In)?.person?.pulse?.touch()
+    }
+
     private fun open(intent: Intent?) {
         Shared.of(intent, this)?.let { graph.shared.value = it; return }
         graph.links.open(intent?.getStringExtra("url") ?: intent?.dataString)

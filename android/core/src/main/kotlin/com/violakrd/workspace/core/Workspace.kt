@@ -57,6 +57,9 @@ public data class AppVersions(val android: PlatformVersion = PlatformVersion(), 
 private data class CardOrder(val order: List<String> = emptyList())
 
 @Serializable
+private data class Available(val available: Boolean = false)
+
+@Serializable
 public data class Finding(
     val id: String = "",
     val title: String = "",
@@ -114,6 +117,40 @@ public class Workspace(public val http: WorkspaceHttp) {
     }
 
     public suspend fun signOut(pushEndpoint: String?): Unit = http.signOut(pushEndpoint)
+
+    // The person's own account
+
+    public suspend fun save(profile: ProfileDraft, email: String) { http.post("workspace/profile", profile.body(email)) }
+
+    /** Whether nobody else has it. */
+    public suspend fun isFree(username: String): Boolean =
+        http.get("workspace/profile/username-availability", Available.serializer(), mapOf("username" to username)).available
+
+    /** Mails six digits to the address the account has now, which is how the server knows that it is the same person. */
+    public suspend fun askEmailCode(newEmail: String) { http.post("workspace/profile/email-code", texts("email" to newEmail.trim().lowercase())) }
+    /** The server takes the address only together with the rest of the profile. */
+    public suspend fun changeEmail(account: Account, newEmail: String, code: String) { http.post("workspace/profile", ProfileDraft(account).body(newEmail, code)) }
+
+    public suspend fun change(password: PasswordDraft) {
+        http.post("workspace/password", texts("current_password" to password.current, "password" to password.fresh, "password_confirmation" to password.again))
+    }
+
+    public suspend fun setPhoto(photo: ByteArray) {
+        http.write("POST", "profile/avatar", MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("avatar", "profile-photo.jpg", photo.toRequestBody("image/jpeg".toMediaType())).build())
+    }
+    public suspend fun removePhoto() { http.delete("profile/avatar") }
+
+    /** Everybody sees their own. An administrator can name [person]. */
+    public suspend fun reminderHistory(person: Int? = null): ReminderHistory = http.get("workspace/reminders", ReminderHistory.serializer(), mapOf("user" to person?.toString()))
+    public suspend fun finish(past: ReminderHistory.Past) { http.post("workspace/reminders/${past.finish ?: return}/done") }
+
+    public suspend fun screenTime(): ScreenTime = http.get("workspace/activity/tracker", ScreenTime.serializer())
+    /** [phone] is one start of the app, so two devices of a person are not counted twice. */
+    public suspend fun pulse(phone: UUID, active: Boolean, flush: Boolean) {
+        http.post("workspace/activity/heartbeat", JsonObject(mapOf("active" to JsonPrimitive(active), "flush" to JsonPrimitive(flush), "source" to JsonPrimitive("$phone"))))
+    }
+    public suspend fun storage(): StorageReport = http.get("workspace/storage", StorageReport.serializer())
 
     public suspend fun versions(): AppVersions = http.getFromSite("app-versions.json", AppVersions.serializer())
     public suspend fun liveMarks(): LiveMarks = http.getFromSite("workspace-live", LiveMarks.serializer())
