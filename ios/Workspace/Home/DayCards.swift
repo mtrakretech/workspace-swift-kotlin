@@ -6,7 +6,7 @@ struct AttendanceCard: View {
     var attendance: Attendance?
 
     var body: some View {
-        Panel(snow: 0) {
+        Panel {
             HStack(spacing: 12) {
                 Image(systemName: "touchid").font(.system(size: 22)).foregroundStyle(Look.onCream).frame(width: 44, height: 44).background(Look.cream, in: .circle)
                     .accessibilityHidden(true)
@@ -59,7 +59,7 @@ struct WeatherCards: View {
 
     private func now(_ today: Day) -> some View {
         let chance = weather.days.first { $0.day == today }?.precipitationChance.map { Int(($0 * 100).rounded()) }
-        return Panel(padding: 14, snow: 1) {
+        return Panel(padding: 14) {
             WeatherGlyph(sky: Sky(weather.current.conditionCode), isDay: weather.current.daylight ?? true, size: 54)
             HStack(alignment: .top, spacing: 3) {
                 Text("\(Int(weather.current.temperature.rounded()))").font(.viola(38, .medium, .largeTitle)).contentTransition(.numericText())
@@ -98,7 +98,7 @@ struct WeatherCards: View {
     }
 
     private func week(_ today: Day) -> some View {
-        Panel(padding: 14, snow: 2) {
+        Panel(padding: 14) {
             Text("\(person.city.rawValue) Weekly Weather").font(.viola(13, .semibold, .footnote)).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 8)
             VStack(spacing: 7) {
@@ -135,31 +135,29 @@ struct NumberTiles: View {
     var body: some View {
         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             GridRow {
-                tile("Today's designs", stats.designsToday, Look.design, 0)
-                tile("Today's reels", stats.reelsToday, Look.reel, 1)
+                tile("Today's designs", stats.designsToday, Look.design)
+                tile("Today's reels", stats.reelsToday, Look.reel)
             }
             GridRow {
-                tile("Designs completed", stats.designsDone, Look.done, 2)
-                tile("Reels completed", stats.reelsDone, Look.done, 0)
+                tile("Designs completed", stats.designsDone, Look.done)
+                tile("Reels completed", stats.reelsDone, Look.done)
             }
         }
     }
 
-    private func tile(_ name: String, _ count: Int, _ color: Color, _ place: Int) -> some View { NumberTile(name: name, count: count, color: color, place: place) }
+    private func tile(_ name: String, _ count: Int, _ color: Color) -> some View { NumberTile(name: name, count: count, color: color) }
 }
 
 private struct NumberTile: View {
     var name: String
     var count: Int
     var color: Color
-    var place: Int
-    @Environment(\.isWinter) private var isWinter
 
     var body: some View {
-        Panel(padding: 14, snow: place, fill: isWinter ? nil : AnyShapeStyle(color.opacity(0.08)), line: isWinter ? nil : color.opacity(0.25)) {
+        Panel(padding: 14, fill: AnyShapeStyle(color.opacity(0.08)), line: color.opacity(0.25)) {
             VStack(spacing: 4) {
-                Text("\(count)").font(.viola(36, .bold, .largeTitle)).foregroundStyle(isWinter ? Winter.text : .white).contentTransition(.numericText())
-                Text(name.uppercased()).font(.viola(11, .medium, .caption2)).tracking(0.6).foregroundStyle(isWinter ? Winter.quiet : Look.quiet).lineLimit(1).minimumScaleFactor(
+                Text("\(count)").font(.viola(36, .bold, .largeTitle)).foregroundStyle(.white).contentTransition(.numericText())
+                Text(name.uppercased()).font(.viola(11, .medium, .caption2)).tracking(0.6).foregroundStyle(Look.quiet).lineLimit(1).minimumScaleFactor(
                     0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 68)
@@ -174,12 +172,11 @@ struct DayCard: View {
     var tasks: [WorkspaceTask]
     var emptyWords: String
     var isToday: Bool
-    var place: Int
     var showsPeople: Bool
     var open: (WorkspaceTask) -> Void
 
     var body: some View {
-        Panel(padding: 14, snow: place, line: isToday ? Look.gold.opacity(0.75) : nil) {
+        Panel(padding: 14, line: isToday ? Look.gold.opacity(0.75) : nil) {
             HStack {
                 Text(title).font(.viola(20, .semibold, .title3)).foregroundStyle(isToday ? Look.cream : .white).accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -197,7 +194,6 @@ struct DayCard: View {
         var task: WorkspaceTask
         var showsPeople: Bool
         var open: () -> Void
-        @Environment(\.isWinter) private var isWinter
 
         var body: some View {
             let kind = task.workType?.kind ?? .other
@@ -220,7 +216,7 @@ struct DayCard: View {
                             task.workType?.shownName ?? "Task")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 11)
-                .background(isWinter ? Color.black.opacity(0.2) : Color(hex: 0x1D1D1D), in: .rect(cornerRadius: 16))
+                .background(Color(hex: 0x1D1D1D), in: .rect(cornerRadius: 16))
                 .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.06)) }
                 .contentShape(.rect(cornerRadius: 16))
             }

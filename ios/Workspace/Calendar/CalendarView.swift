@@ -19,7 +19,6 @@ extension Day: @retroactive Identifiable {
     public var id: String { description }
 }
 
-/// The calendar never has the winter's colours, as on the website.
 struct CalendarView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
@@ -226,7 +225,7 @@ private struct DayCell: View {
         .aspectRatio(1, contentMode: .fit)
         .overlay { GeometryReader { space in logos(space.size.width) } }
         .overlay(alignment: .topLeading) {
-            Text("\(day.day)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
+            Text("\(day.day)").font(.viola(9, .bold, .caption2)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
                 .frame(width: 17, height: 17).background(isToday ? Look.cream : isFriday ? Color(hex: 0x4A2024) : Color(hex: 0x333333), in: .circle).padding(3)
         }
         .overlay(alignment: .topTrailing) { if reminders > 0 { Circle().fill(Color(hex: 0xFF8790)).frame(width: 5, height: 5).padding(6) } }
@@ -463,7 +462,7 @@ private struct FilterSheet: View {
     private func choice(_ name: String, _ picture: String?, _ isChosen: Bool, _ choose: @escaping () -> Void) -> some View {
         Button(action: choose) {
             HStack(spacing: 12) {
-                Portrait(address: picture, name: name, size: 36)
+                OptionPicture(picture: picture, name: name, isClient: what == .clients, size: 36)
                 Words(name).font(.text).foregroundStyle(.white).lineLimit(1)
                 Spacer()
                 if isChosen { Image(systemName: "checkmark").foregroundStyle(Look.cream) }

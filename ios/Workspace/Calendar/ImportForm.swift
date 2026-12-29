@@ -101,7 +101,7 @@ struct ImportForm: View {
 
     /// What one person has on one day: each name with its client, and a way to add one.
     @ViewBuilder private func column(_ title: String, _ names: Binding<[String]>) -> some View {
-        let clients = lists.clients.compactMap { one in one.id.map { ChoiceRow<Int>.Option(id: $0, name: one.name, picture: one.mainLogoUrl) } }
+        let clients = lists.clients.compactMap { one in one.id.map { ChoiceRow<Int>.Option(id: $0, name: one.name, picture: one.mainLogoUrl, isClient: true) } }
         Text(title).font(.note).foregroundStyle(Look.cream)
         ForEach(Array(names.wrappedValue.enumerated()), id: \.offset) { place, name in
             HStack {
@@ -112,7 +112,7 @@ struct ImportForm: View {
                     } set: {
                         plan?.chosen[Schedule.key(name)] = $0
                     })
-                Button("Remove \(name)", systemImage: "xmark") { names.wrappedValue.remove(at: place) }.labelStyle(.iconOnly).foregroundStyle(Look.quiet).buttonStyle(.borderless)
+                Button("Remove \(name)", systemImage: "xmark") { if names.wrappedValue.indices.contains(place) { names.wrappedValue.remove(at: place) } }.labelStyle(.iconOnly).foregroundStyle(Look.quiet).buttonStyle(.borderless)
             }
         }
         ChoiceRow(

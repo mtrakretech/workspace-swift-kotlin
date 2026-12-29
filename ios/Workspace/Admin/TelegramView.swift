@@ -44,7 +44,7 @@ private struct TelegramHead: View {
     var page: TelegramPage
     var body: some View {
         let isAlive = page.settings.isAlive(at: .now)
-        Panel(padding: 18, radius: 24, snow: 0) {
+        Panel(padding: 18, radius: 24) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
                     Image(systemName: page.settings.isOn ? "paperplane.fill" : "pause.fill").foregroundStyle(page.settings.isOn ? Look.done : Look.design).frame(

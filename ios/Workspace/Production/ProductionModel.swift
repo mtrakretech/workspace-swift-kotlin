@@ -18,7 +18,7 @@ final class ProductionModel {
 
     func open() async {
         if let updates = person.updates.value, updates.production > 0, let through = updates.through["production"] {
-            Task {
+            Task { [person] in
                 try? await person.workspace.markSeen("production", through: through)
                 await person.updates.refresh()
             }
@@ -71,6 +71,8 @@ final class ClientProduction {
     /// The server answers with another month when this one has no videos and older ones still wait.
     func open(_ month: String, page: Int = 1) async {
         asked = (month, page)
+        // Held until this is done: a sign-out meanwhile must not take the person away from under it.
+        let person = person
         do {
             let fresh = try await person.workspace.production(client: id, month: month, page: page)
             // Someone may have pressed again while this answer was on its way.
@@ -101,6 +103,7 @@ final class ClientProduction {
     /// Answers the place of the new row.
     func addExtra() async -> Int? {
         guard let month else { return nil }
+        let person = person
         isAdding = true
         defer { isAdding = false }
         guard await person.change("An extra video is added.", { try await person.workspace.addExtraVideo(client: id, month: month.month) }) else { return nil }
@@ -118,7 +121,7 @@ final class RowEditor {
     private(set) var isSaving = false
     private(set) var failed = false
     @ObservationIgnored private var waiting: Task<Void, Never>?
-    @ObservationIgnored private unowned let client: ClientProduction
+    @ObservationIgnored private weak var client: ClientProduction?
 
     fileprivate init(_ row: ProductionRow, in client: ClientProduction) { (self.row, draft, self.client) = (row, RowDraft(row), client) }
 
@@ -134,17 +137,17 @@ final class RowEditor {
     func save(after wait: Duration = .zero) {
         waiting?.cancel()
         // The change made while a save runs goes out when that one is back.
-        guard !isSaving, isChanged, draft.canSave else { return }
+        guard let client, !isSaving, isChanged, draft.canSave else { return }
         // Not tied to the screen, so leaving it does not lose what was typed.
-        waiting = Task {
+        waiting = Task { [person = client.person] in
             try? await Task.sleep(for: wait)
-            if !Task.isCancelled { await send() }
+            if !Task.isCancelled { await send(client, person) }
         }
     }
 
-    private func send() async {
+    private func send(_ client: ClientProduction, _ person: SignedIn) async {
         guard let month = client.month, !isSaving else { return }
-        let (start, sent, person) = (RowDraft(row), draft, client.person)
+        let (start, sent) = (RowDraft(row), draft)
         isSaving = true
         do {
             let fresh = try await person.workspace.save(sent, from: start, position: row.position, in: month)

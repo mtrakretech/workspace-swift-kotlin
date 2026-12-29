@@ -22,6 +22,18 @@ enum Demo {
     @Observable final class Cards { var isShown = false }
     static let cards = Cards()
 
+    /// A logo wider than it is high, so a picture shows when one is cut. It stands in for every logo of the invented clients.
+    static func picture(_ address: String?) -> UIImage? {
+        guard settings["VIOLA_DEMO"] != nil, address?.contains("cedar") == true else { return nil }
+        return UIGraphicsImageRenderer(size: CGSize(width: 420, height: 220)).image { page in
+            UIColor(red: 0.96, green: 0.77, blue: 0.45, alpha: 1).setStroke()
+            let frame = UIBezierPath(rect: CGRect(x: 5, y: 5, width: 410, height: 210))
+            frame.lineWidth = 10
+            frame.stroke()
+            ("CEDAR" as NSString).draw(at: CGPoint(x: 44, y: 60), withAttributes: [.font: UIFont.systemFont(ofSize: 92, weight: .heavy), .foregroundColor: UIColor.white])
+        }
+    }
+
     static func tour(_ navigator: Navigator, _ app: AppModel) async {
         guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
         // The phone still opens the app while the first screen is ready already.
@@ -77,8 +89,10 @@ enum Demo {
         if case .signedIn(let person) = app.state { person.poster.start = nil }
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         cards.isShown = screen == "reminder-card"
+        if screen != "search" { navigator.closeSearch() }
         if let area = areas[screen] {
             navigator.open(area)
+            if area == .search { navigator.searchWords = "cedar" }
         } else if let (tab, stack) = places[screen] {
             (navigator.stacks[tab], navigator.tab) = (stack, tab)
         } else if screen == "day" {
@@ -127,7 +141,11 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.contains("/production-team/"): return try page("production-month")
         case _ where path.hasSuffix("attendance/today"): return try file("attendance")
         case _ where path.contains("/weather/"): return try file("weather")
-        case _ where path.hasSuffix("notifications/inbox"): return try file("inbox")
+        case _ where path.hasSuffix("notifications/inbox"): return try file("ios-inbox")
+        case _ where path.hasSuffix("workspace/search"):
+            return text(
+                #"{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","url":"/clients-calendar/clients/1","category":"Client Assets"},{"id":"task-4","title":"Cedar Cafe","subtitle":"Reel, 28 December","url":"/clients-calendar/calendar?date=2026-12-28","category":"Calendar"},{"id":"idea-2","title":"بیرۆکەی ڕیلی زستانە بۆ قاوە","subtitle":"Inspiration","url":"/clients-calendar/dashboard","category":"Inspiration"}]}"#
+            )
         case _ where path.hasSuffix("section-updates"): return try file("section-updates")
         case _ where path.hasSuffix("card-order"): return text(#"{"order":[]}"#)
         case _ where path.hasSuffix("workspace/reminders"): return try file("ios-reminder-history")

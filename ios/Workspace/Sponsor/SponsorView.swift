@@ -457,7 +457,7 @@ struct SponsorSettingsView: View {
                 } label: {
                     Panel(padding: 14, radius: 18) {
                         HStack(spacing: 12) {
-                            Portrait(address: one.logo ?? one.avatar, name: one.clientName ?? one.name, size: 40);
+                            Logo(address: one.logo ?? one.avatar, name: one.clientName ?? one.name, size: 40);
                             VStack(alignment: .leading, spacing: 3) {
                                 Words(one.clientName ?? one.name).font(.strong).foregroundStyle(.white); Text(one.email).font(.note).foregroundStyle(Look.quiet).lineLimit(1)
                             }; Spacer(); Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint)

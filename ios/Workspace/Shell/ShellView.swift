@@ -8,26 +8,28 @@ struct ShellView: View {
     @Environment(\.scenePhase) private var phase
     @State private var navigator = Navigator()
     @State private var isWriting = false
-    @AppStorage(Winter.key) private var hasSnow = true
 
     var body: some View {
-        let isWinter = hasSnow && Winter.isSeason() && navigator.tab != .calendar
         TabView(selection: $navigator.tab) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 Tab(value: tab) {
-                    stack(tab).toolbarVisibility(.hidden, for: .tabBar).environment(\.isWinter, tab != .calendar && isWinter)
+                    stack(tab).toolbarVisibility(.hidden, for: .tabBar)
                 }
             }
         }
-        .overlay { if isWinter { Snowfall().ignoresSafeArea().accessibilityHidden(true) } }
         .overlay {
             if navigator.isMenuOpen { Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { navigator.isMenuOpen = false }.accessibilityLabel("Close the menu") }
         }
-        .overlay(alignment: .top) { if hasTopBar { TopBar().transition(.move(edge: .top).combined(with: .opacity)) } }
+        .overlay {
+            if navigator.isSearching {
+                Color.black.opacity(0.45).ignoresSafeArea().onTapGesture(perform: navigator.closeSearch).transition(.opacity).accessibilityHidden(true)
+            }
+        }
+        .overlay(alignment: .top) { if hasTopBar || navigator.isSearching { TopBar().transition(.move(edge: .top).combined(with: .opacity)) } }
         .overlay(alignment: .bottom) { if hasDock { Dock().transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .animation(.smooth(duration: 0.28), value: hasTopBar)
         .animation(.smooth(duration: 0.28), value: hasDock)
-        .environment(\.isWinter, isWinter)
+        .animation(.smooth(duration: 0.28), value: navigator.isSearching)
         .environment(navigator)
         .overlay(alignment: .top) { NoticeCard() }
         .overlay { AlertsInvite() }
@@ -47,7 +49,7 @@ struct ShellView: View {
     private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
     private var hasDock: Bool {
         if case .space = top { return false }  // A board needs the whole screen.
-        return top != .search && !isWriting
+        return !isWriting && !navigator.isSearching
     }
 
     @ViewBuilder private func root(_ tab: AppTab) -> some View {
@@ -68,7 +70,6 @@ struct ShellView: View {
                     Group {
                         switch place {
                         case .inbox: InboxView()
-                        case .search: SearchView()
                         case .production: ProductionView()
                         case .clients: ClientsView()
                         case .client(let id): ClientView(id: id)

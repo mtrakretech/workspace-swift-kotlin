@@ -164,14 +164,14 @@ import WorkspaceCore
         guard await PHPhotoLibrary.requestAuthorization(for: .addOnly) == .authorized else { problem = "Viola may not add to your photos. You can allow it in Settings."; return }
         do {
             if case .video(let file) = draft.file {
-                try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
+                try await PhotoAlbum.add(film: file)
                 note = stickers.isEmpty && !hasWords && draft.sound == nil && draft.view.zoom <= 1 ? "Saved" : "Saved as it was filmed, without what you added."
             } else {
                 let now = await ready(), back: UIImage? = if case .photo(let data) = now.file { UIImage(data: data) } else { nil }
                 let drawn = ImageRenderer(content: StoryPrint(draft: now, back: back))
                 drawn.scale = 3
                 guard let picture = drawn.uiImage?.jpegData(compressionQuality: 0.92) else { throw Trouble("The picture could not be made.") }
-                try await PHPhotoLibrary.shared().performChanges { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: picture, options: nil) }
+                try await PhotoAlbum.add(photo: picture)
                 note = "Saved"
             }
         } catch { problem = error.localizedDescription }

@@ -24,6 +24,19 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Look.night.ignoresSafeArea()
+            screens
+                // A newly arrived brand font redraws every text once. Only the screens: the start of the app goes on beside them.
+                .id(app.fonts.version)
+        }
+        .font(.text)
+        // Kurdish and Arabic stand on the right everywhere, also in the fields people write in.
+        .writingDirection(strategy: .contentBased).multilineTextAlignment(strategy: .writingDirectionBased)
+        .animation(.smooth(duration: 0.32), value: app.state.name)
+        .task { await app.begin() }
+    }
+
+    private var screens: some View {
+        ZStack {
             if app.needsUpdate {
                 UpdateView()
             } else {
@@ -37,10 +50,5 @@ struct RootView: View {
                 }
             }
         }
-        .font(.text)
-        // A newly arrived brand font redraws every text once.
-        .id(app.fonts.version)
-        .animation(.smooth(duration: 0.32), value: app.state.name)
-        .task { await app.begin() }
     }
 }

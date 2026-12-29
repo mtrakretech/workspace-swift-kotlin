@@ -14,7 +14,7 @@ struct TaskRow: View {
         Button(action: open) {
             Panel(padding: 12) {
                 HStack(spacing: 12) {
-                    Portrait(address: task.client?.mainLogoUrl, name: task.clientName, size: 46, ring: Color(server: task.client?.primaryColor) ?? Look.line)
+                    Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 46)
                     VStack(alignment: .leading, spacing: 5) {
                         Words(task.clientName).font(.title).strikethrough(isDone).foregroundStyle(isDone ? Look.quiet : .white).lineLimit(1)
                         if showsPeople, !task.people.isEmpty {
@@ -44,10 +44,10 @@ struct ReminderRow: View {
             Button(action: open) {
                 Panel(padding: 12) {
                     HStack(spacing: 12) {
-                        Portrait(address: reminder.clientLogo, name: reminder.client ?? "Reminder", size: 46, ring: Color(server: reminder.clientColor) ?? Look.line)
+                        Logo(address: reminder.clientLogo, name: reminder.client ?? "Reminder", size: 46)
                         VStack(alignment: .leading, spacing: 3) {
                             Words(reminder.client ?? "Reminder").font(.title).lineLimit(1)
-                            if !reminder.note.isEmpty { Words(reminder.note).font(.note).foregroundStyle(Look.quiet).lineLimit(2) }
+                            if !reminder.note.isEmpty { Paragraph(reminder.note).font(.note).foregroundStyle(Look.quiet).lineLimit(2) }
                         }
                         Spacer(minLength: 0)
                         VStack(alignment: .trailing, spacing: 3) {
@@ -109,7 +109,7 @@ struct TaskSheet: View {
     var body: some View {
         FittedSheet {
             HStack(spacing: 14) {
-                Portrait(address: task.client?.mainLogoUrl, name: task.clientName, size: 58, ring: Color(server: task.client?.primaryColor) ?? Look.line)
+                Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 58)
                 VStack(alignment: .leading, spacing: 6) {
                     Words(task.clientName).font(.heading).lineLimit(2)
                     KindTag(type: task.workType)
@@ -250,7 +250,7 @@ struct ReminderSheet: View {
                 let isLate = reminder.isOverdue(at: time.date)
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(spacing: 14) {
-                        Portrait(address: reminder.clientLogo, name: reminder.client ?? "Reminder", size: 58, ring: Color(server: reminder.clientColor) ?? Look.line)
+                        Logo(address: reminder.clientLogo, name: reminder.client ?? "Reminder", size: 58)
                         VStack(alignment: .leading, spacing: 4) {
                             Words(reminder.client ?? "Reminder").font(.heading).lineLimit(2)
                             Text("\(Clock.day(reminder.at)), \(Clock.time(reminder.at))").font(.note).foregroundStyle(isLate ? Look.late : Look.quiet)

@@ -158,7 +158,7 @@ public enum SpaceMap {
         let order = cards.filter { joined.contains($0.id) } + cards.filter { !joined.contains($0.id) }
         let columns = max(1, Int((Double(cards.count) * 1.4).squareRoot().rounded(.up))), width = Int(cardWidth) + 140,
             height = Int((cards.map(\.height).max() ?? 0).rounded(.up)) + 100
-        return Dictionary(uniqueKeysWithValues: order.enumerated().map { index, card in (card.id, SpacePoint(x: 100 + index % columns * width, y: 80 + index / columns * height)) })
+        return Dictionary(order.enumerated().map { index, card in (card.id, SpacePoint(x: 100 + index % columns * width, y: 80 + index / columns * height)) }) { $1 }
     }
 
     /// The bent line between two cards, in the board's own measure.

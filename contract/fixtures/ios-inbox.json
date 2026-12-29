@@ -1,0 +1,10 @@
+{
+  "items": [
+    { "id": 45, "title": "پۆستی نوێ", "body": "سڵاو \u2068Karo\u2069، ڕیلی \u2068Cedar Cafe\u2069 پۆست کرا.", "client_logo_url": null, "action_url": "/clients-calendar/dashboard", "created_at": "2026-12-28 12:40:00", "read_at": null, "is_reminder": false },
+    { "id": 44, "title": "ستۆرییەکەت ❤️", "body": "Lana Test و 2 کەسی تر ستۆرییەکەتیان بەدڵ بوو.", "client_logo_url": null, "action_url": "/?story=88", "created_at": "2026-12-28 12:20:00", "read_at": null, "is_reminder": false },
+    { "id": 43, "title": "XAM نوێ", "body": "بۆ \u2068Cedar Cafe\u2069 لەلایەن \u2068Rona Test\u2069 زیادکرا، تکایە سەیری بکە و دەست بە کارەکە بکە پێش کۆتایی ئەم هەفتەیە.", "client_logo_url": null, "action_url": "/clients-calendar/production-team", "created_at": "2026-12-28 11:00:00", "read_at": null, "is_reminder": false },
+    { "id": 42, "title": "New story", "body": "Karo shared a story", "client_logo_url": null, "action_url": "/?story=88", "created_at": "2026-12-28 10:00:00", "read_at": "2026-12-28 10:05:00", "is_reminder": false },
+    { "id": 41, "title": "Calendar reminder", "body": "Cedar Cafe: send the final reel", "client_logo_url": "/clients-calendar/storage/clients/cedar.png", "action_url": "/clients-calendar/dashboard#reminder-due", "created_at": "2026-12-28 09:00:00", "read_at": "2026-12-28 09:05:00", "is_reminder": true }
+  ],
+  "unreadCount": 3, "version": "abc"
+}

@@ -19,8 +19,8 @@ import WorkspaceCore
     func post(_ drafts: [StoryDraft], feed: StoryFeed) {
         guard progress == nil, !drafts.isEmpty else { return }
         progress = 0.02
-        let still = UIApplication.shared.beginBackgroundTask(withName: "Posting a story")
-        Task {
+        let still = RestTime("Posting a story")
+        Task { [person] in
             var place = 0
             do {
                 for draft in drafts {
@@ -34,7 +34,7 @@ import WorkspaceCore
                 start = Start(feed: feed, draft: drafts[place], rest: Array(drafts[(place + 1)...]), problem: error.localizedDescription)
             }
             progress = nil
-            UIApplication.shared.endBackgroundTask(still)
+            still.end()
             await person.home.refresh()
         }
     }

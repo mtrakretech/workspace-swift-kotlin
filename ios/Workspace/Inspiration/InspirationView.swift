@@ -67,7 +67,7 @@ private struct CategoryCard: View {
                     LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
                 }
                 .overlay(alignment: .topTrailing) {
-                    Text(count == 1 ? "1 idea" : "\(count) ideas").font(.system(size: 11, weight: .bold)).padding(.horizontal, 9).padding(.vertical, 4).background(
+                    Text(count == 1 ? "1 idea" : "\(count) ideas").font(.viola(11, .bold, .caption2)).padding(.horizontal, 9).padding(.vertical, 4).background(
                         .black.opacity(0.7), in: .capsule
                     ).overlay { Capsule().strokeBorder(.white.opacity(0.1)) }.padding(8)
                 }

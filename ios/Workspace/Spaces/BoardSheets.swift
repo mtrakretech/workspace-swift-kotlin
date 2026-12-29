@@ -216,7 +216,7 @@ struct SpaceTaskSheet: View {
             }
         ) {
             Section {
-                ChoiceRow(title: "Client", options: board.clients.map { .init(id: $0.id, name: $0.name, picture: $0.picture) }, one: $wish.client)
+                ChoiceRow(title: "Client", options: board.clients.map { .init(id: $0.id, name: $0.name, picture: $0.picture, isClient: true) }, one: $wish.client)
                 ChoiceRow(title: "Who does it", options: board.employees.map { .init(id: $0.id, name: $0.name, picture: $0.picture) }, one: $wish.person)
                 Picker("Kind of work", selection: $wish.type) {
                     Text("Choose").tag(Int?.none); ForEach(board.workTypes) { Text($0.name).tag(Int?.some($0.id)) }

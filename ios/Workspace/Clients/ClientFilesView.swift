@@ -80,7 +80,7 @@ struct ClientFilesView: View {
     private func mainLogo(_ page: ClientPage) -> some View {
         Panel(padding: 14) {
             HStack(spacing: 14) {
-                Portrait(address: page.client.logoUrl, name: page.client.name, size: 64)
+                Logo(address: page.client.logoUrl, name: page.client.name, size: 64)
                 Text("Main logo").font(.title)
                 Spacer()
                 if page.canDownload, let path = page.client.logoPath {

@@ -48,6 +48,7 @@ final class ReportsModel {
     }
 
     private func change(_ tasks: [Int], _ how: String, _ work: () async throws -> Void) async -> Bool {
+        let person = person
         let worked = await person.change(tasks.count == 1 ? "The task is \(how)." : "\(tasks.count) tasks are \(how).", work)
         await late.refresh()
         if page.value != nil { page.refreshSoon() }

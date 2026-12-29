@@ -13,12 +13,27 @@ final class PhoneEvents: NSObject, UIApplicationDelegate {
     }
 
     /// A push without words. It wakes the closed app for some seconds, to hand over the tokens of the reminder cards.
-    func application(_ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        if let ticket = info["stories"] as? String { return await StoriesAhead.fetch(ticket, site: AppModel.site) ? .newData : .noData }
-        await PhoneCards.handOverAll()
-        try? await Task.sleep(for: .seconds(6))
-        await PhoneCards.handOverAll()
-        return .newData
+    func application(
+        _ application: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any], fetchCompletionHandler answer: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let ticket = info["stories"] as? String
+        let work = Task {
+            if let ticket { return await StoriesAhead.fetch(ticket, site: AppModel.site) }
+            await PhoneCards.handOverAll()
+            try? await Task.sleep(for: .seconds(6))
+            await PhoneCards.handOverAll()
+            return true
+        }
+        // iOS closes an app that has not answered after 30 seconds.
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(25))
+            if !Task.isCancelled { work.cancel() }
+        }
+        Task {
+            let isNew = await work.value
+            limit.cancel()
+            answer(isNew ? .newData : .noData)
+        }
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { Alerts.shared.got(token) }
@@ -126,14 +141,26 @@ final class Alerts: NSObject {
 }
 
 extension Alerts: UNUserNotificationCenterDelegate {
+    // iOS wants its answers on the main thread. The async forms of these two answer from another one, and iOS closes the app
+    // for it, right when an alert is pressed.
+
     /// Alerts show while the app is open too.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler answer: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        nonisolated(unsafe) let answer = answer
+        Task { @MainActor in answer([.banner, .list, .sound]) }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler answer: @escaping () -> Void
+    ) {
         let link = response.notification.request.content.userInfo["url"] as? String
-        await open(link)
+        nonisolated(unsafe) let answer = answer
+        Task { @MainActor in
+            open(link)
+            answer()
+        }
     }
 
     private func open(_ link: String?) {

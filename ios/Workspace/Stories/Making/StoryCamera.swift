@@ -202,6 +202,7 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
                     AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000]
                 ])
             film.expectsMediaDataInRealTime = true
+            guard writer.canAdd(film) else { return false }
             writer.add(film)
             if own.session.outputs.contains(own.sounds) {
                 let voice = AVAssetWriterInput(

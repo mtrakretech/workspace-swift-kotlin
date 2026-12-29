@@ -76,7 +76,7 @@ struct PresentationView: View {
     }
 
     private func files(_ page: PresentationPage) -> some View {
-        let ids = order ?? page.pages.map(\.id), known = Dictionary(uniqueKeysWithValues: page.pages.map { ($0.id, $0) })
+        let ids = order ?? page.pages.map(\.id), known = Dictionary(page.pages.map { ($0.id, $0) }) { $1 }
         return Section {
             if ids.isEmpty { Text("Add a PDF or pictures. They show in the order that you give them here.").foregroundStyle(Look.quiet) }
             ForEach(ids.compactMap { known[$0] }) { file in

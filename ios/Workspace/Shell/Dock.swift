@@ -6,7 +6,6 @@ import WorkspaceCore
 struct Dock: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
-    @Environment(\.isWinter) private var isWinter
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @Namespace private var glass
     static let height: CGFloat = 68
@@ -53,11 +52,11 @@ struct Dock: View {
         return Button {
             navigator.press(tab, hasMenu: !parts.isEmpty)
         } label: {
-            DockGlyph(icon: icon(of: tab), isFilled: isOpen, hole: isWinter ? Color(hex: 0xC92E45) : Look.cream)
-                .foregroundStyle(isOpen ? (isWinter ? .white : Look.onCream) : .white)
+            DockGlyph(icon: icon(of: tab), isFilled: isOpen, hole: Look.cream)
+                .foregroundStyle(isOpen ? Look.onCream : .white)
                 .frame(width: circle, height: circle)
                 .background {
-                    if isOpen { Circle().fill(isWinter ? AnyShapeStyle(Winter.selected) : AnyShapeStyle(Look.cream)).matchedGeometryEffect(id: "open", in: glass) }
+                    if isOpen { Circle().fill(Look.cream).matchedGeometryEffect(id: "open", in: glass) }
                 }
                 .overlay(alignment: .topTrailing) { Unread(count: badge).offset(x: 1, y: 3) }
                 .contentShape(.circle)
@@ -87,9 +86,9 @@ struct Dock: View {
         return Button {
             navigator.press(.assistant, hasMenu: false)
         } label: {
-            ViolaFace().fill(isOpen ? (isWinter ? .white : Look.onCream) : Look.cream).frame(width: 27, height: 27)
+            ViolaFace().fill(isOpen ? Look.onCream : Look.cream).frame(width: 27, height: 27)
                 .frame(width: circle, height: circle)
-                .background { if isOpen { Circle().fill(isWinter ? AnyShapeStyle(Winter.selected) : AnyShapeStyle(Look.cream)) } }
+                .background { if isOpen { Circle().fill(Look.cream) } }
                 .padding(7).contentShape(.circle)
         }
         .buttonStyle(.plain).accessibilityLabel("Viola AI").accessibilityAddTraits(isOpen ? .isSelected : [])
@@ -138,44 +137,57 @@ struct Dock: View {
 }
 
 /// Search, notifications and the way to the reminders: three pieces of glass in the middle of the top.
+/// Pressing search lets its capsule flow out into ``SearchPanel``; closing it flows back.
 struct TopBar: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    @Namespace private var glass
     static let height: CGFloat = 52
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                Button {
-                    navigator.open(.search)
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
-                        Text("Search").font(.text)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(Color(hex: 0xC5CBD2)).padding(.horizontal, 18).frame(width: 200, height: Self.height).contentShape(.capsule)
-                }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
-                Button {
-                    navigator.open(.inbox)
-                } label: {
-                    Image(systemName: "bell").font(.system(size: 19)).foregroundStyle(.white).frame(width: Self.height, height: Self.height).contentShape(.circle)
-                        .overlay(alignment: .topTrailing) { Unread(count: person.inbox.value?.unreadCount ?? 0).offset(x: 2, y: -2) }
-                }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Notifications")
-                let waits = !(person.home.value?.calendarReminders.isEmpty ?? true)
-                Button {
-                    navigator.showReminders()
-                } label: {
-                    Image(systemName: "alarm").font(.system(size: 19)).foregroundStyle(waits ? Color(hex: 0xFF8790) : .white).frame(width: Self.height, height: Self.height)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.plain).glassEffect(waits ? .regular.tint(Color(hex: 0x7A2430).opacity(0.45)).interactive() : .regular.interactive(), in: .circle).accessibilityLabel(
-                    "Show reminders")
+            if navigator.isSearching {
+                SearchPanel().frame(maxWidth: 620).glassEffect(.regular, in: .rect(cornerRadius: Self.height / 2)).glassEffectID("search", in: glass).padding(.horizontal, 14)
+            } else {
+                buttons
             }
         }
         .padding(.top, 6)
+        .animation(isCalm ? nil : .snappy(duration: 0.42, extraBounce: 0.06), value: navigator.isSearching)
+        .sensoryFeedback(.impact(weight: .light), trigger: navigator.isSearching)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 8) {
+            Button {
+                navigator.search()
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
+                    Text("Search").font(.text)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Color(hex: 0xC5CBD2)).padding(.horizontal, 18).frame(width: 200, height: Self.height).contentShape(.capsule)
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).glassEffectID("search", in: glass)
+            Button {
+                navigator.open(.inbox)
+            } label: {
+                Image(systemName: "bell").font(.system(size: 19)).foregroundStyle(.white).frame(width: Self.height, height: Self.height).contentShape(.circle)
+                    .overlay(alignment: .topTrailing) { Unread(count: person.inbox.value?.unreadCount ?? 0).offset(x: 2, y: -2) }
+            }
+            .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).glassEffectID("bell", in: glass).accessibilityLabel("Notifications")
+            let waits = !(person.home.value?.calendarReminders.isEmpty ?? true)
+            Button {
+                navigator.showReminders()
+            } label: {
+                Image(systemName: "alarm").font(.system(size: 19)).foregroundStyle(waits ? Color(hex: 0xFF8790) : .white).frame(width: Self.height, height: Self.height)
+                    .contentShape(.circle)
+            }
+            .buttonStyle(.plain).glassEffect(waits ? .regular.tint(Color(hex: 0x7A2430).opacity(0.45)).interactive() : .regular.interactive(), in: .circle).glassEffectID("alarm", in: glass)
+                .accessibilityLabel("Show reminders")
+        }
     }
 }
 
@@ -194,20 +206,8 @@ struct Page: ViewModifier {
             .contentMargins(.bottom, 16, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { if hasTopBar { Color.clear.frame(height: TopBar.height + 14) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.height + 6) }
-            .background { PageBack() }
+            .background { Look.night.ignoresSafeArea() }
             .toolbar(hasTopBar ? .hidden : .automatic, for: .navigationBar).toolbarTitleDisplayMode(.inline)
-    }
-}
-
-/// The night, with the winter's hills and snow where the season has them.
-struct PageBack: View {
-    @Environment(\.isWinter) private var isWinter
-
-    var body: some View {
-        ZStack {
-            Night()
-            if isWinter { WinterHills() }
-        }
     }
 }
 

@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 import WorkspaceCore
 
@@ -61,7 +62,7 @@ private struct SongList: View {
         .onDisappear {
             player.pause(); player.replaceCurrentItem(with: nil)
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification)) { if ($0.object as? AVPlayerItem) === player.currentItem { quiet() } }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.didPlayToEndTimeNotification).receive(on: DispatchQueue.main)) { if ($0.object as? AVPlayerItem) === player.currentItem { quiet() } }
     }
     private func pill(_ name: String, _ icon: String? = nil) -> some View {
         let isOn = shelf == name && asked == nil

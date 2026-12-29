@@ -30,6 +30,8 @@ final class ClientsModel {
     }
 
     func delete(_ client: Client) async {
+        // Held until this is done: a sign-out meanwhile must not take the person away from under it.
+        let person = person
         await person.change("\(client.name) is deleted.") { _ = try await person.workspace.delete(client) }
         open[client.id] = nil
         await page.refresh()
@@ -61,6 +63,8 @@ final class ClientModel {
     }
 
     func open() async {
+        // Held until this is done: a sign-out meanwhile must not take the person away from under it.
+        let person = person
         await page.refresh()
         // Reading the page takes the client's red number off, so the numbers are asked for again.
         if person.updates.value?.clients["\(id)"] ?? 0 > 0 { await person.updates.refresh() }
@@ -81,7 +85,7 @@ final class ClientModel {
     /// One after the other: a phone's connection carries one file better than five at once.
     private func next() {
         guard line == nil else { return }
-        line = Task {
+        line = Task { [person] in
             var saved = 0
             while let item = sending.first(where: { $0.problem == nil }) {
                 do {
@@ -102,7 +106,7 @@ final class ClientModel {
     }
 
     func delete(_ asset: ClientAsset) async {
-        let id = id
+        let (id, person) = (id, person)
         if await person.change("\(asset.name) is deleted.", { try await person.workspace.delete(asset, of: id) }) {
             page.change { page in page.assets.removeAll { $0.id == asset.id } }
         }

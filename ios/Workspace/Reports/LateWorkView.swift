@@ -164,10 +164,10 @@ private struct LateRow: View {
             Panel(padding: 12, radius: 20) {
                 HStack(spacing: 12) {
                     Box(state: isChosen ? .on : .off)
-                    Portrait(address: task.client?.image, name: task.name, size: 38)
+                    Logo(address: task.client?.image, name: task.name, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Words(task.name).font(.strong).lineLimit(1)
-                        if !task.notes.isEmpty { Words(task.notes).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
+                        if !task.notes.isEmpty { Paragraph(task.notes).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
                         HStack(spacing: 6) {
                             if let type = task.type {
                                 Circle().fill(Color(server: task.color) ?? Look.quiet).frame(width: 7, height: 7)

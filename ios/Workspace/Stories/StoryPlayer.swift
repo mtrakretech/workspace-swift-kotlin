@@ -171,7 +171,7 @@ final class StoryPlayer {
     private func prepareNeighbours() {
         var next: [Story] = []
         if let who { next += who.stories.dropFirst(story + 1).prefix(2) }
-        if people.indices.contains(person + 1) { next.append(people[person + 1].stories[people[person + 1].firstNew]) }
+        if people.indices.contains(person + 1) { next += people[person + 1].stories.dropFirst(people[person + 1].firstNew).prefix(1) }
         Task {
             for story in next { if let path = story.kind == .photo ? story.media : story.poster { _ = await Self.picture(path) } }
         }

@@ -32,7 +32,7 @@ nonisolated enum StoriesAhead {
         guard let (data, answer) = try? await URLSession.shared.data(for: request("stories/ahead/phone")), (answer as? HTTPURLResponse)?.statusCode == 200,
             let list = try? JSONDecoder().decode(List.self, from: data)
         else { return false }
-        if !files.fileExists(atPath: folder.path()) {
+        if !files.fileExists(atPath: folder.path(percentEncoded: false)) {
             // Readable while the phone is locked, because a silent push comes then too.
             try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
             var place = folder, values = URLResourceValues()
@@ -53,7 +53,7 @@ nonisolated enum StoriesAhead {
             // The ticket opens only "stories/ahead/12/media".
             guard let (part, answer) = try? await URLSession.shared.download(for: request("stories/ahead/\(name.replacing("-", with: "/"))")) else { continue }
             let bytes = size(part)
-            guard (answer as? HTTPURLResponse)?.statusCode == 200, bytes > 0, bytes <= min(room, most.file), files.fileExists(atPath: folder.path()) else {
+            guard (answer as? HTTPURLResponse)?.statusCode == 200, bytes > 0, bytes <= min(room, most.file), files.fileExists(atPath: folder.path(percentEncoded: false)) else {
                 try? files.removeItem(at: part); continue
             }
             let ending =

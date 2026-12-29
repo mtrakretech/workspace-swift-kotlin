@@ -40,7 +40,7 @@ struct WorkTimeView: View {
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 let counts = mine?.estimated == true ? person.attendanceAt.map { max(0, Int(time.date.timeIntervalSince($0))) } ?? 0 : 0
                 let seconds = (mine?.seconds ?? 0) + counts, isOver = Double(seconds) >= 8.5 * 3600
-                Panel(padding: 24, snow: 0) {
+                Panel(padding: 24) {
                     VStack(spacing: 22) {
                         Ring(part: Double(seconds) / (8 * 3600), color: isOver ? Look.reel : Look.cream, width: 12) {
                             VStack(spacing: 6) {
