@@ -18,12 +18,13 @@ import com.violakrd.workspace.alerts.PhoneAlerts
 import com.violakrd.workspace.alerts.ReminderShade
 import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.session.SessionHolder
+import com.violakrd.workspace.ui.share.Shared
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** The parts of the app and how they hang together. Written by hand: there are few of them, and this shows them all. */
-class AppGraph(val context: Context) {
-    val site = BuildConfig.SITE.toHttpUrl()
+class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttpUrl()) {
     val cookies = SessionCookies(site, SecureVault(context))
 
     // The host's browser check gives its pass to one browser name, so the app and its web views share theirs.
@@ -39,6 +40,9 @@ class AppGraph(val context: Context) {
     val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context))
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
+    val update = AppUpdate(context, downloads.streams, site)
+    /** What another app gave to Viola. It waits for the person to be signed in and to say where it goes. */
+    val shared = MutableStateFlow<Shared?>(null)
 
     val pictures: ImageLoader = ImageLoader.Builder(context)
         .components {

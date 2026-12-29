@@ -28,6 +28,8 @@ class SavedPages(context: Context) {
         }
     }
 
+    suspend fun remove(name: String): Unit = withContext(Dispatchers.IO) { folder.resolve(name).delete() }
+
     /** At sign out. A phone can be shared, so nothing of the last person stays. */
     fun clear() {
         folder.deleteRecursively()

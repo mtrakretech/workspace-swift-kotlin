@@ -55,6 +55,13 @@ import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
 import com.violakrd.workspace.alerts.AlertState
 import com.violakrd.workspace.ui.profile.AlertsContent
+import androidx.compose.foundation.layout.height
+import com.violakrd.workspace.data.AppUpdate
+import com.violakrd.workspace.ui.planning.Chosen
+import com.violakrd.workspace.ui.share.ShareContent
+import com.violakrd.workspace.ui.share.ShareToClient
+import com.violakrd.workspace.ui.share.Shared
+import com.violakrd.workspace.ui.start.UpdateContent
 import com.violakrd.workspace.ui.spaces.*
 import com.violakrd.workspace.ui.sponsor.*
 import com.violakrd.workspace.ui.tools.*
@@ -82,49 +89,7 @@ import java.time.YearMonth
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h914dp-normal-long-notround-any-420dpi-keyshidden-nonav", application = android.app.Application::class)
-class ScreenPictures {
-    private val now = Instant.parse("2026-12-28T11:20:00Z")
-    private val today = LocalDate.parse("2026-12-28")
-
-    private fun text(name: String) = File(System.getProperty("fixtures"), "$name.json").readText()
-    private fun <T> read(name: String, type: KSerializer<T>): T = WorkspaceJson.decodeFromString(type, text(name))
-    private fun <T> props(name: String, type: KSerializer<T>): T =
-        WorkspaceJson.decodeFromJsonElement(type, WorkspaceJson.parseToJsonElement(text(name)).jsonObject.getValue("props"))
-
-    private fun person(type: AccountType, vararg roles: String, name: String = "Rona Test", permissions: List<String> = emptyList(), clock: String? = "7", job: String? = "Graphic designer") =
-        Account(7, "rona@example.com", name, jobTitle = job, attendanceEmployeeId = clock, roles = roles.toList(), permissions = permissions, accountType = type)
-
-    private val admin = person(AccountType.SuperAdmin, "super-admin")
-    private val designer = person(AccountType.Employee, "designer")
-    private val client = person(AccountType.Client, "client", name = "Cedar Cafe", permissions = listOf("workspace-reports-view"), clock = null, job = null)
-
-    @get:Rule val rule = createComposeRule()
-
-    private fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, winter: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, content: @Composable () -> Unit) {
-        // Some screens never stop moving, so the clock goes only as far as this says.
-        rule.mainClock.autoAdvance = false
-        rule.setContent { Whole(tab, topBar, winter, menu, folded, section, content) }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onRoot().captureRoboImage("build/pictures/$name.png")
-    }
-
-    @Composable
-    private fun Whole(tab: Tab?, topBar: Boolean, winter: Boolean, menu: Boolean, folded: Boolean, section: Area, content: @Composable () -> Unit) {
-        ViolaTheme {
-            CompositionLocalProvider(LocalWinter provides winter) {
-                Box(Modifier.fillMaxSize().night(winter)) {
-                    CompositionLocalProvider(LocalRoom provides PaddingValues(top = if (topBar) 100.dp else 28.dp, bottom = if (tab == null) 0.dp else 110.dp), content = content)
-                    if (winter) Snowfall(moves = false)
-                    val surface = { shape: Shape -> Modifier.background(if (winter) Winter.bar else Color(0xE6202020), shape).border(1.dp, Color(0x2EFFFFFF), shape) }
-                    if (topBar) TopBar(3, 1, Modifier.align(Alignment.TopCenter).padding(top = 30.dp), surface, {}, {}, {})
-                    if (tab != null) Dock(
-                        tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, folded, menu,
-                    ) {}
-                }
-            }
-        }
-    }
-
+class ScreenPictures : Pictures() {
     private fun home(account: Account) = HomeState(
         account, Access(account), props("dashboard", DashboardPage.serializer()), now = now,
         attendance = read("attendance", Attendance.serializer()), weather = read("weather", Weather.serializer()),
@@ -447,6 +412,24 @@ class ScreenPictures {
         reminder("t4", "Test", "", 300, ""),
     )
     @Test fun reminderCardLate() = reminders("c11-card-late", reminder("r1", "Green Test Cafe", "Send the menu video and the three photos of the new dessert to the owner before the evening", -1, "0f5c3a,0a3a25,ffffff,8fe0b8"))
+
+    private fun widget(name: String, page: DashboardPage?, rows: Int, height: Int) = picture(name) {
+        val at = page?.today?.atTime(13, 0)?.atZone(WorkspaceZone)?.toInstant() ?: now
+        androidx.compose.ui.viewinterop.AndroidView({ com.violakrd.workspace.widget.TodayWidget.views(it.applicationContext, page, at, rows).apply(it.applicationContext, android.widget.FrameLayout(it)) }, Modifier.padding(24.dp).fillMaxWidth().height(height.dp))
+    }
+    @Test fun widgetLarge() = widget("c12-widget", props("dashboard", DashboardPage.serializer()), 5, 280)
+    @Test fun widgetSmall() = widget("c12-widget-small", props("dashboard", DashboardPage.serializer()), 1, 110)
+    @Test fun widgetSignedOut() = widget("c12-widget-out", null, 3, 110)
+
+    private fun chosen(name: String, type: String) = Chosen(android.net.Uri.parse("content://media/$name"), Upload(name, type, 2_000_000) { ByteArray(0).inputStream() })
+    @Test fun share() = picture("c12-share") {
+        val files = listOf(chosen("IMG_2041.jpg", "image/jpeg"), chosen("وێنەی نوێ.png", "image/png"), chosen("brief.pdf", "application/pdf"))
+        ShareContent(files, Shared(SharedWords("", "For the winter campaign https://www.example.com/p/1"), files.map { it.address }), Access(admin), {}, {}, {}, {}, {})
+    }
+    @Test @Config(fontScale = 1.5f) fun shareToClient() = picture("c12-share-client") { FormBody("Client folder", "Upload", null, false, {}, {}) { ShareToClient(props("clients", ClientsPage.serializer()).clients, 1, {}, ClientSection.Logos, {}) } }
+    @Test fun updateReady() = picture("c12-update") { UpdateContent(AppUpdate.Step.Ready) {} }
+    @Test fun updateLoading() = picture("c12-update-loading") { UpdateContent(AppUpdate.Step.Loading(42)) {} }
+    @Test @Config(fontScale = 1.5f) fun updateAllow() = picture("c12-update-allow") { UpdateContent(AppUpdate.Step.Allow) {} }
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

@@ -31,6 +31,7 @@ import com.violakrd.workspace.ui.clients.FileActions
 import com.violakrd.workspace.ui.clients.FileViewer
 import com.violakrd.workspace.ui.clients.colorOf
 import com.violakrd.workspace.ui.home.OldNews
+import com.violakrd.workspace.ui.assistant.WriteForm
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
@@ -52,6 +53,7 @@ private sealed interface Over {
     data class Paint(val card: Int) : Over
     data class Delete(val card: Int) : Over
     data class Show(val card: Int, val asset: Int) : Over
+    data class Ask(val spot: Spot) : Over
     data object Library : Over
     data object Help : Over
 }
@@ -95,10 +97,11 @@ fun BoardScreen(person: SignedIn, id: Int, name: String, card: Int?, onBack: () 
         val ours = person.workspace.http.resolve(address)?.host == person.workspace.http.site.host
         if (ours) person.graph.links.open(address) else runCatching { links.openUri(address) }.onFailure { person.tell("The link could not be opened.", isProblem = true) }
     }
+    val save = rememberSaver(person)
     fun openFile(address: String, title: String) { person.workspace.http.resolve(address)?.let { person.openFile(it, title) } }
 
     val tools = BoardTools(
-        onTask = if (page?.canCreateTask == true) ({ over = Over.Plan(null, middle()) }) else null, onText = { over = Over.Write(null, middle()) }, onReference = { over = Over.Refer(null, middle()) },
+        onTask = if (page?.canCreateTask == true) ({ over = Over.Plan(null, middle()) }) else null, onText = { over = Over.Write(null, middle()) }, onAsk = if (person.access.canOpen(Area.Assistant)) ({ over = Over.Ask(middle()) }) else null, onReference = { over = Over.Refer(null, middle()) },
         onUndo = if (model.history.done.isNotEmpty() && !model.isSaving) model::undo else null, onRedo = if (model.history.undone.isNotEmpty() && !model.isSaving) model::redo else null,
         onFit = ::fit, onZoom = { times -> room?.let { place -> BoardPoint(place.x / 2, place.y / 2).let { scene.view = scene.view?.pinched(it, it, times) } } },
         onArrange = { room?.let { model.arrange(spots, it.x, it.y, ::fit) } }, onGrid = { settings.hasGrid = !settings.hasGrid }, onLibrary = { over = Over.Library }, onHelp = { over = Over.Help },
@@ -159,16 +162,17 @@ fun BoardScreen(person: SignedIn, id: Int, name: String, card: Int?, onBack: () 
             val first = shown.firstOrNull { it.id == now.asset }
             fun address(asset: ClientAsset) = person.workspace.http.address("spaces/assets/${asset.id}")
             if (first == null) close() else FileViewer(
-                shown, first, FileActions(picture = { asset, _ -> address(asset).toString() }, onSave = { person.openFile(address(it), it.name) }), person.graph.downloads, ::address, { person.openFile(address(it), it.name) }, close,
+                shown, first, FileActions(picture = { asset, _ -> address(asset).toString() }, onSave = { save(address(it), it.name) }), person.graph.downloads, ::address, { person.openFile(address(it), it.name) }, close,
             )
         }
+        is Over.Ask -> WriteForm(person, { model.addText(it, now.spot) }, close)
         Over.Library -> ModalBottomSheet(close, containerColor = Viola.raised) { LibraryList(page.library) { model.insert(it, middle()); close() } }
         Over.Help -> Question("How a board works", { HelpWords(page.canEdit) }, yes = "Got it", no = "", onNo = close, onYes = close)
     }
 }
 
 class BoardTools(
-    val onTask: (() -> Unit)? = null, val onText: () -> Unit = {}, val onReference: () -> Unit = {}, val onUndo: (() -> Unit)? = null, val onRedo: (() -> Unit)? = null,
+    val onTask: (() -> Unit)? = null, val onText: () -> Unit = {}, val onAsk: (() -> Unit)? = null, val onReference: () -> Unit = {}, val onUndo: (() -> Unit)? = null, val onRedo: (() -> Unit)? = null,
     val onFit: () -> Unit = {}, val onZoom: (Float) -> Unit = {}, val onArrange: () -> Unit = {}, val onGrid: () -> Unit = {}, val onLibrary: () -> Unit = {}, val onHelp: () -> Unit = {},
 )
 
@@ -229,6 +233,7 @@ private fun Toolbar(page: BoardPage, tools: BoardTools, hasGrid: Boolean, isHand
             Row { Tool(Icons.More, "More", onClick = { opens = true }) }
             DropdownMenu(opens, { opens = false }, containerColor = Viola.raised) {
                 if (page.canEdit) {
+                    tools.onAsk?.let { MenuItem("Write with Viola AI", Icons.Sparkles) { opens = false; it() } }
                     MenuItem("Arrange everything", Icons.Arrange) { opens = false; tools.onArrange() }
                     MenuItem("Library", Icons.Library) { opens = false; tools.onLibrary() }
                 }

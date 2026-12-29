@@ -28,7 +28,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.violakrd.workspace.ui.start.Intro
 import com.violakrd.workspace.ui.start.rememberIntroFaces
 import com.violakrd.workspace.ui.start.ApprovalScreen
@@ -44,8 +49,17 @@ fun Root(graph: AppGraph) {
     val address = remember(graph) { { link: String? -> graph.workspace.file(link)?.toString() } }
     CompositionLocalProvider(LocalFileAddress provides address) {
         Box(Modifier.fillMaxSize().background(Viola.night)) {
+            val owner = LocalLifecycleOwner.current
+            LaunchedEffect(graph, owner) {
+                owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        graph.session.lookForUpdate()
+                        delay(60_000)
+                    }
+                }
+            }
             val update = graph.session.updateFile
-            if (update != null) return@Box UpdateScreen(update)
+            if (update != null) return@Box UpdateScreen(graph.update, update)
             var intro by rememberSaveable { mutableStateOf(false) }
             LifecycleStartEffect(graph) {
                 // At most once a day, and never in the way of an alert that the person just tapped.

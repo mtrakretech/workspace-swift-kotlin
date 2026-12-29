@@ -11,6 +11,7 @@ import com.violakrd.workspace.core.Live
 import com.violakrd.workspace.core.SectionUpdates
 import com.violakrd.workspace.core.Workspace
 import com.violakrd.workspace.data.AppGraph
+import com.violakrd.workspace.ui.assistant.AssistantModel
 import com.violakrd.workspace.ui.calendar.CalendarModel
 import com.violakrd.workspace.ui.clients.ClientsModel
 import com.violakrd.workspace.ui.home.HomeModel
@@ -64,6 +65,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val support = SupportModel(this)
     val sponsor = SponsorModel(this)
     val spaces = SpacesModel(this)
+    val assistant = AssistantModel(this)
     val feedback = Remote(this) { workspace.feedback() }
     /** People who wait for a yes. Only a super admin may ask for them. */
     val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
@@ -94,6 +96,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 if ("spaces" in areas && spaces.list.value != null) spaces.list.refresh()
                 if (areas.any { it in setOf("spaces", "space-content") }) spaces.refreshOpen()
                 if ("support" in areas) support.refresh()
+                if ("ai" in areas) assistant.changedElsewhere()
+                if (areas.any { it in setOf("clients", "tasks", "people") } && assistant.clients.value != null) assistant.clients.refresh()
                 if ("settings" in areas) toolOrder.refresh()
                 if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
                 if ("app" in areas) graph.session.lookForUpdate()

@@ -801,6 +801,38 @@ object Icons {
         "M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z",
         "M15 3v5a1 1 0 0 0 1 1h5",
     )
+    val Speaker: ImageVector by outlined("Speaker",
+        "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z",
+        "M16 9a5 5 0 0 1 0 6",
+        "M19.364 18.364a9 9 0 0 0 0-12.728",
+    )
+    val Branch: ImageVector by outlined("Branch",
+        "M15 6a9 9 0 0 0-9 9V3",
+        "M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+        "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z",
+    )
+    val History: ImageVector by outlined("History",
+        "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+        "M3 3v5h5",
+        "M12 7v5l4 2",
+    )
+    val Plug: ImageVector by outlined("Plug",
+        "M12 22v-5",
+        "M15 8V2",
+        "M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z",
+        "M9 8V2",
+    )
+    val Pdf: ImageVector by outlined("Pdf",
+        "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+        "M14 2v5a1 1 0 0 0 1 1h5",
+        "M10 9H8",
+        "M16 13H8",
+        "M16 17H8",
+    )
+    val Book: ImageVector by outlined("Book",
+        "M12 5v16",
+        "M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z",
+    )
 }
 
 private fun outlined(name: String, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {

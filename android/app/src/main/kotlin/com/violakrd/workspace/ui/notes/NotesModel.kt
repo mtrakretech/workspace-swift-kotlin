@@ -96,6 +96,16 @@ class NotesModel(private val person: SignedIn) {
         }
     }
 
+    /** What another app shared. The words are saved as well when a file does not get through. */
+    fun attachAll(draft: NoteDraft, files: List<Upload>) {
+        draft.isUploading = files.isNotEmpty()
+        person.scope.launch {
+            for (file in files.take(50)) if (!person.attempt { person.workspace.attach(file).let { kept -> draft.change { this.files = this.files + kept } } }) break
+            draft.isUploading = false
+            save(draft)
+        }
+    }
+
     fun attach(draft: NoteDraft, file: Upload) {
         if (draft.isUploading) return
         if (draft.files.size >= 50) return person.tell("A note can have 50 files.", isProblem = true)

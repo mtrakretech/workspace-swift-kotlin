@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.violakrd.workspace.session.SessionState
 import com.violakrd.workspace.ui.Root
+import com.violakrd.workspace.ui.share.Shared
 import com.violakrd.workspace.ui.theme.ViolaTheme
 
 class MainActivity : ComponentActivity() {
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(intent: Intent?) {
+        Shared.of(intent, this)?.let { graph.shared.value = it; return }
         graph.links.open(intent?.getStringExtra("url") ?: intent?.dataString)
     }
 }

@@ -45,7 +45,6 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl
 
 class FileActions(
     val picture: (ClientAsset, Boolean) -> String? = { _, _ -> null },
@@ -61,15 +60,7 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
     val http = person.workspace.http
     var watching by remember { mutableStateOf<ClientAsset?>(null) }
     var deleting by remember { mutableStateOf<ClientAsset?>(null) }
-    var saving by remember { mutableStateOf<HttpUrl?>(null) }
-    val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { chosen ->
-        val address = saving
-        if (chosen != null && address != null) person.scope.launch {
-            person.tell("Saving the file.")
-            val problem = person.graph.downloads.save(address, chosen)
-            person.tell(problem ?: "The file is saved.", isProblem = problem != null)
-        }
-    }
+    val save = rememberSaver(person)
     val context = LocalContext.current
     var isReading by remember { mutableStateOf(false) }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
@@ -79,10 +70,6 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
             isReading = false
             if (files.isEmpty()) person.tell("There are no files in this folder.", isProblem = true) else model.sendFolder(files, section)
         }
-    }
-    fun save(address: HttpUrl, name: String) {
-        saving = address
-        place.launch(name)
     }
     LaunchedEffect(model) { if (model.page.value == null) model.open() }
     val page = model.page.value

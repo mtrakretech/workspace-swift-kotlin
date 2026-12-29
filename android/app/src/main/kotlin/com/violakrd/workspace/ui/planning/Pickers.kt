@@ -77,7 +77,8 @@ import java.time.YearMonth
 import java.time.ZoneOffset
 
 @Immutable
-data class Option(val id: Int, val name: String, val picture: String? = null)
+/** One choice. [isPlain] is for things that have no face, such as a model. */
+data class Option(val id: Int, val name: String, val picture: String? = null, val isPlain: Boolean = false)
 
 fun List<ClientRef>.asOptions(): List<Option> = mapNotNull { one -> one.id?.let { Option(it, one.name, one.mainLogoUrl) } }
 @JvmName("peopleAsOptions")
@@ -104,7 +105,7 @@ fun ChoiceRow(title: String, options: List<Option>, chosen: Set<Int>, most: Int 
         when (picked.size) {
             0 -> Text("Choose", style = MaterialTheme.typography.bodyLarge, color = Viola.faint)
             1 -> {
-                Portrait(picked[0].picture, picked[0].name, 28.dp)
+                if (!picked[0].isPlain) Portrait(picked[0].picture, picked[0].name, 28.dp)
                 Words(picked[0].name, Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             }
             else -> Faces(picked.map { it.name to it.picture }, size = 28.dp)
@@ -140,7 +141,7 @@ internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>,
                         }.padding(8.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
-                    Portrait(one.picture, one.name, 38.dp)
+                    if (!one.isPlain) Portrait(one.picture, one.name, 38.dp)
                     Words(one.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                     if (isChosen) Icon(Icons.Check, "Chosen", Modifier.size(20.dp), Viola.cream)
                 }
@@ -266,6 +267,9 @@ suspend fun Context.filesInside(tree: Uri): List<Pair<Chosen, String>> = withCon
 
 /** One chosen file without any change to it. */
 internal fun Context.asItIs(address: Uri): Upload? = upload(address, asItIs = true)
+
+/** A picture in a form that the server reads, and any other file as it is. */
+internal fun Context.readable(address: Uri): Upload? = upload(address)
 
 /** A file of a brand goes to the server exactly [asItIs]. For a task, a picture that the server cannot read becomes a JPEG. */
 private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = runCatching {

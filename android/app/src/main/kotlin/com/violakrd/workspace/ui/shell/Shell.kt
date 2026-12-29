@@ -65,6 +65,9 @@ import com.violakrd.workspace.ui.reports.ReportsScreen
 import com.violakrd.workspace.ui.profile.AlertsOffer
 import com.violakrd.workspace.ui.profile.AlertsScreen
 import com.violakrd.workspace.ui.profile.ProfileScreen
+import com.violakrd.workspace.ui.share.ShareScreen
+import com.violakrd.workspace.alerts.AnswerService
+import com.violakrd.workspace.ui.assistant.*
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -107,6 +110,8 @@ fun Shell(person: SignedIn) {
     }
     // The winter music rests while the app is away, and ends with the season or the switch.
     LifecycleStartEffect(person) { person.graph.music.goOn(); onStopOrDispose { person.graph.music.rest() } }
+    // An answer of Viola AI goes on while the person looks at something else.
+    LifecycleStartEffect(person) { AnswerService.seen(person.graph.context); onStopOrDispose { if (person.assistant.isAnswering) AnswerService.begin(person.graph.context) } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
         val destination = person.graph.links.take() ?: return@LaunchedEffect
@@ -114,10 +119,18 @@ fun Shell(person: SignedIn) {
             destination, person.access,
             openDay = { day, task -> parseWorkspaceDay(day)?.let { person.calendar.open(it, task) } },
             showReminders = { person.home.asked = RemindersAsked(it) },
+            openChat = person.assistant::open,
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
     AlertsOffer(person)
+    val shared by person.graph.shared.collectAsStateWithLifecycle()
+    shared?.let { given ->
+        ShareScreen(
+            person, given, onFiles = { client, section -> navigator.open(Area.ClientAssets); navigator.open(Place.ClientFolders(client)); navigator.open(Place.ClientFiles(client, section)) },
+            onNote = { navigator.open(Area.Notes); navigator.open(Place.OneNote(it)) }, onChat = navigator::chat,
+        ) { person.graph.shared.value = null }
+    }
 
     val top = navigator.top
     val bars = WindowInsets.safeDrawing.asPaddingValues()
@@ -139,7 +152,7 @@ fun Shell(person: SignedIn) {
                 val room = PaddingValues(
                     top = bars.calculateTopPadding() + if (place in withTopBar) 72.dp else 0.dp,
                     // In winter the hills stand at the bottom, and the last card ends above them.
-                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else if (isWinter && place in withSnow) 190.dp else 96.dp,
+                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else if (isWinter && place in withSnow && place != Place.Assistant) 190.dp else 96.dp,
                 )
                 CompositionLocalProvider(LocalRoom provides room, LocalWinter provides (isWinter && place in withSnow)) { Screen(place as Place, person, navigator) }
             }
@@ -199,7 +212,13 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Tools -> ToolsScreen(person, openArea)
         Place.Profile -> ProfileScreen(person, openArea) { navigator.open(if (it == "Notifications") Place.Alerts else Place.Later(it)) }
         Place.Alerts -> AlertsScreen(person, navigator::back)
-        Place.Assistant -> LaterScreen("Viola AI", null)
+        Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }
+        is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
+            AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)
+            AiPage.Memory -> MemoryScreen(person, navigator::back)
+            AiPage.Developer -> DeveloperScreen(person, navigator::back)
+            AiPage.Administration -> AiAdminScreen(person, navigator::back)
+        }
         Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
         Place.Clients -> ClientsScreen(

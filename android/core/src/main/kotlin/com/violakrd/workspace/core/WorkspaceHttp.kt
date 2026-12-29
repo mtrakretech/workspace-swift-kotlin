@@ -4,8 +4,13 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +28,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.CookieJar
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -83,6 +89,9 @@ public class WorkspaceHttp(
 
     /** A file on a slow connection takes its time, so only a standstill ends it. */
     private val patient = direct.newBuilder().callTimeout(0, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).build()
+
+    /** Viola AI thinks before it writes, and a picture takes minutes. */
+    private val slow = patient.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
 
     private val tokenLock = Mutex()
     private var token: String? = null
@@ -204,6 +213,82 @@ public class WorkspaceHttp(
             ?.also { token = it } ?: throw WorkspaceError.Unreadable()
     }
 
+    // Viola AI, a service of its own under /api with a sign-in of its own
+
+    private val aiLock = Mutex()
+    private var aiSignIns = 0
+
+    /** The address of something of Viola AI, such as a made file. */
+    public fun aiAddress(path: String, query: Map<String, String?> = emptyMap()): HttpUrl =
+        site.newBuilder().addPathSegment("api").addPathSegments(path).apply { query.forEach { (name, value) -> if (value != null) addQueryParameter(name, value) } }.build()
+
+    /**
+     * One call to Viola AI. A 401 means that it knew nobody and did nothing, so the app signs in there with the
+     * workspace session and asks once more. Nothing else is repeated.
+     */
+    public suspend fun ai(method: String, path: String, body: JsonObject? = null, query: Map<String, String?> = emptyMap(), form: RequestBody? = null): JsonElement {
+        val request = Request.Builder().url(aiAddress(path, query)).header("Accept", "application/json").method(method, form ?: body?.asBody()).build()
+        val seen = aiSignIns
+        var answer = send(request)
+        if (answer.status == 401) {
+            signInToAi(seen)
+            answer = send(request)
+        }
+        if (answer.status == 401) throw WorkspaceError.NotAllowed("Viola AI could not reconnect. Try again.")
+        val done = checked(answer)
+        return if (done.body.isBlank()) EmptyObject else parse(done.body)
+    }
+
+    /** The answer of a chat, line by line as it is written. To stop collecting is to stop the answer. */
+    public fun aiLines(path: String, body: JsonObject): Flow<String> = callbackFlow {
+        val request = Request.Builder().url(aiAddress(path)).header("Accept", "text/event-stream").post(body.asBody()).build()
+        val running = AtomicReference<Call?>()
+        val work = launch(Dispatchers.IO) {
+            suspend fun open(): Response = slow.newCall(request).also(running::set).await()
+            var started = false
+            try {
+                val seen = aiSignIns
+                var response = open()
+                if (response.code == 401) {
+                    response.close()
+                    signInToAi(seen)
+                    response = open()
+                }
+                response.use { answer ->
+                    if (answer.code == 401) throw WorkspaceError.NotAllowed("Viola AI could not reconnect. Try again.")
+                    if (answer.code !in 200..299) checked(Answer(answer.code, answer.body.string(), answer.header("Location")))
+                    if (answer.header("Content-Type").orEmpty().startsWith("text/html")) throw WorkspaceError.BrowserCheck()
+                    started = true
+                    val source = answer.body.source()
+                    while (true) this@callbackFlow.send(source.readUtf8Line() ?: break)
+                }
+                close()
+            } catch (stopped: CancellationException) {
+                throw stopped
+            } catch (problem: WorkspaceError) {
+                close(problem)
+            } catch (_: IOException) {
+                close(if (started) WorkspaceError.Server(0, "The response was interrupted before completion.") else WorkspaceError.Offline())
+            }
+        }
+        awaitClose { running.get()?.cancel(); work.cancel() }
+    }
+
+    /** Several calls can find the sign-in gone in the same moment. One signs in for all. */
+    private suspend fun signInToAi(seen: Int): Unit = aiLock.withLock {
+        if (aiSignIns != seen) return
+        // When the workspace session itself has ended, this says so.
+        read(json("workspace/session"), JsonObject.serializer())
+        fun get(path: String) = Request.Builder().url(aiAddress(path)).header("Accept", "application/json").build()
+        val token = read(get("auth/csrf"), JsonObject.serializer())["csrfToken"]?.jsonPrimitive?.contentOrNull ?: throw WorkspaceError.Unreadable()
+        val form = FormBody.Builder().add("csrfToken", token).add("callbackUrl", site.toString().trimEnd('/')).add("json", "true").build()
+        val answer = parse(checked(send(get("auth/callback/workspace").newBuilder().header("X-Auth-Return-Redirect", "1").post(form).build())).body) as? JsonObject
+        if (answer?.get("url")?.jsonPrimitive?.contentOrNull.orEmpty().contains("error=")) {
+            throw WorkspaceError.NotAllowed("Your Workspace account has no active Viola AI account. Ask your administrator.")
+        }
+        aiSignIns++
+    }
+
     // The plumbing
 
     private class Answer(val status: Int, val body: String, val location: String?) {
@@ -254,6 +339,8 @@ public class WorkspaceHttp(
         }.toMap()
         val message = fields.values.firstOrNull()
             ?: (body?.get("message") as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
+            // Viola AI writes it like this.
+            ?: (body?.get("error") as? JsonPrimitive)?.contentOrNull?.ifBlank { null }
             ?: "Unable to complete the request."
         throw when (answer.status) {
             403 -> WorkspaceError.NotAllowed(message)

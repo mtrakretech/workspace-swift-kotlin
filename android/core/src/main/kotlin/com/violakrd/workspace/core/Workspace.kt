@@ -618,6 +618,8 @@ public class Workspace(public val http: WorkspaceHttp) {
     }
 
     public fun file(link: String?): HttpUrl? = http.resolve(link)
+
+    public val assistant: Assistant = Assistant(http)
 }
 
 @kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)
