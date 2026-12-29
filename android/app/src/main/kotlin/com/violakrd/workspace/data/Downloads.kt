@@ -32,6 +32,11 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
     /** A large file on a slow connection takes its time, so only a standstill ends it. */
     private val patient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
+    /** Only the status, for something the server still makes. Null without a connection. */
+    suspend fun status(address: HttpUrl): Int? = withContext(Dispatchers.IO) {
+        try { patient.newCall(Request.Builder().url(address).build()).execute().use { it.code } } catch (_: IOException) { null }
+    }
+
     private suspend fun fetch(address: HttpUrl, into: () -> OutputStream) = withContext(Dispatchers.IO) {
         patient.newCall(Request.Builder().url(address).build()).execute().use { answer ->
             if (!answer.isSuccessful) throw IOException("${answer.code}")
@@ -40,10 +45,17 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
     }
 
     /** Into the phone's own `Downloads/Viola`, where it stays. The name it got there, or null when it did not work. */
-    suspend fun keep(address: HttpUrl, name: String): String? = if (Build.VERSION.SDK_INT >= 29) keepInStore(address, clean(name)) else keepAsFile(address, clean(name))
+    suspend fun keep(address: HttpUrl, name: String): String? = keep(name) { fetch(address, it) }
+
+    /** The same for something the app made itself, such as a story as a picture. */
+    suspend fun keep(name: String, bytes: ByteArray): String? = keep(name) { into -> withContext(Dispatchers.IO) { into().use { it.write(bytes) } } }
+
+    suspend fun keep(name: String, file: File): String? = keep(name) { into -> withContext(Dispatchers.IO) { into().use { out -> file.inputStream().use { it.copyTo(out) } } } }
+
+    private suspend fun keep(name: String, write: suspend (() -> OutputStream) -> Unit): String? = if (Build.VERSION.SDK_INT >= 29) keepInStore(clean(name), write) else keepAsFile(clean(name), write)
 
     @RequiresApi(29)
-    private suspend fun keepInStore(address: HttpUrl, name: String): String? {
+    private suspend fun keepInStore(name: String, write: suspend (() -> OutputStream) -> Unit): String? {
         val store = context.contentResolver
         val place = store.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -53,7 +65,7 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: return null
         return try {
-            fetch(address) { store.openOutputStream(place) ?: throw IOException("closed") }
+            write { store.openOutputStream(place) ?: throw IOException("closed") }
             store.update(place, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             // The phone adds a number when the name is taken.
             store.query(place, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
@@ -67,12 +79,12 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun keepAsFile(address: HttpUrl, name: String): String? {
+    private suspend fun keepAsFile(name: String, write: suspend (() -> OutputStream) -> Unit): String? {
         val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).resolve("Viola")
         val end = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
         val file = generateSequence(0) { it + 1 }.map { folder.resolve(if (it == 0) name else "${name.removeSuffix(end)} ($it)$end") }.first { !it.exists() }
         return try {
-            fetch(address) { folder.mkdirs(); file.outputStream() }
+            write { folder.mkdirs(); file.outputStream() }
             MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
             file.name
         } catch (_: IOException) {

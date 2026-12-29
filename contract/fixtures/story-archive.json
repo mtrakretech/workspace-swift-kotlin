@@ -1,0 +1,177 @@
+{
+  "feed": {
+    "me": {
+      "id": 7,
+      "name": "Rona Test",
+      "avatar": null
+    },
+    "can": {
+      "post": true,
+      "photo": true,
+      "video": true,
+      "text": true,
+      "react": true,
+      "reply": true,
+      "video_seconds": 60,
+      "video_mb": 100,
+      "share": [
+        "team"
+      ],
+      "share_default": [
+        "team"
+      ],
+      "hours": [
+        6,
+        24
+      ],
+      "custom_hours": false
+    },
+    "settings": {
+      "photo_seconds": 6,
+      "max_hours": 168,
+      "emojis": [
+        "❤️",
+        "🔥",
+        "👏",
+        "😂",
+        "😮"
+      ],
+      "ring_new": [
+        "#f6d365",
+        "#fb4b55"
+      ],
+      "ring_clients": [
+        "#34d399",
+        "#38bdf8"
+      ]
+    },
+    "people": []
+  },
+  "stories": [
+    {
+      "id": 290,
+      "kind": "text",
+      "status": "ready",
+      "caption": "Thank you, team!",
+      "background": "T110fdcb5c5042340003",
+      "media": null,
+      "poster": null,
+      "audio": null,
+      "extras": null,
+      "mentions_me": false,
+      "answers": {},
+      "duration_ms": null,
+      "created_at": "2026-12-27T18:20:00+03:00",
+      "expires_at": "2026-12-29T10:05:00+00:00",
+      "seen": true,
+      "emoji": null,
+      "clients": false,
+      "can_manage": true,
+      "can_see_viewers": true,
+      "views": 0,
+      "replies": 0,
+      "unread": 0,
+      "audience": {
+        "team": true,
+        "clients": false,
+        "roles": [],
+        "users": []
+      },
+      "hidden": false
+    },
+    {
+      "id": 288,
+      "kind": "video",
+      "status": "ready",
+      "caption": null,
+      "background": null,
+      "media": "stories/288/media",
+      "poster": "stories/288/poster",
+      "audio": null,
+      "extras": null,
+      "mentions_me": false,
+      "answers": {},
+      "duration_ms": 12400,
+      "created_at": "2026-12-27T09:10:00+03:00",
+      "expires_at": "2026-12-29T10:05:00+00:00",
+      "seen": true,
+      "emoji": null,
+      "clients": false,
+      "can_manage": true,
+      "can_see_viewers": true,
+      "views": 3,
+      "replies": 0,
+      "unread": 0,
+      "audience": {
+        "team": true,
+        "clients": false,
+        "roles": [],
+        "users": []
+      },
+      "hidden": false
+    },
+    {
+      "id": 281,
+      "kind": "photo",
+      "status": "ready",
+      "caption": "کارێکی جوان",
+      "background": null,
+      "media": "stories/281/media",
+      "poster": "stories/281/poster",
+      "audio": null,
+      "extras": null,
+      "mentions_me": false,
+      "answers": {},
+      "duration_ms": null,
+      "created_at": "2026-12-25T14:00:00+03:00",
+      "expires_at": "2026-12-29T10:05:00+00:00",
+      "seen": true,
+      "emoji": null,
+      "clients": false,
+      "can_manage": true,
+      "can_see_viewers": true,
+      "views": 1,
+      "replies": 0,
+      "unread": 0,
+      "audience": {
+        "team": true,
+        "clients": false,
+        "roles": [],
+        "users": []
+      },
+      "hidden": false
+    },
+    {
+      "id": 270,
+      "kind": "text",
+      "status": "ready",
+      "caption": "New week",
+      "background": "#0ea5e9,#4f46e5",
+      "media": null,
+      "poster": null,
+      "audio": null,
+      "extras": null,
+      "mentions_me": false,
+      "answers": {},
+      "duration_ms": null,
+      "created_at": "2026-12-22T11:00:00+03:00",
+      "expires_at": "2026-12-29T10:05:00+00:00",
+      "seen": true,
+      "emoji": null,
+      "clients": false,
+      "can_manage": true,
+      "can_see_viewers": true,
+      "views": 0,
+      "replies": 0,
+      "unread": 0,
+      "audience": {
+        "team": true,
+        "clients": false,
+        "roles": [],
+        "users": []
+      },
+      "hidden": false
+    }
+  ],
+  "more": false
+}

@@ -58,19 +58,22 @@ data class HomeState(
     val city: City = City.Erbil,
     val refreshing: Boolean = false,
     val asked: RemindersAsked? = null,
+    /** How much of a new story is sent, from 0 to 1. */
+    val sending: Float? = null,
 )
 
 class HomeActions(
     val refresh: () -> Unit = {},
     val openTask: (WorkspaceTask) -> Unit = {},
-    val openStory: () -> Unit = {},
+    val openStory: (StoryPerson) -> Unit = {},
+    val addStory: () -> Unit = {},
     val chooseCity: (City) -> Unit = {},
     val reminders: ReminderActions = ReminderActions(),
     val remindersShown: () -> Unit = {},
 )
 
 @Composable
-fun HomeScreen(person: SignedIn, openStory: () -> Unit) {
+fun HomeScreen(person: SignedIn) {
     val model = person.home
     val scope = rememberCoroutineScope()
     val now by rememberNow(15_000)
@@ -86,12 +89,13 @@ fun HomeScreen(person: SignedIn, openStory: () -> Unit) {
     HomeContent(
         HomeState(
             person.account, person.access, page, model.page.error, now, model.attendance.value, model.attendance.error != null,
-            model.weather.value, model.weather.error != null, model.city, pulling, model.asked,
+            model.weather.value, model.weather.error != null, model.city, pulling, model.asked, person.stories.progress,
         ),
         HomeActions(
             refresh = { scope.launch { pulling = true; model.pull(); pulling = false } },
             openTask = { task = it },
-            openStory = openStory,
+            openStory = { one -> page?.stories?.let { person.stories.watch(it, one.id) } },
+            addStory = { person.stories.add() },
             chooseCity = { scope.launch { model.choose(it) } },
             reminders = ReminderActions(
                 finish = { person.scope.launch { model.finish(it) } }, edit = { editing = it }, delete = { person.scope.launch { model.delete(it) } },
@@ -136,7 +140,7 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val stories = page?.stories?.takeIf { !it.isEmpty }
-                if (stories != null) item("stories") { Box(Modifier.bleed(side)) { StoriesRow(stories, { actions.openStory() }, actions.openStory) } }
+                if (stories != null) item("stories") { Box(Modifier.bleed(side)) { StoriesRow(stories, actions.openStory, actions.addStory, state.sending) } }
                 if (page == null) {
                     item("empty") {
                         if (state.problem == null) Waiting()

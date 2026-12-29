@@ -12,11 +12,13 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.InputStream
 import java.time.LocalDate
@@ -427,8 +429,68 @@ public class Workspace(public val http: WorkspaceHttp) {
     /** A story that mentions you, copied to your own. */
     public suspend fun shareStory(story: Int) { http.post("workspace/stories/$story/share") }
     public suspend fun repostStory(story: Int) { http.post("workspace/stories/$story/repost") }
-    public suspend fun storyArchive(before: Int? = null): StoryArchivePage =
-        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString()))
+    /** The newest ones, those older than [before], or a whole [month]. */
+    public suspend fun storyArchive(before: Int? = null, month: YearMonth? = null): StoryArchivePage =
+        http.get("workspace/stories/archive", StoryArchivePage.serializer(), mapOf("before" to before?.toString(), "month" to month?.toString()))
+
+    /** A file goes up in parts. A part that arrived twice does no harm, so a lost connection only costs that part. */
+    public suspend fun uploadForStory(file: java.io.File, kind: String, retryAfter: Long = 1_500, progress: (Long) -> Unit = {}): String {
+        val upload = UUID.randomUUID().toString()
+        val size = file.length()
+        var offset = 0L
+        while (offset < size) {
+            val length = minOf(STORY_PART, size - offset)
+            val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("upload", upload).addFormDataPart("kind", kind).addFormDataPart("offset", "$offset").addFormDataPart("size", "$size")
+                .addFormDataPart("file", "part", FilePart(file, offset, length)).build()
+            var attempt = 0
+            while (true) try {
+                http.write("POST", "workspace/stories/upload", form)
+                break
+            } catch (problem: WorkspaceError) {
+                val mayPass = problem is WorkspaceError.Offline || problem is WorkspaceError.BrowserCheck || problem is WorkspaceError.Server && problem.status >= 500
+                if (!mayPass || attempt >= 3) throw problem
+                delay(retryAfter * ++attempt)
+            }
+            offset += length
+            progress(offset)
+        }
+        return upload
+    }
+
+    public suspend fun postStory(story: NewStory, upload: String?) { http.post("workspace/stories", story.body(upload)) }
+
+    /** The people who can be mentioned. */
+    public suspend fun storyPeople(): List<StoryMember> = http.get("workspace/stories/people", StoryMembers.serializer()).users
+
+    /** Only asked when the person presses Search: the words go to a map service. */
+    public suspend fun storyPlaces(words: String): List<StoryPlace> = http.get("workspace/stories/places", StoryPlaces.serializer(), mapOf("q" to words.trim())).places
+    public suspend fun storyPlaces(lat: Double, lng: Double): List<StoryPlace> = http.get(
+        "workspace/stories/places", StoryPlaces.serializer(), listOf("lat" to lat, "lng" to lng).associate { (name, value) -> name to "%.5f".format(java.util.Locale.ROOT, value) },
+    ).places
+
+    /** Songs for a word or a mood, or with null the person's own collection. */
+    public suspend fun storySongs(words: String?): StorySongs =
+        http.get("workspace/stories/music", StorySongs.serializer(), if (words == null) mapOf("saved" to "1") else mapOf("online" to "1", "q" to words))
+    public suspend fun keepSong(song: Int, saved: Boolean) { http.post("workspace/stories/music/$song/favorite", JsonObject(mapOf("saved" to JsonPrimitive(saved)))) }
+    /** Brings the song to our server, so posting does not wait for it. The answer is how loud each half second is. */
+    public suspend fun prepareSong(song: Int): List<Int> =
+        WorkspaceJson.decodeFromJsonElement(StoryWave.serializer(), http.post("workspace/stories/music/$song/prepare")).wave.map { it.toInt() }
+
+    /** The server lays the words and stickers, a picture of 1080 by 1920, over the film. */
+    public suspend fun makeStoryFilm(story: Int, overlay: ByteArray) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("overlay", "overlay.png", overlay.toRequestBody("image/png".toMediaType())).build()
+        http.write("POST", "workspace/stories/$story/film", form)
+    }
+
+    public suspend fun storySettings(): StorySettingsPage = http.get("workspace/stories/settings", StorySettingsPage.serializer())
+    public suspend fun saveStorySettings(general: StoryGeneral): StorySettingsPage = settings("", WorkspaceJson.encodeToJsonElement(StoryGeneral.serializer(), general).jsonObject)
+    public suspend fun saveStoryRule(rule: StoryRule, remove: Boolean = false): StorySettingsPage = settings("/rule", rule.body(remove))
+    public suspend fun orderStoryRoles(roles: List<Int>): StorySettingsPage = settings("/order", JsonObject(mapOf("roles" to JsonArray(roles.map(::JsonPrimitive)))))
+    public suspend fun storyPreset(name: String): StorySettingsPage = settings("/preset", texts("preset" to name))
+    public suspend fun checkStoryPerson(id: Int): StoryCheck = http.get("workspace/stories/settings/check/$id", StoryCheck.serializer())
+    private suspend fun settings(path: String, body: JsonObject): StorySettingsPage = WorkspaceJson.decodeFromJsonElement(StorySettingsPage.serializer(), http.post("workspace/stories/settings$path", body))
 
     // Reports
 

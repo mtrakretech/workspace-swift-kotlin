@@ -37,7 +37,7 @@ enum class AlertState {
 }
 
 /** Whether alerts reach this phone, and for whom. */
-class PhoneAlerts(context: Context, private val workspace: Workspace, private val shade: AlertShade, private val reminders: ReminderShade, private val tokens: PushTokens?) {
+class PhoneAlerts(context: Context, private val workspace: Workspace, private val shade: AlertShade, private val reminders: ReminderShade, private val tokens: PushTokens?, private val onStories: (String) -> Unit = {}) {
     private val store = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val line = Mutex()
 
@@ -187,7 +187,8 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
             }
             is PushMessage.Reminders -> ReminderStack.read(message.cards)?.let { reminders.take(message.at, it) }
             is PushMessage.ReminderLogo -> reminders.keepLogo(message.name, message.logo)
-            is PushMessage.Stories, PushMessage.Unknown -> Unit
+            is PushMessage.Stories -> onStories(message.ticket)
+            PushMessage.Unknown -> Unit
         }
     }
 

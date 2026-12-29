@@ -37,6 +37,8 @@ ICONS = {
     "School": "graduation-cap", "Plane": "plane", "Bed": "bed-double", "Bank": "landmark", "Paw": "paw-print", "Game": "gamepad-2", "Package": "package",
     "Wrench": "wrench", "Bag": "shopping-bag", "Bulb": "lightbulb", "Code": "code-xml", "Store": "store", "Phone": "phone", "Copy": "copy", "Order": "arrow-down-wide-narrow",
     "Scissors": "scissors", "Hand": "hand", "Redo": "redo-2", "Fit": "maximize", "Grid": "grid-3x3", "Library": "library", "Arrange": "layout-dashboard", "Cards": "layout-grid", "Sticky": "sticky-note", "Speaker": "volume-2", "Branch": "git-branch", "History": "history", "Plug": "plug", "Pdf": "file-text", "Book": "book-open",
+    "Bookmark": "bookmark", "At": "at-sign", "Ask": "message-circle-question-mark", "Hourglass": "hourglass", "Locate": "locate-fixed", "Smile": "smile", "Flash": "zap", "FlashOff": "zap-off",
+    "AlignCenter": "text-align-center", "AlignLeft": "text-align-start", "AlignRight": "text-align-end", "SpeakerOff": "volume-x", "Expand": "chevron-up", "Grip": "grip-vertical",
 }
 
 

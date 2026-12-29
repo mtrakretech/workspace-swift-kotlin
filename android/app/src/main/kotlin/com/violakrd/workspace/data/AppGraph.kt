@@ -20,8 +20,10 @@ import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.session.SessionHolder
 import com.violakrd.workspace.ui.share.Shared
 import kotlinx.coroutines.flow.MutableStateFlow
+import okhttp3.Cache
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 
 /** The parts of the app and how they hang together. Written by hand: there are few of them, and this shows them all. */
 class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttpUrl()) {
@@ -37,9 +39,15 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
     val music by lazy { WinterMusic(context) }
     val links = Links()
     val shade = AlertShade(context)
-    val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context))
+    val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context), ::newStories)
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
+    val stories = StoryFiles(context, http, downloads.streams)
+    /** Map pictures. Their owner asks for a name and for copies that are kept, and gets nothing of the session. */
+    val tiles: OkHttpClient by lazy {
+        OkHttpClient.Builder().cache(Cache(context.cacheDir.resolve("maps"), 40L * 1024 * 1024))
+            .addInterceptor { it.proceed(it.request().newBuilder().header("User-Agent", "ViolaWorkspace/${BuildConfig.VERSION_NAME} (Android)").build()) }.build()
+    }
     val update = AppUpdate(context, downloads.streams, site)
     /** What another app gave to Viola. It waits for the person to be signed in and to say where it goes. */
     val shared = MutableStateFlow<Shared?>(null)
@@ -56,6 +64,8 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
         .build()
 
     val session = SessionHolder(this)
+
+    private fun newStories(ticket: String) = stories.arrived(ticket)
 }
 
 /** A place an alert or a link asked for. It waits here until the person is signed in and the screens are there. */

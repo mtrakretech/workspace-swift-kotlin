@@ -34,6 +34,8 @@ sealed interface Place : NavKey {
     @Serializable data class Ai(val page: AiPage) : Place
     @Serializable data object Inbox : Place
     @Serializable data object Alerts : Place
+    @Serializable data object StoryArchive : Place
+    @Serializable data object StorySettings : Place
     @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
@@ -187,7 +189,9 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Roles -> Tab.Profile to Place.Later("Roles")
     Area.Telegram -> Tab.Profile to Place.Later("Telegram")
     Area.ActivityLog -> Tab.Profile to Place.Later("Activity log")
-    Area.ScreenTime, Area.StoryArchive, Area.Announcements, Area.StorySettings, Area.Seo, Area.Storage ->
+    Area.StoryArchive -> Tab.Profile to Place.StoryArchive
+    Area.StorySettings -> Tab.Profile to Place.StorySettings
+    Area.ScreenTime, Area.Announcements, Area.Seo, Area.Storage ->
         Tab.Profile to Place.Later(name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " "))
 }
 
@@ -201,7 +205,7 @@ fun Navigator.open(area: Area) {
 }
 
 /** Follows an alert or a link. False when this account may not open it. */
-fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit, openChat: (String) -> Unit = {}): Boolean {
+fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit, openChat: (String) -> Unit = {}, openStory: (Int) -> Unit = {}): Boolean {
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
         if (place == null) open(area) else open(place, area.place().first)
@@ -223,7 +227,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         }
         is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
         is Destination.Conversation -> access.canOpen(Area.Assistant).also { if (it) { chat(); openChat(destination.id) } }
-        is Destination.Story -> go(Area.Home, Place.Later("Story"))
+        is Destination.Story -> { home(); openStory(destination.id); true }
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users, Place.Later("Users"))
         Destination.Unknown -> go(Area.Inbox)

@@ -1,0 +1,138 @@
+package com.violakrd.workspace
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.session.SignedIn
+import com.violakrd.workspace.ui.shell.Tab
+import com.violakrd.workspace.ui.stories.*
+import com.violakrd.workspace.ui.stories.Spot
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.YearMonth
+
+/** Stories: the player, the editor with its pages, the archive and the settings. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-xxhdpi", application = android.app.Application::class)
+class StoryPictures : Pictures() {
+    private val web = AiServer()
+    private var signed: SignedIn? = null
+    private fun signedIn(account: Account) = web.person(account).also { signed = it }
+    @After fun stop() { signed?.scope?.cancel(); web.server.close() }
+
+    private val feed get() = props("dashboard", DashboardPage.serializer()).stories!!
+    private val songs get() = read("story-songs", StorySongs.serializer()).tracks
+    private val settings get() = read("story-settings", StorySettingsPage.serializer())
+    private val archive get() = read("story-archive", StoryArchivePage.serializer())
+
+    /** The ground a story stands on: nothing of the app's own bars. */
+    private fun full(name: String, content: @Composable BoxScope.() -> Unit) = picture(name) { CompositionLocalProvider(LocalContentColor provides Color.White) { Box(Modifier.fillMaxSize().background(Color.Black), content = content) } }
+
+    private fun photo() = Bitmap.createBitmap(540, 960, Bitmap.Config.ARGB_8888).also {
+        Canvas(it).drawRect(0f, 0f, 540f, 960f, Paint().apply { shader = LinearGradient(0f, 0f, 540f, 960f, intArrayOf(0xFF24434D.toInt(), 0xFFB56B45.toInt(), 0xFF1D1A2A.toInt()), null, Shader.TileMode.CLAMP) })
+    }
+    private fun making(kind: StoryKind) = StoryMaking().apply { this.kind = kind; if (kind == StoryKind.Photo) { photo = photo(); file = java.io.File("photo.jpg") } }
+    private fun decorated() = making(StoryKind.Photo).apply {
+        caption = "ڕۆژێکی خۆش لەگەڵ @Karo Test"; tags = listOf(StoryExtras.Tag(9, "Karo Test")); at = Spot(50f, 62f, 28f, -4f)
+        add(StoryExtras.Sticker("emoji", "🔥", x = 78f, y = 18f, size = 72f, move = "beat"))
+        add(StoryExtras.Sticker("poll", "Tea or coffee?", x = 50f, y = 30f, size = 20f, options = listOf("Tea", "Coffee")))
+        add(StoryExtras.Sticker("place", "Erbil Citadel", x = 34f, y = 10f, size = 26f, lat = 36.19, lng = 44.0))
+        lines = listOf(StoryExtras.Line("#fdcb5c", 14f, listOf(200f, 1300f, 400f, 1350f, 600f, 1300f, 800f, 1350f)))
+    }
+
+    @Test fun storyOfAnother() = full("e14-viewer-words") { StoryViewer(StoryOpening(feed, 9), signedIn(designer), {}, {}) }
+    @Test fun storyAsClient() = full("e14-viewer-client") { StoryViewer(StoryOpening(feed.copy(can = feed.can.copy(post = false, reply = false)), 9), signedIn(client), {}, {}) }
+    @Test fun myStory() = full("e14-viewer-mine") { StoryViewer(StoryOpening(feed, 7), signedIn(designer), {}, {}) }
+    @Test @Config(fontScale = 1.6f) fun storyLargeText() = full("e14-viewer-large-text") { StoryViewer(StoryOpening(feed, 9), signedIn(designer), {}, {}) }
+    @Test fun insights() = full("e14-insights") { Insights(feed.mine!!.stories[0], read("story-activity", StoryActivity.serializer()), null, Modifier.fillMaxSize().padding(top = 40.dp), Modifier, {}, {}, {}) }
+
+    private fun editor(name: String, making: StoryMaking, isLooking: Boolean = false, message: String = "") = full(name) {
+        val hands = remember { StoryHands(making) }
+        EditorPicture(making, hands, null, false, false) {}
+        EditorBars(making, hands, isLooking, false, false, message, message.isNotEmpty(), {}, {}, {}, {}, {}, {})
+    }
+    @Test fun editorPhoto() = editor("e14-editor-photo", decorated())
+    @Test fun editorWords() = editor("e14-editor-empty", making(StoryKind.Text))
+    @Test fun editorBackgrounds() = editor("e14-editor-backgrounds", making(StoryKind.Text).apply { caption = "Good morning"; words = StoryWords(back = 2) }, isLooking = true)
+    @Test fun editorProblem() = editor("e14-editor-problem", decorated(), message = "You're offline.")
+    @Test @Config(fontScale = 1.6f) fun editorLargeText() = editor("e14-editor-large-text", decorated(), isLooking = true)
+    @Test fun wordsEditor() = full("e14-words") { val made = decorated(); EditorPicture(made, remember { StoryHands(made) }, null, true, false) {}; WordsEditor(made, listOf(StoryMember(9, "Karo Test"))) {} }
+    @Test fun drawing() = full("e14-drawing") { val made = decorated(); EditorPicture(made, remember { StoryHands(made) }, null, false, true) {}; DrawingPad(made.lines, {}) {} }
+    @Test fun allTools() = full("e14-tools") { ToolTray(true, decorated(), false, false, {}) {} }
+    @Test fun severalFiles() = full("e14-several") { SeveralFiles(List(4) { android.net.Uri.parse("content://x/$it") }, false, "", true, {}, {}) {} }
+
+    private fun camera(name: String, isRecording: Boolean = false, words: String = "", isProblem: Boolean = false, label: String = "") = full(name) {
+        CameraLook(isRecording, false, FlashWay.Auto, words, isProblem, label, false, feed.can, null, { 1f }, {}, {}, {}, {}, {}, {}, {}, {}, {}) { Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF24434D), Color(0xFFB56B45), Color(0xFF1D1A2A))))) }
+    }
+    @Test fun camera() = camera("e14-camera")
+    @Test fun cameraRecording() = camera("e14-camera-film", isRecording = true, label = "2.4×")
+    @Test fun cameraRefused() = camera("e14-camera-refused", words = StoryLens.NO_CAMERA, isProblem = true)
+
+    private fun page(name: String, page: StickerPage, edit: StoryExtras.Sticker? = null) = full(name) {
+        Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { StickerPages(page, {}, null, listOf(StoryMember(9, "Karo Test"), StoryMember(11, "شیلان نموونە")), edit) {} }
+    }
+    @Test fun trayWhole() = full("e14-tray") { StickerTray(true, signedIn(designer), null, null, false, {}) {} }
+    @Test fun trayFull() = full("e14-tray-full") { StickerTray(true, signedIn(designer), null, null, true, {}) {} }
+    private fun trayTab(name: String, tab: String) {
+        rule.mainClock.autoAdvance = false
+        full(name) { StickerTray(true, signedIn(designer), null, null, false, {}) {} }
+        rule.onAllNodesWithText(tab).onLast().performClick()
+        rule.mainClock.advanceTimeBy(600)
+        shoot(name)
+    }
+    private fun shoot(name: String) = rule.onRoot().captureRoboImage("build/pictures/$name.png")
+    @Test fun trayBadges() = trayTab("e14-tray-stickers", "Stickers")
+    @Test fun trayEmojis() = trayTab("e14-tray-emojis", "Emojis")
+    @Test fun mention() = page("e14-tray-mention", StickerPage.Mention)
+    @Test fun poll() = page("e14-tray-poll", StickerPage.Poll, StoryExtras.Sticker("poll", "Tea or coffee?", options = listOf("Tea", "Coffee", "چا")))
+    @Test fun countdown() = page("e14-tray-countdown", StickerPage.Countdown, StoryExtras.Sticker("countdown", "Launch", until = "2026-12-31T18:00:00+03:00"))
+    @Test fun weather() = page("e14-tray-weather", StickerPage.Weather)
+    @Test fun link() = page("e14-tray-link", StickerPage.Link)
+
+    private fun music(name: String, list: List<StorySong>?, shelf: String?, error: String? = null, limited: Boolean = false) = full(name) {
+        Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { MusicContent("", {}, shelf, list, limited, error, 2, true, 71f, {}, {}, {}, {}, {}, {}) }
+    }
+    @Test fun music() = music("e14-music", songs, "Chill")
+    @Test fun musicSaved() = music("e14-music-saved-empty", emptyList(), "Saved")
+    @Test fun musicLimited() = music("e14-music-limited", songs.take(2), null, limited = true)
+    @Test fun musicOffline() = music("e14-music-offline", null, "Chill", "You're offline.")
+    @Test fun soundEditor() = full("e14-sound") {
+        Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(16.dp)) { TuneEditor(tuneOf(songs[0], 42.0, true).copy(plays = 15.0), List(368) { 20 + it * 37 % 80 }, 42.0, true, false, null, {}, {}, {}) {} }
+    }
+
+    private fun archive(name: String, tab: Int, list: List<Story>? = archive.stories, error: String? = null) = picture(name, Tab.Profile) {
+        StoryArchiveContent(tab, {}, list, false, error, today, YearMonth.of(2026, 12), list, { null }, {}, {}, {}, { _, _ -> }, {})
+    }
+    @Test fun archiveGrid() = archive("e14-archive", 0)
+    @Test fun archiveMonth() = archive("e14-archive-month", 1)
+    @Test fun archiveEmpty() = archive("e14-archive-empty", 0, emptyList())
+    @Test fun archiveOffline() = archive("e14-archive-offline", 0, null, "You're offline.")
+
+    private fun settings(name: String, page: StorySettingsPage? = settings, error: String? = null, check: StoryCheck? = null) = picture(name, Tab.Profile) { StorySettingsContent(page, error, false, check?.let { 11 }, check, null, StorySettingsActions()) }
+    @Test @Config(qualifiers = "w412dp-h3300dp-xhdpi") fun settingsWhole() = settings("e14-settings", check = StoryCheck(settings.base, settings.base.mapValues { kotlinx.serialization.json.JsonPrimitive("Team default") }))
+    @Test fun settingsOffline() = settings("e14-settings-offline", null, "You're offline.")
+    @Test @Config(qualifiers = "w412dp-h3300dp-xhdpi", fontScale = 1.5f) fun settingsLargeText() = settings("e14-settings-large-text")
+    @Test @Config(qualifiers = "w412dp-h3000dp-xhdpi") fun ruleOfTeam() = picture("e14-rule-team", Tab.Profile) {
+        RuleEditor(settings, settings.rule("team").let { rule -> listOf("watch_from", "share").fold(rule) { all, key -> all.with(key, settings.base[key]) }.with("hours", settings.base["hours"]).with("ring", kotlinx.serialization.json.JsonArray(settings.general.ringNew.map { kotlinx.serialization.json.JsonPrimitive(it) })) }, false, {}) {}
+    }
+    @Test fun ruleOfPerson() = picture("e14-rule-person", Tab.Profile) { RuleEditor(settings, settings.rule("user", 21), false, {}) {} }
+}

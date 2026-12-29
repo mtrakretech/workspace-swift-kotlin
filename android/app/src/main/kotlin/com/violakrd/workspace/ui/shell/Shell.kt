@@ -81,10 +81,12 @@ import com.violakrd.workspace.ui.time.WorkTimerScreen
 import com.violakrd.workspace.ui.spaces.BoardScreen
 import com.violakrd.workspace.ui.spaces.SpacesScreen
 import com.violakrd.workspace.ui.sponsor.*
+import com.violakrd.workspace.ui.stories.*
 import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** The room the floating bars take. Every screen leaves it free at its ends. */
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
@@ -120,6 +122,7 @@ fun Shell(person: SignedIn) {
             openDay = { day, task -> parseWorkspaceDay(day)?.let { person.calendar.open(it, task) } },
             showReminders = { person.home.asked = RemindersAsked(it) },
             openChat = person.assistant::open,
+            openStory = { story -> person.scope.launch { person.stories.open(story) } },
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
@@ -197,6 +200,10 @@ fun Shell(person: SignedIn) {
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
+
+        // Stories cover everything, the bars too.
+        person.stories.opening?.let { opening -> StoryViewer(opening, person, onAdd = { person.stories.watched(); person.stories.add() }, onClose = person.stories::watched) }
+        person.stories.making?.let { making -> StoryComposer(person, making) }
     }
 }
 
@@ -207,11 +214,13 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     // Home and the calendar belong to a business. Profile and Tools stay open while an administrator still has to link one.
     if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
     when (place) {
-        Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
+        Place.Home -> HomeScreen(person)
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
         Place.Profile -> ProfileScreen(person, openArea) { navigator.open(if (it == "Notifications") Place.Alerts else Place.Later(it)) }
         Place.Alerts -> AlertsScreen(person, navigator::back)
+        Place.StoryArchive -> StoryArchiveScreen(person, navigator::back)
+        Place.StorySettings -> StorySettingsScreen(person, navigator::back)
         Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }
         is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
             AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)
