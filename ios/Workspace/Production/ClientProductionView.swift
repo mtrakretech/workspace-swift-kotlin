@@ -156,7 +156,7 @@ private struct RowCard: View {
     var body: some View {
         Panel {
             HStack(spacing: 8) {
-                Text(row.extra ? "Extra video \(row.position)" : "Video \(row.position)").font(.title)
+                Text("\(row.extra ? "Extra video" : "Row") \(row.position < 10 ? "0" : "")\(row.position)").font(.title).monospacedDigit()
                 if editor.failed {
                     Button(editor.state) { editor.save() }.font(.small).foregroundStyle(Look.late)
                 } else {
@@ -204,6 +204,10 @@ private struct RowCard: View {
                     }
                 }
                 .padding(.top, 14)
+            }
+            if let saved = ErbilTime.moment(row.savedAt) {
+                Text("Last saved by \(row.editorName ?? "somebody who left"), \(Clock.shortDay(saved)) \(Clock.time(saved))").font(.small).foregroundStyle(Look.faint).padding(
+                    .top, 12)
             }
         }
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(draft.cancelled ? Look.reel.opacity(0.5) : draft.posted ? Look.done.opacity(0.5) : .clear) }
