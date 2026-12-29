@@ -31,7 +31,7 @@ struct StoriesTests {
     }
 
     @Test func aSongShowsItsPictureWhenTheServerHasOne() throws {
-        let read = { try JSONDecoder().decode(StoryExtras.Song.self, from: Data($0.utf8)) }
+        let read: (String) throws -> StoryExtras.Song = { try JSONDecoder().decode(StoryExtras.Song.self, from: Data($0.utf8)) }
         #expect(try read(#"{"id":7,"title":"Slow Morning","artist":"Test Band","cover":true}"#).picture == "stories/music/7/cover")
         #expect(try read(#"{"id":7,"title":"Slow Morning","artist":"Test Band","cover":false}"#).picture == nil)
         #expect(try read(#"{"id":7}"#).picture == nil)
