@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.home.RemindersAsked
 import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Snowfall
@@ -227,6 +228,16 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Storage -> StorageScreen(person, navigator::back)
         Place.StoryArchive -> StoryArchiveScreen(person, navigator::back)
         Place.StorySettings -> StorySettingsScreen(person, navigator::back)
+        Place.Users -> UsersScreen(person, { openArea(Area.Mail) }, navigator::back)
+        Place.Roles -> RolesScreen(person, navigator::back)
+        Place.Telegram -> TelegramScreen(person, navigator::back)
+        Place.Activity -> ActivityScreen(person, navigator::back)
+        Place.CalendarSettings -> CalendarSettingsScreen(person, if (person.access.canOpen(Area.Telegram)) ({ openArea(Area.Telegram) }) else null, navigator::back)
+        Place.Announcements -> AnnouncementsScreen(person, navigator::back)
+        Place.Seo -> SeoScreen(person, navigator::back)
+        Place.Mail -> MailScreen(person, navigator::back)
+        Place.Branding -> BrandingScreen(person, navigator::back)
+        Place.Appearance -> AppearanceScreen(person, navigator::back)
         Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }
         is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
             AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)

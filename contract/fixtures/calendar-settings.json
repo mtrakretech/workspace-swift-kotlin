@@ -1,0 +1,59 @@
+{
+  "component": "Settings/Index",
+  "version": "v1",
+  "props": {
+    "settings": {
+      "calendar_title": {
+        "value": "Our plan"
+      },
+      "calendar_weekday_opacity": {
+        "value": "80"
+      }
+    },
+    "calendarSettingsSchema": {
+      "defaults": {
+        "calendar_title": "Calendar",
+        "calendar_empty_text": "No work",
+        "calendar_today_color": "#f4e8be",
+        "calendar_post_color": "#6366f1",
+        "calendar_weekday_opacity": "100"
+      },
+      "textFields": [
+        {
+          "key": "calendar_title",
+          "label": "Calendar title",
+          "description": "Above the month",
+          "placeholder": "Calendar"
+        },
+        {
+          "key": "calendar_empty_text",
+          "label": "Empty day text",
+          "description": "",
+          "placeholder": "No work"
+        }
+      ],
+      "colorGroups": [
+        {
+          "title": "Calendar colors",
+          "fields": [
+            {
+              "key": "calendar_today_color",
+              "label": "Today",
+              "description": "The ring around today"
+            },
+            {
+              "key": "calendar_post_color",
+              "label": "Post",
+              "description": ""
+            },
+            {
+              "key": "calendar_weekday_opacity",
+              "label": "Weekday opacity",
+              "description": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

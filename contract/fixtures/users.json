@@ -1,0 +1,159 @@
+{
+  "component": "Users/Index",
+  "version": "v1",
+  "props": {
+    "users": [
+      {
+        "id": 1,
+        "name": "Karo Test",
+        "email": "karo@example.com",
+        "is_active": true,
+        "signup_pending": 0,
+        "avatar_url": null,
+        "client_id": null,
+        "client": null,
+        "roles": [
+          {
+            "id": 1,
+            "name": "Super Admin",
+            "slug": "super-admin"
+          },
+          {
+            "id": 2,
+            "name": "Employee",
+            "slug": "employee"
+          }
+        ],
+        "workspace_client_assignments": [],
+        "telegram_usernames": null,
+        "attendance_employee_id": "101"
+      },
+      {
+        "id": 7,
+        "name": "Rona Test",
+        "email": "rona@example.com",
+        "is_active": true,
+        "signup_pending": 0,
+        "avatar_url": null,
+        "client_id": null,
+        "client": null,
+        "roles": [
+          {
+            "id": 2,
+            "name": "Employee",
+            "slug": "employee"
+          },
+          {
+            "id": 3,
+            "name": "Designer",
+            "slug": "designer"
+          }
+        ],
+        "workspace_client_assignments": [],
+        "telegram_usernames": null,
+        "attendance_employee_id": "102"
+      },
+      {
+        "id": 8,
+        "name": "شیلان نموونە",
+        "email": "shilan@example.com",
+        "is_active": false,
+        "signup_pending": 0,
+        "avatar_url": null,
+        "client_id": null,
+        "client": null,
+        "roles": [
+          {
+            "id": 2,
+            "name": "Employee",
+            "slug": "employee"
+          },
+          {
+            "id": 5,
+            "name": "Manager",
+            "slug": "manager"
+          }
+        ],
+        "workspace_client_assignments": [],
+        "telegram_usernames": null,
+        "attendance_employee_id": null
+      },
+      {
+        "id": 9,
+        "name": "Cafe Sample",
+        "email": "cafe@example.com",
+        "is_active": true,
+        "signup_pending": 0,
+        "avatar_url": null,
+        "client_id": 11,
+        "client": {
+          "id": 11,
+          "name": "Cafe Sample"
+        },
+        "roles": [
+          {
+            "id": 4,
+            "name": "Client",
+            "slug": "client"
+          }
+        ],
+        "workspace_client_assignments": [],
+        "telegram_usernames": null,
+        "attendance_employee_id": null
+      },
+      {
+        "id": 12,
+        "name": "New Person",
+        "email": "new@example.com",
+        "is_active": false,
+        "signup_pending": 1,
+        "avatar_url": null,
+        "client_id": null,
+        "client": null,
+        "roles": [],
+        "workspace_client_assignments": [],
+        "telegram_usernames": null,
+        "attendance_employee_id": null
+      }
+    ],
+    "roles": [
+      {
+        "id": 1,
+        "name": "Super Admin",
+        "slug": "super-admin"
+      },
+      {
+        "id": 2,
+        "name": "Employee",
+        "slug": "employee"
+      },
+      {
+        "id": 3,
+        "name": "Designer",
+        "slug": "designer"
+      },
+      {
+        "id": 4,
+        "name": "Client",
+        "slug": "client"
+      },
+      {
+        "id": 5,
+        "name": "Manager",
+        "slug": "manager"
+      }
+    ],
+    "clients": [
+      {
+        "id": 11,
+        "name": "Cafe Sample",
+        "main_logo_url": null
+      },
+      {
+        "id": 12,
+        "name": "Gym Sample",
+        "main_logo_url": null
+      }
+    ]
+  }
+}

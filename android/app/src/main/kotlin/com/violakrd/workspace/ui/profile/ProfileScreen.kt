@@ -101,6 +101,9 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, s
                 row(Area.Seo, Icons.Globe, "SEO Viola", "Browser tab and link previews"),
                 row(Area.CalendarSettings, Icons.Calendar, "Calendar settings", "Words and colours of the calendar"),
                 row(Area.Telegram, Icons.Send, "Telegram", "Alerts and reports in Telegram"),
+                row(Area.Mail, Icons.Mail, "Email & access", "Delivery, signup rules and templates"),
+                row(Area.Branding, Icons.Star, "Workspace branding", "Logo, name and shared theme"),
+                row(Area.Appearance, Icons.Palette, "Appearance & content", "Colours and text by section"),
             ))
             Card(Icons.Database, "Storage", if (access.isAdmin) "Review disk usage and safe cleanup guidance" else "What this app keeps on your phone", 2) { openPage(Place.Storage) }
             Card(Icons.SignOut, "Log Out", null, 3, color = Color(0xFFFB7185)) { asking = true }

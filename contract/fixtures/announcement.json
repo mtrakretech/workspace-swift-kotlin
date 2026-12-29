@@ -1,0 +1,28 @@
+{
+  "recipients": [
+    {
+      "id": 1,
+      "name": "Karo Test",
+      "readAt": "2026-12-28T15:05:00.000000Z",
+      "message": "سبەی"
+    },
+    {
+      "id": 7,
+      "name": "Rona Test",
+      "readAt": null,
+      "message": "سبەی"
+    }
+  ],
+  "deliveries": [
+    {
+      "platform": "apple",
+      "status": "accepted",
+      "total": 4
+    },
+    {
+      "platform": "android",
+      "status": "failed",
+      "total": 1
+    }
+  ]
+}

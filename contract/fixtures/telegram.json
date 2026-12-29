@@ -1,0 +1,153 @@
+{
+  "component": "Settings/Telegram",
+  "version": "v1",
+  "props": {
+    "config": {
+      "enabled": 1,
+      "has_token": true,
+      "bot_username": "sample_bot",
+      "rules": {
+        "editing": "both",
+        "posted": "checked",
+        "cancelled": "off"
+      },
+      "max_attempts": 5,
+      "delay_seconds": 90,
+      "date_condition": "any",
+      "worker_heartbeat": "2026-12-29T08:59:00.000000Z",
+      "notification_method": "production_team",
+      "production_destination_ids": [
+        1
+      ]
+    },
+    "destinations": [
+      {
+        "id": 1,
+        "name": "Production group",
+        "type": "group",
+        "chat_id": "-1000000000001",
+        "thread_id": 4,
+        "enabled": 1,
+        "telegram_saved_template_id": 3,
+        "saved_template": {
+          "id": 3,
+          "name": "Production update"
+        }
+      },
+      {
+        "id": 2,
+        "name": "Karo",
+        "type": "private",
+        "chat_id": 1000001,
+        "thread_id": 0,
+        "enabled": false,
+        "telegram_saved_template_id": null,
+        "saved_template": null
+      }
+    ],
+    "savedTemplates": [
+      {
+        "id": 3,
+        "name": "Production update",
+        "template": "*{{client}}*\n{{changes}}",
+        "direction": "ltr",
+        "type": "text"
+      },
+      {
+        "id": 4,
+        "name": "کارتی کڕیار",
+        "template": "*{{client}}*\n{{changes}}",
+        "direction": "rtl",
+        "type": "graphic"
+      }
+    ],
+    "users": [
+      {
+        "id": 1,
+        "name": "Karo Test",
+        "email": "karo@example.com",
+        "is_active": true,
+        "telegram_usernames": [
+          "@karo_test"
+        ]
+      },
+      {
+        "id": 7,
+        "name": "Rona Test",
+        "email": "rona@example.com",
+        "is_active": false,
+        "telegram_usernames": null
+      }
+    ],
+    "productionTemplateDefault": "*{{client}}*\n{{changes}}",
+    "discoveredChats": [],
+    "messageConfig": {
+      "template": "*{{client}}*\n{{changes}}",
+      "templates": {
+        "en": {
+          "text": "*{{client}}*\n{{changes}}",
+          "direction": "ltr"
+        },
+        "ku": {
+          "text": "*کڕیار:* {{client}}",
+          "direction": "rtl"
+        }
+      },
+      "defaults": {},
+      "active": "en",
+      "silent": 0,
+      "disable_link_preview": 1
+    },
+    "changeConfig": {
+      "combine_changes": true,
+      "notify_date": false,
+      "notify_xam": false
+    },
+    "counts": {
+      "pending": 2,
+      "sent": 140,
+      "failed": 1
+    },
+    "deliveries": {
+      "current_page": 1,
+      "data": [
+        {
+          "id": 31,
+          "destination_name": "Production group",
+          "status": "failed",
+          "attempts": 5,
+          "created_at": "2026-12-29T08:10:00.000000Z",
+          "sent_at": null,
+          "last_error": "Telegram did not answer.",
+          "event": {
+            "kind": "production",
+            "payload": {
+              "client": "Cafe Sample",
+              "actor": "Rona Test",
+              "recorded_at": "2026-12-29"
+            }
+          }
+        },
+        {
+          "id": 30,
+          "destination_name": "Karo",
+          "status": "sent",
+          "attempts": 1,
+          "created_at": "2026-12-29T08:00:00.000000Z",
+          "sent_at": "2026-12-29T08:00:03.000000Z",
+          "last_error": null,
+          "event": {
+            "kind": "test",
+            "payload": []
+          }
+        }
+      ],
+      "prev_page_url": null,
+      "next_page_url": "https://example.com/?page=2"
+    },
+    "flash": {
+      "success": null,
+      "error": null
+    }
+  }
+}

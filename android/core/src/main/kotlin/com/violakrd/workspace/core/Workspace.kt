@@ -80,7 +80,7 @@ private data class Applicants(val users: List<Applicant> = emptyList())
 @Serializable
 private data class Findings(val items: List<Finding> = emptyList())
 
-private fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
+internal fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject(fields.associate { (name, value) -> name to JsonPrimitive(value) })
 
 /** Every request the screens make, by the name of what a person does. */
 public class Workspace(public val http: WorkspaceHttp) {
@@ -719,6 +719,7 @@ public class Workspace(public val http: WorkspaceHttp) {
     public fun file(link: String?): HttpUrl? = http.resolve(link)
 
     public val assistant: Assistant = Assistant(http)
+    public val admin: Administration = Administration(http)
 }
 
 @kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)

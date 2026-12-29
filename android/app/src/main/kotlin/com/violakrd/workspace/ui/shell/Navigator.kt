@@ -41,6 +41,16 @@ sealed interface Place : NavKey {
     @Serializable data object Storage : Place
     @Serializable data object StoryArchive : Place
     @Serializable data object StorySettings : Place
+    @Serializable data object Users : Place
+    @Serializable data object Roles : Place
+    @Serializable data object Telegram : Place
+    @Serializable data object Activity : Place
+    @Serializable data object CalendarSettings : Place
+    @Serializable data object Announcements : Place
+    @Serializable data object Seo : Place
+    @Serializable data object Mail : Place
+    @Serializable data object Branding : Place
+    @Serializable data object Appearance : Place
     @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
@@ -171,7 +181,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Spaces -> Tab.Calendar to Place.Spaces
     Area.Reports -> Tab.Calendar to Place.Reports
     Area.LateWork -> Tab.Calendar to Place.LateWork
-    Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
+    Area.CalendarSettings -> Tab.Profile to Place.CalendarSettings
     Area.ClientAssets -> Tab.Tools to Place.Clients
     Area.Inspiration -> Tab.Tools to Place.Inspiration
     Area.Passwords -> Tab.Tools to Place.Passwords
@@ -190,16 +200,19 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
     Area.FontStudio -> Tab.Tools to Place.Later("Font")
     Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
-    Area.Users -> Tab.Profile to Place.Later("Users")
-    Area.Roles -> Tab.Profile to Place.Later("Roles")
-    Area.Telegram -> Tab.Profile to Place.Later("Telegram")
-    Area.ActivityLog -> Tab.Profile to Place.Later("Activity log")
+    Area.Users -> Tab.Profile to Place.Users
+    Area.Roles -> Tab.Profile to Place.Roles
+    Area.Telegram -> Tab.Profile to Place.Telegram
+    Area.ActivityLog -> Tab.Profile to Place.Activity
     Area.StoryArchive -> Tab.Profile to Place.StoryArchive
     Area.StorySettings -> Tab.Profile to Place.StorySettings
     Area.ScreenTime -> Tab.Profile to Place.ScreenTime
     Area.Storage -> Tab.Profile to Place.Storage
-    Area.Announcements -> Tab.Profile to Place.Later("Announcements")
-    Area.Seo -> Tab.Profile to Place.Later("SEO Viola")
+    Area.Announcements -> Tab.Profile to Place.Announcements
+    Area.Seo -> Tab.Profile to Place.Seo
+    Area.Mail -> Tab.Profile to Place.Mail
+    Area.Branding -> Tab.Profile to Place.Branding
+    Area.Appearance -> Tab.Profile to Place.Appearance
 }
 
 val Area.isBuilt: Boolean get() = place().second !is Place.Later
@@ -236,7 +249,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         is Destination.Conversation -> access.canOpen(Area.Assistant).also { if (it) { chat(); openChat(destination.id) } }
         is Destination.Story -> { home(); openStory(destination.id); true }
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
-        Destination.Approvals -> go(Area.Users, Place.Later("Users"))
+        Destination.Approvals -> go(Area.Users)
         Destination.Unknown -> go(Area.Inbox)
     }
 }

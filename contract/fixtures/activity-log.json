@@ -1,0 +1,207 @@
+{
+  "component": "ActivityLogs/Index",
+  "version": "v1",
+  "props": {
+    "logs": {
+      "items": [
+        {
+          "id": 90,
+          "user_id": 7,
+          "user_avatar": null,
+          "user_name": "Rona Test",
+          "action": "tasks.update",
+          "category": "tasks",
+          "description": "Rona Test updated Winter menu for Cafe Sample",
+          "route_name": null,
+          "status_code": 200,
+          "ip_address": "192.0.2.7",
+          "user_agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36",
+          "metadata": {
+            "method": "PUT",
+            "context": {
+              "client": {
+                "id": 11,
+                "name": "Cafe Sample",
+                "logo_url": null,
+                "logo_file": "f1"
+              },
+              "task": {
+                "id": 501,
+                "name": "Winter menu",
+                "date": "2026-12-30",
+                "prepare_date": "2026-12-29",
+                "production_date": null,
+                "cgi_date": null,
+                "assignees": [
+                  "Rona Test"
+                ],
+                "notes": "Two photos"
+              }
+            },
+            "events": [
+              {
+                "type": "updated",
+                "resource": "ScheduledTask",
+                "id": 501,
+                "name": "Winter menu",
+                "context": {
+                  "client": {
+                    "id": 11,
+                    "name": "Cafe Sample",
+                    "logo_url": null,
+                    "logo_file": "f1"
+                  },
+                  "task": {
+                    "id": 501,
+                    "name": "Winter menu",
+                    "date": "2026-12-30",
+                    "prepare_date": "2026-12-29",
+                    "production_date": null,
+                    "cgi_date": null,
+                    "assignees": [
+                      "Rona Test"
+                    ],
+                    "notes": "Two photos"
+                  }
+                },
+                "before": {
+                  "status": "pending",
+                  "completed_at": null,
+                  "is_extra": false
+                },
+                "after": {
+                  "status": "posted",
+                  "completed_at": "2026-12-29",
+                  "is_extra": false
+                }
+              }
+            ],
+            "files": [
+              {
+                "id": "f2",
+                "name": "menu.png",
+                "size": 245760,
+                "mime": "image/png"
+              },
+              {
+                "id": "f3",
+                "name": "brief.pdf",
+                "size": 1048576,
+                "mime": "application/pdf"
+              }
+            ]
+          },
+          "created_at": "2026-12-29T09:30:00.000000Z"
+        },
+        {
+          "id": 89,
+          "user_id": 7,
+          "user_avatar": null,
+          "user_name": "Karo Test",
+          "action": "users.store",
+          "category": "users",
+          "description": "Created or submitted users",
+          "route_name": null,
+          "status_code": 200,
+          "ip_address": "192.0.2.7",
+          "user_agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36",
+          "metadata": {
+            "method": "POST",
+            "events": [
+              {
+                "type": "created",
+                "resource": "User",
+                "id": 12,
+                "name": "New Person",
+                "context": [],
+                "before": null,
+                "after": {
+                  "name": "New Person",
+                  "is_active": true
+                }
+              }
+            ]
+          },
+          "created_at": "2026-12-29T09:31:00.000000Z"
+        },
+        {
+          "id": 88,
+          "user_id": 7,
+          "user_avatar": null,
+          "user_name": "Rona Test",
+          "action": "POST",
+          "category": "other",
+          "description": "Created or submitted clients-calendar/workspace/notifications/status",
+          "route_name": "workspace.notifications.status",
+          "status_code": 200,
+          "ip_address": "192.0.2.7",
+          "user_agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36",
+          "metadata": {
+            "method": "POST"
+          },
+          "created_at": "2026-12-29T09:32:00.000000Z"
+        },
+        {
+          "id": 87,
+          "user_id": 7,
+          "user_avatar": null,
+          "user_name": "Rona Test",
+          "action": "login",
+          "category": "authentication",
+          "description": "Signed in",
+          "route_name": null,
+          "status_code": 200,
+          "ip_address": "192.0.2.7",
+          "user_agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36",
+          "metadata": [],
+          "created_at": "2026-12-29T09:33:00.000000Z"
+        },
+        {
+          "id": 86,
+          "user_id": 7,
+          "user_avatar": null,
+          "user_name": "Rona Test",
+          "action": "settings.update",
+          "category": "settings",
+          "description": "Updated settings",
+          "route_name": null,
+          "status_code": 422,
+          "ip_address": "192.0.2.7",
+          "user_agent": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36",
+          "metadata": {
+            "method": "PUT",
+            "outcome": "unsuccessful",
+            "submitted": {
+              "calendar_title": "نوێ"
+            },
+            "fields": [
+              "calendar_title"
+            ]
+          },
+          "created_at": "2026-12-29T09:34:00.000000Z"
+        }
+      ],
+      "hasMore": true
+    },
+    "users": [
+      {
+        "id": 1,
+        "name": "Karo Test"
+      },
+      {
+        "id": 7,
+        "name": "Rona Test"
+      }
+    ],
+    "categories": [
+      "authentication",
+      "settings",
+      "tasks",
+      "users"
+    ],
+    "filters": {
+      "from": null,
+      "to": null
+    }
+  }
+}

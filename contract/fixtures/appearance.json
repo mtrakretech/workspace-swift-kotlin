@@ -1,0 +1,37 @@
+{
+  "sections": {
+    "calendar": {
+      "background": "#101418",
+      "surface": "#1b2026",
+      "text": "#6b6f75",
+      "muted": "#a6a6a6",
+      "border": "#373737",
+      "accent": "#f4e8be",
+      "accent_text": "#191919",
+      "opacity": 90,
+      "title": "Our plan",
+      "description": "",
+      "use_palette": true,
+      "tokens": {
+        "--sample-color": "#ff8800"
+      },
+      "copy": {
+        "copy-0123456789ab": "New task"
+      }
+    },
+    "reports": {
+      "background": "#0e0e0e",
+      "surface": "#181818",
+      "text": "#f5f5f5",
+      "muted": "#a6a6a6",
+      "border": "#373737",
+      "accent": "#f4e8be",
+      "accent_text": "#191919",
+      "opacity": 100,
+      "title": null,
+      "description": null,
+      "tokens": [],
+      "copy": []
+    }
+  }
+}

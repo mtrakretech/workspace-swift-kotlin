@@ -1,0 +1,21 @@
+{
+  "app_name": "Viola Workspace",
+  "app_tagline": "Marketing and Technology Agency",
+  "footer_text": null,
+  "primary_color": "#f4e8be",
+  "secondary_color": "#c2c2c2",
+  "background_color": "#0e0e0e",
+  "surface_color": "#181818",
+  "text_color": "#f5f5f5",
+  "border_color": "#373737",
+  "dashboard_title": "{greeting}, {name}!",
+  "dashboard_subtitle": "Here's your work overview.",
+  "dashboard_title_color": "#f4e8be",
+  "dashboard_subtitle_color": "#a6a6a6",
+  "dashboard_use_primary": "1",
+  "header_logo_size": "40",
+  "header_text_size": "13",
+  "header_gap": "12",
+  "header_show_name": "1",
+  "logo": null
+}

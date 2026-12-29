@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "host": "smtp.example.com",
+    "port": 587,
+    "username": "mail@example.com",
+    "from": "mail@example.com",
+    "default_role": null,
+    "notify": "karo@example.com",
+    "selected": 0,
+    "templates": [
+      {
+        "name": "Code",
+        "subject": "Your code",
+        "body": "Your code is {{code}}"
+      },
+      {
+        "name": "کوردی",
+        "subject": "کۆدەکەت",
+        "body": "کۆدەکەت: {{code}}"
+      }
+    ],
+    "password_set": true
+  },
+  "roles": []
+}
