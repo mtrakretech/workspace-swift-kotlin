@@ -98,7 +98,7 @@ jobs:
       - run: |
           gh run download "$GITHUB_RUN_ID" -p 'iphone-pictures-*' -D parts || exit 0
           mkdir built
-          mv parts/*/*.png built/
+          for one in parts/*/*.png; do mv -f "$one" built/; done
           cd built
           git init -q -b pictures-iphone
           git add -- *.png

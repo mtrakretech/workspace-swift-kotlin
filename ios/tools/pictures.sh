@@ -7,6 +7,7 @@ mkdir -p "$2"
 out=$(cd "$2" && pwd)
 fixtures=$(cd "$(dirname "$0")/../../contract/fixtures" && pwd)
 turn=$(mktemp -d)
+failed=0
 say() { echo "$(date +%T) $*"; }
 # macOS has no timeout command, and a simulator that hangs would hold the build for an hour.
 # One that hangs too deep to be stopped is left behind.
@@ -46,23 +47,50 @@ open_app() { # person, screens, more
 }
 shoot() { say "$1"; within 60 xcrun simctl io "$phone" screenshot "$out/$1.png" 2>/dev/null || say "No picture of $1"; }
 
-# One start of the app goes through all the screens of one person: a start is the slow part.
-# The last two words are a setting, as if this phone had answered the question about notifications already.
+# What the app is doing while a screen does not come, so the log says where it hangs.
+look_inside() {
+  local app_id
+  app_id=$(pgrep -x Viola | head -1 || true)
+  if [ -z "$app_id" ]; then say "The app is gone"; return; fi
+  ps -o %cpu=,time= -p "$app_id" || true
+  within 60 sample "$app_id" 2 -file "$turn.txt" >/dev/null 2>&1 || true
+  if [ -f "$turn.txt" ]; then
+    grep "(in Viola" "$turn.txt" | sed -E 's/^[ +!:|]*//' | cut -c1-220 | head -40 || true
+    sed -n '/Sort by top of stack/,$p' "$turn.txt" | cut -c1-160 | head -14
+    rm -f "$turn.txt"
+  fi
+}
+
+# One start of the app goes through all the screens of one person: a start is the slow part. When a screen does not come,
+# the next start goes on behind it. The last two words of the start are a setting, as if this phone had answered the
+# question about notifications already.
 tour() { # person, screens, a word behind the names
-  rm -f "$turn"/*
-  open_app "$1" "$2" -alerts-asked 9999999999
-  local quiet=0 found
-  while [ ! -e "$turn/end" ]; do
-    found=$(ls "$turn" | grep -v '^end$' | head -1 || true)
-    if [ -n "$found" ]; then
-      shoot "$found-$1${3:-}"
-      rm -f "$turn/$found"
-      quiet=0
-    else
-      sleep 0.3
-      quiet=$((quiet + 1))
-      if [ "$quiet" -gt 300 ]; then say "$1 stands still"; shoot "stuck-$1${3:-}"; return; fi
-    fi
+  local left=$2 quiet found
+  while [ -n "$left" ]; do
+    rm -f "$turn"/*
+    open_app "$1" "$left" -alerts-asked 9999999999 || say "The app did not start"
+    quiet=0
+    while [ ! -e "$turn/end" ]; do
+      found=$(ls "$turn" | grep -v '^end$' | head -1 || true)
+      if [ -n "$found" ]; then
+        shoot "$found-$1${3:-}"
+        if [ "$left" = "${left#* }" ]; then left=""; else left=${left#* }; fi
+        rm -f "$turn/$found"
+        quiet=0
+      else
+        sleep 0.3
+        quiet=$((quiet + 1))
+        if [ "$quiet" -gt 200 ]; then
+          say "${left%% *}-$1 does not come"
+          failed=1
+          look_inside
+          shoot "stuck-${left%% *}-$1${3:-}"
+          if [ "$left" = "${left#* }" ]; then left=""; else left=${left#* }; fi
+          break
+        fi
+      fi
+    done
+    if [ -e "$turn/end" ]; then return; fi
   done
 }
 
@@ -87,5 +115,6 @@ case ${3:-all} in team | all) tour admin "home story-editor calendar day product
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
 case ${3:-all} in tablet) tour admin "home calendar production reports tools notes board assistant-talk" -tablet ;; esac
+if [ "$failed" = 1 ]; then echo "Some screens did not come." >&2; exit 1; fi
 running=$(xcrun simctl spawn "$phone" launchctl list)
 if grep -q com.violakrd.workspace <<<"$running"; then echo "The app is still running after the last picture."; else echo "The app closed itself." >&2; exit 1; fi
