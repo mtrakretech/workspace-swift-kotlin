@@ -53,6 +53,27 @@ jobs:
           path: build.log
           retention-days: 7
 
+  # As a real iPhone gets it: optimised, for the phone's own chip. Only without a signature, because the keys are not here.
+  phone:
+    if: github.ref_name == 'main' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build for a real iPhone
+        run: |
+          set -o pipefail
+          xcodebuild build -project ios/Viola.xcodeproj -scheme Viola -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/phone CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | grep -E "error:|\*\* BUILD" | sort -u
+      - name: What is in it
+        run: |
+          app=build/phone/Build/Products/Release-iphoneos/Viola.app
+          du -sh "$app"; ls "$app/PlugIns"
+          # Nothing of the invented answers and pictures may be in the real app.
+          if grep -rqa VIOLA_FIXTURES "$app"; then echo "The demo is in the real app." >&2; exit 1; fi
+
   # The main branch gets what was drawn and looked at on a branch before.
   draw:
     if: github.ref_name != 'main'
