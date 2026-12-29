@@ -16,12 +16,18 @@ struct ReportsView: View {
                 if let page = model.page.value {
                     if let problem = model.page.error { OldNews(problem: problem) }
                     if let late = page.lateWork { LateRow(count: late) { navigator.open(.lateWork) } }
-                    SummaryCard(title: "Designs", kind: .design, done: page.designs.completed, planned: page.designs.planned,
-                                parts: [Part(name: "Done", count: page.designs.completed, color: Look.design)],
-                                numbers: [("Done", page.designs.completed), ("Pending", page.designs.pending)])
-                    SummaryCard(title: "Reels", kind: .reel, done: page.reels.completed, planned: page.reels.planned,
-                                parts: [Part(name: "Posted", count: page.reels.completed, color: Look.reel), Part(name: "Edited, not posted", count: page.reels.edited, color: Look.reel.opacity(0.45))],
-                                numbers: [("Posted", page.reels.completed), ("Edited, not posted", page.reels.edited), ("Pending", page.reels.pending)] + (page.reels.extra > 0 ? [("Extra", page.reels.extra)] : []))
+                    SummaryCard(
+                        title: "Designs", kind: .design, done: page.designs.completed, planned: page.designs.planned,
+                        parts: [Part(name: "Done", count: page.designs.completed, color: Look.design)],
+                        numbers: [("Done", page.designs.completed), ("Pending", page.designs.pending)])
+                    SummaryCard(
+                        title: "Reels", kind: .reel, done: page.reels.completed, planned: page.reels.planned,
+                        parts: [
+                            Part(name: "Posted", count: page.reels.completed, color: Look.reel),
+                            Part(name: "Edited, not posted", count: page.reels.edited, color: Look.reel.opacity(0.45))
+                        ],
+                        numbers: [("Posted", page.reels.completed), ("Edited, not posted", page.reels.edited), ("Pending", page.reels.pending)]
+                            + (page.reels.extra > 0 ? [("Extra", page.reels.extra)] : []))
                     if showsTeam, !page.topClients.isEmpty, model.clientId == nil { Podium(top: page.topClients) }
                     if page.timeline.count > 1 {
                         ChartPanel(title: "Day by day") {
@@ -34,7 +40,9 @@ struct ReportsView: View {
                     if !page.byType.isEmpty { KindsCard(page: page) }
                     if !page.byClient.isEmpty, model.clientId == nil {
                         ChartPanel(title: "Calendar tasks by client") {
-                            Longest(all: page.byClient) { one in NamedBar(name: one.name, end: "\(one.count)", parts: [Part(name: "tasks", count: one.count, color: Look.cream)], total: page.byClient[0].count) }
+                            Longest(all: page.byClient) { one in
+                                NamedBar(name: one.name, end: "\(one.count)", parts: [Part(name: "tasks", count: one.count, color: Look.cream)], total: page.byClient[0].count)
+                            }
                         }
                     }
                     if !page.clientPackages.isEmpty {
@@ -71,7 +79,14 @@ struct ReportsView: View {
 
     private func clientPicker(_ model: ReportsModel) -> some View {
         Menu {
-            Picker("Client", selection: Binding { model.clientId } set: { model.choose(client: $0) }) {
+            Picker(
+                "Client",
+                selection: Binding {
+                    model.clientId
+                } set: {
+                    model.choose(client: $0)
+                }
+            ) {
                 Text("All clients").tag(Int?.none)
                 ForEach(model.clients) { Text($0.name).tag(Int?.some($0.id)) }
             }
@@ -99,7 +114,8 @@ private struct LateRow: View {
                     Image(systemName: "clock.badge.exclamationmark").font(.system(size: 21)).foregroundStyle(count > 0 ? Look.late : Look.done)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Late work").font(.title)
-                        Text(count == 0 ? "Nothing is late" : count == 1 ? "1 task is not marked done" : "\(count) tasks are not marked done").font(.small).foregroundStyle(Look.quiet)
+                        Text(count == 0 ? "Nothing is late" : count == 1 ? "1 task is not marked done" : "\(count) tasks are not marked done").font(.small).foregroundStyle(
+                            Look.quiet)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint)
@@ -198,11 +214,17 @@ private struct PeopleCard: View {
     var body: some View {
         ChartPanel(title: "Work by person") {
             Longest(all: people) { one in
-                NamedBar(name: one.name, end: "\(one.done) of \(one.total) done", parts: [
-                    Part(name: "Designs", count: one.designs, color: Look.design), Part(name: "Reels", count: one.reels, color: Look.reel), Part(name: "Other", count: one.other, color: Look.faint),
-                ], total: people[0].total, face: (one.avatar, one.name))
+                NamedBar(
+                    name: one.name, end: "\(one.done) of \(one.total) done",
+                    parts: [
+                        Part(name: "Designs", count: one.designs, color: Look.design), Part(name: "Reels", count: one.reels, color: Look.reel),
+                        Part(name: "Other", count: one.other, color: Look.faint)
+                    ], total: people[0].total, face: (one.avatar, one.name))
             }
-            Legend(parts: [Part(name: "Designs", color: Look.design), Part(name: "Reels", color: Look.reel)] + (people.contains { $0.other > 0 } ? [Part(name: "Other", color: Look.faint)] : [])).padding(.top, 16)
+            Legend(
+                parts: [Part(name: "Designs", color: Look.design), Part(name: "Reels", color: Look.reel)]
+                    + (people.contains { $0.other > 0 } ? [Part(name: "Other", color: Look.faint)] : [])
+            ).padding(.top, 16)
         }
     }
 }
@@ -214,12 +236,15 @@ private struct RecordingsCard: View {
         ChartPanel(title: "Filmed videos", words: "Named recordings inside these days") {
             Longest(all: rows) { one in
                 let edited = max(0, one.edited - one.posted)
-                NamedBar(name: one.name, end: "\(one.filmed) filmed", parts: [
-                    Part(name: "Posted", count: one.posted, color: Look.done), Part(name: "Edited", count: edited, color: Look.edited),
-                    Part(name: "Filmed", count: max(0, one.filmed - one.posted - edited), color: Look.reel),
-                ], total: rows[0].filmed)
+                NamedBar(
+                    name: one.name, end: "\(one.filmed) filmed",
+                    parts: [
+                        Part(name: "Posted", count: one.posted, color: Look.done), Part(name: "Edited", count: edited, color: Look.edited),
+                        Part(name: "Filmed", count: max(0, one.filmed - one.posted - edited), color: Look.reel)
+                    ], total: rows[0].filmed)
             }
-            Legend(parts: [Part(name: "Posted", color: Look.done), Part(name: "Edited, not posted", color: Look.edited), Part(name: "Only filmed", color: Look.reel)]).padding(.top, 16)
+            Legend(parts: [Part(name: "Posted", color: Look.done), Part(name: "Edited, not posted", color: Look.edited), Part(name: "Only filmed", color: Look.reel)]).padding(
+                .top, 16)
         }
     }
 }
@@ -232,7 +257,10 @@ private struct KindsCard: View {
         ChartPanel(title: "Kinds of work") {
             Longest(all: types) { one in NamedBar(name: one.name, end: "\(one.count)", parts: [Part(name: one.name, count: one.count, color: color(one))], total: types[0].count) }
             if phases.designs + phases.reels + phases.both > 0 {
-                let parts = [Part(name: "Posting", count: phases.designs, color: Look.design), Part(name: "Production", count: phases.reels, color: Look.reel), Part(name: "Preparing and posting", count: phases.both, color: Look.both)]
+                let parts = [
+                    Part(name: "Posting", count: phases.designs, color: Look.design), Part(name: "Production", count: phases.reels, color: Look.reel),
+                    Part(name: "Preparing and posting", count: phases.both, color: Look.both)
+                ]
                 Divider().overlay(.white.opacity(0.08)).padding(.vertical, 16)
                 SplitBar(parts: parts, total: phases.designs + phases.reels + phases.both)
                 Legend(parts: parts.filter { $0.count > 0 }, hasCounts: true).padding(.top, 12)
@@ -288,7 +316,9 @@ private struct Podium: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 8).frame(maxWidth: .infinity).frame(height: height)
-            .background(LinearGradient(colors: [color.opacity(0.32), color.opacity(0.06)], startPoint: .top, endPoint: .bottom), in: .rect(topLeadingRadius: 16, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 16))
+            .background(
+                LinearGradient(colors: [color.opacity(0.32), color.opacity(0.06)], startPoint: .top, endPoint: .bottom),
+                in: .rect(topLeadingRadius: 16, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 16))
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("Place \(place), \(one.name), \(words(one))")
     }
@@ -300,17 +330,22 @@ private struct PackageCard: View {
     var body: some View {
         Panel(padding: 14) {
             HStack(spacing: 14) {
-                Ring(part: Double(one.progress) / 100, color: one.isCovered ? Look.done : Look.cream, width: 3) { Portrait(address: one.logo, name: one.name, size: 46) }.frame(width: 58, height: 58)
+                Ring(part: Double(one.progress) / 100, color: one.isCovered ? Look.done : Look.cream, width: 3) { Portrait(address: one.logo, name: one.name, size: 46) }.frame(
+                    width: 58, height: 58)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Words(one.name).font(.strong).lineLimit(1)
                         Spacer(minLength: 0)
-                        if one.isCovered { Image(systemName: "checkmark.seal.fill").foregroundStyle(Look.done).accessibilityLabel("The package is covered") }
-                        else if one.hasPackage { Text("\(one.progress)%").font(.strong) }
+                        if one.isCovered {
+                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Look.done).accessibilityLabel("The package is covered")
+                        } else if one.hasPackage {
+                            Text("\(one.progress)%").font(.strong)
+                        }
                     }
                     if one.hasPackage {
                         HStack(spacing: 14) {
-                            ForEach([("Designs", one.designs), ("Reels", one.reels), ("Stories", one.stories)].filter { $0.1.quota > 0 || $0.1.scheduled > 0 }, id: \.0) { name, count in
+                            ForEach([("Designs", one.designs), ("Reels", one.reels), ("Stories", one.stories)].filter { $0.1.quota > 0 || $0.1.scheduled > 0 }, id: \.0) {
+                                name, count in
                                 Text("\(name) \(count.scheduled)/\(count.quota)").font(.small).foregroundStyle(count.scheduled >= count.quota ? Look.done : Look.quiet)
                             }
                         }

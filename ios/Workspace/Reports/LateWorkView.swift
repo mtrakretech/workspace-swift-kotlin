@@ -45,11 +45,16 @@ struct LateWorkView: View {
         .navigationTitle("Late work")
         .task { await late.refresh() }
         .sensoryFeedback(.selection, trigger: chosen)
-        .confirmationDialog("Mark \(count(picked)) done? They count as finished in Reports for the people on them. Nobody gets a notification.", isPresented: $isFinishing, titleVisibility: .visible) {
+        .confirmationDialog(
+            "Mark \(count(picked)) done? They count as finished in Reports for the people on them. Nobody gets a notification.", isPresented: $isFinishing,
+            titleVisibility: .visible
+        ) {
             Button("Mark done") { send { await person.reports.finish(picked) } }
         }
         .sheet(isPresented: $isGiving) {
-            GiveSheet(title: "Give \(count(picked)) to", from: late.value?.people.first { $0.id == who }, people: (late.value?.employees ?? []).filter { $0.id != who }, isBusy: isBusy) { one in
+            GiveSheet(
+                title: "Give \(count(picked)) to", from: late.value?.people.first { $0.id == who }, people: (late.value?.employees ?? []).filter { $0.id != who }, isBusy: isBusy
+            ) { one in
                 send { await person.reports.give(picked, to: one, from: who) }
             }
         }
@@ -100,7 +105,9 @@ struct LateWorkView: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 12)).foregroundStyle(Look.quiet)
             }
-            .foregroundStyle(choice.wrappedValue == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 44).background(Look.raised, in: .capsule).overlay { Capsule().strokeBorder(Look.line) }
+            .foregroundStyle(choice.wrappedValue == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 44).background(Look.raised, in: .capsule).overlay {
+                Capsule().strokeBorder(Look.line)
+            }
         }
     }
 
@@ -122,7 +129,9 @@ private struct GroupTitle: View {
 
     var body: some View {
         let count = tasks.count(where: chosen.contains)
-        Button { if count == tasks.count { chosen.subtract(tasks) } else { chosen.formUnion(tasks) } } label: {
+        Button {
+            if count == tasks.count { chosen.subtract(tasks) } else { chosen.formUnion(tasks) }
+        } label: {
             HStack(spacing: 12) {
                 Box(state: count == 0 ? .off : count == tasks.count ? .on : .some)
                 Text(title).font(.title)
@@ -194,7 +203,9 @@ private struct GiveSheet: View {
             List {
                 Section {
                     ForEach(people) { one in
-                        Button { give(one) } label: {
+                        Button {
+                            give(one)
+                        } label: {
                             HStack(spacing: 12) {
                                 Portrait(address: one.image, name: one.name, size: 40)
                                 Words(one.name).font(.text).foregroundStyle(.white)
@@ -203,7 +214,10 @@ private struct GiveSheet: View {
                         .disabled(isBusy)
                     }
                 } header: {
-                    Text((from.map { "The new person takes \($0.name)'s place." } ?? "The new person takes the place of each task's owner.") + " Others on a task stay. Nobody gets a notification.").font(.note).textCase(nil)
+                    Text(
+                        (from.map { "The new person takes \($0.name)'s place." } ?? "The new person takes the place of each task's owner.")
+                            + " Others on a task stay. Nobody gets a notification."
+                    ).font(.note).textCase(nil)
                 }
             }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)

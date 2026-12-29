@@ -10,7 +10,9 @@ struct MyRemindersView: View {
     @State private var shown = 30
 
     var body: some View {
-        Loaded(who, areas: ["tasks"]) { try await person.workspace.reminderHistory(of: who) } content: { page, remote in
+        Loaded(who, areas: ["tasks"]) {
+            try await person.workspace.reminderHistory(of: who)
+        } content: { page, remote in
             let own = page.list(.own), list = page.list(side, filter)
             if !page.team.isEmpty { choice(page) }
             HStack(spacing: 10) {
@@ -35,9 +37,21 @@ struct MyRemindersView: View {
 
     private func choice(_ page: ReminderHistory) -> some View {
         Menu {
-            Picker("Reminders of", selection: Binding { who ?? page.user } set: { who = $0 == person.account.id ? nil : $0 }) { ForEach(page.team) { Text($0.name).tag($0.id) } }
+            Picker(
+                "Reminders of",
+                selection: Binding {
+                    who ?? page.user
+                } set: {
+                    who = $0 == person.account.id ? nil : $0
+                }
+            ) { ForEach(page.team) { Text($0.name).tag($0.id) } }
         } label: {
-            Inset { HStack { Text("Reminders of").foregroundStyle(Look.quiet); Words(page.team.first { $0.id == (who ?? page.user) }?.name ?? "").foregroundStyle(.white); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 12)).foregroundStyle(Look.quiet) }.font(.text) }
+            Inset {
+                HStack {
+                    Text("Reminders of").foregroundStyle(Look.quiet); Words(page.team.first { $0.id == (who ?? page.user) }?.name ?? "").foregroundStyle(.white); Spacer();
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 12)).foregroundStyle(Look.quiet)
+                }.font(.text)
+            }
         }
     }
 
@@ -73,11 +87,17 @@ private struct RecordCard: View {
                     line("Time", Self.when(one.time))
                     if side == .set { line("For", name(one.person)) }
                     line("Set by", [name(one.setBy), one.set.map(Self.when)].compactMap(\.self).joined(separator: " · "))
-                    if let closed = one.closed, one.status != .sent { line(one.status == .done ? "Marked done" : "Removed", [name(one.closedBy), Self.when(closed), one.delay].compactMap(\.self).joined(separator: " · ")) }
+                    if let closed = one.closed, one.status != .sent {
+                        line(one.status == .done ? "Marked done" : "Removed", [name(one.closedBy), Self.when(closed), one.delay].compactMap(\.self).joined(separator: " · "))
+                    }
                     if one.finish != nil {
                         QuietButton(title: isBusy ? "Saving…" : "Done", icon: "checkmark", tint: Look.done) { isAsking = true }.disabled(isBusy)
                             .confirmationDialog("Is it finished?", isPresented: $isAsking, titleVisibility: .visible) {
-                                Button("Yes, done") { Task { isBusy = true; await finish(); isBusy = false } }
+                                Button("Yes, done") {
+                                    Task {
+                                        isBusy = true; await finish(); isBusy = false
+                                    }
+                                }
                                 Button("Not yet", role: .cancel) {}
                             }
                     }
@@ -89,7 +109,9 @@ private struct RecordCard: View {
     private static func when(_ date: Date) -> String { "\(Clock.shortDay(date)), \(Clock.time(date))" }
     private func name(_ who: ReminderRecord.Person?) -> String { who.map { $0.id == me ? "You" : $0.name } ?? "Someone who left" }
     private func line(_ name: String, _ words: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) { Text(name).foregroundStyle(Look.faint).frame(width: 82, alignment: .leading); Words(words).foregroundStyle(.white) }.font(.small)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(name).foregroundStyle(Look.faint).frame(width: 82, alignment: .leading); Words(words).foregroundStyle(.white)
+        }.font(.small)
     }
 
     private var status: (name: String, icon: String, color: Color) {

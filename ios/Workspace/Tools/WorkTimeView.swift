@@ -44,7 +44,8 @@ struct WorkTimeView: View {
                     VStack(spacing: 22) {
                         Ring(part: Double(seconds) / (8 * 3600), color: isOver ? Look.reel : Look.cream, width: 12) {
                             VStack(spacing: 6) {
-                                Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.viola(36, .light, .largeTitle)).monospacedDigit().contentTransition(.numericText())
+                                Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.viola(36, .light, .largeTitle)).monospacedDigit()
+                                    .contentTransition(.numericText())
                                 Text(isOver ? "Overtime" : seconds >= 8 * 3600 ? "Eight hours done" : "of 8 hours").font(.note).foregroundStyle(isOver ? Look.reel : Look.quiet)
                             }
                         }
@@ -72,7 +73,9 @@ struct WorkTimeView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Words(one.name).font(.strong).lineLimit(1)
-                        if one.onLeave { Text("پشوو").font(.small).foregroundStyle(Look.cream).padding(.horizontal, 9).padding(.vertical, 3).background(Look.cream.opacity(0.12), in: .capsule) }
+                        if one.onLeave {
+                            Text("پشوو").font(.small).foregroundStyle(Look.cream).padding(.horizontal, 9).padding(.vertical, 3).background(Look.cream.opacity(0.12), in: .capsule)
+                        }
                     }
                     if one.hasRecord {
                         HStack(spacing: 14) {
@@ -87,7 +90,8 @@ struct WorkTimeView: View {
                 Spacer(minLength: 0)
                 TimelineView(.periodic(from: .now, by: 1)) { time in
                     if let seconds = one.worked(since: came, now: time.date) {
-                        Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.title).monospacedDigit().foregroundStyle(Double(seconds) >= 8.5 * 3600 ? Look.reel : .white)
+                        Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.title).monospacedDigit().foregroundStyle(
+                            Double(seconds) >= 8.5 * 3600 ? Look.reel : .white)
                     }
                 }
             }

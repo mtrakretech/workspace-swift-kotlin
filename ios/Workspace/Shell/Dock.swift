@@ -50,7 +50,9 @@ struct Dock: View {
     private func item(_ tab: AppTab) -> some View {
         let isOpen = navigator.isMenuOpen ? tab == .calendar : tab == navigator.tab
         let badge = tab == .calendar && !navigator.isMenuOpen && person.access.canOpen(.production) ? person.updates.value?.production ?? 0 : 0
-        return Button { navigator.press(tab, hasMenu: !parts.isEmpty) } label: {
+        return Button {
+            navigator.press(tab, hasMenu: !parts.isEmpty)
+        } label: {
             DockGlyph(icon: icon(of: tab), isFilled: isOpen, hole: isWinter ? Color(hex: 0xC92E45) : Look.cream)
                 .foregroundStyle(isOpen ? (isWinter ? .white : Look.onCream) : .white)
                 .frame(width: circle, height: circle)
@@ -82,7 +84,9 @@ struct Dock: View {
 
     private var assistant: some View {
         let isOpen = navigator.tab == .assistant
-        return Button { navigator.press(.assistant, hasMenu: false) } label: {
+        return Button {
+            navigator.press(.assistant, hasMenu: false)
+        } label: {
             ViolaFace().fill(isOpen ? (isWinter ? .white : Look.onCream) : Look.cream).frame(width: 27, height: 27)
                 .frame(width: circle, height: circle)
                 .background { if isOpen { Circle().fill(isWinter ? AnyShapeStyle(Winter.selected) : AnyShapeStyle(Look.cream)) } }
@@ -102,8 +106,10 @@ struct Dock: View {
     /// Only the ones this person may open. With the calendar alone there is no menu.
     private var parts: [PartOfCalendar] {
         let all = [
-            PartOfCalendar(area: .calendar, title: "Calendar", icon: .calendar, color: Color(hex: 0x49C1FA)), PartOfCalendar(area: .production, title: "Production", icon: .production, color: Color(hex: 0xFB6478)),
-            PartOfCalendar(area: .spaces, title: "Spaces", icon: .spaces, color: Color(hex: 0xC79AFA)), PartOfCalendar(area: .reports, title: "Reports", icon: .reports, color: Color(hex: 0x70D4C9)),
+            PartOfCalendar(area: .calendar, title: "Calendar", icon: .calendar, color: Color(hex: 0x49C1FA)),
+            PartOfCalendar(area: .production, title: "Production", icon: .production, color: Color(hex: 0xFB6478)),
+            PartOfCalendar(area: .spaces, title: "Spaces", icon: .spaces, color: Color(hex: 0xC79AFA)),
+            PartOfCalendar(area: .reports, title: "Reports", icon: .reports, color: Color(hex: 0x70D4C9))
         ].filter { person.access.canOpen($0.area) }
         return all.count > 1 ? all : []
     }
@@ -112,7 +118,9 @@ struct Dock: View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(parts) { part in
                 let isOpen = navigator.tab == .calendar && icon(of: .calendar) == part.icon
-                Button { navigator.openPart(part.area) } label: {
+                Button {
+                    navigator.openPart(part.area)
+                } label: {
                     VStack(spacing: 7) {
                         DockGlyph(icon: part.icon, isFilled: true, hole: Color(hex: 0x222225), size: 26).foregroundStyle(part.color)
                             .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
@@ -138,7 +146,9 @@ struct TopBar: View {
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
-                Button { navigator.open(.search) } label: {
+                Button {
+                    navigator.open(.search)
+                } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium))
                         Text("Search").font(.text)
@@ -147,16 +157,22 @@ struct TopBar: View {
                     .foregroundStyle(Color(hex: 0xC5CBD2)).padding(.horizontal, 18).frame(width: 200, height: Self.height).contentShape(.capsule)
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
-                Button { navigator.open(.inbox) } label: {
+                Button {
+                    navigator.open(.inbox)
+                } label: {
                     Image(systemName: "bell").font(.system(size: 19)).foregroundStyle(.white).frame(width: Self.height, height: Self.height).contentShape(.circle)
                         .overlay(alignment: .topTrailing) { Unread(count: person.inbox.value?.unreadCount ?? 0).offset(x: 2, y: -2) }
                 }
                 .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Notifications")
                 let waits = !(person.home.value?.calendarReminders.isEmpty ?? true)
-                Button { navigator.showReminders() } label: {
-                    Image(systemName: "alarm").font(.system(size: 19)).foregroundStyle(waits ? Color(hex: 0xFF8790) : .white).frame(width: Self.height, height: Self.height).contentShape(.circle)
+                Button {
+                    navigator.showReminders()
+                } label: {
+                    Image(systemName: "alarm").font(.system(size: 19)).foregroundStyle(waits ? Color(hex: 0xFF8790) : .white).frame(width: Self.height, height: Self.height)
+                        .contentShape(.circle)
                 }
-                .buttonStyle(.plain).glassEffect(waits ? .regular.tint(Color(hex: 0x7A2430).opacity(0.45)).interactive() : .regular.interactive(), in: .circle).accessibilityLabel("Show reminders")
+                .buttonStyle(.plain).glassEffect(waits ? .regular.tint(Color(hex: 0x7A2430).opacity(0.45)).interactive() : .regular.interactive(), in: .circle).accessibilityLabel(
+                    "Show reminders")
             }
         }
         .padding(.top, 6)
@@ -170,7 +186,11 @@ struct Page: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { navigator.scrolled(from: $0, to: $1) }
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentOffset.y + $0.contentInsets.top
+            } action: {
+                navigator.scrolled(from: $0, to: $1)
+            }
             .contentMargins(.bottom, 16, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { if hasTopBar { Color.clear.frame(height: TopBar.height + 14) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.height + 6) }

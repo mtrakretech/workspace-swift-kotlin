@@ -49,10 +49,10 @@ final class StartModel {
     }
 
     func signUp() async {
-        let missing: String? = if photo == nil { "Choose a profile photo to continue." }
-        else if name.isEmpty || !email.contains("@") || password.isEmpty { "Fill in your name, email and password." }
-        else if password != repeated { "The two passwords are not the same." }
-        else { nil }
+        let missing: String? =
+            if photo == nil { "Choose a profile photo to continue." } else if name.isEmpty || !email.contains("@") || password.isEmpty {
+                "Fill in your name, email and password."
+            } else if password != repeated { "The two passwords are not the same." } else { nil }
         await run(missing: missing) {
             try await app.workspace.signUp(name: name, email: email, password: password)
             go(.signUpCode)
@@ -84,10 +84,10 @@ final class StartModel {
     }
 
     func reset() async {
-        let missing: String? = if code.count != 4 { "Enter the four digits from the email." }
-        else if password.isEmpty { "Choose a new password." }
-        else if password != repeated { "The two passwords are not the same." }
-        else { nil }
+        let missing: String? =
+            if code.count != 4 { "Enter the four digits from the email." } else if password.isEmpty { "Choose a new password." } else if password != repeated {
+                "The two passwords are not the same."
+            } else { nil }
         await run(missing: missing) {
             try await app.workspace.resetPassword(code: code, password: password)
             password = ""
@@ -199,8 +199,11 @@ struct StartForm: View {
                     Text(heading.title).font(.hero)
                     Text(heading.words).font(.text).foregroundStyle(Look.quiet)
                 }
-                if let problem = model.problem { Message(text: problem, isProblem: true) }
-                else if let good = model.notice ?? (model.step == .signIn ? notice : nil) { Message(text: good, isProblem: false) }
+                if let problem = model.problem {
+                    Message(text: problem, isProblem: true)
+                } else if let good = model.notice ?? (model.step == .signIn ? notice : nil) {
+                    Message(text: good, isProblem: false)
+                }
                 fields
             }
             .padding(24).frame(maxWidth: 480).frame(maxWidth: .infinity)
@@ -221,7 +224,9 @@ struct StartForm: View {
     }
 
     private func act(_ work: @escaping () async -> Void) -> () -> Void {
-        { focus = nil; Task { await work() } }
+        {
+            focus = nil; Task { await work() }
+        }
     }
 
     @ViewBuilder private var fields: some View {
@@ -234,7 +239,9 @@ struct StartForm: View {
             Button("Create an account") { model.go(.signUp) }.font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity)
         case .signUp:
             photoPicker
-            Field(label: "Name") { TextField("First and last name", text: $model.name).textContentType(.name).focused($focus, equals: .name).submitLabel(.next).onSubmit { focus = .email } }
+            Field(label: "Name") {
+                TextField("First and last name", text: $model.name).textContentType(.name).focused($focus, equals: .name).submitLabel(.next).onSubmit { focus = .email }
+            }
             emailField(.username, then: .password)
             secret("Password", $model.password, .newPassword, .password) { focus = .repeated }
             secret("Password again", $model.repeated, .newPassword, .repeated, done: act(model.signUp))
@@ -330,7 +337,10 @@ struct CodeBoxes: View {
                     let digits = Array(code)
                     Text(place < digits.count ? String(digits[place]) : "").font(.hero).frame(maxWidth: .infinity, minHeight: count > 4 ? 58 : 72)
                         .background(Color(hex: 0x141517), in: .rect(cornerRadius: 20))
-                        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(place == digits.count && isActive ? Look.cream : Look.line, lineWidth: place == digits.count && isActive ? 2 : 1) }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 20).strokeBorder(
+                                place == digits.count && isActive ? Look.cream : Look.line, lineWidth: place == digits.count && isActive ? 2 : 1)
+                        }
                 }
             }
             .allowsHitTesting(false).accessibilityHidden(true)
@@ -402,7 +412,9 @@ private struct PhotoCircle: View {
     var body: some View {
         ZStack {
             Circle().fill(Look.raised)
-            if let photo { Image(uiImage: photo).resizable().scaledToFill() } else {
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill()
+            } else {
                 VStack(spacing: 4) {
                     Image(systemName: "camera").font(.system(size: 24)).foregroundStyle(Look.cream)
                     Text("Add photo").font(.small).foregroundStyle(Look.quiet)

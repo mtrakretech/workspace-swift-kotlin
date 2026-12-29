@@ -29,7 +29,8 @@ public struct ReminderRecord: Decodable, Sendable, Identifiable {
     public var closedBy: Person?
 
     enum CodingKeys: String, CodingKey {
-        case id = "key", finish, status, title, logo, note, remindAt = "remind_at", setAt = "set_at", closedAt = "closed_at", person = "for", setBy = "set_by", closedBy = "closed_by"
+        case id = "key", finish, status, title, logo, note, remindAt = "remind_at", setAt = "set_at", closedAt = "closed_at", person = "for", setBy = "set_by", closedBy =
+            "closed_by"
     }
 
     public var time: Date { ErbilTime.moment(remindAt) ?? .distantPast }
@@ -159,7 +160,8 @@ public struct ActivityEntry: Decodable, Sendable, Identifiable {
     @Fallback<Blank> var createdAt: String
 
     enum CodingKeys: String, CodingKey {
-        case id, userName = "user_name", userAvatar = "user_avatar", action, category, description, routeName = "route_name", statusCode = "status_code", ipAddress = "ip_address", userAgent = "user_agent", metadata, createdAt = "created_at"
+        case id, userName = "user_name", userAvatar = "user_avatar", action, category, description, routeName = "route_name", statusCode = "status_code", ipAddress = "ip_address",
+            userAgent = "user_agent", metadata, createdAt = "created_at"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -183,18 +185,24 @@ public struct ActivityEntry: Decodable, Sendable, Identifiable {
         if metadata?.context?.task != nil { return description }
         if let events = metadata?.events, !events.isEmpty {
             return events.map { event in
-                let verb = event.type == "deleted" ? "Deleted" : event.type == "created" ? "Added" : has(action, "complete", "done") ? "Completed" : has(action, "prepare") ? "Prepared" : has(action, "read", "check") ? "Checked" : "Updated"
+                let verb =
+                    event.type == "deleted"
+                    ? "Deleted"
+                    : event.type == "created"
+                        ? "Added" : has(action, "complete", "done") ? "Completed" : has(action, "prepare") ? "Prepared" : has(action, "read", "check") ? "Checked" : "Updated"
                 return "\(verb) \(Self.words(event.resource)) · \(event.name ?? "Record #\(event.id.map(Self.text) ?? "")")"
             }.joined(separator: ", ")
         }
         let both = description + action
-        if both.contains("notifications"), both.contains("read") , both.contains("all") { return "Marked all notifications as read" }
+        if both.contains("notifications"), both.contains("read"), both.contains("all") { return "Marked all notifications as read" }
         if has(both, "tasks.prepare", "tasks prepare") { return "Marked task as prepared" }
         if has(both, "tasks.revert", "tasks revert") { return "Reopened task" }
         if both.contains("notifications"), both.contains("push") { return "Updated push notifications" }
         guard ["Created or submitted ", "Updated ", "Deleted "].contains(where: description.hasPrefix), metadata?.clientName == nil else { return description }
         let source = routeName ?? (["post", "put", "patch", "delete"].contains(action.lowercased()) || action.isEmpty ? description : action)
-        let name = source.replacingOccurrences(of: "Created or submitted ", with: "").replacingOccurrences(of: "clients-calendar/", with: "").replacingOccurrences(of: "workspace.", with: "").replacingOccurrences(of: "workspace/", with: "")
+        let name = source.replacingOccurrences(of: "Created or submitted ", with: "").replacingOccurrences(of: "clients-calendar/", with: "").replacingOccurrences(
+            of: "workspace.", with: ""
+        ).replacingOccurrences(of: "workspace/", with: "")
         let verb = metadata?.method == "DELETE" ? "Deleted" : ["PUT", "PATCH"].contains(metadata?.method) ? "Updated" : "Submitted"
         return "\(verb) · \(name.split { "./_-".contains($0) }.filter { $0 != "store" && $0 != "index" }.joined(separator: " "))"
     }
@@ -217,24 +225,34 @@ public struct ActivityEntry: Decodable, Sendable, Identifiable {
     /// Browser and system from the long line that every browser sends.
     public var device: String {
         guard let agent = userAgent, !agent.isEmpty else { return "Unknown device" }
-        let system = has(agent, "Windows NT") ? "Windows" : has(agent, "iPhone", "iPad") ? "iOS" : has(agent, "Android") ? "Android" : has(agent, "Mac OS X") ? "macOS" : has(agent, "Linux") ? "Linux" : "a device"
-        let browser = has(agent, "Viola") ? "Viola" : has(agent, "Edg/") ? "Edge" : has(agent, "Firefox/") ? "Firefox" : has(agent, "Chrome/") ? "Chrome" : has(agent, "Safari/") ? "Safari" : "Browser"
+        let system =
+            has(agent, "Windows NT")
+            ? "Windows" : has(agent, "iPhone", "iPad") ? "iOS" : has(agent, "Android") ? "Android" : has(agent, "Mac OS X") ? "macOS" : has(agent, "Linux") ? "Linux" : "a device"
+        let browser =
+            has(agent, "Viola")
+            ? "Viola" : has(agent, "Edg/") ? "Edge" : has(agent, "Firefox/") ? "Firefox" : has(agent, "Chrome/") ? "Chrome" : has(agent, "Safari/") ? "Safari" : "Browser"
         return "\(browser) on \(system)"
     }
 
     /// Every value that changed, from all the places an entry can keep them.
     public var changes: [(title: String, changes: [Change])] {
-        var found: [(String, [Change])] = (metadata?.events ?? []).map { ("\(Self.words($0.resource)) · \($0.name ?? "Record #\($0.id.map(Self.text) ?? "")")", Self.compare($0.before, $0.after)) }
+        var found: [(String, [Change])] = (metadata?.events ?? []).map {
+            ("\(Self.words($0.resource)) · \($0.name ?? "Record #\($0.id.map(Self.text) ?? "")")", Self.compare($0.before, $0.after))
+        }
         if case .object(let all)? = metadata?.resources {
             for (name, value) in all.sorted(by: { $0.key < $1.key }) where found.isEmpty || has(name, "roles", "permissions", "references", "notes") {
                 if case .object(let pair) = value { found.append((Self.label(name), Self.compare(pair["before"], pair["after"]))) }
             }
         }
         if case .object(let all)? = metadata?.changes {
-            found.append(("Recorded changes", all.sorted { $0.key < $1.key }.compactMap { field, value in
-                guard case .object(let pair) = value else { return nil }
-                return Change(field: Self.label(field), before: Self.text(pair["before"] ?? .null), after: Self.text(pair["after"] ?? .null))
-            }))
+            found.append(
+                (
+                    "Recorded changes",
+                    all.sorted { $0.key < $1.key }.compactMap { field, value in
+                        guard case .object(let pair) = value else { return nil }
+                        return Change(field: Self.label(field), before: Self.text(pair["before"] ?? .null), after: Self.text(pair["after"] ?? .null))
+                    }
+                ))
         }
         if case .object(let all)? = metadata?.submitted, !all.isEmpty {
             found.append(("Submitted information", all.sorted { $0.key < $1.key }.map { Change(field: Self.label($0.key), before: "", after: Self.text($0.value)) }))
@@ -255,12 +273,17 @@ public struct ActivityEntry: Decodable, Sendable, Identifiable {
     }
 
     static func label(_ field: String) -> String {
-        let known = ["status": "Posting status", "prepare_status": "Preparation status", "production_status": "Production status", "scheduled_date": "Scheduled for", "completed_at": "Completed at", "user_id": "Assigned user", "client_id": "Client", "work_type_id": "Work type", "created_by": "Created by"]
+        let known = [
+            "status": "Posting status", "prepare_status": "Preparation status", "production_status": "Production status", "scheduled_date": "Scheduled for",
+            "completed_at": "Completed at", "user_id": "Assigned user", "client_id": "Client", "work_type_id": "Work type", "created_by": "Created by"
+        ]
         return known[field] ?? field.replacingOccurrences(of: "_", with: " ")
     }
 
     /// "ProductionEntry" is written "Production Entry".
-    static func words(_ name: String) -> String { name.reduce(into: "") { text, letter in text += letter.isUppercase && text.last?.isLowercase == true ? " \(letter)" : String(letter) } }
+    static func words(_ name: String) -> String {
+        name.reduce(into: "") { text, letter in text += letter.isUppercase && text.last?.isLowercase == true ? " \(letter)" : String(letter) }
+    }
 
     static func text(_ value: JSON) -> String {
         switch value {
@@ -309,19 +332,28 @@ extension Workspace {
     public func activity(_ filter: ActivityFilter, before id: Int? = nil) async throws -> ActivityPage {
         struct Feed: Decodable, Sendable { var logs: ActivityPage }
         let search = filter.search.trimmingCharacters(in: .whitespaces)
-        return try await http.get("activity-logs/feed", query: [
-            "user_id": filter.personId.map(String.init), "category": filter.category, "search": search.isEmpty ? nil : String(search.prefix(100)), "before_id": id.map(String.init),
-        ], as: Feed.self).logs
+        return try await http.get(
+            "activity-logs/feed",
+            query: [
+                "user_id": filter.personId.map(String.init), "category": filter.category, "search": search.isEmpty ? nil : String(search.prefix(100)),
+                "before_id": id.map(String.init)
+            ], as: Feed.self
+        ).logs
     }
 
     /// A new address needs the code that ``mailCode(for:)`` sent to the old one.
     public func saveProfile(name: String, email: String, username: String, phone: String, job: String, code: String? = nil) async throws {
         func clean(_ text: String) -> JSON { .string(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        try await http.post("workspace/profile", [
-            "name": clean(name), "email": clean(email.lowercased()), "username": clean(username), "phone": clean(phone), "job_title": clean(job), "email_code": code.map(clean) ?? .null,
-        ])
+        try await http.post(
+            "workspace/profile",
+            [
+                "name": clean(name), "email": clean(email.lowercased()), "username": clean(username), "phone": clean(phone), "job_title": clean(job),
+                "email_code": code.map(clean) ?? .null
+            ])
     }
-    public func mailCode(for email: String) async throws { try await http.post("workspace/profile/email-code", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())]) }
+    public func mailCode(for email: String) async throws {
+        try await http.post("workspace/profile/email-code", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())])
+    }
     public func isFree(username: String) async throws -> Bool {
         struct Answer: Decodable, Sendable { @Fallback<No> var available: Bool }
         return try await http.get("workspace/profile/username-availability", query: ["username": username], as: Answer.self).available
@@ -347,7 +379,9 @@ public struct PushAddress: Codable, Sendable, Equatable {
 
     /// 65 bytes that start with a 4, and 16 bytes, as every browser makes them.
     public init(random: (Int) -> [UInt8] = { count in (0 ..< count).map { _ in UInt8.random(in: .min ... .max) } }) {
-        func text(_ bytes: [UInt8]) -> String { Data(bytes).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+        func text(_ bytes: [UInt8]) -> String {
+            Data(bytes).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
         (p256dh, auth) = (text([4] + random(64)), text(random(16)))
     }
 
@@ -356,7 +390,9 @@ public struct PushAddress: Codable, Sendable, Equatable {
 
 extension Workspace {
     public func turnOnAlerts(at endpoint: String, _ keys: PushAddress) async throws {
-        try await http.post("workspace/notifications/push/subscribe", ["endpoint": .string(endpoint), "keys": .object(["p256dh": .string(keys.p256dh), "auth": .string(keys.auth)]), "replace_device": .bool(true)])
+        try await http.post(
+            "workspace/notifications/push/subscribe",
+            ["endpoint": .string(endpoint), "keys": .object(["p256dh": .string(keys.p256dh), "auth": .string(keys.auth)]), "replace_device": .bool(true)])
     }
     public func turnOffAlerts(at endpoint: String) async throws { try await http.post("workspace/notifications/push/unsubscribe", ["endpoint": .string(endpoint)]) }
     public func testAlert(at endpoint: String) async throws { try await http.post("workspace/notifications/push/test", ["endpoint": .string(endpoint)]) }

@@ -54,7 +54,8 @@ struct WorkspaceHTTPTests {
     }
 
     @Test func brandingTakesItsTokenFromItsPage() async throws {
-        let page = text("<!doctype html><html><head><meta name=\"csrf-token\" content=\"abc123\"></head></html>"), next = text("<html><meta name=\"csrf-token\" content=\"def456\"></html>")
+        let page = text("<!doctype html><html><head><meta name=\"csrf-token\" content=\"abc123\"></head></html>"),
+            next = text("<html><meta name=\"csrf-token\" content=\"def456\"></html>")
         let (workspace, script, _) = make(page, text("{\"ok\":true}"), text("{\"error\":\"Session check failed.\"}", 403), next, text("{\"ok\":true}"))
         try await workspace.choosePresentationSound("a1", nil)
         try await workspace.archivePresentation("a1")
@@ -74,7 +75,8 @@ struct WorkspaceHTTPTests {
     }
 
     @Test func aRefusedTokenIsReplacedOnceAndTheChangeIsSentAgain() async throws {
-        let (workspace, script, _) = make(text(#"{"token":"old"}"#), text("{}", 419), text(#"{"token":"new"}"#), text("", 302, to: "https://workspace.violakrd.com/clients-calendar/calendar"))
+        let (workspace, script, _) = make(
+            text(#"{"token":"old"}"#), text("{}", 419), text(#"{"token":"new"}"#), text("", 302, to: "https://workspace.violakrd.com/clients-calendar/calendar"))
         try await workspace.http.put("tasks/5/complete", ["notes": .string("done")])
         let asked = await script.asked
         #expect(asked.map { $0.httpMethod ?? "GET" } == ["GET", "PUT", "GET", "PUT"])
@@ -127,7 +129,9 @@ struct WorkspaceHTTPTests {
     @Test func aRowThatSomebodyElseSavedFirstKeepsBothChanges() async throws {
         let page = Answer(status: 200, body: try Fixtures.data("production-month"))
         let refused = text(#"{"message":"x","errors":{"version":["Someone else updated this row. Refresh the page before saving."]}}"#, 422)
-        let (workspace, script, _) = make(Answer(status: 200, body: try Fixtures.html("production-month")), refused, page, text("", 302, to: "https://workspace.violakrd.com/clients-calendar/production-team/1"), page)
+        let (workspace, script, _) = make(
+            Answer(status: 200, body: try Fixtures.html("production-month")), refused, page, text("", 302, to: "https://workspace.violakrd.com/clients-calendar/production-team/1"),
+            page)
         await workspace.http.use(token: "t1")
         let month = try await workspace.production(client: 1, month: "2026-12")
         var start = RowDraft(month.rows[0])
@@ -197,7 +201,8 @@ struct WorkspaceHTTPTests {
     }
 
     @Test func searchReadsTheItems() async throws {
-        let (workspace, script, _) = make(text(#"{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","category":"Client Assets","url":"/clients-calendar/clients/1"}]}"#))
+        let (workspace, script, _) = make(
+            text(#"{"items":[{"id":"client-1","title":"Cedar Cafe","subtitle":"Client","category":"Client Assets","url":"/clients-calendar/clients/1"}]}"#))
         #expect(try await workspace.search(" cedar ").map(\.title) == ["Cedar Cafe"])
         #expect(await script.asked[0].url?.query() == "q=cedar")
     }

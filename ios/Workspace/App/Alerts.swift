@@ -112,16 +112,24 @@ final class Alerts: NSObject {
     private static var keys: PushAddress {
         let place: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.violakrd.workspace.alerts", kSecAttrAccount: "phone"]
         var found: CFTypeRef?
-        if SecItemCopyMatching(place.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found) == errSecSuccess, let data = found as? Data, let known = try? JSONDecoder().decode(PushAddress.self, from: data) { return known }
+        if SecItemCopyMatching(place.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found) == errSecSuccess, let data = found as? Data,
+            let known = try? JSONDecoder().decode(PushAddress.self, from: data)
+        {
+            return known
+        }
         let made = PushAddress()
-        if let data = try? JSONEncoder().encode(made) { SecItemAdd(place.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil) }
+        if let data = try? JSONEncoder().encode(made) {
+            SecItemAdd(place.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)
+        }
         return made
     }
 }
 
 extension Alerts: UNUserNotificationCenterDelegate {
     /// Alerts show while the app is open too.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let link = response.notification.request.content.userInfo["url"] as? String
@@ -130,7 +138,13 @@ extension Alerts: UNUserNotificationCenterDelegate {
 
     private func open(_ link: String?) {
         // The app may just have been started by this press.
-        if let app { app.open(link: link) } else { Task { try? await Task.sleep(for: .milliseconds(300)); app?.open(link: link) } }
+        if let app {
+            app.open(link: link)
+        } else {
+            Task {
+                try? await Task.sleep(for: .milliseconds(300)); app?.open(link: link)
+            }
+        }
     }
 }
 
@@ -144,11 +158,26 @@ struct AlertsInvite: View {
             if alerts.isInviting {
                 Color.black.opacity(0.6).ignoresSafeArea().transition(.opacity)
                 VStack(alignment: .leading, spacing: 14) {
-                    Image(systemName: "bell.badge").font(.system(size: 22)).foregroundStyle(Color(hex: 0xFFB4BC)).frame(width: 54, height: 54).background(.white.opacity(0.07), in: .rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.18)) }
+                    Image(systemName: "bell.badge").font(.system(size: 22)).foregroundStyle(Color(hex: 0xFFB4BC)).frame(width: 54, height: 54).background(
+                        .white.opacity(0.07), in: .rect(cornerRadius: 16)
+                    ).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.18)) }
                     Text("Enable notifications").font(.heading).padding(.top, 8)
-                    Text("Hi \(person.account.name.split(separator: " ").first.map(String.init) ?? person.account.name), turn on alerts and sounds so you don’t miss important tasks, reminders and updates.").font(.note).foregroundStyle(.white.opacity(0.78)).lineSpacing(3)
-                    Button { Task { await alerts.turnOn() } } label: { Text("Enable Notifications").font(.strong).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 48).background(Look.cream, in: .rect(cornerRadius: 14)) }.buttonStyle(.press).padding(.top, 6)
-                    Button { alerts.later() } label: { Text("Close").font(.strong).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.18)) }.contentShape(.rect) }.buttonStyle(.press)
+                    Text(
+                        "Hi \(person.account.name.split(separator: " ").first.map(String.init) ?? person.account.name), turn on alerts and sounds so you don’t miss important tasks, reminders and updates."
+                    ).font(.note).foregroundStyle(.white.opacity(0.78)).lineSpacing(3)
+                    Button {
+                        Task { await alerts.turnOn() }
+                    } label: {
+                        Text("Enable Notifications").font(.strong).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 48).background(
+                            Look.cream, in: .rect(cornerRadius: 14))
+                    }.buttonStyle(.press).padding(.top, 6)
+                    Button {
+                        alerts.later()
+                    } label: {
+                        Text("Close").font(.strong).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48).overlay {
+                            RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.18))
+                        }.contentShape(.rect)
+                    }.buttonStyle(.press)
                 }
                 .padding(28)
                 .background(LinearGradient(colors: [Color(hex: 0x5C2129), Color(hex: 0x351317)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))

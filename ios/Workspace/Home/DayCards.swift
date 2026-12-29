@@ -8,7 +8,8 @@ struct AttendanceCard: View {
     var body: some View {
         Panel(snow: 0) {
             HStack(spacing: 12) {
-                Image(systemName: "touchid").font(.system(size: 22)).foregroundStyle(Look.onCream).frame(width: 44, height: 44).background(Look.cream, in: .circle).accessibilityHidden(true)
+                Image(systemName: "touchid").font(.system(size: 22)).foregroundStyle(Look.onCream).frame(width: 44, height: 44).background(Look.cream, in: .circle)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AttendanceWords.headline(attendance)).font(.title)
                     if let day = Day(attendance?.date) { Text(AttendanceWords.day(day)).font(.small).foregroundStyle(Look.quiet) }
@@ -65,10 +66,18 @@ struct WeatherCards: View {
                 Text("°C").font(.small).padding(.top, 7)
             }
             .padding(.top, 2)
-            Text(Sky.words(weather.current.conditionCode) + (chance.map { " · \($0)% chance of precipitation today" } ?? "")).font(.small).foregroundStyle(Look.quiet).fixedSize(horizontal: false, vertical: true)
+            Text(Sky.words(weather.current.conditionCode) + (chance.map { " · \($0)% chance of precipitation today" } ?? "")).font(.small).foregroundStyle(Look.quiet).fixedSize(
+                horizontal: false, vertical: true)
             Spacer(minLength: 10)
             Menu {
-                Picker("City", selection: Binding { person.city } set: { person.choose($0) }) { ForEach(City.allCases, id: \.self) { Text($0.rawValue) } }
+                Picker(
+                    "City",
+                    selection: Binding {
+                        person.city
+                    } set: {
+                        person.choose($0)
+                    }
+                ) { ForEach(City.allCases, id: \.self) { Text($0.rawValue) } }
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "mappin.and.ellipse").font(.system(size: 12)).foregroundStyle(Look.quiet)
@@ -99,7 +108,9 @@ struct WeatherCards: View {
                     HStack(spacing: 0) {
                         Text(name).foregroundStyle(isToday ? Look.cream : Look.quiet).frame(maxWidth: .infinity, alignment: .leading)
                         WeatherGlyph(sky: Sky(day.conditionCode), size: 20)
-                        Text("\(Text("\(Int(day.temperatureMax.rounded()))°").foregroundStyle(.white)) \(Text("\(Int(day.temperatureMin.rounded()))°").foregroundStyle(Look.faint))").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text(
+                            "\(Text("\(Int(day.temperatureMax.rounded()))°").foregroundStyle(.white)) \(Text("\(Int(day.temperatureMin.rounded()))°").foregroundStyle(Look.faint))"
+                        ).frame(maxWidth: .infinity, alignment: .trailing)
                     }
                     .font(.small).lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityElement(children: .ignore)
@@ -148,7 +159,8 @@ private struct NumberTile: View {
         Panel(padding: 14, snow: place, fill: isWinter ? nil : AnyShapeStyle(color.opacity(0.08)), line: isWinter ? nil : color.opacity(0.25)) {
             VStack(spacing: 4) {
                 Text("\(count)").font(.viola(36, .bold, .largeTitle)).foregroundStyle(isWinter ? Winter.text : .white).contentTransition(.numericText())
-                Text(name.uppercased()).font(.viola(11, .medium, .caption2)).tracking(0.6).foregroundStyle(isWinter ? Winter.quiet : Look.quiet).lineLimit(1).minimumScaleFactor(0.7)
+                Text(name.uppercased()).font(.viola(11, .medium, .caption2)).tracking(0.6).foregroundStyle(isWinter ? Winter.quiet : Look.quiet).lineLimit(1).minimumScaleFactor(
+                    0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 68)
         }
@@ -204,7 +216,8 @@ struct DayCard: View {
                     Spacer(minLength: 0)
                     if task.isDone { Image(systemName: "checkmark.circle.fill").font(.system(size: 19)).foregroundStyle(Look.done).accessibilityLabel("Done") }
                     Image(systemName: kind.icon).font(.system(size: 14)).foregroundStyle(kind.color).frame(width: 32, height: 32)
-                        .background(kind.color.opacity(0.12), in: .circle).overlay { Circle().strokeBorder(kind.color.opacity(0.35)) }.accessibilityLabel(task.workType?.shownName ?? "Task")
+                        .background(kind.color.opacity(0.12), in: .circle).overlay { Circle().strokeBorder(kind.color.opacity(0.35)) }.accessibilityLabel(
+                            task.workType?.shownName ?? "Task")
                 }
                 .padding(.horizontal, 12).padding(.vertical, 11)
                 .background(isWinter ? Color.black.opacity(0.2) : Color(hex: 0x1D1D1D), in: .rect(cornerRadius: 16))

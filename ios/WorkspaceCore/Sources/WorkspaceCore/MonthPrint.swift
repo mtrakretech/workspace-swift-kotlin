@@ -26,19 +26,26 @@ public struct PrintedMonth: Sendable {
 
 public extension CalendarPage {
     /// The one client this month is about. A client with several businesses prints each of them.
-    func clientToPrint(isClient: Bool) -> ClientRef? { previewClient ?? (clientPreviewClients + clients).first { $0.id != nil && $0.id == selectedClientId } ?? (isClient && clients.count == 1 ? clients.first : nil) }
+    func clientToPrint(isClient: Bool) -> ClientRef? {
+        previewClient ?? (clientPreviewClients + clients).first { $0.id != nil && $0.id == selectedClientId } ?? (isClient && clients.count == 1 ? clients.first : nil)
+    }
 
     /// A sheet for every client with posts in this month, or for one client whether there is work or not.
     func printed(_ only: ClientRef? = nil) -> [PrintedMonth] {
         let month = Month(year, self.month)
-        let mine = entries.flatMap { text, all in Day(text).map { day in Month(of: day) == month ? all.map { (day: day, entry: $0) } : [] } ?? [] }.filter { $0.entry.client?.id != nil }
+        let mine = entries.flatMap { text, all in Day(text).map { day in Month(of: day) == month ? all.map { (day: day, entry: $0) } : [] } ?? [] }.filter {
+            $0.entry.client?.id != nil
+        }
         let person = canFilterOverview ? employees.first { $0.id == selectedUserId }?.name : nil
         func sheet(_ client: ClientRef) -> PrintedMonth {
             let work = mine.filter { $0.entry.client?.id == client.id }
             // The colours for printing come with the chosen client or with the work, not with the plain list.
             let known = [previewClient?.id == client.id ? previewClient : nil, client].compactMap(\.self) + work.compactMap(\.entry.client)
             var whole = client
-            (whole.mainLogoUrl, whole.primaryColor, whole.accentColor, whole.reelColor, whole.textColor) = (known.lazy.compactMap(\.mainLogoUrl).first, known.lazy.compactMap(\.primaryColor).first, known.lazy.compactMap(\.accentColor).first, known.lazy.compactMap(\.reelColor).first, known.lazy.compactMap(\.textColor).first)
+            (whole.mainLogoUrl, whole.primaryColor, whole.accentColor, whole.reelColor, whole.textColor) = (
+                known.lazy.compactMap(\.mainLogoUrl).first, known.lazy.compactMap(\.primaryColor).first, known.lazy.compactMap(\.accentColor).first,
+                known.lazy.compactMap(\.reelColor).first, known.lazy.compactMap(\.textColor).first
+            )
             var days: [Day: PrintedDay] = [:]
             for (day, entry) in work {
                 var one = days[day] ?? PrintedDay()

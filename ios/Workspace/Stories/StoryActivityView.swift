@@ -34,21 +34,43 @@ struct StoryActivityView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } }
                 if let now, now.status == .ready {
                     ToolbarItem(placement: .topBarTrailing) {
-                        if isSaving { ProgressView() } else {
+                        if isSaving {
+                            ProgressView()
+                        } else {
                             Button("Save to your photos", systemImage: "square.and.arrow.down") {
                                 isSaving = true
-                                Task { do { try await StorySaver.save(now, picture: player.picture, person.workspace); note = "Saved to your photos." } catch { note = error.localizedDescription }; isSaving = false }
+                                Task {
+                                    do { try await StorySaver.save(now, picture: player.picture, person.workspace); note = "Saved to your photos." } catch {
+                                        note = error.localizedDescription
+                                    }; isSaving = false
+                                }
                             }
                         }
                     }
                 }
-                if now?.canManage == true { ToolbarItem(placement: .topBarTrailing) { Button("Delete story", systemImage: "trash", role: .destructive) { isAsking = true }.tint(Look.late) } }
+                if now?.canManage == true {
+                    ToolbarItem(placement: .topBarTrailing) { Button("Delete story", systemImage: "trash", role: .destructive) { isAsking = true }.tint(Look.late) }
+                }
             }
-            .confirmationDialog(player.isArchive ? "Delete this story from your archive? This cannot be undone." : "Delete this story for everyone? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
-                Button("Delete story", role: .destructive) { Task { await player.delete(); dismiss() } }
+            .confirmationDialog(
+                player.isArchive ? "Delete this story from your archive? This cannot be undone." : "Delete this story for everyone? This cannot be undone.", isPresented: $isAsking,
+                titleVisibility: .visible
+            ) {
+                Button("Delete story", role: .destructive) {
+                    Task {
+                        await player.delete(); dismiss()
+                    }
+                }
             }
         }
-        .alert(note ?? "", isPresented: Binding { note != nil } set: { if !$0 { note = nil } }) { Button("OK") {} }
+        .alert(
+            note ?? "",
+            isPresented: Binding {
+                note != nil
+            } set: {
+                if !$0 { note = nil }
+            }
+        ) { Button("OK") {} }
         .presentationDetents([.medium, .large])
         .task(id: now?.id) {
             guard let id = now?.id else { return }
@@ -65,9 +87,13 @@ struct StoryActivityView: View {
             HStack(spacing: 8) {
                 ForEach(Array(who.stories.enumerated()), id: \.element.id) { index, story in
                     let isShown = index == player.story
-                    Button { player.show(story: index) } label: {
+                    Button {
+                        player.show(story: index)
+                    } label: {
                         StoryBack(story: story).frame(width: 54, height: 92).clipShape(.rect(cornerRadius: 10))
-                            .overlay { if story.kind == .text { Words(story.caption ?? "").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white).lineLimit(5).padding(4) } }
+                            .overlay {
+                                if story.kind == .text { Words(story.caption ?? "").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white).lineLimit(5).padding(4) }
+                            }
                             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(isShown ? .white : .clear, lineWidth: 2) }.opacity(isShown ? 1 : 0.6)
                     }
                     .buttonStyle(.press).accessibilityLabel("Story \(index + 1), \(story.views) views").accessibilityAddTraits(isShown ? .isSelected : [])

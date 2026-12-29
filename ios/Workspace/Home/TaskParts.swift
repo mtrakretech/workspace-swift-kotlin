@@ -71,7 +71,11 @@ struct FittedSheet<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) { content }.padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 16).frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    height = $0
+                }
         }
         .scrollBounceBehavior(.basedOnSize).presentationDetents([.height(height), .large]).presentationDragIndicator(.visible)
     }
@@ -115,7 +119,14 @@ struct TaskSheet: View {
             if person.access.seesTeamDetails { team }
             if task.workType?.kind == .design, task.status(.post) == .completed, task.canEdit {
                 Inset {
-                    Toggle("Published", isOn: Binding { task.isPublished } set: { now in Task { await person.publish(task, now) } }).font(.text).tint(Look.done)
+                    Toggle(
+                        "Published",
+                        isOn: Binding {
+                            task.isPublished
+                        } set: { now in
+                            Task { await person.publish(task, now) }
+                        }
+                    ).font(.text).tint(Look.done)
                 }
             }
             if !task.openSteps.isEmpty { finish }
@@ -142,7 +153,8 @@ struct TaskSheet: View {
                     let isDone = task.status(phase) == .completed
                     Inset {
                         HStack(spacing: 12) {
-                            Image(systemName: isDone ? "checkmark.circle.fill" : "calendar").foregroundStyle(isDone ? Look.done : Look.quiet).accessibilityLabel(isDone ? "Done" : "")
+                            Image(systemName: isDone ? "checkmark.circle.fill" : "calendar").foregroundStyle(isDone ? Look.done : Look.quiet).accessibilityLabel(
+                                isDone ? "Done" : "")
                             Text(phase.label).font(.note)
                             Spacer(minLength: 4)
                             Text(Clock.day(day.start)).font(.strong).multilineTextAlignment(.trailing)
@@ -188,8 +200,11 @@ struct TaskSheet: View {
     private func opener(_ name: String, _ address: String, isFile: Bool) -> some View {
         QuietButton(title: name.isEmpty ? "Link" : name, icon: isFile ? "doc" : "link") {
             // A file is on our own site and needs the session. A link that someone typed can lead anywhere, so only web addresses open.
-            if isFile, let file = person.workspace.http.resolve(address), file.host() == AppModel.site.host() { Task { await preview(file, name) } }
-            else if let target = URL(string: address), ["https", "http"].contains(target.scheme) { openURL(target) }
+            if isFile, let file = person.workspace.http.resolve(address), file.host() == AppModel.site.host() {
+                Task { await preview(file, name) }
+            } else if let target = URL(string: address), ["https", "http"].contains(target.scheme) {
+                openURL(target)
+            }
         }
     }
 
@@ -202,7 +217,8 @@ struct TaskSheet: View {
             if person.access.canNoteWhenFinishing { Field(label: "Note") { TextField("Optional", text: $notes, axis: .vertical).lineLimit(1 ... 6).padding(.vertical, 14) } }
             if task.openSteps.contains(.post) { Toggle("Tell the team it is done", isOn: $tellsTeam).font(.text).tint(Look.done).padding(.horizontal, 4) }
             ForEach(task.openSteps, id: \.self) { phase in
-                MainButton(title: phase == .prepare ? "Preparing is done" : phase == .production ? "Production is done" : "Mark as done", icon: "checkmark", isBusy: busy == phase) {
+                MainButton(title: phase == .prepare ? "Preparing is done" : phase == .production ? "Production is done" : "Mark as done", icon: "checkmark", isBusy: busy == phase)
+                {
                     run(phase) { if await person.finish(task, phase, notes: notes, tellTeam: tellsTeam) { dismiss() } }
                 }
                 .disabled(busy != nil && busy != phase)
@@ -249,7 +265,9 @@ struct ReminderSheet: View {
                     }
                     if reminder.canComplete {
                         MainButton(title: "Done", icon: "checkmark", isBusy: isBusy) { run { await person.finish(reminder) } }.disabled(!reminder.canFinish(at: time.date))
-                        if !isLate { Text("You can finish it \(Clock.distance(from: time.date, to: reminder.at)), when its time has come.").font(.note).foregroundStyle(Look.quiet) }
+                        if !isLate {
+                            Text("You can finish it \(Clock.distance(from: time.date, to: reminder.at)), when its time has come.").font(.note).foregroundStyle(Look.quiet)
+                        }
                     }
                 }
             }
@@ -259,10 +277,10 @@ struct ReminderSheet: View {
                     QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true }
                 }
                 .disabled(isBusy)
-                    .sheet(isPresented: $isEditing) { ReminderEditor(reminder: reminder) }
-                    .confirmationDialog("Delete this reminder for everyone?", isPresented: $isAsking, titleVisibility: .visible) {
-                        Button("Delete", role: .destructive) { run { await person.delete(reminder) } }
-                    }
+                .sheet(isPresented: $isEditing) { ReminderEditor(reminder: reminder) }
+                .confirmationDialog("Delete this reminder for everyone?", isPresented: $isAsking, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) { run { await person.delete(reminder) } }
+                }
             }
         }
     }

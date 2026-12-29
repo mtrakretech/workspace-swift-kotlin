@@ -76,31 +76,43 @@ import WorkspaceCore
     }
     private func show(_ history: AssistantHistory) {
         (talk, title, messages, before) = (history.talk.id, history.talk.title, history.messages, history.before)
-        if let id = history.talk.workspaceClientId, !person.access.isClient { isWork = true; client = clients.value?.first { $0.id == id } ?? AssistantClient(id: id, name: "Client") }
-        else { isWork = false; client = nil }
+        if let id = history.talk.workspaceClientId, !person.access.isClient {
+            isWork = true; client = clients.value?.first { $0.id == id } ?? AssistantClient(id: id, name: "Client")
+        } else {
+            isWork = false; client = nil
+        }
     }
     func older() async {
         guard let talk, let before, !isLoading, !isAnswering else { return }
         isLoading = true
         defer { isLoading = false }
-        do { let page = try await person.workspace.assistantHistory(talk, before: before); messages = page.messages + messages; self.before = page.before } catch { problem = error.localizedDescription }
+        do { let page = try await person.workspace.assistantHistory(talk, before: before); messages = page.messages + messages; self.before = page.before } catch {
+            problem = error.localizedDescription
+        }
     }
     /// Another phone or the website wrote here too.
     func follow() async {
         await talks.refresh()
-        guard let talk, !isAnswering, !isLoading, let page = try? await person.workspace.assistantHistory(talk), self.talk == talk, !isAnswering, page.messages.last?.number != messages.last?.number else { return }
+        guard let talk, !isAnswering, !isLoading, let page = try? await person.workspace.assistantHistory(talk), self.talk == talk, !isAnswering,
+            page.messages.last?.number != messages.last?.number
+        else { return }
         show(page)
     }
 
-    func rename(_ id: String, _ name: String) async { if await person.change(nil, { try await person.workspace.renameTalk(id, name) }) { if id == talk { title = name } }; await talks.refresh() }
-    func delete(_ id: String) async { if await person.change("The talk is deleted.", { try await person.workspace.deleteTalk(id) }) { if id == talk { new() } }; await talks.refresh() }
+    func rename(_ id: String, _ name: String) async {
+        if await person.change(nil, { try await person.workspace.renameTalk(id, name) }) { if id == talk { title = name } }; await talks.refresh()
+    }
+    func delete(_ id: String) async {
+        if await person.change("The talk is deleted.", { try await person.workspace.deleteTalk(id) }) { if id == talk { new() } }; await talks.refresh()
+    }
     func use(_ alternative: String) async {
         guard let talk else { return }
         if await person.change(nil, { try await person.workspace.useAlternative(alternative, in: talk) }) { await open(talk) }
     }
     func fork(at message: AssistantMessage) async {
         guard let talk, let number = message.number else { return }
-        do { let new = try await person.workspace.forkTalk(talk, at: number); await open(new); person.tell("This is a new talk, up to that message."); await talks.refresh() } catch { person.tell(error.localizedDescription, isProblem: true) }
+        do { let new = try await person.workspace.forkTalk(talk, at: number); await open(new); person.tell("This is a new talk, up to that message."); await talks.refresh() } catch
+        { person.tell(error.localizedDescription, isProblem: true) }
     }
 
     // MARK: Files
@@ -124,7 +136,9 @@ import WorkspaceCore
             for _ in 0 ..< 120 {
                 try? await Task.sleep(for: .seconds(1.5))
                 guard let place = files.firstIndex(where: { $0.id == id }) else { return }
-                if let now = try? await person.workspace.attachment(id), now.processing != true { files[place].processing = false; files[place].processingError = now.processingError; return }
+                if let now = try? await person.workspace.attachment(id), now.processing != true {
+                    files[place].processing = false; files[place].processingError = now.processingError; return
+                }
             }
         }
     }
@@ -145,7 +159,11 @@ import WorkspaceCore
         var question = AssistantQuestion(words, talk: talk)
         (question.client, question.isWork, question.edited) = (isWork ? client : nil, isWork, edited?.number)
         if edited == nil { (question.making, question.files) = (making, files.map(\.id)) }
-        if let edited, let place = messages.firstIndex(where: { $0.id == edited.id }) { messages = Array(messages[...place]); messages[place].content = words } else { messages.append(AssistantMessage(.user, words, files: files)) }
+        if let edited, let place = messages.firstIndex(where: { $0.id == edited.id }) {
+            messages = Array(messages[...place]); messages[place].content = words
+        } else {
+            messages.append(AssistantMessage(.user, words, files: files))
+        }
         (problem, files) = (nil, [])
         let asked = messages[messages.count - 1].id, wanted = question.making ?? (AssistantQuestion.wantsPDF(words) ? .pdf : nil)
         reply = AssistantReply(making: wanted)
@@ -166,7 +184,9 @@ import WorkspaceCore
                 var answer = AssistantMessage(.assistant, now.text, files: now.files, number: now.number)
                 answer.seconds = now.seconds
                 messages.append(answer)
-            } else if now.question == nil, edited == nil, !messages.isEmpty { messages.removeAll { $0.id == asked }; if draft.isEmpty { draft = words } }
+            } else if now.question == nil, edited == nil, !messages.isEmpty {
+                messages.removeAll { $0.id == asked }; if draft.isEmpty { draft = words }
+            }
             (reply, running, making) = (nil, nil, error == nil ? nil : making)
             problem = isStopped || Task.isCancelled ? nil : error
             UIApplication.shared.endBackgroundTask(still)

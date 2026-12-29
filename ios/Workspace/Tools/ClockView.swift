@@ -19,19 +19,21 @@ struct ClockView: View {
     }
 
     var body: some View {
-        Loaded(day, areas: ["attendance"]) { try await person.workspace.clockBook(on: day) } content: { book, remote in
+        Loaded(day, areas: ["attendance"]) {
+            try await person.workspace.clockBook(on: day)
+        } content: { book, remote in
             Choices(all: Part.allCases.filter { $0 != .device || person.access.isAdmin }.map { ($0, $0.rawValue) }, chosen: $part)
-            .sheet(item: $adding) { what in
-                Group {
-                    switch what {
-                    case .correction: CorrectionForm(plan: ClockCorrection(day: day, employee: who), people: book.employees)
-                    case .leave: LeaveForm(people: book.employees, day: day, who: who)
-                    case .edit(let one): CorrectionEdit(one: one, name: name(one.employeeId, book))
-                    case .cancel(let one): CorrectionCancel(one: one, name: name(one.employeeId, book))
+                .sheet(item: $adding) { what in
+                    Group {
+                        switch what {
+                        case .correction: CorrectionForm(plan: ClockCorrection(day: day, employee: who), people: book.employees)
+                        case .leave: LeaveForm(people: book.employees, day: day, who: who)
+                        case .edit(let one): CorrectionEdit(one: one, name: name(one.employeeId, book))
+                        case .cancel(let one): CorrectionCancel(one: one, name: name(one.employeeId, book))
+                        }
                     }
+                    .onDisappear { remote.refreshSoon() }
                 }
-                .onDisappear { remote.refreshSoon() }
-            }
             if part != .device { filters(book) }
             switch part {
             case .days: days(book)
@@ -45,7 +47,11 @@ struct ClockView: View {
                 let list = book.statuses.filter { who == nil || $0.employeeId == who }
                 if list.isEmpty { Quiet(icon: "beach.umbrella", title: "Nobody on this day") }
                 ForEach(list) { one in
-                    Inset { HStack { Words(name(one.employeeId, book)).font(.strong); Spacer(); Text("\(one.type) · \(one.minutes) min").font(.note).foregroundStyle(Look.quiet) } }
+                    Inset {
+                        HStack {
+                            Words(name(one.employeeId, book)).font(.strong); Spacer(); Text("\(one.type) · \(one.minutes) min").font(.note).foregroundStyle(Look.quiet)
+                        }
+                    }
                 }
             case .device: device(book, remote)
             }
@@ -58,11 +64,22 @@ struct ClockView: View {
 
     private func filters(_ book: ClockBook) -> some View {
         HStack(spacing: 10) {
-            DatePicker("Day", selection: Binding { day.start } set: { day = Day(at: $0) }, displayedComponents: .date).labelsHidden().environment(\.timeZone, ErbilTime.zone)
+            DatePicker(
+                "Day",
+                selection: Binding {
+                    day.start
+                } set: {
+                    day = Day(at: $0)
+                }, displayedComponents: .date
+            ).labelsHidden().environment(\.timeZone, ErbilTime.zone)
             Menu {
-                Picker("Who", selection: $who) { Text("Everyone").tag(String?.none); ForEach(book.employees) { Text($0.name).tag(String?.some($0.id)) } }
+                Picker("Who", selection: $who) {
+                    Text("Everyone").tag(String?.none); ForEach(book.employees) { Text($0.name).tag(String?.some($0.id)) }
+                }
             } label: {
-                HStack { Words(who.map { name($0, book) } ?? "Everyone").lineLimit(1); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)) }.font(.strong).foregroundStyle(who == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 40).background(Look.inset, in: .rect(cornerRadius: 12))
+                HStack {
+                    Words(who.map { name($0, book) } ?? "Everyone").lineLimit(1); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
+                }.font(.strong).foregroundStyle(who == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 40).background(Look.inset, in: .rect(cornerRadius: 12))
             }
         }
     }
@@ -80,7 +97,10 @@ struct ClockView: View {
                     if let record {
                         VStack(alignment: .trailing, spacing: 4) {
                             Text("\(record.seconds / 3600) h \(record.seconds / 60 % 60) min").font(.strong).monospacedDigit()
-                            HStack(spacing: 6) { Text(ClockBook.Record.time(record.arrival) ?? "–").foregroundStyle(Look.done); Text("to"); Text(ClockBook.Record.time(record.departure) ?? "–").foregroundStyle(Color(hex: 0xFF8790)) }.font(.small).foregroundStyle(Look.quiet)
+                            HStack(spacing: 6) {
+                                Text(ClockBook.Record.time(record.arrival) ?? "–").foregroundStyle(Look.done); Text("to");
+                                Text(ClockBook.Record.time(record.departure) ?? "–").foregroundStyle(Color(hex: 0xFF8790))
+                            }.font(.small).foregroundStyle(Look.quiet)
                         }
                     }
                 }
@@ -92,11 +112,15 @@ struct ClockView: View {
         Panel(padding: 14, radius: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Words(name(one.employeeId, book)).font(.strong)
-                Text("\(ClockCorrection.Kind(rawValue: one.kind)?.title ?? one.kind) · \(one.start == one.end || one.end.isEmpty ? one.start : "\(one.start) to \(one.end)")").font(.note).foregroundStyle(Look.quiet)
+                Text("\(ClockCorrection.Kind(rawValue: one.kind)?.title ?? one.kind) · \(one.start == one.end || one.end.isEmpty ? one.start : "\(one.start) to \(one.end)")").font(
+                    .note
+                ).foregroundStyle(Look.quiet)
                 let times = [one.checkIn, one.checkOut].filter { !$0.isEmpty }.map { String($0.prefix(5)) }
                 if !times.isEmpty { Text(times.joined(separator: " to ")).font(.note).monospacedDigit() }
                 if !one.reason.isEmpty { Paragraph(one.reason).font(.note) }
-                if let at = one.cancelledAt { Text("Cancelled \(at)").font(.small).foregroundStyle(Look.late) } else {
+                if let at = one.cancelledAt {
+                    Text("Cancelled \(at)").font(.small).foregroundStyle(Look.late)
+                } else {
                     HStack(spacing: 8) {
                         if one.canBeEdited { QuietButton(title: "Edit", icon: "pencil") { adding = .edit(one) } }
                         QuietButton(title: "Cancel it", icon: "xmark", tint: Look.late) { adding = .cancel(one) }
@@ -113,7 +137,9 @@ struct ClockView: View {
                 Text("The clock").font(.title)
                 Text(book.sync?.queued == true ? "A sync is on its way." : "State: \(book.sync?.state ?? "unavailable")").font(.note).foregroundStyle(Look.quiet)
                 if let last = book.sync?.lastSuccess { Text("Last success \(last.replacingOccurrences(of: "T", with: " "))").font(.note).foregroundStyle(Look.quiet) }
-                QuietButton(title: "Sync now", icon: "arrow.triangle.2.circlepath") { Task { await work("The sync is on its way.", remote) { try await person.workspace.syncClock() } } }.disabled(isBusy || book.sync?.queued == true)
+                QuietButton(title: "Sync now", icon: "arrow.triangle.2.circlepath") {
+                    Task { await work("The sync is on its way.", remote) { try await person.workspace.syncClock() } }
+                }.disabled(isBusy || book.sync?.queued == true)
             }
         }
         Panel(padding: 18) {
@@ -149,20 +175,32 @@ private struct TimeRow: View {
     @Binding var time: String
 
     var body: some View {
-        DatePicker(name, selection: Binding {
-            let parts = time.split(separator: ":").compactMap { Int($0) }
-            return ErbilTime.calendar.date(bySettingHour: parts.first ?? 10, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: .now) ?? .now
-        } set: { date in
-            let parts = ErbilTime.calendar.dateComponents([.hour, .minute], from: date)
-            time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-        }, displayedComponents: .hourAndMinute).environment(\.timeZone, ErbilTime.zone).font(.text)
+        DatePicker(
+            name,
+            selection: Binding {
+                let parts = time.split(separator: ":").compactMap { Int($0) }
+                return ErbilTime.calendar.date(bySettingHour: parts.first ?? 10, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: .now) ?? .now
+            } set: { date in
+                let parts = ErbilTime.calendar.dateComponents([.hour, .minute], from: date)
+                time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+            }, displayedComponents: .hourAndMinute
+        ).environment(\.timeZone, ErbilTime.zone).font(.text)
     }
 }
 
 private struct DayPick: View {
     var name: String
     @Binding var day: Day
-    var body: some View { DatePicker(name, selection: Binding { day.start } set: { day = Day(at: $0) }, displayedComponents: .date).environment(\.timeZone, ErbilTime.zone).font(.text) }
+    var body: some View {
+        DatePicker(
+            name,
+            selection: Binding {
+                day.start
+            } set: {
+                day = Day(at: $0)
+            }, displayedComponents: .date
+        ).environment(\.timeZone, ErbilTime.zone).font(.text)
+    }
 }
 
 /// The frame of the small forms here: a title, the fields, and one button that saves.
@@ -183,7 +221,9 @@ private struct ClockForm<Rows: View>: View {
                 rows.listRowBackground(Look.raised)
                 Section {
                     MainButton(title: button, isBusy: isBusy) { Task { await run() } }.disabled(problem != nil).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } footer: { if let words = failure ?? problem { Text(words).foregroundStyle(failure == nil ? Look.quiet : Look.late) } }
+                } footer: {
+                    if let words = failure ?? problem { Text(words).foregroundStyle(failure == nil ? Look.quiet : Look.late) }
+                }
             }
             .scrollContentBackground(.hidden).background(Look.night).navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .cancel) { dismiss() } } }
@@ -210,7 +250,9 @@ private struct CorrectionForm: View {
     var body: some View {
         ClockForm(title: "Correction", problem: plan.problem, save: { try await person.workspace.save(plan) }) {
             Section {
-                Picker("For", selection: $plan.employee) { Text("Choose").tag(String?.none); ForEach(people) { Text($0.name).tag(String?.some($0.id)) } }
+                Picker("For", selection: $plan.employee) {
+                    Text("Choose").tag(String?.none); ForEach(people) { Text($0.name).tag(String?.some($0.id)) }
+                }
                 Picker("Kind", selection: $plan.kind) { ForEach(ClockCorrection.Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             }
             Section {
@@ -245,9 +287,12 @@ private struct CorrectionEdit: View {
 
     var body: some View {
         let kind = ClockCorrection.Kind(rawValue: one.kind) ?? .times
-        ClockForm(title: name, problem: reason.trimmingCharacters(in: .whitespaces).isEmpty ? "Write a short reason." : nil, save: {
-            try await person.workspace.change(correction: one.id, arrival: kind.hasArrival ? arrival : nil, departure: kind.hasDeparture ? departure : nil, reason: reason)
-        }) {
+        ClockForm(
+            title: name, problem: reason.trimmingCharacters(in: .whitespaces).isEmpty ? "Write a short reason." : nil,
+            save: {
+                try await person.workspace.change(correction: one.id, arrival: kind.hasArrival ? arrival : nil, departure: kind.hasDeparture ? departure : nil, reason: reason)
+            }
+        ) {
             Section {
                 if kind.hasArrival { TimeRow(name: "Arrival", time: $arrival) }
                 if kind.hasDeparture { TimeRow(name: "Departure", time: $departure) }
@@ -265,7 +310,10 @@ private struct CorrectionCancel: View {
     @State private var reason = ""
 
     var body: some View {
-        ClockForm(title: "Cancel for \(name)", button: "Cancel this correction", problem: reason.trimmingCharacters(in: .whitespaces).isEmpty ? "Write a short reason." : nil, save: { try await person.workspace.cancel(correction: one.id, reason: reason) }) {
+        ClockForm(
+            title: "Cancel for \(name)", button: "Cancel this correction", problem: reason.trimmingCharacters(in: .whitespaces).isEmpty ? "Write a short reason." : nil,
+            save: { try await person.workspace.cancel(correction: one.id, reason: reason) }
+        ) {
             Section { TextField("Reason", text: $reason, axis: .vertical) }
         }
     }
@@ -283,11 +331,16 @@ private struct LeaveForm: View {
     @State private var note = ""
 
     var body: some View {
-        ClockForm(title: "Leave or overtime", problem: who == nil ? "Choose who it is for." : last < first ? "The last day is before the first one." : nil, save: {
-            try await person.workspace.saveLeave(of: who ?? "", type, from: first, to: last, minutes: minutes, note: note)
-        }) {
+        ClockForm(
+            title: "Leave or overtime", problem: who == nil ? "Choose who it is for." : last < first ? "The last day is before the first one." : nil,
+            save: {
+                try await person.workspace.saveLeave(of: who ?? "", type, from: first, to: last, minutes: minutes, note: note)
+            }
+        ) {
             Section {
-                Picker("For", selection: $who) { Text("Choose").tag(String?.none); ForEach(people) { Text($0.name).tag(String?.some($0.id)) } }
+                Picker("For", selection: $who) {
+                    Text("Choose").tag(String?.none); ForEach(people) { Text($0.name).tag(String?.some($0.id)) }
+                }
                 Picker("Kind", selection: $type) { ForEach(LeaveKind.all, id: \.self) { Text($0) } }
             }
             Section {

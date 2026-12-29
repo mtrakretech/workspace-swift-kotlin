@@ -9,7 +9,9 @@ enum StorySaver {
         if story.kind == .video, let media = story.media {
             let isBare = story.extras.stickers.isEmpty && story.extras.lines.isEmpty && (story.caption ?? "").isEmpty
             let address: URL
-            if isBare { address = StoryPlayer.address(media) } else {
+            if isBare {
+                address = StoryPlayer.address(media)
+            } else {
                 // The server lays the words and stickers over the video.
                 guard let over = draw(story, back: nil, isWhole: false)?.pngData() else { throw Trouble("The video could not be made.") }
                 try await workspace.makeStoryFilm(story.id, over: over)
@@ -41,11 +43,12 @@ enum StorySaver {
     }
 
     private static func draw(_ story: Story, back: UIImage?, isWhole: Bool) -> UIImage? {
-        let drawn = ImageRenderer(content: ZStack {
-            if isWhole { Color(hex: 0x111111); StoryBack(story: story, picture: back) }
-            StoryTop(story: story, isLive: false)
-            if story.words == nil, let caption = story.caption, !caption.isEmpty { StoryCaption(text: caption, isWhole: story.kind == .text) }
-        }.frame(width: 360, height: 640).clipped().foregroundStyle(.white))
+        let drawn = ImageRenderer(
+            content: ZStack {
+                if isWhole { Color(hex: 0x111111); StoryBack(story: story, picture: back) }
+                StoryTop(story: story, isLive: false)
+                if story.words == nil, let caption = story.caption, !caption.isEmpty { StoryCaption(text: caption, isWhole: story.kind == .text) }
+            }.frame(width: 360, height: 640).clipped().foregroundStyle(.white))
         drawn.scale = 3
         return drawn.uiImage
     }

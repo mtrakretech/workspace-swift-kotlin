@@ -18,13 +18,16 @@ struct ChoiceRow<ID: Hashable>: View {
     @State private var isOpen = false
 
     var body: some View {
-        Button { isOpen = true } label: {
+        Button {
+            isOpen = true
+        } label: {
             HStack(spacing: 12) {
                 Text(title).font(.text).foregroundStyle(Look.quiet)
                 Spacer(minLength: 8)
                 let picked = options.filter { chosen.contains($0.id) }
-                if picked.isEmpty { Text("Choose").font(.text).foregroundStyle(Look.faint) }
-                else if picked.count == 1 {
+                if picked.isEmpty {
+                    Text("Choose").font(.text).foregroundStyle(Look.faint)
+                } else if picked.count == 1 {
                     Portrait(address: picked[0].picture, name: picked[0].name, size: 28)
                     Words(picked[0].name).font(.text).foregroundStyle(.white).lineLimit(1)
                 } else {
@@ -41,7 +44,13 @@ struct ChoiceRow<ID: Hashable>: View {
 extension ChoiceRow {
     /// For exactly one.
     init(title: String, options: [Option], one: Binding<ID?>) {
-        self.init(title: title, options: options, chosen: Binding { one.wrappedValue.map { [$0] } ?? [] } set: { one.wrappedValue = $0.first })
+        self.init(
+            title: title, options: options,
+            chosen: Binding {
+                one.wrappedValue.map { [$0] } ?? []
+            } set: {
+                one.wrappedValue = $0.first
+            })
     }
 }
 
@@ -62,7 +71,11 @@ private struct ChoiceList<ID: Hashable>: View {
                         if most == 1 {
                             chosen = [one.id]
                             dismiss()
-                        } else if isChosen { chosen.remove(one.id) } else if chosen.count < most { chosen.insert(one.id) }
+                        } else if isChosen {
+                            chosen.remove(one.id)
+                        } else if chosen.count < most {
+                            chosen.insert(one.id)
+                        }
                     } label: {
                         HStack(spacing: 12) {
                             Portrait(address: one.picture, name: one.name, size: 36)
@@ -88,7 +101,14 @@ struct DayRow: View {
     @Binding var day: Day
 
     var body: some View {
-        DatePicker(title, selection: Binding { day.start } set: { day = Day(at: $0) }, displayedComponents: .date).font(.text)
+        DatePicker(
+            title,
+            selection: Binding {
+                day.start
+            } set: {
+                day = Day(at: $0)
+            }, displayedComponents: .date
+        ).font(.text)
             .environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
     }
 }
@@ -114,7 +134,8 @@ struct UploadRows: View {
                 Words(file.name).font(.text).lineLimit(1)
                 Spacer()
                 Text(Int64(file.data.count), format: .byteCount(style: .file)).font(.small).foregroundStyle(Look.quiet)
-                Button("Remove \(file.name)", systemImage: "xmark.circle.fill") { files.removeAll { $0.id == file.id } }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Look.quiet)
+                Button("Remove \(file.name)", systemImage: "xmark.circle.fill") { files.removeAll { $0.id == file.id } }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(
+                    Look.quiet)
             }
         }
         if files.count < most {
@@ -176,7 +197,9 @@ struct UploadRows: View {
 
     /// The iPhone's own photo format is not one the server reads. At most 3000 points wide, which keeps a photo well under its limit.
     @concurrent private static func jpeg(_ data: Data) async -> Data? {
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3000]
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 3000
+        ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image).jpegData(compressionQuality: 0.88)
     }
@@ -188,8 +211,15 @@ struct LinkRows: View {
 
     var body: some View {
         ForEach(links.indices, id: \.self) { place in
-            TextField("https://", text: Binding { place < links.count ? links[place] : "" } set: { if place < links.count { links[place] = $0 } })
-                .font(.text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField(
+                "https://",
+                text: Binding {
+                    place < links.count ? links[place] : ""
+                } set: {
+                    if place < links.count { links[place] = $0 }
+                }
+            )
+            .font(.text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
         .onDelete { links.remove(atOffsets: $0) }
         .onChange(of: links) { if links.last?.isEmpty != true, links.count < WorkLimits.links { links.append("") } }
@@ -302,8 +332,20 @@ struct DaysSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                DayRow(title: "From", day: Binding { range.from } set: { range = .init($0, max($0, range.to)) })
-                DayRow(title: "Through", day: Binding { range.to } set: { range = .init(min($0, range.from), $0) })
+                DayRow(
+                    title: "From",
+                    day: Binding {
+                        range.from
+                    } set: {
+                        range = .init($0, max($0, range.to))
+                    })
+                DayRow(
+                    title: "Through",
+                    day: Binding {
+                        range.to
+                    } set: {
+                        range = .init(min($0, range.from), $0)
+                    })
                 Button("This month") { range = .init(.now) }.font(.text)
             }
             .navigationTitle("Which days").navigationBarTitleDisplayMode(.inline)

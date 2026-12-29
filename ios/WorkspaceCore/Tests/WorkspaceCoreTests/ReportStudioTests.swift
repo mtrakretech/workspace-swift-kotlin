@@ -14,7 +14,8 @@ import Testing
         var studio = ReportStudio(saved)
         studio.clients[0].name = "Lana"
         studio.settings.most = 5000
-        guard case .object(let all) = studio.json, case .object(let settings)? = all["settings"], case .list(let clients)? = all["clients"], case .object(let lana) = clients[0] else { Issue.record("not a document"); return }
+        guard case .object(let all) = studio.json, case .object(let settings)? = all["settings"], case .list(let clients)? = all["clients"], case .object(let lana) = clients[0]
+        else { Issue.record("not a document"); return }
         #expect(settings["futureSetting"] == .object(["kept": .bool(true)]) && settings["resultsLimit"] == .int(1000))
         #expect(lana["futureField"] == .string("kept") && lana["name"] == .string("Lana"))
         #expect(all["mode"] == .string("single"))
@@ -79,19 +80,30 @@ import Testing
     }
 
     @Test func everySourceBecomesTheSamePosts() throws {
-        let instagram = try JSONDecoder().decode([JSON].self, from: Data(#"""
-        [{"latestPosts":[{"id":"1","type":"Sidecar","timestamp":"2026-12-02T10:00:00.000Z","displayUrl":"https://scontent.example/a.jpg","images":["https://scontent.example/b.jpg"],"childPosts":[{},{},{}],"url":"https://www.instagram.com/p/One/","likesCount":7},{"id":"2","type":"Image"}]},
-         {"id":"3","type":"Video","productType":"clips","timestamp":"2026-12-05T10:00:00.000Z","displayUrl":"https://www.instagram.com/p/x/","url":"https://www.instagram.com/reel/Three/"}]
-        """#.utf8))
+        let instagram = try JSONDecoder().decode(
+            [JSON].self,
+            from: Data(
+                #"""
+                [{"latestPosts":[{"id":"1","type":"Sidecar","timestamp":"2026-12-02T10:00:00.000Z","displayUrl":"https://scontent.example/a.jpg","images":["https://scontent.example/b.jpg"],"childPosts":[{},{},{}],"url":"https://www.instagram.com/p/One/","likesCount":7},{"id":"2","type":"Image"}]},
+                 {"id":"3","type":"Video","productType":"clips","timestamp":"2026-12-05T10:00:00.000Z","displayUrl":"https://www.instagram.com/p/x/","url":"https://www.instagram.com/reel/Three/"}]
+                """#.utf8))
         let posts = ReportStudio.posts(from: instagram, channel: .instagram)
         #expect(posts.map(\.kind) == [.carousel, .reel], "a post without a date is no post")
         #expect(posts[0].pictures == ["https://scontent.example/a.jpg", "https://scontent.example/b.jpg"])
         #expect(posts[0].raw["carouselSlideCount"] == .int(3) && posts[0].raw["likes"] == .int(7))
         #expect(posts[1].pictures.isEmpty)
-        let facebook = try JSONDecoder().decode([JSON].self, from: Data(#"[{"posts":[{"created_time":"2026-09-01T00:00:00Z","full_picture":"https://scontent.xx.fbcdn.net/image.jpg","permalink_url":"https://www.facebook.com/photo/?fbid=1","attachments":{"data":[{"media":{"image":{"src":"https://scontent.xx.fbcdn.net/big.jpg"}}}]}}]}]"#.utf8))
+        let facebook = try JSONDecoder().decode(
+            [JSON].self,
+            from: Data(
+                #"[{"posts":[{"created_time":"2026-09-01T00:00:00Z","full_picture":"https://scontent.xx.fbcdn.net/image.jpg","permalink_url":"https://www.facebook.com/photo/?fbid=1","attachments":{"data":[{"media":{"image":{"src":"https://scontent.xx.fbcdn.net/big.jpg"}}}]}}]}]"#
+                    .utf8))
         let one = try #require(ReportStudio.posts(from: facebook, channel: .facebook).first)
         #expect(one.pictures == ["https://scontent.xx.fbcdn.net/image.jpg", "https://scontent.xx.fbcdn.net/big.jpg"] && one.address.contains("facebook.com"))
-        let tiktok = try JSONDecoder().decode([JSON].self, from: Data(#"[{"id":"9","createTime":1796121600,"videoMeta":{"coverUrl":"https://p16.example/c.jpeg"},"mediaType":"video","webVideoUrl":"https://www.tiktok.com/@a/video/9","diggCount":12}]"#.utf8))
+        let tiktok = try JSONDecoder().decode(
+            [JSON].self,
+            from: Data(
+                #"[{"id":"9","createTime":1796121600,"videoMeta":{"coverUrl":"https://p16.example/c.jpeg"},"mediaType":"video","webVideoUrl":"https://www.tiktok.com/@a/video/9","diggCount":12}]"#
+                    .utf8))
         let clip = try #require(ReportStudio.posts(from: tiktok, channel: .tiktok).first)
         #expect(clip.kind == .reel && clip.day == Day(2026, 12, 1) && clip.pictures == ["https://p16.example/c.jpeg"])
         #expect(ReportStudio.joined(posts, [posts[0], one]).map(\.address).count == 3)

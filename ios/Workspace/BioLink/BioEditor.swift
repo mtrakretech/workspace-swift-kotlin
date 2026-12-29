@@ -52,7 +52,13 @@ final class BioEditor {
         }
     }
 
-    func bind<Value>(_ path: WritableKeyPath<BioPage, Value>) -> Binding<Value> { Binding { self.page[keyPath: path] } set: { self.page[keyPath: path] = $0 } }
+    func bind<Value>(_ path: WritableKeyPath<BioPage, Value>) -> Binding<Value> {
+        Binding {
+            self.page[keyPath: path]
+        } set: {
+            self.page[keyPath: path] = $0
+        }
+    }
 
     /// Takes the server's page, unless something here is not saved yet.
     func load() async {

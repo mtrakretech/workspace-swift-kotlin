@@ -18,7 +18,9 @@ struct BioEditorView: View {
             if editor.isLoaded {
                 GeometryReader { room in
                     if room.size.width > 760 {
-                        HStack(spacing: 0) { settings; ScrollView { small(340).padding(20) }.frame(width: 380) }
+                        HStack(spacing: 0) {
+                            settings; ScrollView { small(340).padding(20) }.frame(width: 380)
+                        }
                     } else {
                         VStack(spacing: 0) {
                             if showsPage, !isTyping { strip(room.size.height).transition(.move(edge: .top).combined(with: .opacity)) }
@@ -39,30 +41,44 @@ struct BioEditorView: View {
                 Menu("Page", systemImage: "ellipsis") {
                     Button("Open the preview", systemImage: "iphone") { isPreviewing = true }
                     ShareLink("Share", item: link)
-                    Button("Copy link", systemImage: "doc.on.doc") { UIPasteboard.general.url = link; person.tell("Link copied.") }
+                    Button("Copy link", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.url = link; person.tell("Link copied.")
+                    }
                     Button("QR code", systemImage: "qrcode") { isCoding = true }
-                    Button(showsPage ? "Hide the small page" : "Show the small page", systemImage: "rectangle.tophalf.inset.filled") { withAnimation(.snappy) { showsPage.toggle() } }
+                    Button(showsPage ? "Hide the small page" : "Show the small page", systemImage: "rectangle.tophalf.inset.filled") {
+                        withAnimation(.snappy) { showsPage.toggle() }
+                    }
                 }
                 .disabled(!editor.isLoaded)
             }
         }
-        .task(id: person.moves(of: ["bio"])) { await editor.load(); await BioFonts.shared.fetch(for: editor.page, person.workspace) }
+        .task(id: person.moves(of: ["bio"])) {
+            await editor.load(); await BioFonts.shared.fetch(for: editor.page, person.workspace)
+        }
         .onDisappear { editor.save() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation(.snappy) { isTyping = true } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.snappy) { isTyping = false } }
         .fullScreenCover(isPresented: $isPreviewing) { BioPreview(page: editor.page) }
-        .sheet(isPresented: $isCoding) { QRSheet(title: editor.page.title, slug: slug, address: link, photo: editor.page.photo, text: editor.page[.text], panel: editor.page[.panel]) }
+        .sheet(isPresented: $isCoding) {
+            QRSheet(title: editor.page.title, slug: slug, address: link, photo: editor.page.photo, text: editor.page[.text], panel: editor.page[.panel])
+        }
     }
 
     private func small(_ width: CGFloat) -> some View {
-        Button { isPreviewing = true } label: { SmallBioPage(page: editor.page, width: width).clipShape(.rect(cornerRadius: 26)).overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(Look.line) } }
-            .buttonStyle(.press).accessibilityLabel("Open the preview")
+        Button {
+            isPreviewing = true
+        } label: {
+            SmallBioPage(page: editor.page, width: width).clipShape(.rect(cornerRadius: 26)).overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(Look.line) }
+        }
+        .buttonStyle(.press).accessibilityLabel("Open the preview")
     }
 
     /// The page above the settings. It scrolls on its own, so any part of it can stand beside its setting.
     private func strip(_ height: CGFloat) -> some View {
-        ScrollView { small(212).padding(.vertical, 12).frame(maxWidth: .infinity) }.scrollIndicators(.hidden).frame(height: max(170, min(300, height * 0.36))).background(Look.raisedLow)
-            .overlay(alignment: .bottom) { Look.line.frame(height: 0.5) }
+        ScrollView { small(212).padding(.vertical, 12).frame(maxWidth: .infinity) }.scrollIndicators(.hidden).frame(height: max(170, min(300, height * 0.36))).background(
+            Look.raisedLow
+        )
+        .overlay(alignment: .bottom) { Look.line.frame(height: 0.5) }
     }
 
     private var settings: some View {
@@ -77,7 +93,16 @@ struct BioEditorView: View {
             }
         }
         .id(editor.part).font(.text).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .top, spacing: 0) { Choices(all: BioEditor.Part.allCases.map { ($0, $0.rawValue) }, chosen: Binding { editor.part } set: { editor.part = $0 }).padding(.horizontal, 16).padding(.vertical, 8) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Choices(
+                all: BioEditor.Part.allCases.map { ($0, $0.rawValue) },
+                chosen: Binding {
+                    editor.part
+                } set: {
+                    editor.part = $0
+                }
+            ).padding(.horizontal, 16).padding(.vertical, 8)
+        }
     }
 }
 
@@ -92,7 +117,11 @@ private struct SaveMark: View {
         case .waiting, .saving: ProgressView().accessibilityLabel("Saving")
         case .failed(let problem):
             Button("Not saved", systemImage: "exclamationmark.triangle.fill") { isShown = true }.foregroundStyle(Look.late)
-                .alert("Not saved yet", isPresented: $isShown) { Button("Try again") { editor.save() }; Button("Close", role: .cancel) {} } message: { Text(problem) }
+                .alert("Not saved yet", isPresented: $isShown) {
+                    Button("Try again") { editor.save() }; Button("Close", role: .cancel) {}
+                } message: {
+                    Text(problem)
+                }
         }
     }
 }
@@ -144,10 +173,32 @@ struct BioPictureMenu: View {
             Button("Files", systemImage: "folder") { source = .files }
             Button("Client's logo", systemImage: "person.crop.square") { source = .client }
             if !place.isEmpty { Button("Remove", systemImage: "trash", role: .destructive) { place = "" } }
-        } label: { HStack { Text(title); if isBusy { ProgressView() } } }
-            .foregroundStyle(Look.cream).disabled(isBusy)
-            .modifier(PicturePick(isPhotos: Binding { source == .photos } set: { if !$0, source == .photos { source = nil } }, isFiles: Binding { source == .files } set: { if !$0, source == .files { source = nil } }, take: send))
-            .sheet(isPresented: Binding { source == .client } set: { if !$0, source == .client { source = nil } }) { ClientLogoSheet(use: use, page: editor.page) { place = $0 } }
+        } label: {
+            HStack {
+                Text(title); if isBusy { ProgressView() }
+            }
+        }
+        .foregroundStyle(Look.cream).disabled(isBusy)
+        .modifier(
+            PicturePick(
+                isPhotos: Binding {
+                    source == .photos
+                } set: {
+                    if !$0, source == .photos { source = nil }
+                },
+                isFiles: Binding {
+                    source == .files
+                } set: {
+                    if !$0, source == .files { source = nil }
+                }, take: send)
+        )
+        .sheet(
+            isPresented: Binding {
+                source == .client
+            } set: {
+                if !$0, source == .client { source = nil }
+            }
+        ) { ClientLogoSheet(use: use, page: editor.page) { place = $0 } }
         if let problem { Text(problem).font(.note).foregroundStyle(Look.late) }
     }
 

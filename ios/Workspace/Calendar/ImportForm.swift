@@ -16,24 +16,46 @@ struct ImportForm: View {
     @State private var undoing: PastImport?
 
     var body: some View {
-        FormSheet(title: "Import PDF", action: (plan?.count).map { $0 > 0 ? "Add \($0)" : "Add" } ?? "Add", problem: { plan == nil ? "Choose the PDF of the schedule first." : plan?.problem }, send: { if let plan { try await person.workspace.addSchedule(plan); person.tell("\(plan.count) tasks are planned.") } }) {
+        FormSheet(
+            title: "Import PDF", action: (plan?.count).map { $0 > 0 ? "Add \($0)" : "Add" } ?? "Add",
+            problem: { plan == nil ? "Choose the PDF of the schedule first." : plan?.problem },
+            send: { if let plan { try await person.workspace.addSchedule(plan); person.tell("\(plan.count) tasks are planned.") } }
+        ) {
             Section {
                 if let plan { LabeledContent("File", value: plan.fileName).lineLimit(1) }
                 if let problem { Text(problem).foregroundStyle(Look.late) }
                 Button(plan == nil ? "Choose a PDF" : "Another PDF", systemImage: "doc") { isChoosing = true }
-            } footer: { Text("A PDF with a date, a day and a column of clients for each of two people. Nothing is added until you confirm. The file stays on this phone.") }
+            } footer: {
+                Text("A PDF with a date, a day and a column of clients for each of two people. Nothing is added until you confirm. The file stays on this phone.")
+            }
             if let now = plan {
-                let bind = Binding { plan ?? now } set: { plan = $0 }
+                let bind = Binding {
+                    plan ?? now
+                } set: {
+                    plan = $0
+                }
                 Section {
                     Stepper(Clock.month(now.month.first.start), onIncrement: { plan?.move(to: now.month.adding(1)) }, onDecrement: { plan?.move(to: now.month.adding(-1)) })
                     let people = lists.employees.map { ChoiceRow<Int>.Option(id: $0.id, name: $0.name, picture: $0.avatarUrl) }
                     ChoiceRow(title: first, options: people, one: bind.firstPerson)
                     ChoiceRow(title: second, options: people, one: bind.secondPerson)
-                    LabeledContent("\(now.rows.count) days, \(now.count) tasks") { Text(now.unmatched == 0 ? "All clients found" : "\(now.unmatched) without a client").foregroundStyle(now.unmatched == 0 ? Look.done : Look.late) }
+                    LabeledContent("\(now.rows.count) days, \(now.count) tasks") {
+                        Text(now.unmatched == 0 ? "All clients found" : "\(now.unmatched) without a client").foregroundStyle(now.unmatched == 0 ? Look.done : Look.late)
+                    }
                 }
                 ForEach(bind.rows) { $row in
                     Section {
-                        if row.date != nil { DayRow(title: "Day", day: Binding { row.date ?? now.month.first } set: { (row.date, row.day) = ($0, $0.day) }) } else { Button("Day \(row.day) is not in this month. Set one.") { (row.date, row.day) = (now.month.last, now.month.last.day) }.foregroundStyle(Look.late) }
+                        if row.date != nil {
+                            DayRow(
+                                title: "Day",
+                                day: Binding {
+                                    row.date ?? now.month.first
+                                } set: {
+                                    (row.date, row.day) = ($0, $0.day)
+                                })
+                        } else {
+                            Button("Day \(row.day) is not in this month. Set one.") { (row.date, row.day) = (now.month.last, now.month.last.day) }.foregroundStyle(Look.late)
+                        }
                         column(first, $row.first)
                         column(second, $row.second)
                         Button("Remove this day", role: .destructive) { plan?.rows.removeAll { $0.id == row.id } }
@@ -45,7 +67,12 @@ struct ImportForm: View {
                 Section("Before") {
                     ForEach(lists.recentScheduleImports) { one in
                         HStack {
-                            VStack(alignment: .leading, spacing: 3) { Words(one.fileName).lineLimit(1); Text("\(Month(String(one.month.prefix(7))).map { Clock.month($0.first.start) } ?? one.month), \(one.created) added\(one.skipped > 0 ? ", \(one.skipped) were there already" : "")").font(.small).foregroundStyle(Look.quiet) }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Words(one.fileName).lineLimit(1);
+                                Text(
+                                    "\(Month(String(one.month.prefix(7))).map { Clock.month($0.first.start) } ?? one.month), \(one.created) added\(one.skipped > 0 ? ", \(one.skipped) were there already" : "")"
+                                ).font(.small).foregroundStyle(Look.quiet)
+                            }
                             Spacer()
                             if one.isRemoved { Text("Taken back").font(.small).foregroundStyle(Look.faint) } else { Button("Undo") { undoing = one }.foregroundStyle(Look.cream) }
                         }
@@ -54,9 +81,20 @@ struct ImportForm: View {
             }
         }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.pdf]) { if case .success(let place) = $0 { read(place) } }
-        .confirmationDialog("Take this import back?", isPresented: Binding { undoing != nil } set: { if !$0 { undoing = nil } }, titleVisibility: .visible, presenting: undoing) { one in
-            Button("Take it back", role: .destructive) { Task { if await person.change("The import is taken back.", { try await person.workspace.removeSchedule(one.id) }) { dismiss() } } }
-        } message: { Text("The \($0.created) tasks that came from \($0.fileName) leave the calendar.") }
+        .confirmationDialog(
+            "Take this import back?",
+            isPresented: Binding {
+                undoing != nil
+            } set: {
+                if !$0 { undoing = nil }
+            }, titleVisibility: .visible, presenting: undoing
+        ) { one in
+            Button("Take it back", role: .destructive) {
+                Task { if await person.change("The import is taken back.", { try await person.workspace.removeSchedule(one.id) }) { dismiss() } }
+            }
+        } message: {
+            Text("The \($0.created) tasks that came from \($0.fileName) leave the calendar.")
+        }
     }
     private var first: String { schedule?.firstName.ifEmpty("First column") ?? "First column" }
     private var second: String { schedule?.secondName.ifEmpty("Second column") ?? "Second column" }
@@ -67,11 +105,23 @@ struct ImportForm: View {
         Text(title).font(.note).foregroundStyle(Look.cream)
         ForEach(Array(names.wrappedValue.enumerated()), id: \.offset) { place, name in
             HStack {
-                ChoiceRow(title: name, options: clients, one: Binding { plan?.client(name)?.id } set: { plan?.chosen[Schedule.key(name)] = $0 })
+                ChoiceRow(
+                    title: name, options: clients,
+                    one: Binding {
+                        plan?.client(name)?.id
+                    } set: {
+                        plan?.chosen[Schedule.key(name)] = $0
+                    })
                 Button("Remove \(name)", systemImage: "xmark") { names.wrappedValue.remove(at: place) }.labelStyle(.iconOnly).foregroundStyle(Look.quiet).buttonStyle(.borderless)
             }
         }
-        ChoiceRow(title: "Add a client", options: clients, one: Binding { Int?.none } set: { id in if let one = lists.clients.first(where: { $0.id == id && id != nil }) { names.wrappedValue.append(one.name) } })
+        ChoiceRow(
+            title: "Add a client", options: clients,
+            one: Binding {
+                Int?.none
+            } set: { id in
+                if let one = lists.clients.first(where: { $0.id == id && id != nil }) { names.wrappedValue.append(one.name) }
+            })
     }
 
     private func read(_ place: URL) {

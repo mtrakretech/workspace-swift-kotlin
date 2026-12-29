@@ -13,7 +13,9 @@ public struct NoteLine: Sendable, Equatable {
         public var isBold: Bool
         public var isItalic: Bool
         public var isUnderlined: Bool
-        public init(_ text: String, bold: Bool = false, italic: Bool = false, underlined: Bool = false) { (self.text, isBold, isItalic, isUnderlined) = (text, bold, italic, underlined) }
+        public init(_ text: String, bold: Bool = false, italic: Bool = false, underlined: Bool = false) {
+            (self.text, isBold, isItalic, isUnderlined) = (text, bold, italic, underlined)
+        }
         fileprivate func looksLike(_ other: Run) -> Bool { isBold == other.isBold && isItalic == other.isItalic && isUnderlined == other.isUnderlined }
     }
     public var kind: Kind
@@ -108,7 +110,9 @@ public enum NoteText {
             case "u": underlined = max(0, underlined + (isEnd ? -1 : 1))
             case "p", "div", "h2":
                 guard table == nil else { return }
-                if isEnd { close() } else {
+                if isEnd {
+                    close()
+                } else {
                     // A paragraph inside a list's line is the same line.
                     if let line, !line.runs.isEmpty { close() }
                     if line == nil || line?.kind == .plain { line = NoteLine(name == "h2" ? .heading : .plain) }
@@ -163,7 +167,11 @@ public enum NoteText {
             let name = String(rest[rest.index(after: rest.startIndex) ..< end])
             let known = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
             let number = name.hasPrefix("#x") || name.hasPrefix("#X") ? UInt32(name.dropFirst(2), radix: 16) : name.hasPrefix("#") ? UInt32(name.dropFirst()) : nil
-            if let letter = known[name] ?? number.flatMap(Unicode.Scalar.init).map({ $0.value == 0xA0 ? " " : String(Character($0)) }) { result += letter } else { result += rest[...end] }
+            if let letter = known[name] ?? number.flatMap(Unicode.Scalar.init).map({ $0.value == 0xA0 ? " " : String(Character($0)) }) {
+                result += letter
+            } else {
+                result += rest[...end]
+            }
             rest = rest[rest.index(after: end)...]
         }
         return result + rest
@@ -213,7 +221,9 @@ public enum NoteText {
         return html
     }
 
-    private static func escape(_ text: String) -> String { text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;") }
+    private static func escape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+    }
 }
 
 /// One note as the server keeps it. Fields the app does not know stay as they were.
@@ -234,8 +244,14 @@ public struct Note: Sendable, Identifiable, Equatable {
     private static func stamp(_ date: Date) -> String { date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
     private func text(_ field: String) -> String { if case .string(let text)? = raw[field] { text } else { "" } }
     public var id: String { text("id") }
-    public var title: String { get { text("title") } set { raw["title"] = .string(String(newValue.prefix(500))) } }
-    public var body: String { get { text("body") } set { raw["body"] = .string(newValue) } }
+    public var title: String {
+        get { text("title") }
+        set { raw["title"] = .string(String(newValue.prefix(500))) }
+    }
+    public var body: String {
+        get { text("body") }
+        set { raw["body"] = .string(newValue) }
+    }
     public var updated: Date { ErbilTime.moment(text("updatedAt")) ?? .distantPast }
     public mutating func touch(_ now: Date = .now) { raw["updatedAt"] = .string(Self.stamp(now)) }
 
@@ -265,7 +281,11 @@ public extension Workspace {
     /// The server only takes the whole list. So the newest one is asked for first, and only this note changes in it.
     func save(_ note: Note) async throws -> [Note] {
         try await changeNotes { all in
-            if let place = all.firstIndex(where: { $0.id == note.id }) { if note.isEmpty { all.remove(at: place) } else { all[place] = note } } else if !note.isEmpty { all.insert(note, at: 0) }
+            if let place = all.firstIndex(where: { $0.id == note.id }) {
+                if note.isEmpty { all.remove(at: place) } else { all[place] = note }
+            } else if !note.isEmpty {
+                all.insert(note, at: 0)
+            }
         }
     }
     func deleteNote(_ id: String) async throws -> [Note] { try await changeNotes { $0.removeAll { $0.id == id } } }

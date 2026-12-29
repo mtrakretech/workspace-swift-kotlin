@@ -13,9 +13,13 @@ struct HomeView: View {
         ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    if let page = person.home.value { cards(page) }
-                    else if let problem = person.home.error { Quiet(icon: "wifi.slash", title: "Home could not be loaded", words: problem, retry: person.home.refreshSoon).padding(.top, 60) }
-                    else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 320) }
+                    if let page = person.home.value {
+                        cards(page)
+                    } else if let problem = person.home.error {
+                        Quiet(icon: "wifi.slash", title: "Home could not be loaded", words: problem, retry: person.home.refreshSoon).padding(.top, 60)
+                    } else {
+                        ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 320)
+                    }
                 }
                 .padding(.horizontal, width == .regular ? 32 : 16)
             }
@@ -45,7 +49,9 @@ struct HomeView: View {
     }
 
     private func day(_ title: String, _ tasks: [WorkspaceTask], _ emptyWords: String, isToday: Bool = false, place: Int) -> some View {
-        DayCard(title: title, tasks: tasks.inOrder(for: person.account), emptyWords: emptyWords, isToday: isToday, place: place, showsPeople: person.access.seesTeamDetails) { task = $0 }
+        DayCard(title: title, tasks: tasks.inOrder(for: person.account), emptyWords: emptyWords, isToday: isToday, place: place, showsPeople: person.access.seesTeamDetails) {
+            task = $0
+        }
     }
 
     private func reminders(_ page: DashboardPage) -> some View {

@@ -25,7 +25,10 @@ public struct Login: Decodable, Sendable, Identifiable, Equatable {
 
     var body: [String: JSON] {
         func value(_ text: String) -> JSON { text.isEmpty ? .null : .string(text) }
-        return ["id": id.map(JSON.int) ?? .null, "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "url": value(address), "email": value(email), "password": value(password), "codes": value(codes), "twoFactor": value(twoFactor)]
+        return [
+            "id": id.map(JSON.int) ?? .null, "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "url": value(address), "email": value(email),
+            "password": value(password), "codes": value(codes), "twoFactor": value(twoFactor)
+        ]
     }
 
     /// The server only takes whole addresses.
@@ -165,11 +168,15 @@ public extension Workspace {
     func supportDesk() async throws -> SupportDesk { try await http.get("workspace/support") }
     func supportTalk(_ id: String) async throws -> SupportTalk { try await http.get("workspace/support/\(id)") }
     func directory() async throws -> Directory { try await http.get("workspace/support/directory") }
-    private func people(_ roles: Set<String>, _ users: Set<Int>) -> [String: JSON] { ["roles": .list(roles.sorted().map(JSON.string)), "users": .list(users.sorted().map(JSON.int))] }
+    private func people(_ roles: Set<String>, _ users: Set<Int>) -> [String: JSON] {
+        ["roles": .list(roles.sorted().map(JSON.string)), "users": .list(users.sorted().map(JSON.int))]
+    }
     /// A client asks about a topic; a manager writes to people directly. Returns the new conversation.
     func startSupport(_ words: String, topic: SupportTopic?, language: SupportLanguage, roles: Set<String> = [], users: Set<Int> = []) async throws -> String {
         struct Answer: Decodable { var id: String }
-        let body = ["body": JSON.string(words), "language": .string(language.rawValue), "topic": .string(topic?.rawValue ?? "direct")].merging(topic == nil ? people(roles, users) : [:]) { old, _ in old }
+        let body = ["body": JSON.string(words), "language": .string(language.rawValue), "topic": .string(topic?.rawValue ?? "direct")].merging(
+            topic == nil ? people(roles, users) : [:]
+        ) { old, _ in old }
         return try JSONDecoder().decode(Answer.self, from: try await http.post("workspace/support", body)).id
     }
     func answerSupport(_ id: String, _ words: String) async throws { try await http.post("workspace/support/\(id)/reply", ["body": .string(words)]) }
@@ -179,6 +186,8 @@ public extension Workspace {
     }
 
     func feedback() async throws -> FeedbackWall { try await http.get("workspace/feedback") }
-    func sendFeedback(_ rating: Int, _ words: String, isPublic: Bool) async throws { try await http.post("workspace/feedback", ["rating": .int(rating), "message": .string(words), "share_publicly": .bool(isPublic)]) }
+    func sendFeedback(_ rating: Int, _ words: String, isPublic: Bool) async throws {
+        try await http.post("workspace/feedback", ["rating": .int(rating), "message": .string(words), "share_publicly": .bool(isPublic)])
+    }
     func deleteFeedback() async throws { try await http.post("workspace/feedback/delete") }
 }

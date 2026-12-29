@@ -59,7 +59,9 @@ enum PhoneCards {
         let request = Workspace.ticket(ticket, token: token, site: AppModel.site)
         for wait in [0, 2, 5] {
             try? await Task.sleep(for: .seconds(wait))
-            guard let (_, answer) = try? await URLSession.shared.data(for: request), let status = (answer as? HTTPURLResponse)?.statusCode, status < 500, status != 429 else { continue }
+            guard let (_, answer) = try? await URLSession.shared.data(for: request), let status = (answer as? HTTPURLResponse)?.statusCode, status < 500, status != 429 else {
+                continue
+            }
             // Saved, or this card is over already.
             guard status == 200 || status == 404 else { return }
             let here = Set(all.map(\.id))
@@ -74,7 +76,8 @@ enum PhoneCards {
     static func report(_ now: AppModel? = nil) async {
         if let now { app = now }
         guard !isBusy, let app, case .signedIn(let person) = app.state, !person.access.isClient, ActivityAuthorizationInfo().areActivitiesEnabled,
-              let token = Activity<ViolaReminderAttributes>.pushToStartToken.map(hex) ?? UserDefaults.standard.string(forKey: tokenKey) else { return }
+            let token = Activity<ViolaReminderAttributes>.pushToStartToken.map(hex) ?? UserDefaults.standard.string(forKey: tokenKey)
+        else { return }
         isBusy = true
         defer { isBusy = false }
         let shown = all.filter { $0.activityState == .active || $0.activityState == .stale }.map(\.attributes.id)
@@ -87,8 +90,9 @@ enum PhoneCards {
     private static func start(_ card: ReminderCards.Card) {
         let fixed = card.attributes, now = card.state
         let state = ViolaReminderAttributes.ContentState(name: now.name, note: now.note, due: now.due, by: now.by, others: now.others, late: now.late, more: now.more)
-        _ = try? Activity.request(attributes: ViolaReminderAttributes(ticket: fixed.ticket, reminder: fixed.reminder, logo: fixed.logo, colors: fixed.colors),
-                                  content: ActivityContent(state: state, staleDate: now.late ? nil : Date(timeIntervalSince1970: now.due), relevanceScore: card.score ?? 0), pushType: .token)
+        _ = try? Activity.request(
+            attributes: ViolaReminderAttributes(ticket: fixed.ticket, reminder: fixed.reminder, logo: fixed.logo, colors: fixed.colors),
+            content: ActivityContent(state: state, staleDate: now.late ? nil : Date(timeIntervalSince1970: now.due), relevanceScore: card.score ?? 0), pushType: .token)
     }
 
     /// After signing out nothing of that person stays on the phone.
@@ -102,14 +106,20 @@ enum PhoneCards {
 /// Keeps the active alert sound where the system looks for the sounds that a push names.
 enum PhoneSound {
     static func follow(_ workspace: Workspace) async {
-        guard let sound = try? await workspace.activeSound(), let id = sound.id, let address = sound.url.flatMap(URL.init(string:)), sound.file.wholeMatch(of: #/viola-sound-[0-9]+\.wav/#) != nil else { return }
+        guard let sound = try? await workspace.activeSound(), let id = sound.id, let address = sound.url.flatMap(URL.init(string:)),
+            sound.file.wholeMatch(of: #/viola-sound-[0-9]+\.wav/#) != nil
+        else { return }
         let folder = URL.libraryDirectory.appending(path: "Sounds"), place = folder.appending(path: sound.file)
         guard !FileManager.default.fileExists(atPath: place.path()) else { return }
         // The file is asked from the site the app talks to, whatever host the answer names.
-        guard address.path().hasSuffix("/\(id).wav"), let (data, answer) = try? await URLSession.shared.data(from: AppModel.site.appending(path: "clients-calendar/workspace/notification-sounds/file/\(id).wav")),
-              (answer as? HTTPURLResponse)?.statusCode == 200, data.starts(with: Data("RIFF".utf8)) else { return }
+        guard address.path().hasSuffix("/\(id).wav"),
+            let (data, answer) = try? await URLSession.shared.data(from: AppModel.site.appending(path: "clients-calendar/workspace/notification-sounds/file/\(id).wav")),
+            (answer as? HTTPURLResponse)?.statusCode == 200, data.starts(with: Data("RIFF".utf8))
+        else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent.hasPrefix("viola-sound-") { try? FileManager.default.removeItem(at: old) }
+        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where old.lastPathComponent.hasPrefix("viola-sound-") {
+            try? FileManager.default.removeItem(at: old)
+        }
         try? data.write(to: place)
     }
 }

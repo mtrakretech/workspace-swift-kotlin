@@ -20,10 +20,13 @@ nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegat
             for try await byte in bytes { body.append(byte); if body.count > 1 << 20 { break } }
             return (Answer(status: status, body: body, location: location), AsyncThrowingStream { $0.finish() })
         }
-        return (Answer(status: status, body: Data(), location: location), AsyncThrowingStream { stream in
-            let work = Task { do { for try await line in bytes.lines { stream.yield(line) }; stream.finish() } catch { stream.finish(throwing: error) } }
-            stream.onTermination = { _ in work.cancel() }
-        })
+        return (
+            Answer(status: status, body: Data(), location: location),
+            AsyncThrowingStream { stream in
+                let work = Task { do { for try await line in bytes.lines { stream.yield(line) }; stream.finish() } catch { stream.finish(throwing: error) } }
+                stream.onTermination = { _ in work.cancel() }
+            }
+        )
     }
 
     // Writes and pages answer with a redirect that says nothing new, so it is not followed.
@@ -81,7 +84,8 @@ enum Browser {
     /// Gives the app's connection what the web view was given. The person's own session is never replaced by it.
     static func share(for site: URL) async {
         let known = Set((HTTPCookieStorage.shared.cookies(for: site) ?? []).map(\.name))
-        for cookie in await WKWebsiteDataStore.default().httpCookieStore.allCookies() where site.host()?.hasSuffix(cookie.domain.trimmingPrefix(".")) == true && !known.contains(cookie.name) {
+        for cookie in await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        where site.host()?.hasSuffix(cookie.domain.trimmingPrefix(".")) == true && !known.contains(cookie.name) {
             HTTPCookieStorage.shared.setCookie(cookie)
         }
     }

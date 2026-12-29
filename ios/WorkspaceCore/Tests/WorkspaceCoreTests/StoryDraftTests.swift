@@ -9,7 +9,9 @@ struct StoryDraftTests {
         #expect(StoryTags.find("Thanks @Rona Test and @Karo Test!", in: people).map(\.user) == [2, 3])
         #expect(StoryTags.find("@Rona, @Ronaldo", in: people).map(\.user) == [1] && StoryTags.find("rona@example.com", in: people).isEmpty)
         #expect(StoryTags.asked("Hello @Ka") == "Ka" && StoryTags.asked("Hello Ka") == nil && StoryTags.asked("a@b") == nil)
-        #expect(StoryTags.offers("Hello @te", people).map(\.id) == [2, 3] && StoryTags.finish("Hello @Ka", with: people[2]) == "Hello @Karo Test " && StoryTags.offers("Hello @Karo Test ", people).isEmpty)
+        #expect(
+            StoryTags.offers("Hello @te", people).map(\.id) == [2, 3] && StoryTags.finish("Hello @Ka", with: people[2]) == "Hello @Karo Test "
+                && StoryTags.offers("Hello @Karo Test ", people).isEmpty)
     }
 
     @Test func aPictureStaysOverItsFrame() throws {
@@ -31,7 +33,11 @@ struct StoryDraftTests {
     }
 
     @Test func whatIsSent() throws {
-        let feed = try JSONDecoder().decode(StoryFeed.self, from: Data(#"{"me":{"id":1,"name":"Rona Test"},"people":[],"can":{"post":true,"photo":true,"share":["team","clients"],"share_default":["team"],"hours":[12,24]},"settings":{}}"#.utf8))
+        let feed = try JSONDecoder().decode(
+            StoryFeed.self,
+            from: Data(
+                #"{"me":{"id":1,"name":"Rona Test"},"people":[],"can":{"post":true,"photo":true,"share":["team","clients"],"share_default":["team"],"hours":[12,24]},"settings":{}}"#
+                    .utf8))
         var draft = StoryDraft(.photo(Data()))
         draft.stickers = [StoryExtras.Sticker("poll", "Tea?", options: ["Yes", "No"]), StoryExtras.Sticker("mention", "Karo Test", user: 3)]
         draft.stickers[0].turn = -10
@@ -39,7 +45,9 @@ struct StoryDraftTests {
         var body = draft.body(upload: "u", can: feed.can)
         #expect(body["background"] == nil && body["hours"] == .int(24) && body["audience"].fields["team"] == .bool(true) && body["audience"].fields["clients"] == .bool(false))
         let extras = body["extras"].fields
-        #expect(Optional(extras["stickers"].items[0]).fields["turn"] == .number(350) && Optional(extras["stickers"].items[1]).fields["user"] == .int(3) && Optional(extras["lines"].items[0]).fields["points"] == .list([.int(1), .int(3)]))
+        #expect(
+            Optional(extras["stickers"].items[0]).fields["turn"] == .number(350) && Optional(extras["stickers"].items[1]).fields["user"] == .int(3)
+                && Optional(extras["lines"].items[0]).fields["points"] == .list([.int(1), .int(3)]))
         draft.caption = " Good morning "
         body = draft.body(upload: "u", can: feed.can)
         #expect(body["caption"] == "Good morning" && body["background"] == "T000ffffff50502800000".prefixed(20))
@@ -54,7 +62,9 @@ struct StoryDraftTests {
     }
 
     @Test func addressesAndCollages() {
-        #expect(webAddress("example.com/menu")?.absoluteString == "https://example.com/menu" && webAddress("hello") == nil && webAddress("two words.com") == nil && webAddress("ftp://example.com") == nil)
+        #expect(
+            webAddress("example.com/menu")?.absoluteString == "https://example.com/menu" && webAddress("hello") == nil && webAddress("two words.com") == nil
+                && webAddress("ftp://example.com") == nil)
         let cells = StoryCollage.cells(3)
         #expect(cells.count == 3 && cells[0].w == 1080 && cells[0].h == 956 && cells[1].w == 536 && cells[2].x == 544)
         #expect(skyEmoji("HeavyRain", isDay: true) == "🌧️" && skyEmoji("Clear", isDay: false) == "🌙" && StoryExtras.emojis.count > 50)

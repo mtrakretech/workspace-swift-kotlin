@@ -22,6 +22,9 @@ cd android && ./gradlew -PcoreOnly :core:test
 # Swift core, on a Mac or on Linux
 cd ios/WorkspaceCore && swift test
 
+# Swift, in one style
+cd ios && swift format format --in-place --parallel --recursive Workspace Shared Reminders WorkspaceCore/Sources WorkspaceCore/Tests
+
 # Before every push: this repository and its history are public
 tools/check-private.sh --history
 ```

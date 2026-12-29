@@ -22,22 +22,23 @@ public struct SocialBriefForm: Decodable, Sendable {
             let title = text?.pages[page.id] ?? english?.pages[page.id] ?? []
             let questions = page.questions.map { item in
                 let words = text?.questions[item.key] ?? english?.questions[item.key] ?? [], options = item.options ?? []
-                let kind: Question.Kind = switch item.kind {
-                case "paragraph": .paragraph
-                case "url": .url
-                case "phone": .phone
-                case "email": .email
-                case "links": .links
-                case "three": .three
-                case "many": .many(options)
-                case "one": .one(options)
-                case "ratings": .ratings(options)
-                case "ranking": .ranking(options)
-                case "list": .list
-                case "files": .files
-                case "confirm": .confirm
-                default: .line
-                }
+                let kind: Question.Kind =
+                    switch item.kind {
+                    case "paragraph": .paragraph
+                    case "url": .url
+                    case "phone": .phone
+                    case "email": .email
+                    case "links": .links
+                    case "three": .three
+                    case "many": .many(options)
+                    case "one": .one(options)
+                    case "ratings": .ratings(options)
+                    case "ranking": .ranking(options)
+                    case "list": .list
+                    case "files": .files
+                    case "confirm": .confirm
+                    default: .line
+                    }
                 return Question(item.key, words.first ?? item.key, kind, hint: words.dropFirst().first ?? "", isRequired: item.isRequired ?? false)
             }
             return QuestionPage(page.id, title.first ?? "", title.dropFirst().first ?? "", [QuestionPart("", "", questions)])
@@ -50,7 +51,9 @@ public struct SocialBriefForm: Decodable, Sendable {
         let email = answers[text: "email"].trimmed
         if page.questions.contains(where: { $0.key == "email" }) {
             if !email.isEmpty, email.wholeMatch(of: #/\S+@\S+\.\S+/#) == nil { return ("email", languages[code]?.questions["email"]?.first ?? "Email") }
-            if email.isEmpty, answers[text: "phone"].trimmed.isEmpty, !answers[accounts: "social_media_accounts"].contains(where: { !$0.address.trimmed.isEmpty }) { return ("phone", languages[code]?.words["contactNote"] ?? "") }
+            if email.isEmpty, answers[text: "phone"].trimmed.isEmpty, !answers[accounts: "social_media_accounts"].contains(where: { !$0.address.trimmed.isEmpty }) {
+                return ("phone", languages[code]?.words["contactNote"] ?? "")
+            }
         }
         if let confirm = page.questions.first(where: { $0.kind == .confirm }), !answers[yes: confirm.key] { return (confirm.key, confirm.label) }
         return nil
@@ -93,7 +96,10 @@ public struct SubmittedSocialBrief: Decodable, Sendable, Identifiable {
     @Fallback<Zero> public var fileCount: Int
     public var data: BriefAnswers?
     @Fallback<Empty<File>> public var files: [File]
-    enum CodingKeys: String, CodingKey { case id, status, businessName = "business_name", industry, email, phone, website, clientId = "client_id", createdAt = "created_at", submittedAt = "submitted_at", fileCount = "attachments_count", data, files = "attachments" }
+    enum CodingKeys: String, CodingKey {
+        case id, status, businessName = "business_name", industry, email, phone, website, clientId = "client_id", createdAt = "created_at", submittedAt = "submitted_at",
+            fileCount = "attachments_count", data, files = "attachments"
+    }
     public var isSubmitted: Bool { status == "submitted" }
     public var name: String { businessName.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled brief" }
     public var date: Date? { ErbilTime.moment(submittedAt ?? createdAt) }
@@ -110,7 +116,10 @@ public struct BriefInvitation: Decodable, Sendable, Identifiable {
     @Fallback<No> public var showsCountdown: Bool
     @Fallback<No> public var staysOpen: Bool
     @Fallback<No> public var isRevoked: Bool
-    enum CodingKeys: String, CodingKey { case id, label, url, slug = "custom_slug", mode = "access_mode", expiresAt = "expires_at", showsCountdown = "show_expiry_countdown", staysOpen = "allow_edit_after_submit", isRevoked = "is_revoked" }
+    enum CodingKeys: String, CodingKey {
+        case id, label, url, slug = "custom_slug", mode = "access_mode", expiresAt = "expires_at", showsCountdown = "show_expiry_countdown", staysOpen = "allow_edit_after_submit",
+            isRevoked = "is_revoked"
+    }
     public var lock: Lock { Lock(rawValue: mode) ?? .none }
     public var expires: Date? { ErbilTime.moment(expiresAt) }
 }
@@ -127,15 +136,23 @@ public extension Workspace {
         let answer = try await http.get("workspace/social-briefs/\(id)", as: One.self)
         return (answer.brief, answer.links)
     }
-    nonisolated func socialBriefFile(_ file: SubmittedSocialBrief.File, of brief: SubmittedSocialBrief) -> String { "/clients-calendar/workspace/social-briefs/\(brief.id)/files/\(file.id)" }
+    nonisolated func socialBriefFile(_ file: SubmittedSocialBrief.File, of brief: SubmittedSocialBrief) -> String {
+        "/clients-calendar/workspace/social-briefs/\(brief.id)/files/\(file.id)"
+    }
     func deleteSocialBrief(_ id: Int) async throws { try await http.delete("social-brief/admin/submissions/\(id)") }
-    func linkSocialBrief(_ id: Int, to business: Int?) async throws { try await http.put("social-brief/admin/submissions/\(id)/business", ["client_id": business.map(JSON.int) ?? .null]) }
+    func linkSocialBrief(_ id: Int, to business: Int?) async throws {
+        try await http.put("social-brief/admin/submissions/\(id)/business", ["client_id": business.map(JSON.int) ?? .null])
+    }
 
     /// A new one without an id; without a brief it starts an empty one for somebody.
-    func saveInvitation(_ id: Int?, of brief: Int?, label: String, slug: String, lock: BriefInvitation.Lock, code: String, expires: Date?, showsCountdown: Bool, staysOpen: Bool, isRevoked: Bool = false) async throws {
+    func saveInvitation(
+        _ id: Int?, of brief: Int?, label: String, slug: String, lock: BriefInvitation.Lock, code: String, expires: Date?, showsCountdown: Bool, staysOpen: Bool,
+        isRevoked: Bool = false
+    ) async throws {
         var body: [String: JSON] = [
-            "label": .string(label), "custom_slug": slug.isEmpty ? .null : .string(slug), "access_mode": .string(lock.rawValue), "access_code": code.isEmpty ? .null : .string(code), "expires_at": expires.map { .string(ErbilTime.minute($0)) } ?? .null,
-            "allow_edit_after_submit": .bool(staysOpen), "show_expiry_countdown": .bool(showsCountdown),
+            "label": .string(label), "custom_slug": slug.isEmpty ? .null : .string(slug), "access_mode": .string(lock.rawValue),
+            "access_code": code.isEmpty ? .null : .string(code), "expires_at": expires.map { .string(ErbilTime.minute($0)) } ?? .null,
+            "allow_edit_after_submit": .bool(staysOpen), "show_expiry_countdown": .bool(showsCountdown)
         ]
         guard let brief else { try await http.post("social-brief/admin/brief-links", body); return }
         guard let id else { try await http.post("social-brief/admin/submissions/\(brief)/links", body); return }
@@ -151,8 +168,12 @@ public extension Workspace {
         struct Answer: Decodable { var token: String }
         return try JSONDecoder().decode(Answer.self, from: try await http.post(isClient ? "social-brief/workspace/drafts" : "social-brief/drafts")).token
     }
-    func saveSocialBrief(_ token: String, _ answers: BriefAnswers, page: Int) async throws { try await http.patch("social-brief/drafts/\(token)", ["current_section": .int(page + 1), "data": .object(answers.tidy.raw)]) }
-    func submitSocialBrief(_ token: String, _ answers: BriefAnswers) async throws { try await http.post("social-brief/drafts/\(token)/submit", ["data": .object(answers.tidy.raw)]) }
+    func saveSocialBrief(_ token: String, _ answers: BriefAnswers, page: Int) async throws {
+        try await http.patch("social-brief/drafts/\(token)", ["current_section": .int(page + 1), "data": .object(answers.tidy.raw)])
+    }
+    func submitSocialBrief(_ token: String, _ answers: BriefAnswers) async throws {
+        try await http.post("social-brief/drafts/\(token)/submit", ["data": .object(answers.tidy.raw)])
+    }
     func addSocialBriefFile(_ token: String, _ file: Upload, to question: String) async throws -> SocialDraft.File {
         struct Answer: Decodable { var id: Int; var original_name: String }
         var form = FormBody()

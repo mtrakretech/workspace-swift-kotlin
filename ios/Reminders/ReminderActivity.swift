@@ -27,7 +27,8 @@ struct ReminderActivity: Widget {
                 DynamicIslandExpandedRegion(.center) { Text(reminder.state.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1) }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(reminder.words).font(.headline).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(reminder.words).font(.headline).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true).frame(
+                            maxWidth: .infinity, alignment: .leading)
                         HStack {
                             CardTime(reminder: reminder)
                             Spacer(minLength: 8)

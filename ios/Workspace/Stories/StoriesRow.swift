@@ -49,14 +49,21 @@ struct StoriesRow: View {
         }
         .overlay(alignment: .top) {
             if let progress = person.poster.progress {
-                ZStack { Circle().stroke(Look.night, lineWidth: 6); Circle().stroke(Color(hex: 0x3F3F46), lineWidth: 3); Circle().trim(from: 0, to: max(0.03, progress)).stroke(Color(server: feed.settings.ringNew.first ?? "") ?? Look.cream, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)) }
-                    .frame(width: 73, height: 73).padding(.top, 1.5).animation(.smooth, value: progress).allowsHitTesting(false)
+                ZStack {
+                    Circle().stroke(Look.night, lineWidth: 6); Circle().stroke(Color(hex: 0x3F3F46), lineWidth: 3);
+                    Circle().trim(from: 0, to: max(0.03, progress)).stroke(
+                        Color(server: feed.settings.ringNew.first ?? "") ?? Look.cream, style: StrokeStyle(lineWidth: 3, lineCap: .round)
+                    ).rotationEffect(.degrees(-90))
+                }
+                .frame(width: 73, height: 73).padding(.top, 1.5).animation(.smooth, value: progress).allowsHitTesting(false)
             }
         }
         .overlay(alignment: .topTrailing) { Unread(count: mine?.unread ?? 0) }
         .overlay(alignment: .top) {
             if feed.can.post, person.poster.progress == nil {
-                Button { person.poster.open(feed) } label: {
+                Button {
+                    person.poster.open(feed)
+                } label: {
                     Image(systemName: "plus").font(.system(size: 11, weight: .heavy)).foregroundStyle(.black).frame(width: 22, height: 22).background(.white, in: .circle)
                         .overlay { Circle().stroke(Look.night, lineWidth: 2) }.frame(width: 40, height: 40).contentShape(.circle)
                 }
@@ -88,9 +95,13 @@ struct StoryRing: View {
     var hasFailed = false
 
     var body: some View {
-        if hasFailed { Circle().strokeBorder(Color(hex: 0xEF4444), lineWidth: 2.5) }
-        else if let colors { Circle().strokeBorder(LinearGradient(colors: colors.compactMap(Color.init(server:)), startPoint: .bottomLeading, endPoint: .topTrailing), lineWidth: 2.5) }
-        else if isWatched { Circle().strokeBorder(Color(hex: 0x6F6F79), lineWidth: 1.5) }
+        if hasFailed {
+            Circle().strokeBorder(Color(hex: 0xEF4444), lineWidth: 2.5)
+        } else if let colors {
+            Circle().strokeBorder(LinearGradient(colors: colors.compactMap(Color.init(server:)), startPoint: .bottomLeading, endPoint: .topTrailing), lineWidth: 2.5)
+        } else if isWatched {
+            Circle().strokeBorder(Color(hex: 0x6F6F79), lineWidth: 1.5)
+        }
     }
 }
 

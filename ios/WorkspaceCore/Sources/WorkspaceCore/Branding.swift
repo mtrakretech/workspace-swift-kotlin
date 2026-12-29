@@ -62,7 +62,8 @@ public struct PresentationPage: Decodable, Sendable, Equatable {
     public var sounds: [PresentationFile] { assets.filter { $0.kind == .audio } }
     /// What the client's screen shows: a PDF with pictures of its pages shows those.
     public var shown: [PresentationFile] {
-        let pdfs = Set(assets.filter { $0.kind == .pdf }.map(\.id)), pictures = Dictionary(grouping: assets.filter { $0.kind == .image && pdfs.contains($0.pageOf ?? "") }) { $0.pageOf ?? "" }
+        let pdfs = Set(assets.filter { $0.kind == .pdf }.map(\.id)),
+            pictures = Dictionary(grouping: assets.filter { $0.kind == .image && pdfs.contains($0.pageOf ?? "") }) { $0.pageOf ?? "" }
         return pages.filter { !pdfs.contains($0.pageOf ?? "") }.flatMap { file in file.kind == .pdf ? pictures[file.id] ?? [file] : [file] }
     }
 }
@@ -70,7 +71,9 @@ public struct PresentationPage: Decodable, Sendable, Equatable {
 /// What a link can do.
 public struct LinkWish: Sendable, Equatable {
     public var label = "", slug = "", isPublic = false, canDownload = false, ends: Date?
-    public init(label: String = "", slug: String = "", isPublic: Bool = false, canDownload: Bool = false, ends: Date? = nil) { (self.label, self.slug, self.isPublic, self.canDownload, self.ends) = (label, slug, isPublic, canDownload, ends) }
+    public init(label: String = "", slug: String = "", isPublic: Bool = false, canDownload: Bool = false, ends: Date? = nil) {
+        (self.label, self.slug, self.isPublic, self.canDownload, self.ends) = (label, slug, isPublic, canDownload, ends)
+    }
     public init(_ link: PresentationLink) { self.init(label: link.label, slug: link.slug, isPublic: link.isPublic, canDownload: link.canDownload, ends: link.ends) }
     public var problem: String? {
         if label.trimmingCharacters(in: .whitespaces).isEmpty { return "Give the link a name for the studio." }
@@ -106,7 +109,9 @@ public extension Workspace {
         struct Answer: Decodable { var id: String }
         return try JSONDecoder().decode(Answer.self, from: await branding("create", ["title": .string(title), "client": .string(client), "description": .string(notes)])).id
     }
-    func savePresentation(_ id: String, title: String, client: String, notes: String) async throws { try await branding("update", ["id": .string(id), "title": .string(title), "client": .string(client), "description": .string(notes)]) }
+    func savePresentation(_ id: String, title: String, client: String, notes: String) async throws {
+        try await branding("update", ["id": .string(id), "title": .string(title), "client": .string(client), "description": .string(notes)])
+    }
     /// Puts it away and closes all of its links.
     func archivePresentation(_ id: String) async throws { try await branding("archive", ["id": .string(id)]) }
 
@@ -123,12 +128,17 @@ public extension Workspace {
     /// Makes a link, or changes the one with this id. Gives its address back.
     func savePresentationLink(_ id: String, _ wish: LinkWish, changing link: String?) async throws -> URL? {
         struct Answer: Decodable { var url: String }
-        var body: [String: JSON] = ["id": .string(id), "label": .string(wish.label), "slug": .string(wish.slug), "is_public": .bool(wish.isPublic), "allow_download": .bool(wish.canDownload), "expires_at": .string(wish.ends.map { $0.ISO8601Format() } ?? "")]
+        var body: [String: JSON] = [
+            "id": .string(id), "label": .string(wish.label), "slug": .string(wish.slug), "is_public": .bool(wish.isPublic), "allow_download": .bool(wish.canDownload),
+            "expires_at": .string(wish.ends.map { $0.ISO8601Format() } ?? "")
+        ]
         if let link { body["link_id"] = .string(link) }
         return URL(string: try JSONDecoder().decode(Answer.self, from: await branding(link == nil ? "create_link" : "update_link", body)).url)
     }
     func revokePresentationLink(_ id: String, _ link: String) async throws { try await branding("revoke_link", ["id": .string(id), "link_id": .string(link)]) }
 
     /// Where a file is. `width` is for a smaller picture, which only some files have.
-    nonisolated func presentationFile(_ file: PresentationFile) -> URL { http.site.appending(path: "branding-presentation/media.php").appending(queryItems: [URLQueryItem(name: "id", value: file.id)]) }
+    nonisolated func presentationFile(_ file: PresentationFile) -> URL {
+        http.site.appending(path: "branding-presentation/media.php").appending(queryItems: [URLQueryItem(name: "id", value: file.id)])
+    }
 }

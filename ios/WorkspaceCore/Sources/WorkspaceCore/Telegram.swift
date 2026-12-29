@@ -6,7 +6,14 @@ public struct TelegramSettings: Sendable, Equatable {
     public enum Rule: String, CaseIterable, Identifiable, Sendable {
         case off, both, checked, unchecked
         public var id: String { rawValue }
-        public var title: String { switch self { case .off: "Never"; case .both: "Ticked or unticked"; case .checked: "Ticked"; case .unchecked: "Unticked" } }
+        public var title: String {
+            switch self {
+            case .off: "Never";
+            case .both: "Ticked or unticked";
+            case .checked: "Ticked";
+            case .unchecked: "Unticked"
+            }
+        }
     }
     public static let changes: [(key: String, title: String)] = [("editing", "Edited"), ("posted", "Posted"), ("cancelled", "Canceled")]
     public static let dates: [(key: String, title: String)] = [("any", "With or without a date"), ("set", "Only with a date"), ("blank", "Only without a date")]
@@ -17,7 +24,8 @@ public struct TelegramSettings: Sendable, Equatable {
         return [minutes == 0 ? "" : minutes == 1 ? "1 minute" : "\(minutes) minutes", rest == 0 ? "" : "\(rest) seconds"].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
-    public var isOn: Bool, rules: [String: Rule], attempts: Int, wait: Int, date: String, isTeam: Bool, teams: Set<Int>, combines: Bool, onDate: Bool, onXam: Bool, isSilent: Bool, hidesLinks: Bool
+    public var isOn: Bool, rules: [String: Rule], attempts: Int, wait: Int, date: String, isTeam: Bool, teams: Set<Int>, combines: Bool, onDate: Bool, onXam: Bool, isSilent: Bool,
+        hidesLinks: Bool
     /// A new one. The saved one never comes to a phone.
     public var token = "", forgetsToken = false
     public private(set) var hasToken: Bool, bot: String?, heartbeat: Date?
@@ -26,7 +34,9 @@ public struct TelegramSettings: Sendable, Equatable {
     init(_ config: [String: JSON], _ message: [String: JSON], _ change: [String: JSON]) {
         (isOn, hasToken, bot) = (config["enabled"].isOn ?? false, config["has_token"].isOn ?? false, config["bot_username"].words.isEmpty ? nil : config["bot_username"].words)
         rules = Dictionary(uniqueKeysWithValues: Self.changes.map { ($0.key, Rule(rawValue: config["rules"].fields[$0.key].words) ?? .off) })
-        (attempts, wait, date) = (config["max_attempts"].number ?? 5, config["delay_seconds"].number ?? 60, config["date_condition"].words.isEmpty ? "any" : config["date_condition"].words)
+        (attempts, wait, date) = (
+            config["max_attempts"].number ?? 5, config["delay_seconds"].number ?? 60, config["date_condition"].words.isEmpty ? "any" : config["date_condition"].words
+        )
         (isTeam, teams) = (config["notification_method"].words == "production_team", Set(config["production_destination_ids"].items.compactMap { Optional($0).number }))
         (combines, onDate, onXam) = (change["combine_changes"].isOn ?? false, change["notify_date"].isOn ?? false, change["notify_xam"].isOn ?? false)
         (isSilent, hidesLinks) = (message["silent"].isOn ?? false, message["disable_link_preview"].isOn ?? true)
@@ -39,9 +49,11 @@ public struct TelegramSettings: Sendable, Equatable {
 
     var fields: [String: JSON] {
         var all: [String: JSON] = [
-            "enabled": .bool(isOn && !forgetsToken), "clear_token": .bool(forgetsToken), "rules": .object(rules.mapValues { .string($0.rawValue) }), "max_attempts": .int(attempts), "delay_seconds": .int(wait),
-            "date_condition": .string(date), "notification_method": .string(isTeam ? "production_team" : "existing"), "production_destination_ids": .list(teams.sorted().map(JSON.int)), "combine_changes": .bool(combines),
-            "notify_date": .bool(onDate), "notify_xam": .bool(onXam), "active_template": .string(active), "silent": .bool(isSilent), "disable_link_preview": .bool(hidesLinks),
+            "enabled": .bool(isOn && !forgetsToken), "clear_token": .bool(forgetsToken), "rules": .object(rules.mapValues { .string($0.rawValue) }), "max_attempts": .int(attempts),
+            "delay_seconds": .int(wait),
+            "date_condition": .string(date), "notification_method": .string(isTeam ? "production_team" : "existing"),
+            "production_destination_ids": .list(teams.sorted().map(JSON.int)), "combine_changes": .bool(combines),
+            "notify_date": .bool(onDate), "notify_xam": .bool(onXam), "active_template": .string(active), "silent": .bool(isSilent), "disable_link_preview": .bool(hidesLinks)
         ]
         let new = token.trimmingCharacters(in: .whitespacesAndNewlines)
         if !new.isEmpty { all["bot_token"] = .string(new) }
@@ -53,7 +65,16 @@ public struct TelegramSettings: Sendable, Equatable {
 
 /// A group, channel or person that gets messages.
 public struct TelegramPlace: Decodable, Identifiable, Sendable, Equatable {
-    public enum Kind: String, CaseIterable, Identifiable, Sendable { case group, channel, person = "private"; public var id: String { rawValue }; public var title: String { switch self { case .group: "Group"; case .channel: "Channel"; case .person: "Person" } } }
+    public enum Kind: String, CaseIterable, Identifiable, Sendable {
+        case group, channel, person = "private"; public var id: String { rawValue };
+        public var title: String {
+            switch self {
+            case .group: "Group";
+            case .channel: "Channel";
+            case .person: "Person"
+            }
+        }
+    }
     public var id = 0, name = "", kind = Kind.group, chat = "", topic: Int?, isOn = true, layout: Int?
     public init() {}
     public init(from decoder: any Decoder) throws {
@@ -71,27 +92,43 @@ public struct TelegramPlace: Decodable, Identifiable, Sendable, Equatable {
     }
     var fields: [String: JSON] {
         [
-            "name": .string(name.trimmingCharacters(in: .whitespaces)), "type": .string(kind.rawValue), "chat_id": .string(chat.trimmingCharacters(in: .whitespaces)), "thread_id": topic.map(JSON.int) ?? .null, "enabled": .bool(isOn),
-            "telegram_saved_template_id": layout.map(JSON.int) ?? .null,
+            "name": .string(name.trimmingCharacters(in: .whitespaces)), "type": .string(kind.rawValue), "chat_id": .string(chat.trimmingCharacters(in: .whitespaces)),
+            "thread_id": topic.map(JSON.int) ?? .null, "enabled": .bool(isOn),
+            "telegram_saved_template_id": layout.map(JSON.int) ?? .null
         ]
     }
 }
 
 public struct TelegramLayout: Decodable, Identifiable, Sendable, Equatable {
-    public enum Kind: String, CaseIterable, Identifiable, Sendable { case text, graphic, banner = "text_logo"; public var id: String { rawValue }; public var title: String { switch self { case .text: "Text"; case .graphic: "Picture with the client's logo"; case .banner: "Text, then a logo banner" } } }
+    public enum Kind: String, CaseIterable, Identifiable, Sendable {
+        case text, graphic, banner = "text_logo"; public var id: String { rawValue };
+        public var title: String {
+            switch self {
+            case .text: "Text";
+            case .graphic: "Picture with the client's logo";
+            case .banner: "Text, then a logo banner"
+            }
+        }
+    }
     public var id = 0, name = "", text = "", isRightToLeft = false, kind = Kind.text
     public init(text: String = "") { self.text = text }
     public init(from decoder: any Decoder) throws {
         let raw = try [String: JSON](from: decoder)
-        (id, name, text, isRightToLeft, kind) = (raw["id"].number ?? 0, raw["name"].words, raw["template"].words, raw["direction"].words == "rtl", Kind(rawValue: raw["type"].words) ?? .text)
+        (id, name, text, isRightToLeft, kind) = (
+            raw["id"].number ?? 0, raw["name"].words, raw["template"].words, raw["direction"].words == "rtl", Kind(rawValue: raw["type"].words) ?? .text
+        )
     }
     public static let marks: [(title: String, icon: String, before: String, after: String, sample: String)] = [
-        ("Bold", "bold", "*", "*", "bold"), ("Italic", "italic", "_", "_", "italic"), ("Underline", "underline", "__", "__", "underlined"), ("Strike", "strikethrough", "~~", "~~", "struck"),
+        ("Bold", "bold", "*", "*", "bold"), ("Italic", "italic", "_", "_", "italic"), ("Underline", "underline", "__", "__", "underlined"),
+        ("Strike", "strikethrough", "~~", "~~", "struck"),
         ("Hidden", "eye.slash", "||", "||", "hidden"), ("Code", "chevron.left.forwardslash.chevron.right", "`", "`", "code"),
-        ("Table", "tablecells", "\n```\n", "\n```\n", "STATUS   | CURRENT\nEdited   | {{edited}}\nPosted   | {{posted}}\nCanceled | {{canceled}}"),
+        ("Table", "tablecells", "\n```\n", "\n```\n", "STATUS   | CURRENT\nEdited   | {{edited}}\nPosted   | {{posted}}\nCanceled | {{canceled}}")
     ]
     public static let icons = ["🎬", "✅", "⬜", "❌", "📅", "👤", "⏰", "🔔", "📌", "🚀"]
-    public static let words = ["client", "month", "row", "recording", "date", "date_display", "xam", "xam_icon", "xam_note", "user", "telegram_users", "time", "timezone", "changes", "edited", "posted", "canceled", "edited_icon", "posted_icon", "canceled_icon", "edited_row", "posted_row", "canceled_row", "edited_time", "posted_time", "canceled_time", "url"]
+    public static let words = [
+        "client", "month", "row", "recording", "date", "date_display", "xam", "xam_icon", "xam_note", "user", "telegram_users", "time", "timezone", "changes", "edited", "posted",
+        "canceled", "edited_icon", "posted_icon", "canceled_icon", "edited_row", "posted_row", "canceled_row", "edited_time", "posted_time", "canceled_time", "url"
+    ]
     public static let short = "Client: {{client}}\nDate: {{date_display}}\nXAM: {{xam_icon}}\nEdited: {{edited_icon}}\nPosted: {{posted_icon}}\nCanceled: {{canceled_icon}}"
     public var problem: String? {
         if name.trimmingCharacters(in: .whitespaces).isEmpty { return "Give the layout a name." }
@@ -134,14 +171,20 @@ public struct TelegramDelivery: Decodable, Identifiable, Sendable, Equatable {
 }
 
 public struct TelegramPage: Decodable, Sendable {
-    public struct Found: Decodable, Identifiable, Sendable, Equatable { public var chat: String, name: String, type: String; public var id: String { chat }
-        public init(from decoder: any Decoder) throws { let raw = try [String: JSON](from: decoder); (chat, name, type) = (raw["chat_id"].words, raw["name"].words, raw["type"].words) }
+    public struct Found: Decodable, Identifiable, Sendable, Equatable {
+        public var chat: String, name: String, type: String; public var id: String { chat }
+        public init(from decoder: any Decoder) throws {
+            let raw = try [String: JSON](from: decoder); (chat, name, type) = (raw["chat_id"].words, raw["name"].words, raw["type"].words)
+        }
     }
-    public var settings: TelegramSettings, places: [TelegramPlace], layouts: [TelegramLayout], people: [TelegramPerson], found: [Found], counts: [String: Int], deliveries: [TelegramDelivery], hasMore: Bool, start: String
+    public var settings: TelegramSettings, places: [TelegramPlace], layouts: [TelegramLayout], people: [TelegramPerson], found: [Found], counts: [String: Int],
+        deliveries: [TelegramDelivery], hasMore: Bool, start: String
     /// What the server said about the step before, once.
     public var said: String?, wrong: String?
 
-    enum Key: String, CodingKey { case config, messageConfig, changeConfig, destinations, savedTemplates, users, discoveredChats, counts, deliveries, productionTemplateDefault, flash }
+    enum Key: String, CodingKey {
+        case config, messageConfig, changeConfig, destinations, savedTemplates, users, discoveredChats, counts, deliveries, productionTemplateDefault, flash
+    }
     public init(from decoder: any Decoder) throws {
         let page = try decoder.container(keyedBy: Key.self)
         func object(_ key: Key) -> [String: JSON] { (try? page.decode([String: JSON].self, forKey: key)) ?? [:] }
@@ -166,7 +209,8 @@ public struct TelegramText: Sendable, Equatable {
     public struct Style: OptionSet, Hashable, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
-        public static let bold = Style(rawValue: 1), italic = Style(rawValue: 2), underline = Style(rawValue: 4), strike = Style(rawValue: 8), hidden = Style(rawValue: 16), code = Style(rawValue: 32)
+        public static let bold = Style(rawValue: 1), italic = Style(rawValue: 2), underline = Style(rawValue: 4), strike = Style(rawValue: 8), hidden = Style(rawValue: 16),
+            code = Style(rawValue: 32)
     }
     public struct Piece: Sendable, Equatable { public var text: String; public var style: Style }
     public private(set) var pieces: [Piece] = []
@@ -183,7 +227,11 @@ public struct TelegramText: Sendable, Equatable {
             guard until < rest.endIndex else { break }
             guard let end = rest[until...].firstIndex(of: ">") else { break }
             let tag = rest[rest.index(after: until) ..< end].lowercased()
-            if tag.hasPrefix("/") { if let last = open.lastIndex(of: String(tag.dropFirst())) { open.remove(at: last) } } else { open.append(String(tag.prefix { !$0.isWhitespace })) }
+            if tag.hasPrefix("/") {
+                if let last = open.lastIndex(of: String(tag.dropFirst())) { open.remove(at: last) }
+            } else {
+                open.append(String(tag.prefix { !$0.isWhitespace }))
+            }
             rest = rest[rest.index(after: end)...]
         }
     }
@@ -203,28 +251,42 @@ public extension Workspace {
     func findTelegramChats() async throws { try await http.post("settings/telegram/discover") }
 
     func saveTelegramPlace(_ place: TelegramPlace) async throws {
-        if place.id > 0 { try await http.put("settings/telegram/destinations/\(place.id)", place.fields) } else { try await http.post("settings/telegram/destinations", place.fields) }
+        if place.id > 0 {
+            try await http.put("settings/telegram/destinations/\(place.id)", place.fields)
+        } else {
+            try await http.post("settings/telegram/destinations", place.fields)
+        }
     }
     func removeTelegramPlace(_ id: Int) async throws { try await http.delete("settings/telegram/destinations/\(id)") }
     func testTelegramPlace(_ id: Int) async throws { try await http.post("settings/telegram/destinations/\(id)/test") }
 
     func saveTelegramLayout(_ layout: TelegramLayout) async throws {
-        let body: [String: JSON] = ["name": .string(layout.name.trimmingCharacters(in: .whitespaces)), "template": .string(layout.text), "direction": .string(layout.isRightToLeft ? "rtl" : "ltr"), "type": .string(layout.kind.rawValue)]
+        let body: [String: JSON] = [
+            "name": .string(layout.name.trimmingCharacters(in: .whitespaces)), "template": .string(layout.text), "direction": .string(layout.isRightToLeft ? "rtl" : "ltr"),
+            "type": .string(layout.kind.rawValue)
+        ]
         if layout.id > 0 { try await http.put("settings/telegram/templates/\(layout.id)", body) } else { try await http.post("settings/telegram/templates", body) }
     }
     func removeTelegramLayout(_ id: Int) async throws { try await http.delete("settings/telegram/templates/\(id)") }
-    func tryTelegramLayout(_ layout: TelegramLayout, at place: Int) async throws { try await http.post("settings/telegram/destinations/\(place)/template-test", Self.draft(layout)) }
+    func tryTelegramLayout(_ layout: TelegramLayout, at place: Int) async throws {
+        try await http.post("settings/telegram/destinations/\(place)/template-test", Self.draft(layout))
+    }
     func previewTelegram(_ layout: TelegramLayout) async throws -> TelegramPreview {
         struct Answer: Decodable { var html: String?; var image: String? }
         let answer = try JSONDecoder().decode(Answer.self, from: try await http.post("settings/telegram/preview", Self.draft(layout)))
-        return TelegramPreview(text: TelegramText(html: answer.html ?? ""), picture: answer.image.flatMap { $0.split(separator: ",", maxSplits: 1).last }.flatMap { Data(base64Encoded: String($0)) })
+        return TelegramPreview(
+            text: TelegramText(html: answer.html ?? ""), picture: answer.image.flatMap { $0.split(separator: ",", maxSplits: 1).last }.flatMap { Data(base64Encoded: String($0)) })
     }
     private static func draft(_ layout: TelegramLayout) -> [String: JSON] {
         ["message_template": .string(layout.text), "language": "en", "direction": .string(layout.isRightToLeft ? "rtl" : "ltr"), "type": .string(layout.kind.rawValue)]
     }
 
-    func saveTelegramNames(_ names: [String], of person: Int) async throws { try await http.put("settings/telegram/users/\(person)/usernames", ["telegram_usernames": .list(names.map(JSON.string))]) }
-    func addTelegramNames(_ names: [String], to people: Set<Int>) async throws { try await http.post("settings/telegram/users/bulk-usernames", ["user_ids": .list(people.sorted().map(JSON.int)), "telegram_usernames": .list(names.map(JSON.string))]) }
+    func saveTelegramNames(_ names: [String], of person: Int) async throws {
+        try await http.put("settings/telegram/users/\(person)/usernames", ["telegram_usernames": .list(names.map(JSON.string))])
+    }
+    func addTelegramNames(_ names: [String], to people: Set<Int>) async throws {
+        try await http.post("settings/telegram/users/bulk-usernames", ["user_ids": .list(people.sorted().map(JSON.int)), "telegram_usernames": .list(names.map(JSON.string))])
+    }
     func clearTelegramNames() async throws { try await http.post("settings/telegram/users/clear-assignments", ["confirmed": true]) }
     func retryTelegram(_ delivery: Int) async throws { try await http.post("settings/telegram/deliveries/\(delivery)/retry") }
 }

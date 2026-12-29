@@ -18,7 +18,7 @@ public enum Destination: Equatable, Sendable {
     private static let home = URL(string: "https://workspace.violakrd.com/")!
     private static let tools: [String: Area] = [
         "stories": .home, "inspiration": .inspiration, "logo-branding-brief": .logoBrief, "social-media-brief": .socialBrief,
-        "feedback": .feedback, "attendance-requests": .attendanceRequests, "password-manager": .passwords,
+        "feedback": .feedback, "attendance-requests": .attendanceRequests, "password-manager": .passwords
     ]
 
     /// Only our own addresses lead anywhere. Everything else is ``unknown``, whatever it contains.
@@ -30,7 +30,8 @@ public enum Destination: Equatable, Sendable {
             return
         }
         guard let url = URL(string: link, relativeTo: Self.home)?.absoluteURL, url.scheme == "https", url.host() == Self.home.host(),
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+            let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return }
         let query = Dictionary((parts.queryItems ?? []).map { ($0.name, $0.value ?? "") }) { first, _ in first }
         guard url.path().isEmpty || url.path() == "/" else {
             self = Self.calendarApp(url, query)

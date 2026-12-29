@@ -5,11 +5,12 @@ enum WorkFilter: String, CaseIterable {
     case designs, reels, stories
 
     func fits(_ type: WorkType?) -> Bool {
-        let slugs = switch self {
-        case .designs: ["post", "over-post"]
-        case .reels: ["reel", "over-reel"]
-        case .stories: ["story", "over-story"]
-        }
+        let slugs =
+            switch self {
+            case .designs: ["post", "over-post"]
+            case .reels: ["reel", "over-reel"]
+            case .stories: ["story", "over-story"]
+            }
         return slugs.contains(type?.slug ?? "")
     }
 }
@@ -39,16 +40,23 @@ struct CalendarView: View {
                 if let problem = remote?.error, remote?.value != nil { OldNews(problem: problem) }
                 MonthGrid(month: model.shown, page: remote?.value, kind: kind) { day = $0 }
                     .id(model.shown)
-                    .transition(.asymmetric(insertion: .move(edge: goesForward ? .trailing : .leading), removal: .move(edge: goesForward ? .leading : .trailing)).combined(with: .opacity))
-                    .gesture(DragGesture(minimumDistance: 30).onEnded { drag in
-                        guard abs(drag.translation.width) > 60, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
-                        go(to: model.shown.adding(drag.translation.width < 0 ? 1 : -1))
-                    })
+                    .transition(
+                        .asymmetric(insertion: .move(edge: goesForward ? .trailing : .leading), removal: .move(edge: goesForward ? .leading : .trailing)).combined(with: .opacity)
+                    )
+                    .gesture(
+                        DragGesture(minimumDistance: 30).onEnded { drag in
+                            guard abs(drag.translation.width) > 60, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+                            go(to: model.shown.adding(drag.translation.width < 0 ? 1 : -1))
+                        })
                 if let page = remote?.value {
                     Summary(page: page, kind: $kind)
                     HStack(spacing: 10) {
                         QuietButton(title: "Print", icon: "printer") {
-                            if let client = page.clientToPrint(isClient: person.access.isClient) { printing = Printing(page: page, client: client) } else { Task { if !(await PrintSheet.out(page, nil, isPortrait: false)) { person.tell("No client has work to print in this month.", isProblem: true) } } }
+                            if let client = page.clientToPrint(isClient: person.access.isClient) {
+                                printing = Printing(page: page, client: client)
+                            } else {
+                                Task { if !(await PrintSheet.out(page, nil, isPortrait: false)) { person.tell("No client has work to print in this month.", isProblem: true) } }
+                            }
                         }
                         if person.access.isAdmin { QuietButton(title: "Import PDF", icon: "doc.badge.arrow.up") { isImporting = true } }
                     }
@@ -97,7 +105,10 @@ private struct HeadButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.small).fontWeight(.semibold).foregroundStyle(isMain ? Look.onCream : .white).frame(maxWidth: .infinity, minHeight: 40)
-            .background(isMain ? AnyShapeStyle(Look.cream) : AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x323232), Color(hex: 0x1C1C1C)], startPoint: .top, endPoint: .bottom)), in: .rect(cornerRadius: 12))
+            .background(
+                isMain ? AnyShapeStyle(Look.cream) : AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x323232), Color(hex: 0x1C1C1C)], startPoint: .top, endPoint: .bottom)),
+                in: .rect(cornerRadius: 12)
+            )
             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(isMain ? 0 : 0.1)) }
             .scaleEffect(configuration.isPressed ? 0.97 : 1).animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
@@ -118,8 +129,11 @@ private struct CalendarHead: View {
                 HStack {
                     arrow("Month before", "arrow.left") { go(model.shown.adding(-1)) }
                     Spacer()
-                    Button { go(.now) } label: {
-                        Text("\(Text(month.first ?? "").font(.heading).foregroundStyle(Look.cream)) \(Text(month.last ?? "").font(.text).foregroundStyle(Look.quiet))").contentTransition(.numericText())
+                    Button {
+                        go(.now)
+                    } label: {
+                        Text("\(Text(month.first ?? "").font(.heading).foregroundStyle(Look.cream)) \(Text(month.last ?? "").font(.text).foregroundStyle(Look.quiet))")
+                            .contentTransition(.numericText())
                     }
                     .buttonStyle(.plain).disabled(model.shown == .now).accessibilityHint("Goes back to this month")
                     Spacer()
@@ -142,7 +156,9 @@ private struct CalendarHead: View {
     }
 
     private func field(_ what: Narrowing, _ chosen: String?) -> some View {
-        Button { choosing = what } label: {
+        Button {
+            choosing = what
+        } label: {
             HStack {
                 Words(chosen ?? what.rawValue).lineLimit(1).foregroundStyle(chosen == nil ? .white : Look.cream)
                 Spacer(minLength: 4)
@@ -168,14 +184,20 @@ struct MonthGrid: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 7), spacing: 6) {
             ForEach(Self.week, id: \.self) { name in
                 let isFriday = name == "FRI"
-                Text(name).font(.viola(11, .bold, .caption2)).foregroundStyle(isFriday ? Color(hex: 0xFCA5A5) : Look.cream).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 32)
-                    .background(isFriday ? Color(hex: 0x3A1518) : Look.cream.opacity(0.1), in: .rect(cornerRadius: 11))
-                    .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(isFriday ? Color(hex: 0xF87171).opacity(0.35) : Look.cream.opacity(0.4)) }
+                Text(name).font(.viola(11, .bold, .caption2)).foregroundStyle(isFriday ? Color(hex: 0xFCA5A5) : Look.cream).lineLimit(1).minimumScaleFactor(0.6).frame(
+                    maxWidth: .infinity, minHeight: 32
+                )
+                .background(isFriday ? Color(hex: 0x3A1518) : Look.cream.opacity(0.1), in: .rect(cornerRadius: 11))
+                .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(isFriday ? Color(hex: 0xF87171).opacity(0.35) : Look.cream.opacity(0.4)) }
             }
             ForEach(0 ..< lead, id: \.self) { _ in Color.clear.aspectRatio(1, contentMode: .fit).accessibilityHidden(true) }
             ForEach((0 ..< month.count).map { month.first.adding(days: $0) }) { day in
                 let entries = page?.entries(on: day).filter { $0.phase == .post && (kind?.fits($0.workType) ?? true) } ?? []
-                Button { open(day) } label: { DayCell(day: day, isToday: day == today, entries: entries, reminders: reminders[day] ?? 0) }.buttonStyle(.press)
+                Button {
+                    open(day)
+                } label: {
+                    DayCell(day: day, isToday: day == today, entries: entries, reminders: reminders[day] ?? 0)
+                }.buttonStyle(.press)
             }
         }
         .padding(.horizontal, 2)
@@ -190,18 +212,23 @@ private struct DayCell: View {
 
     var body: some View {
         let isFriday = day.weekday == 6
-        RoundedRectangle(cornerRadius: 9).fill(isToday ? AnyShapeStyle(LinearGradient(colors: [Look.cream.opacity(0.34), Look.cream.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(isFriday ? Color(hex: 0x211114) : Color(hex: 0x151515)))
-            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(isToday ? Look.cream.opacity(0.75) : isFriday ? Color(hex: 0xF87171).opacity(0.28) : .white.opacity(0.09)) }
-            .aspectRatio(1, contentMode: .fit)
-            .overlay { GeometryReader { space in logos(space.size.width) } }
-            .overlay(alignment: .topLeading) {
-                Text("\(day.day)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
-                    .frame(width: 17, height: 17).background(isToday ? Look.cream : isFriday ? Color(hex: 0x4A2024) : Color(hex: 0x333333), in: .circle).padding(3)
-            }
-            .overlay(alignment: .topTrailing) { if reminders > 0 { Circle().fill(Color(hex: 0xFF8790)).frame(width: 5, height: 5).padding(6) } }
-            .contentShape(.rect)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(Clock.day(day.start)), \(entries.count) tasks" + (reminders > 0 ? ", \(reminders) reminders" : "")).accessibilityAddTraits(isToday ? .isSelected : [])
+        RoundedRectangle(cornerRadius: 9).fill(
+            isToday
+                ? AnyShapeStyle(LinearGradient(colors: [Look.cream.opacity(0.34), Look.cream.opacity(0.14)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                : AnyShapeStyle(isFriday ? Color(hex: 0x211114) : Color(hex: 0x151515))
+        )
+        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(isToday ? Look.cream.opacity(0.75) : isFriday ? Color(hex: 0xF87171).opacity(0.28) : .white.opacity(0.09)) }
+        .aspectRatio(1, contentMode: .fit)
+        .overlay { GeometryReader { space in logos(space.size.width) } }
+        .overlay(alignment: .topLeading) {
+            Text("\(day.day)").font(.system(size: 9, weight: .bold)).monospacedDigit().foregroundStyle(isToday ? Look.onCream : isFriday ? Color(hex: 0xFCA5A5) : .white)
+                .frame(width: 17, height: 17).background(isToday ? Look.cream : isFriday ? Color(hex: 0x4A2024) : Color(hex: 0x333333), in: .circle).padding(3)
+        }
+        .overlay(alignment: .topTrailing) { if reminders > 0 { Circle().fill(Color(hex: 0xFF8790)).frame(width: 5, height: 5).padding(6) } }
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(Clock.day(day.start)), \(entries.count) tasks" + (reminders > 0 ? ", \(reminders) reminders" : "")).accessibilityAddTraits(
+            isToday ? .isSelected : [])
     }
 
     /// The clients' logos in as many columns as they need. Finished work is grey.
@@ -251,13 +278,18 @@ private struct Summary: View {
 
     @ViewBuilder private func box(_ name: String, _ value: Int, _ icon: String, _ one: WorkFilter, _ color: Color) -> some View {
         let isOn = kind == one
-        Button { withAnimation(.smooth(duration: 0.25)) { kind = isOn ? nil : one } } label: { box(name, value, icon, tint: one == .stories ? nil : color, isOn: isOn) }
-            .buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint("Shows only these in the month")
+        Button {
+            withAnimation(.smooth(duration: 0.25)) { kind = isOn ? nil : one }
+        } label: {
+            box(name, value, icon, tint: one == .stories ? nil : color, isOn: isOn)
+        }
+        .buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityHint("Shows only these in the month")
     }
 
     private func box(_ name: String, _ value: Int, _ icon: String, tint: Color? = nil, isOn: Bool = false) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(tint ?? Look.cream).frame(width: 28, height: 28).background((tint ?? .white).opacity(0.08), in: .rect(cornerRadius: 9))
+            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(tint ?? Look.cream).frame(width: 28, height: 28).background(
+                (tint ?? .white).opacity(0.08), in: .rect(cornerRadius: 9))
             Text(name).font(.viola(13, .regular, .footnote)).foregroundStyle(Color(hex: 0xC5C5CB)).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 2)
             Text("\(value)").font(.viola(14, .bold, .subheadline)).foregroundStyle(tint ?? .white).monospacedDigit().contentTransition(.numericText())
@@ -299,7 +331,8 @@ struct AddMenu: View {
                 Button("Extra work", systemImage: "sparkles") { adding = .extra(day) }
             } label: {
                 if isWide {
-                    Text("+ Add Task").font(.small).fontWeight(.semibold).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 40).background(Look.cream, in: .rect(cornerRadius: 12))
+                    Text("+ Add Task").font(.small).fontWeight(.semibold).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 40).background(
+                        Look.cream, in: .rect(cornerRadius: 12))
                 } else {
                     Label("Add", systemImage: "plus")
                 }
@@ -321,9 +354,13 @@ struct DaySheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if let page = remote?.value { list(page) }
-                    else if let problem = remote?.error { Quiet(icon: "wifi.slash", title: "This day could not be loaded", words: problem, retry: remote?.refreshSoon) }
-                    else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 200) }
+                    if let page = remote?.value {
+                        list(page)
+                    } else if let problem = remote?.error {
+                        Quiet(icon: "wifi.slash", title: "This day could not be loaded", words: problem, retry: remote?.refreshSoon)
+                    } else {
+                        ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 200)
+                    }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
@@ -406,7 +443,11 @@ private struct FilterSheet: View {
             .searchable(text: $search, prompt: "Name").navigationTitle(what.rawValue).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !model.filter.isEmpty {
-                    ToolbarItem(placement: .topBarLeading) { Button("Show all") { model.choose(.init()); dismiss() } }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Show all") {
+                            model.choose(.init()); dismiss()
+                        }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) { Button("Done", systemImage: "checkmark", role: .confirm) { dismiss() } }
             }

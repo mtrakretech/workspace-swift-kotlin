@@ -11,19 +11,26 @@ struct PasswordsView: View {
     @State private var editing: Login?
 
     var body: some View {
-        Loaded(areas: ["updates"]) { try await person.workspace.logins() } content: { all, remote in
+        Loaded(areas: ["updates"]) {
+            try await person.workspace.logins()
+        } content: { all, remote in
             let list = all.filter { search.isEmpty || $0.name.localizedStandardContains(search) || $0.email.localizedStandardContains(search) }
-            if all.isEmpty { Quiet(icon: "key", title: "No saved accounts yet").padding(.top, 60) }
-            else if list.isEmpty { Quiet(icon: "magnifyingglass", title: "Nothing found") }
+            if all.isEmpty { Quiet(icon: "key", title: "No saved accounts yet").padding(.top, 60) } else if list.isEmpty { Quiet(icon: "magnifyingglass", title: "Nothing found") }
             ForEach(list, id: \.id) { one in
-                Button { opened = one } label: {
+                Button {
+                    opened = one
+                } label: {
                     Panel(padding: 14, radius: 18) {
                         HStack(spacing: 14) {
                             ServiceIcon(login: one)
                             VStack(alignment: .leading, spacing: 3) {
                                 Words(one.name).font(.strong).foregroundStyle(.white)
                                 if !one.email.isEmpty { Text(one.email).font(.note).foregroundStyle(Look.quiet).lineLimit(1) }
-                                if let who = one.createdBy { HStack(spacing: 6) { Portrait(address: one.createdByAvatar, name: who, size: 18); Text("Added by \(who)") }.font(.small).foregroundStyle(Look.faint) }
+                                if let who = one.createdBy {
+                                    HStack(spacing: 6) {
+                                        Portrait(address: one.createdByAvatar, name: who, size: 18); Text("Added by \(who)")
+                                    }.font(.small).foregroundStyle(Look.faint)
+                                }
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint)
@@ -41,8 +48,20 @@ struct PasswordsView: View {
         .searchable(text: $search, prompt: "Name or email")
         .navigationTitle("Password Manager").navigationBarTitleDisplayMode(.inline)
         .toolbar { if person.access.isAdmin { ToolbarItem(placement: .topBarTrailing) { Button("Add account", systemImage: "plus") { editing = Login() } } } }
-        .sheet(item: Binding { opened.map(Shown.init) } set: { opened = $0?.login }) { LoginSheet(login: $0.login) }
-        .sheet(item: Binding { editing.map(Shown.init) } set: { editing = $0?.login }) { LoginForm(login: $0.login) }
+        .sheet(
+            item: Binding {
+                opened.map(Shown.init)
+            } set: {
+                opened = $0?.login
+            }
+        ) { LoginSheet(login: $0.login) }
+        .sheet(
+            item: Binding {
+                editing.map(Shown.init)
+            } set: {
+                editing = $0?.login
+            }
+        ) { LoginForm(login: $0.login) }
         .task { await person.seen(.passwords) }
     }
 
@@ -71,10 +90,14 @@ private struct LoginSheet: View {
         FittedSheet {
             HStack(spacing: 14) {
                 ServiceIcon(login: login, size: 54)
-                VStack(alignment: .leading, spacing: 3) { Words(login.name).font(.heading); if let who = login.createdBy { Text("Added by \(who)").font(.small).foregroundStyle(Look.quiet) } }
+                VStack(alignment: .leading, spacing: 3) {
+                    Words(login.name).font(.heading); if let who = login.createdBy { Text("Added by \(who)").font(.small).foregroundStyle(Look.quiet) }
+                }
             }
             VStack(spacing: 10) {
-                if !login.url.isEmpty { value("Website", login.url, icon: "arrow.up.right") { if let site = URL(string: login.url), ["https", "http"].contains(site.scheme) { openURL(site) } } }
+                if !login.url.isEmpty {
+                    value("Website", login.url, icon: "arrow.up.right") { if let site = URL(string: login.url), ["https", "http"].contains(site.scheme) { openURL(site) } }
+                }
                 if !login.email.isEmpty { value("Email or username", login.email) }
                 if !login.password.isEmpty { value("Password", login.password, isSecret: true, icon: isShown ? "eye.slash" : "eye") { isShown.toggle() } }
                 if !login.codes.isEmpty { value("Recovery codes", login.codes, isSecret: true) }
@@ -84,7 +107,9 @@ private struct LoginSheet: View {
                 HStack(spacing: 10) {
                     QuietButton(title: "Edit", icon: "pencil") { isEditing = true }
                     QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true }
-                        .confirmationDialog("Delete \(login.name)? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) { Button("Delete account", role: .destructive) { Task { await delete() } } }
+                        .confirmationDialog("Delete \(login.name)? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
+                            Button("Delete account", role: .destructive) { Task { await delete() } }
+                        }
                 }
             }
         }
@@ -96,7 +121,8 @@ private struct LoginSheet: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name).font(.small).foregroundStyle(Look.quiet)
-                    Text(isSecret && !isShown ? "••••••••••" : text).font(isSecret && isShown ? .system(size: 16, design: .monospaced) : .text).lineLimit(isShown ? nil : 2).privacySensitive(isSecret)
+                    Text(isSecret && !isShown ? "••••••••••" : text).font(isSecret && isShown ? .system(size: 16, design: .monospaced) : .text).lineLimit(isShown ? nil : 2)
+                        .privacySensitive(isSecret)
                 }
                 Spacer(minLength: 0)
                 if let icon, let press { Button(name, systemImage: icon, action: press).labelStyle(.iconOnly).foregroundStyle(Look.quiet).frame(width: 36, height: 44) }

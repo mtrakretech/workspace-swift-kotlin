@@ -6,9 +6,27 @@ public struct ReportStudio: Sendable, Equatable {
     public enum Channel: String, CaseIterable, Identifiable, Sendable {
         case instagram, tiktok, facebook
         public var id: String { rawValue }
-        public var title: String { switch self { case .instagram: "Instagram"; case .tiktok: "TikTok"; case .facebook: "Facebook" } }
-        var hosts: [String] { switch self { case .instagram: ["instagram.com"]; case .tiktok: ["tiktok.com"]; case .facebook: ["facebook.com", "fb.com"] } }
-        public var usualSource: String { switch self { case .instagram: "apify/instagram-scraper"; case .tiktok: "clockworks/tiktok-scraper"; case .facebook: "apify/facebook-posts-scraper" } }
+        public var title: String {
+            switch self {
+            case .instagram: "Instagram";
+            case .tiktok: "TikTok";
+            case .facebook: "Facebook"
+            }
+        }
+        var hosts: [String] {
+            switch self {
+            case .instagram: ["instagram.com"];
+            case .tiktok: ["tiktok.com"];
+            case .facebook: ["facebook.com", "fb.com"]
+            }
+        }
+        public var usualSource: String {
+            switch self {
+            case .instagram: "apify/instagram-scraper";
+            case .tiktok: "clockworks/tiktok-scraper";
+            case .facebook: "apify/facebook-posts-scraper"
+            }
+        }
 
         /// The address of a profile or a post on this channel.
         public func owns(_ address: String) -> Bool {
@@ -58,17 +76,34 @@ public struct ReportStudio: Sendable, Equatable {
     public struct Client: Identifiable, Sendable, Equatable {
         public internal(set) var raw: [String: JSON]
         public var id: String { raw["id"].words }
-        public var name: String { get { raw["name"].words.isEmpty ? "Unnamed client" : raw["name"].words } set { raw["name"] = .string(newValue) } }
-        public var handle: String { get { raw["handle"].words } set { raw["handle"] = .string(newValue) } }
+        public var name: String {
+            get { raw["name"].words.isEmpty ? "Unnamed client" : raw["name"].words }
+            set { raw["name"] = .string(newValue) }
+        }
+        public var handle: String {
+            get { raw["handle"].words }
+            set { raw["handle"] = .string(newValue) }
+        }
         /// The client in the calendar that this report belongs to.
         public var calendarId: String { raw["calendarId"].words }
-        public var posts: [Post] { get { raw["posts"].items.compactMap(\.object).map(Post.init(raw:)) } set { raw["posts"] = .list(newValue.map { .object($0.raw) }) } }
-        public var recovery: [String] { get { raw["extraPostUrls"].items.map(\.words) } set { raw["extraPostUrls"] = .list(newValue.map(JSON.string)) } }
-        public var excluded: [String] { get { raw["excludedPostUrls"].items.map(\.words) } set { raw["excludedPostUrls"] = .list(newValue.map(JSON.string)) } }
+        public var posts: [Post] {
+            get { raw["posts"].items.compactMap(\.object).map(Post.init(raw:)) }
+            set { raw["posts"] = .list(newValue.map { .object($0.raw) }) }
+        }
+        public var recovery: [String] {
+            get { raw["extraPostUrls"].items.map(\.words) }
+            set { raw["extraPostUrls"] = .list(newValue.map(JSON.string)) }
+        }
+        public var excluded: [String] {
+            get { raw["excludedPostUrls"].items.map(\.words) }
+            set { raw["excludedPostUrls"] = .list(newValue.map(JSON.string)) }
+        }
         public var fetched: Date? { ErbilTime.moment(raw["lastSynced"].words) }
         public var problem: String? { raw["syncStatus"].words == "error" ? raw["syncError"].words : nil }
         /// Words for the first page, written on the website.
-        public var note: String? { raw["showReportNote"] == .bool(true) && !raw["reportNote"].words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? raw["reportNote"].words : nil }
+        public var note: String? {
+            raw["showReportNote"] == .bool(true) && !raw["reportNote"].words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? raw["reportNote"].words : nil
+        }
 
         public subscript(channel: Channel) -> String {
             get { if case .object(let all)? = raw["platforms"], !all[channel.rawValue].words.isEmpty { all[channel.rawValue].words } else { raw[channel.rawValue].words } }
@@ -91,15 +126,27 @@ public struct ReportStudio: Sendable, Equatable {
 
     public struct Settings: Sendable, Equatable {
         public internal(set) var raw: [String: JSON]
-        public var agency: String { get { raw["agency"].words.isEmpty ? "VIOLA AGENCY" : raw["agency"].words } set { raw["agency"] = .string(newValue.isEmpty ? "VIOLA AGENCY" : newValue) } }
-        public var isWeekly: Bool { get { raw["reportFrequency"] == .string("weekly") } set { raw["reportFrequency"] = .string(newValue ? "weekly" : "monthly") } }
+        public var agency: String {
+            get { raw["agency"].words.isEmpty ? "VIOLA AGENCY" : raw["agency"].words }
+            set { raw["agency"] = .string(newValue.isEmpty ? "VIOLA AGENCY" : newValue) }
+        }
+        public var isWeekly: Bool {
+            get { raw["reportFrequency"] == .string("weekly") }
+            set { raw["reportFrequency"] = .string(newValue ? "weekly" : "monthly") }
+        }
         public var channels: [Channel] {
             get { let chosen = raw["reportPlatforms"].items.compactMap { Channel(rawValue: $0.words) }; return chosen.isEmpty ? Channel.allCases : chosen }
             set { raw["reportPlatforms"] = .list(newValue.map { .string($0.rawValue) }) }
         }
-        public var most: Int { get { min(1000, max(1, raw["resultsLimit"].number ?? 1000)) } set { raw["resultsLimit"] = .int(min(1000, max(1, newValue))) } }
+        public var most: Int {
+            get { min(1000, max(1, raw["resultsLimit"].number ?? 1000)) }
+            set { raw["resultsLimit"] = .int(min(1000, max(1, newValue))) }
+        }
         /// The day the posts were read last, as the report prints it.
-        public var checked: String { get { raw["checked"].words } set { raw["checked"] = .string(newValue) } }
+        public var checked: String {
+            get { raw["checked"].words }
+            set { raw["checked"] = .string(newValue) }
+        }
         public var from: Day? { Day(raw["dateFrom"].words) }
         public var to: Day? { Day(raw["dateTo"].words) }
 
@@ -148,7 +195,8 @@ public struct ReportStudio: Sendable, Equatable {
     /// A file that somebody chose. Nil when it is no report.
     public init?(file: Data) {
         guard let json = try? JSONDecoder().decode(JSON.self, from: file), case .object(let all) = json, all["settings"]?.object != nil, case .list(let clients)? = all["clients"],
-              clients.allSatisfy({ !($0.object?["id"].words ?? "").isEmpty }) else { return nil }
+            clients.allSatisfy({ !($0.object?["id"].words ?? "").isEmpty })
+        else { return nil }
         self.init(json)
     }
     public var file: Data {
@@ -220,9 +268,13 @@ public struct ReportStudio: Sendable, Equatable {
         let counts = Dictionary(grouping: plans, by: { name($0.name) }).mapValues(\.count), reserved = Set(plans.compactMap(\.reportId))
         var claimed = Set<String>()
         for plan in plans where !plan.id.isEmpty && plan.id.allSatisfy(\.isNumber) && !plan.name.isEmpty {
-            var place = clients.firstIndex { plan.reportId != nil && $0.id == plan.reportId } ?? clients.firstIndex { $0.calendarId == plan.id } ?? clients.firstIndex { $0.id == "calendar-\(plan.id)" }
+            var place =
+                clients.firstIndex { plan.reportId != nil && $0.id == plan.reportId } ?? clients.firstIndex { $0.calendarId == plan.id }
+                ?? clients.firstIndex { $0.id == "calendar-\(plan.id)" }
             if place == nil, plan.linksItself, plan.reportId == nil, counts[name(plan.name)] == 1 {
-                let same = clients.indices.filter { clients[$0].calendarId.isEmpty && !reserved.contains(clients[$0].id) && !claimed.contains(clients[$0].id) && name(clients[$0].name) == name(plan.name) }
+                let same = clients.indices.filter {
+                    clients[$0].calendarId.isEmpty && !reserved.contains(clients[$0].id) && !claimed.contains(clients[$0].id) && name(clients[$0].name) == name(plan.name)
+                }
                 if same.count == 1 { place = same[0] }
             }
             if place == nil {
@@ -239,8 +291,10 @@ public struct ReportStudio: Sendable, Equatable {
 
     public static func newClient(id: String = UUID().uuidString.lowercased(), name: String) -> Client {
         Client(raw: [
-            "id": .string(id), "name": .string(name), "calendarId": .string(""), "handle": .string(""), "platforms": .object(["instagram": .string(""), "tiktok": .string(""), "facebook": .string("")]),
-            "posts": .list([]), "extraPostUrls": .list([]), "excludedPostUrls": .list([]), "reportNote": .string(""), "showReportNote": .bool(false), "lastSynced": .string(""), "syncStatus": .string("never"), "syncError": .string(""),
+            "id": .string(id), "name": .string(name), "calendarId": .string(""), "handle": .string(""),
+            "platforms": .object(["instagram": .string(""), "tiktok": .string(""), "facebook": .string("")]),
+            "posts": .list([]), "extraPostUrls": .list([]), "excludedPostUrls": .list([]), "reportNote": .string(""), "showReportNote": .bool(false), "lastSynced": .string(""),
+            "syncStatus": .string("never"), "syncError": .string("")
         ])
     }
 
@@ -248,7 +302,9 @@ public struct ReportStudio: Sendable, Equatable {
 
     /// What a post's address says about it, so the same post is known again behind any form of its address.
     public static func key(_ address: String) -> String {
-        guard let parts = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)), parts.scheme == "https" || parts.scheme == "http", let host = parts.host?.lowercased() else { return "" }
+        guard let parts = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)), parts.scheme == "https" || parts.scheme == "http",
+            let host = parts.host?.lowercased()
+        else { return "" }
         let path = parts.path.split(separator: "/").map(String.init), below = { (site: String) in host == site || host.hasSuffix("." + site) }
         if below("instagram.com") {
             // A profile's name can stand in front of it.
@@ -273,7 +329,9 @@ public struct ReportStudio: Sendable, Equatable {
 
     /// `@name` from a profile's address.
     public static func handle(_ address: String, name: String) -> String {
-        guard let path = URL(string: address)?.path().split(separator: "/").map(String.init), URL(string: address)?.host() != nil else { return name.isEmpty ? "" : "@" + name.lowercased() }
+        guard let path = URL(string: address)?.path().split(separator: "/").map(String.init), URL(string: address)?.host() != nil else {
+            return name.isEmpty ? "" : "@" + name.lowercased()
+        }
         let value = (path.first { $0.hasPrefix("@") } ?? path.first ?? name.split(whereSeparator: \.isWhitespace).joined(separator: "_")).drop { $0 == "@" }
         return value.isEmpty ? "" : "@\(value)"
     }
@@ -289,7 +347,10 @@ public struct ReportStudio: Sendable, Equatable {
             return all
         case .tiktok:
             let profile = URL(string: address)?.path().split(separator: "/").first { $0.hasPrefix("@") }?.dropFirst() ?? ""
-            return ["profiles": .list([.string(String(profile))]), "startUrls": .list([.object(["url": .string(address)])]), "resultsPerPage": .int(most), "shouldDownloadVideos": .bool(false), "shouldDownloadCovers": .bool(true)]
+            return [
+                "profiles": .list([.string(String(profile))]), "startUrls": .list([.object(["url": .string(address)])]), "resultsPerPage": .int(most),
+                "shouldDownloadVideos": .bool(false), "shouldDownloadCovers": .bool(true)
+            ]
         case .facebook: return ["startUrls": .list([.object(["url": .string(address)])]), "resultsLimit": .int(most)]
         }
     }
@@ -323,12 +384,16 @@ public struct ReportStudio: Sendable, Equatable {
             let page = addresses.first { Channel.facebook.owns($0) && !key($0).isEmpty } ?? ""
             let link = first("url", "postUrl", "permalink", "permalinkUrl", "permalink_url", "link", "webVideoUrl").map(place) ?? page
             let type = first("type", "contentType", "mediaType").words.lowercased(), product = item["productType"].words
-            let kind: Kind = type.contains("sidecar") || type.contains("carousel") || product == "carousel_container" ? .carousel : type.contains("video") || product == "clips" ? .reel : .image
+            let kind: Kind =
+                type.contains("sidecar") || type.contains("carousel") || product == "carousel_container" ? .carousel : type.contains("video") || product == "clips" ? .reel : .image
             var raw: [String: JSON] = [
-                "id": first("id", "postId", "post_id", "awemeId") ?? .string(""), "platform": .string(channel.rawValue), "date": .string(iso(date)), "type": .string(kind.rawValue), "carouselSlideCount": kind == .carousel ? slides(item) : .null,
-                "likes": .int(first("likesCount", "likes_count", "diggCount", "likes").number ?? 0), "comments": .int(first("commentsCount", "comments_count", "commentCount", "comments").number ?? 0),
-                "code": first("shortCode", "shortcode", "code", "id", "postId", "post_id") ?? .string(""), "image": .string(pictures.first ?? ""), "imageAlternatives": .list(pictures.prefix(8).map(JSON.string)),
-                "url": .string(link),
+                "id": first("id", "postId", "post_id", "awemeId") ?? .string(""), "platform": .string(channel.rawValue), "date": .string(iso(date)), "type": .string(kind.rawValue),
+                "carouselSlideCount": kind == .carousel ? slides(item) : .null,
+                "likes": .int(first("likesCount", "likes_count", "diggCount", "likes").number ?? 0),
+                "comments": .int(first("commentsCount", "comments_count", "commentCount", "comments").number ?? 0),
+                "code": first("shortCode", "shortcode", "code", "id", "postId", "post_id") ?? .string(""), "image": .string(pictures.first ?? ""),
+                "imageAlternatives": .list(pictures.prefix(8).map(JSON.string)),
+                "url": .string(link)
             ]
             raw["mediaStatus"] = .string(!pictures.isEmpty ? "direct" : page.isEmpty ? "unavailable" : "facebook-post")
             return Post(raw: raw)
@@ -365,7 +430,9 @@ public struct ReportStudio: Sendable, Equatable {
         }
     }
     private static func slides(_ item: [String: JSON]) -> JSON {
-        if let count = ["carouselSlideCount", "childPostsCount", "carouselMediaCount", "media_count"].lazy.compactMap({ item[$0].number }).first(where: { $0 > 0 }) { return .int(count) }
+        if let count = ["carouselSlideCount", "childPostsCount", "carouselMediaCount", "media_count"].lazy.compactMap({ item[$0].number }).first(where: { $0 > 0 }) {
+            return .int(count)
+        }
         return ["childPosts", "carouselMedia", "carouselImages", "children"].lazy.map { item[$0].items.count }.first { $0 > 0 }.map(JSON.int) ?? .null
     }
 }
@@ -459,7 +526,10 @@ extension Workspace {
             var all = try await studio
             all.take(try await plans)
             return all.clients.filter { active.contains($0.calendarId) }.map { client in
-                PublishedReport(id: client.id, name: client.name, posts: client.posts.map { .init(date: $0.raw["date"].words, platform: $0.raw["platform"].words, type: $0.raw["type"].words, url: $0.address) }, excluded: client.excluded)
+                PublishedReport(
+                    id: client.id, name: client.name,
+                    posts: client.posts.map { .init(date: $0.raw["date"].words, platform: $0.raw["platform"].words, type: $0.raw["type"].words, url: $0.address) },
+                    excluded: client.excluded)
             }
         }
         let answer: Published = try await http.read(.monthlyReport, "scoped-reports")
@@ -512,9 +582,13 @@ extension Workspace {
         do {
             var new: [ReportStudio.Post] = []
             for (channel, address) in client.sources(settings.channels) {
-                new += ReportStudio.posts(from: try await run(settings[source: channel], ReportStudio.question(channel, address, most: settings.most, from: settings.from)), channel: channel)
+                new += ReportStudio.posts(
+                    from: try await run(settings[source: channel], ReportStudio.question(channel, address, most: settings.most, from: settings.from)), channel: channel)
                 if channel == .instagram {
-                    for post in client.recovery { new += ReportStudio.posts(from: try await run(settings[source: channel], ReportStudio.question(channel, post, most: 1, from: nil, isPost: true)), channel: channel) }
+                    for post in client.recovery {
+                        new += ReportStudio.posts(
+                            from: try await run(settings[source: channel], ReportStudio.question(channel, post, most: 1, from: nil, isPost: true)), channel: channel)
+                    }
                 }
             }
             let found = new.filter { post in post.day.map { day in (settings.from.map { day >= $0 } ?? true) && (settings.to.map { day <= $0 } ?? true) } == true }
@@ -536,6 +610,10 @@ extension Workspace {
     }
 
     /// The picture of a post, through the server: the channels do not give it to everyone who asks.
-    public nonisolated func postPicture(_ address: String) -> URL { http.site.appending(path: "monthly-report/api/media").appending(queryItems: [URLQueryItem(name: "url", value: address)]) }
-    public nonisolated func profilePicture(_ profile: String) -> URL { http.site.appending(path: "monthly-report/api/profile-logo").appending(queryItems: [URLQueryItem(name: "profile", value: profile)]) }
+    public nonisolated func postPicture(_ address: String) -> URL {
+        http.site.appending(path: "monthly-report/api/media").appending(queryItems: [URLQueryItem(name: "url", value: address)])
+    }
+    public nonisolated func profilePicture(_ profile: String) -> URL {
+        http.site.appending(path: "monthly-report/api/profile-logo").appending(queryItems: [URLQueryItem(name: "profile", value: profile)])
+    }
 }

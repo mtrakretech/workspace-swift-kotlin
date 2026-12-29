@@ -256,7 +256,7 @@ public struct ReminderPlan: Sendable, Equatable {
         var body: [String: JSON] = [
             "client_id": clientId.map(JSON.int) ?? .null, "subject_name": clientId == nil ? .string(subject.trimmingCharacters(in: .whitespacesAndNewlines)) : .null,
             "note": .string(note.trimmingCharacters(in: .whitespacesAndNewlines)), "date": .string(Day(at: at).description),
-            "time": .string("\(Day.two(parts.hour ?? 0)):\(Day.two(parts.minute ?? 0))"),
+            "time": .string("\(Day.two(parts.hour ?? 0)):\(Day.two(parts.minute ?? 0))")
         ]
         if canAssign { body["user_ids"] = .list(people.sorted().map(JSON.int)) }
         return body

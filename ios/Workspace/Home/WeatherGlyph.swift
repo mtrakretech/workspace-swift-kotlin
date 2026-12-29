@@ -34,7 +34,9 @@ struct WeatherGlyph: View {
                     ray.addLine(to: CGPoint(x: (x + sin(angle) * (radius + 7.6)) * scale, y: (y - cos(angle) * (radius + 7.6)) * scale))
                     context.stroke(ray, with: .color(Color(hex: 0xFFC53D)), style: StrokeStyle(lineWidth: 2.6 * scale, lineCap: .round))
                 }
-                context.fill(Path(ellipseIn: CGRect(x: (x - radius) * scale, y: (y - radius) * scale, width: 2 * radius * scale, height: 2 * radius * scale)), with: fade(0xFFDF70, 0xFFAD1F, y - radius, y + radius))
+                context.fill(
+                    Path(ellipseIn: CGRect(x: (x - radius) * scale, y: (y - radius) * scale, width: 2 * radius * scale, height: 2 * radius * scale)),
+                    with: fade(0xFFDF70, 0xFFAD1F, y - radius, y + radius))
             }
             func falling(_ dark: Bool) { draw(Self.cloud, dark ? fade(0xB3C0CE, 0x65778B, 5, 32) : fade(0xF5F9FC, 0xA9BBCA, 5, 32), move: CGSize(width: 0, height: -5)) }
             func drops(_ places: [CGFloat]) { for x in places { line(Outline("M\(x) 34l-1.5 5"), Color(hex: 0x58B4FF), 2.6) } }

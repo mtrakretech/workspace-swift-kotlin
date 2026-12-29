@@ -32,7 +32,8 @@ public struct AccountMember: Decodable, Identifiable, Sendable, Equatable {
     @Fallback<Empty<String>> public private(set) var telegram: [String]
     public var employeeId: String?
     private enum CodingKeys: String, CodingKey {
-        case id, name, email, is_active, signup_pending, avatarUrl = "avatar_url", roles, clientId = "client_id", client, businesses = "workspace_client_assignments", telegram = "telegram_usernames", employeeId = "attendance_employee_id"
+        case id, name, email, is_active, signup_pending, avatarUrl = "avatar_url", roles, clientId = "client_id", client, businesses = "workspace_client_assignments", telegram =
+            "telegram_usernames", employeeId = "attendance_employee_id"
     }
     public var isActive: Bool { is_active.isTrue }
     /// Signed up and waits for a yes.
@@ -88,16 +89,20 @@ public struct MemberWish: Sendable, Equatable {
         if email.wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]+/) == nil { return "Write a whole email address." }
         if isNew, password.count < 6 { return "The password needs 6 signs or more." }
         if isClient(all), isActive, clientId == nil, businesses.isEmpty { return "Choose the client that this account belongs to." }
-        if usernames.count > 10 || usernames.contains(where: { $0.wholeMatch(of: /@[A-Za-z][A-Za-z0-9_]{4,31}/) == nil }) { return "A Telegram name has 5 letters or more, like @cedarcafe. Ten names fit." }
+        if usernames.count > 10 || usernames.contains(where: { $0.wholeMatch(of: /@[A-Za-z][A-Za-z0-9_]{4,31}/) == nil }) {
+            return "A Telegram name has 5 letters or more, like @cedarcafe. Ten names fit."
+        }
         return nil
     }
 
     func fields(isNew: Bool, _ all: [WorkspaceRole]) -> [String: JSON] {
         let isClient = isClient(all)
         var body: [String: JSON] = [
-            "name": .string(name.trimmingCharacters(in: .whitespaces)), "email": .string(email.trimmingCharacters(in: .whitespaces)), "is_active": .bool(isActive), "roles": .list(roles.sorted().map(JSON.int)),
-            "client_id": isClient ? clientId.map(JSON.int) ?? .null : .null, "assigned_client_ids": .list(isClient ? businesses.sorted().map(JSON.int) : []), "telegram_usernames": .list(usernames.map(JSON.string)),
-            "attendance_employee_id": isClient ? .null : employeeId.map(JSON.string) ?? .null,
+            "name": .string(name.trimmingCharacters(in: .whitespaces)), "email": .string(email.trimmingCharacters(in: .whitespaces)), "is_active": .bool(isActive),
+            "roles": .list(roles.sorted().map(JSON.int)),
+            "client_id": isClient ? clientId.map(JSON.int) ?? .null : .null, "assigned_client_ids": .list(isClient ? businesses.sorted().map(JSON.int) : []),
+            "telegram_usernames": .list(usernames.map(JSON.string)),
+            "attendance_employee_id": isClient ? .null : employeeId.map(JSON.string) ?? .null
         ]
         if isNew { body["password"] = .string(password) }
         return body
@@ -112,10 +117,14 @@ public struct RolesPage: Decodable, Sendable {
     public init(from decoder: any Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         roles = try box.decode([WorkspaceRole].self, forKey: .roles)
-        groups = ((try? box.decode([String: [WorkspaceRole.Permission]].self, forKey: .permissions)) ?? [:]).sorted { $0.key < $1.key }.map { Group(id: $0.key, permissions: $0.value) }
+        groups = ((try? box.decode([String: [WorkspaceRole.Permission]].self, forKey: .permissions)) ?? [:]).sorted { $0.key < $1.key }.map {
+            Group(id: $0.key, permissions: $0.value)
+        }
     }
     /// A short name for the server, made from the role's own.
-    public static func slug(_ name: String) -> String { String(name.lowercased().map { $0.isWhitespace ? "-" : $0 }.filter { $0 == "-" || ($0.isASCII && ($0.isLetter || $0.isNumber)) }) }
+    public static func slug(_ name: String) -> String {
+        String(name.lowercased().map { $0.isWhitespace ? "-" : $0 }.filter { $0 == "-" || ($0.isASCII && ($0.isLetter || $0.isNumber)) })
+    }
 }
 
 /// Somebody who signed up and waits.
@@ -162,7 +171,9 @@ public extension Workspace {
     func roles() async throws -> RolesPage { try await http.page("roles") }
     func saveRole(_ id: Int?, name: String, about: String, permissions: Set<Int>) async throws {
         var body: [String: JSON] = ["name": .string(name), "description": about.isEmpty ? .null : .string(about), "permissions": .list(permissions.sorted().map(JSON.int))]
-        if let id { try await http.put("roles/\(id)", body) } else {
+        if let id {
+            try await http.put("roles/\(id)", body)
+        } else {
             body["slug"] = .string(RolesPage.slug(name))
             try await http.post("roles", body)
         }
@@ -173,12 +184,17 @@ public extension Workspace {
 // MARK: The mail server
 
 public struct MailSettings: Sendable, Equatable {
-    public struct Template: Sendable, Equatable { public var name: String, subject: String, body: String; public init(name: String, subject: String, body: String) { (self.name, self.subject, self.body) = (name, subject, body) } }
+    public struct Template: Sendable, Equatable {
+        public var name: String, subject: String, body: String;
+        public init(name: String, subject: String, body: String) { (self.name, self.subject, self.body) = (name, subject, body) }
+    }
     public var host = "", port = 587, username = "", from = "", notify = "", selected = 0, templates: [Template] = [], hasPassword = false
     /// A new one. The saved one is never sent to a phone.
     public var password = ""
     init(_ raw: [String: JSON]) {
-        (host, port, username, from, notify, selected) = (raw["host"].words, raw["port"].number ?? 587, raw["username"].words, raw["from"].words, raw["notify"].words, raw["selected"].number ?? 0)
+        (host, port, username, from, notify, selected) = (
+            raw["host"].words, raw["port"].number ?? 587, raw["username"].words, raw["from"].words, raw["notify"].words, raw["selected"].number ?? 0
+        )
         templates = raw["templates"].items.map { Template(name: $0.object?["name"].words ?? "", subject: $0.object?["subject"].words ?? "", body: $0.object?["body"].words ?? "") }
         hasPassword = raw["password_set"].isOn ?? false
     }
@@ -189,8 +205,9 @@ public struct MailSettings: Sendable, Equatable {
     }
     var fields: [String: JSON] {
         [
-            "host": .string(host), "port": .int(port), "username": .string(username), "from": .string(from), "notify": .string(notify), "selected": .int(selected), "password": .string(password),
-            "templates": .list(templates.map { .object(["name": .string($0.name), "subject": .string($0.subject), "body": .string($0.body)]) }),
+            "host": .string(host), "port": .int(port), "username": .string(username), "from": .string(from), "notify": .string(notify), "selected": .int(selected),
+            "password": .string(password),
+            "templates": .list(templates.map { .object(["name": .string($0.name), "subject": .string($0.subject), "body": .string($0.body)]) })
         ]
     }
 }
@@ -217,14 +234,26 @@ public struct Announcement: Decodable, Identifiable, Sendable, Equatable {
     public var date: Date? { ErbilTime.moment(raw["created_at"].words) }
     /// Who it went to, in words.
     public var audience: String {
-        switch raw["audience"].words { case "everyone": "Everyone"; case "employees": "Team"; case "clients": "Clients"; case "attendance-request": "Attendance request"; default: "Automatic" }
+        switch raw["audience"].words {
+        case "everyone": "Everyone";
+        case "employees": "Team";
+        case "clients": "Clients";
+        case "attendance-request": "Attendance request";
+        default: "Automatic"
+        }
     }
 }
 
 public enum Audience: String, CaseIterable, Identifiable, Sendable {
     case everyone, employees, clients
     public var id: String { rawValue }
-    public var title: String { switch self { case .everyone: "Everyone"; case .employees: "Team"; case .clients: "Clients" } }
+    public var title: String {
+        switch self {
+        case .everyone: "Everyone";
+        case .employees: "Team";
+        case .clients: "Clients"
+        }
+    }
 }
 
 public struct AnnouncementPage: Decodable, Sendable { public var items: [Announcement]; public var nextBefore: Int? }
@@ -243,7 +272,9 @@ public struct AnnouncementReach: Decodable, Sendable, Equatable {
 /// A message that goes out by itself every day, or one that comes with a reminder.
 public struct DailyMessage: Codable, Identifiable, Sendable, Equatable {
     public var id: String, enabled: Bool, time: String, role: String, title: String, description: String
-    public static let groups: [(id: String, title: String)] = [("viola-staff", "Viola's staff"), ("designer", "Designers"), ("production-team", "Production team"), ("manager", "Managers")]
+    public static let groups: [(id: String, title: String)] = [
+        ("viola-staff", "Viola's staff"), ("designer", "Designers"), ("production-team", "Production team"), ("manager", "Managers")
+    ]
 }
 public struct DailyMessages: Decodable, Sendable { public var templates: [DailyMessage]; public var automationEnabled: Bool? }
 public struct ReminderMessage: Codable, Sendable, Equatable { public var title: String, message: String, sound: String, push: Bool }
@@ -263,16 +294,30 @@ public extension Workspace {
     func reach(of announcement: Int) async throws -> AnnouncementReach { try await http.get("workspace/notifications/campaigns", query: ["id": "\(announcement)"]) }
     /// `request` stays the same when the same words are sent again, so nobody gets them twice.
     func announce(_ title: String, _ message: String, to audience: Audience, request: UUID) async throws -> Int {
-        let answer = try await http.post("workspace/notifications/send", ["title": .string(title), "message": .string(message), "audience": .string(audience.rawValue), "sound": "chime", "requestId": .string(request.uuidString.lowercased())])
+        let answer = try await http.post(
+            "workspace/notifications/send",
+            ["title": .string(title), "message": .string(message), "audience": .string(audience.rawValue), "sound": "chime", "requestId": .string(request.uuidString.lowercased())])
         return (try? JSONDecoder().decode([String: JSON].self, from: answer))?["recipientCount"].number ?? 0
     }
     func dailyMessages() async throws -> DailyMessages { try await http.get("workspace/notifications/daily-settings") }
     func saveDailyMessages(_ all: [DailyMessage]) async throws {
-        try await http.post("workspace/notifications/daily-settings", ["templates": .list(all.map { .object(["id": .string($0.id), "enabled": .bool($0.enabled), "time": .string($0.time), "role": .string($0.role), "title": .string($0.title), "description": .string($0.description)]) })])
+        try await http.post(
+            "workspace/notifications/daily-settings",
+            [
+                "templates": .list(
+                    all.map {
+                        .object([
+                            "id": .string($0.id), "enabled": .bool($0.enabled), "time": .string($0.time), "role": .string($0.role), "title": .string($0.title),
+                            "description": .string($0.description)
+                        ])
+                    })
+            ])
     }
     func reminderMessage() async throws -> ReminderMessage { try await http.get("workspace/notifications/reminder-settings") }
     func saveReminderMessage(_ message: ReminderMessage) async throws {
-        try await http.post("workspace/notifications/reminder-settings", ["title": .string(message.title), "message": .string(message.message), "sound": .string(message.sound), "push": .bool(message.push)])
+        try await http.post(
+            "workspace/notifications/reminder-settings",
+            ["title": .string(message.title), "message": .string(message.message), "sound": .string(message.sound), "push": .bool(message.push)])
     }
     func deliveryHealth() async throws -> DeliveryHealth { try await http.get("workspace/notifications/delivery-health") }
 }
@@ -289,11 +334,18 @@ public struct SiteWords: Sendable, Equatable {
         (imageWords, address, colour, robots) = (raw["image_alt"].words, raw["canonical"].words, text("theme_color", colour), text("robots", robots))
         isFound = ["index", "follow"].contains(robots)
     }
-    var fields: [(String, String)] { [("title", title), ("description", about), ("favicon", icon), ("image", image), ("image_alt", imageWords), ("canonical", address), ("theme_color", colour), ("robots", isFound ? "index" : "noindex")] }
+    var fields: [(String, String)] {
+        [
+            ("title", title), ("description", about), ("favicon", icon), ("image", image), ("image_alt", imageWords), ("canonical", address), ("theme_color", colour),
+            ("robots", isFound ? "index" : "noindex")
+        ]
+    }
 }
 
 public struct StorageReport: Decodable, Sendable, Equatable {
-    public struct Row: Decodable, Identifiable, Sendable, Equatable { public var label: String; public var bytes: Int?; @Fallback<Blank> public private(set) var guidance: String; public var id: String { label } }
+    public struct Row: Decodable, Identifiable, Sendable, Equatable {
+        public var label: String; public var bytes: Int?; @Fallback<Blank> public private(set) var guidance: String; public var id: String { label }
+    }
     @Fallback<Empty<Row>> public private(set) var rows: [Row]
     public var measuredAt: String?
 }

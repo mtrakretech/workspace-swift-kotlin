@@ -37,9 +37,22 @@ struct PlanForm: View {
         } content: {
             Section {
                 ChoiceRow(title: "Client", options: options(lists.clients), one: $plan.clientId)
-                ChoiceRow(title: "Person", options: options(lists.employees), one: Binding { if case .person(let id) = plan.assignee { id } else { nil } } set: { plan.assignee = $0.map(WorkPlan.Assignee.person) })
+                ChoiceRow(
+                    title: "Person", options: options(lists.employees),
+                    one: Binding {
+                        if case .person(let id) = plan.assignee { id } else { nil }
+                    } set: {
+                        plan.assignee = $0.map(WorkPlan.Assignee.person)
+                    })
                 if !lists.assignmentRoles.isEmpty {
-                    Picker("Or a whole role", selection: Binding { if case .role(let id) = plan.assignee { id } else { Int?.none } } set: { if let id = $0 { plan.assignee = .role(id) } else if case .role = plan.assignee { plan.assignee = nil } }) {
+                    Picker(
+                        "Or a whole role",
+                        selection: Binding {
+                            if case .role(let id) = plan.assignee { id } else { Int?.none }
+                        } set: {
+                            if let id = $0 { plan.assignee = .role(id) } else if case .role = plan.assignee { plan.assignee = nil }
+                        }
+                    ) {
                         Text("Nobody").tag(Int?.none)
                         ForEach(lists.assignmentRoles) { Text($0.name).tag(Int?.some($0.id)) }
                     }
@@ -62,7 +75,10 @@ struct PlanForm: View {
                     TextField("Note", text: $row.notes, axis: .vertical).font(.text).lineLimit(1 ... 6)
                     UploadRows(files: $row.files)
                     LinkRows(links: $row.links)
-                    if plan.rows.count > 1 { Button("Remove this task", systemImage: "trash", role: .destructive) { withAnimation { plan.rows.removeAll { $0.id == row.id } } }.font(.text).foregroundStyle(Look.late) }
+                    if plan.rows.count > 1 {
+                        Button("Remove this task", systemImage: "trash", role: .destructive) { withAnimation { plan.rows.removeAll { $0.id == row.id } } }.font(.text)
+                            .foregroundStyle(Look.late)
+                    }
                 }
             }
             Section {
@@ -105,7 +121,14 @@ struct EditForm: View {
             if person.access.canEditSpaceNotes {
                 ForEach(edit.task.spaceNodes.filter(\.isText)) { node in
                     Section(node.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Space note") {
-                        TextField("Note", text: Binding { edit.spaceNotes[node.id] ?? "" } set: { edit.spaceNotes[node.id] = $0 }, axis: .vertical).font(.text).lineLimit(2 ... 10)
+                        TextField(
+                            "Note",
+                            text: Binding {
+                                edit.spaceNotes[node.id] ?? ""
+                            } set: {
+                                edit.spaceNotes[node.id] = $0
+                            }, axis: .vertical
+                        ).font(.text).lineLimit(2 ... 10)
                     }
                 }
             }
@@ -115,7 +138,8 @@ struct EditForm: View {
                         Image(systemName: reference.kind == "file" ? "doc" : "link").foregroundStyle(Look.cream).frame(width: 36)
                         Words(reference.name).font(.text).lineLimit(1)
                         Spacer()
-                        Button("Remove \(reference.name)", systemImage: "xmark.circle.fill") { withAnimation { _ = edit.removed.insert(reference.id) } }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Look.quiet)
+                        Button("Remove \(reference.name)", systemImage: "xmark.circle.fill") { withAnimation { _ = edit.removed.insert(reference.id) } }.labelStyle(.iconOnly)
+                            .buttonStyle(.plain).foregroundStyle(Look.quiet)
                     }
                 }
                 UploadRows(files: $edit.files, most: max(0, WorkLimits.files - edit.remaining.count { $0.kind == "file" }))
@@ -143,7 +167,9 @@ struct ExtraForm: View {
             person.added("The extra work is added.")
         } content: {
             Section {
-                if !person.access.isClient { Toggle("For someone who is not a client", isOn: $isForName).font(.text).tint(Look.done).onChange(of: isForName) { (extra.clientId, extra.name) = (nil, "") } }
+                if !person.access.isClient {
+                    Toggle("For someone who is not a client", isOn: $isForName).font(.text).tint(Look.done).onChange(of: isForName) { (extra.clientId, extra.name) = (nil, "") }
+                }
                 if isForName { TextField("Name", text: $extra.name).font(.text) } else { ChoiceRow(title: "Client", options: options(clients), one: $extra.clientId) }
                 Picker("Work", selection: $extra.isReel) {
                     Text("Design").tag(false)
@@ -207,9 +233,13 @@ struct ReminderEditor: View {
 
     var body: some View {
         ZStack {
-            if let value = draft?.value { ReminderForm(plan: value.plan, clients: value.clients, people: value.employees, canAssign: value.canAssign) }
-            else if let problem = draft?.error { Quiet(icon: "exclamationmark.triangle", title: "This reminder could not be opened", words: problem, retry: draft?.refreshSoon) }
-            else { ProgressView().controlSize(.large) }
+            if let value = draft?.value {
+                ReminderForm(plan: value.plan, clients: value.clients, people: value.employees, canAssign: value.canAssign)
+            } else if let problem = draft?.error {
+                Quiet(icon: "exclamationmark.triangle", title: "This reminder could not be opened", words: problem, retry: draft?.refreshSoon)
+            } else {
+                ProgressView().controlSize(.large)
+            }
         }
         .task {
             let remote = draft ?? Remote(app) { try await person.workspace.reminderDraft(reminder) }

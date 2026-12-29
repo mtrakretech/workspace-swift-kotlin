@@ -16,12 +16,15 @@ struct StoryTop: View {
             ZStack {
                 if !story.extras.lines.isEmpty { StoryDrawing(lines: story.extras.lines).allowsHitTesting(false) }
                 ForEach(Array(story.extras.stickers.enumerated()), id: \.offset) { _, sticker in
-                    StickerView(sticker: sticker, unit: sticker.size / 400 * size.width, given: sticker.id.flatMap { story.answers[$0] }, isLive: isLive, vote: vote, ask: ask, show: show)
-                        .fixedSize().rotationEffect(.degrees(sticker.turn ?? 0)).position(x: size.width * sticker.x / 100, y: size.height * sticker.y / 100)
+                    StickerView(
+                        sticker: sticker, unit: sticker.size / 400 * size.width, given: sticker.id.flatMap { story.answers[$0] }, isLive: isLive, vote: vote, ask: ask, show: show
+                    )
+                    .fixedSize().rotationEffect(.degrees(sticker.turn ?? 0)).position(x: size.width * sticker.x / 100, y: size.height * sticker.y / 100)
                 }
                 if let words = story.words, let caption = story.caption, !caption.isEmpty {
                     StoryWordsView(text: caption, words: words, tags: story.extras.tags, width: size.width)
-                        .rotationEffect(.degrees(Double(words.turn))).position(x: size.width * Double(words.x) / 100, y: size.height * Double(words.y) / 100).allowsHitTesting(false)
+                        .rotationEffect(.degrees(Double(words.turn))).position(x: size.width * Double(words.x) / 100, y: size.height * Double(words.y) / 100).allowsHitTesting(
+                            false)
                 }
             }
         }
@@ -65,7 +68,9 @@ struct StoryWordsView: View {
             .font(Self.font(words.font, size)).italic(words.font == 4)
             .foregroundStyle(words.fill == 1 ? (isBright ? .black : .white) : ink)
             .multilineTextAlignment([.center, .leading, .trailing][words.align]).lineSpacing(size * 0.16)
-            .shadow(color: words.font == 5 ? ink : .black.opacity(words.fill == 0 ? 0.4 : 0), radius: words.font == 5 ? size * 0.35 : size * 0.1, y: words.font == 5 ? 0 : size * 0.03)
+            .shadow(
+                color: words.font == 5 ? ink : .black.opacity(words.fill == 0 ? 0.4 : 0), radius: words.font == 5 ? size * 0.35 : size * 0.1, y: words.font == 5 ? 0 : size * 0.03
+            )
             .padding(.horizontal, size * 0.4).padding(.vertical, size * 0.22)
             .background { if words.fill > 0 { RoundedRectangle(cornerRadius: size * 0.32).fill(words.fill == 1 ? ink : .black.opacity(0.65)) } }
             .frame(maxWidth: width * 0.88).fixedSize(horizontal: false, vertical: true)
@@ -107,7 +112,8 @@ struct StickerView: View {
     var show: ((StoryExtras.Sticker) -> Void)?
 
     private static let badges: [(back: UInt32, ink: UInt32)] = [
-        (0xFDE047, 0x111111), (0xED4956, 0xFFFFFF), (0x111111, 0xFDE047), (0xFFFFFF, 0x111111), (0xDC2626, 0xFEF08A), (0x4F46E5, 0xFFFFFF), (0xF9A8D4, 0x500724), (0x34D399, 0x052E16),
+        (0xFDE047, 0x111111), (0xED4956, 0xFFFFFF), (0x111111, 0xFDE047), (0xFFFFFF, 0x111111), (0xDC2626, 0xFEF08A), (0x4F46E5, 0xFFFFFF), (0xF9A8D4, 0x500724),
+        (0x34D399, 0x052E16)
     ]
 
     var body: some View {
@@ -123,9 +129,12 @@ struct StickerView: View {
             Text("\(Text("@").foregroundStyle(Color(hex: 0xFD8D32)))\(Text(sticker.text).foregroundStyle(Color(hex: 0xD10869)))").font(font).lineLimit(1)
                 .padding(.horizontal, unit * 0.75).padding(.vertical, unit * 0.4).background(.white, in: .rect(cornerRadius: unit * 0.45))
         case "place", "link":
-            Button { show?(sticker) } label: {
+            Button {
+                show?(sticker)
+            } label: {
                 HStack(spacing: unit * 0.3) {
-                    Image(systemName: sticker.type == "place" ? "mappin.and.ellipse" : "link").foregroundStyle(sticker.type == "place" ? Color(hex: 0xED4956) : Color(hex: 0x3897F0))
+                    Image(systemName: sticker.type == "place" ? "mappin.and.ellipse" : "link").foregroundStyle(
+                        sticker.type == "place" ? Color(hex: 0xED4956) : Color(hex: 0x3897F0))
                     Words(sticker.text).foregroundStyle(Color(hex: 0x111111)).lineLimit(1)
                 }
                 .font(font).padding(.horizontal, unit * 0.75).padding(.vertical, unit * 0.4).background(.white, in: .rect(cornerRadius: unit * 0.45))
@@ -151,9 +160,12 @@ struct StickerView: View {
 
     private var date: some View {
         let day = Day(sticker.text)?.start ?? .now
-        func part(_ style: Date.FormatStyle) -> String { var style = style; style.timeZone = ErbilTime.zone; style.locale = Locale(identifier: "en_GB"); return day.formatted(style) }
+        func part(_ style: Date.FormatStyle) -> String {
+            var style = style; style.timeZone = ErbilTime.zone; style.locale = Locale(identifier: "en_GB"); return day.formatted(style)
+        }
         return VStack(spacing: 0) {
-            Text(part(.dateTime.month(.wide))).font(.viola(unit * 0.72, .bold)).foregroundStyle(.white).padding(.vertical, unit * 0.3).frame(maxWidth: .infinity).background(Color(hex: 0xED4956))
+            Text(part(.dateTime.month(.wide))).font(.viola(unit * 0.72, .bold)).foregroundStyle(.white).padding(.vertical, unit * 0.3).frame(maxWidth: .infinity).background(
+                Color(hex: 0xED4956))
             Text(part(.dateTime.day())).font(.viola(unit * 2.4, .bold)).foregroundStyle(Color(hex: 0x111111))
             Text(part(.dateTime.weekday(.wide))).font(.viola(unit * 0.66)).foregroundStyle(Color(hex: 0x52525B)).padding(.bottom, unit * 0.5)
         }
@@ -165,7 +177,9 @@ struct StickerView: View {
             let left = max(0, Int((ErbilTime.moment(sticker.until) ?? time.date).timeIntervalSince(time.date)))
             VStack(spacing: unit * 0.55) {
                 if !sticker.text.isEmpty { Words(sticker.text).font(.viola(unit, .bold)).multilineTextAlignment(.center) }
-                if left == 0 { Text("It’s time!").font(.viola(unit * 1.2, .bold)) } else {
+                if left == 0 {
+                    Text("It’s time!").font(.viola(unit * 1.2, .bold))
+                } else {
                     HStack(spacing: unit * 0.4) {
                         ForEach([(left / 86400, "days"), (left / 3600 % 24, "hours"), (left / 60 % 60, "min"), (left % 60, "sec")], id: \.1) { value, name in
                             VStack(spacing: 0) {
@@ -186,9 +200,13 @@ struct StickerView: View {
             if !sticker.text.isEmpty { Words(sticker.text).font(.viola(unit, .bold)).multilineTextAlignment(.center) }
             ForEach(Array(sticker.options.enumerated()), id: \.offset) { index, option in
                 let isChosen = given == .choice(index)
-                Button { if let id = sticker.id, given == nil { vote?(id, index) } } label: {
-                    Words(option).font(.viola(unit * 0.95, .semibold)).foregroundStyle(isChosen ? .white : Color(hex: 0x111111)).padding(.vertical, unit * 0.5).frame(maxWidth: .infinity)
-                        .background(isChosen ? Color(hex: 0x3897F0) : Color(hex: 0xEFEFEF), in: .rect(cornerRadius: unit * 0.55)).opacity(given != nil && !isChosen ? 0.55 : 1)
+                Button {
+                    if let id = sticker.id, given == nil { vote?(id, index) }
+                } label: {
+                    Words(option).font(.viola(unit * 0.95, .semibold)).foregroundStyle(isChosen ? .white : Color(hex: 0x111111)).padding(.vertical, unit * 0.5).frame(
+                        maxWidth: .infinity
+                    )
+                    .background(isChosen ? Color(hex: 0x3897F0) : Color(hex: 0xEFEFEF), in: .rect(cornerRadius: unit * 0.55)).opacity(given != nil && !isChosen ? 0.55 : 1)
                 }
                 .buttonStyle(.press).allowsHitTesting(vote != nil && given == nil).accessibilityAddTraits(isChosen ? .isSelected : [])
             }
@@ -199,9 +217,13 @@ struct StickerView: View {
     private var question: some View {
         VStack(spacing: unit * 0.45) {
             Words(sticker.text).font(.viola(unit, .bold)).multilineTextAlignment(.center)
-            Button { if given == nil { ask?(sticker) } } label: {
-                Text(given == nil ? "Type something…" : "Answer sent ✓").font(.viola(unit * 0.9)).foregroundStyle(Color(hex: 0x71717A)).padding(.vertical, unit * 0.5).frame(maxWidth: .infinity)
-                    .background(Color(hex: 0xEFEFEF), in: .rect(cornerRadius: unit * 0.55))
+            Button {
+                if given == nil { ask?(sticker) }
+            } label: {
+                Text(given == nil ? "Type something…" : "Answer sent ✓").font(.viola(unit * 0.9)).foregroundStyle(Color(hex: 0x71717A)).padding(.vertical, unit * 0.5).frame(
+                    maxWidth: .infinity
+                )
+                .background(Color(hex: 0xEFEFEF), in: .rect(cornerRadius: unit * 0.55))
             }
             .buttonStyle(.press).allowsHitTesting(ask != nil && given == nil)
         }

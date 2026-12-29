@@ -52,10 +52,19 @@ struct ClientFilesView: View {
         .navigationTitle(section.rawValue).navigationBarTitleDisplayMode(.inline)
         // The system's own viewer: it zooms, plays, prints, shares and saves.
         .quickLookPreview($previewed)
-        .confirmationDialog("Delete this?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { asset in
+        .confirmationDialog(
+            "Delete this?",
+            isPresented: Binding {
+                deleting != nil
+            } set: {
+                if !$0 { deleting = nil }
+            }, titleVisibility: .visible, presenting: deleting
+        ) { asset in
             Button("Delete", role: .destructive) { Task { await model.delete(asset) } }
             Button("Keep it", role: .cancel) {}
-        } message: { asset in Text("\(asset.name) is deleted for everyone, and cannot be brought back.") }
+        } message: { asset in
+            Text("\(asset.name) is deleted for everyone, and cannot be brought back.")
+        }
         .task { if model.page.value == nil { await model.open() } }
     }
 
@@ -75,8 +84,10 @@ struct ClientFilesView: View {
                 Text("Main logo").font(.title)
                 Spacer()
                 if page.canDownload, let path = page.client.logoPath {
-                    Button("Open the main logo", systemImage: "arrow.down.circle") { open(person.workspace.originalLogo(of: id), named: (path as NSString).lastPathComponent, mark: -1) }
-                        .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
+                    Button("Open the main logo", systemImage: "arrow.down.circle") {
+                        open(person.workspace.originalLogo(of: id), named: (path as NSString).lastPathComponent, mark: -1)
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
                 }
             }
         }
@@ -85,14 +96,20 @@ struct ClientFilesView: View {
     private func file(_ asset: ClientAsset, _ page: ClientPage) -> some View {
         Button {
             // A film goes through the server's own copy, which every iPhone can play.
-            open(asset.kind == .video ? person.workspace.assetMedia(asset, of: id) : person.workspace.assetFile(asset, of: id), named: asset.kind == .video ? (asset.name as NSString).deletingPathExtension + ".mp4" : asset.name, mark: asset.id)
+            open(
+                asset.kind == .video ? person.workspace.assetMedia(asset, of: id) : person.workspace.assetFile(asset, of: id),
+                named: asset.kind == .video ? (asset.name as NSString).deletingPathExtension + ".mp4" : asset.name, mark: asset.id)
         } label: {
             Panel(padding: 0, radius: 22) {
                 ZStack {
                     Look.inset
-                    if asset.kind == .image, page.canDownload { Thumbnail(address: person.workspace.assetMedia(asset, of: id, small: true), ending: asset.ending) }
-                    else if asset.kind == .video || asset.kind == .audio { Image(systemName: asset.kind == .video ? "play.rectangle" : "waveform").font(.system(size: 32)).foregroundStyle(Look.cream) }
-                    else { Text(asset.ending).font(.heading).foregroundStyle(Look.cream) }
+                    if asset.kind == .image, page.canDownload {
+                        Thumbnail(address: person.workspace.assetMedia(asset, of: id, small: true), ending: asset.ending)
+                    } else if asset.kind == .video || asset.kind == .audio {
+                        Image(systemName: asset.kind == .video ? "play.rectangle" : "waveform").font(.system(size: 32)).foregroundStyle(Look.cream)
+                    } else {
+                        Text(asset.ending).font(.heading).foregroundStyle(Look.cream)
+                    }
                     if opening == asset.id { ProgressView().controlSize(.large).padding(16).glassEffect(.regular, in: .circle) }
                 }
                 .aspectRatio(1.25, contentMode: .fit)
@@ -112,11 +129,19 @@ struct ClientFilesView: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Paragraph(asset.name).font(.title)
-                    if let address { Text(address.absoluteString).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
-                    else if let words = asset.content { Paragraph(words).font(.note).foregroundStyle(Look.quiet).textSelection(.enabled) }
+                    if let address {
+                        Text(address.absoluteString).font(.small).foregroundStyle(Look.quiet).lineLimit(1)
+                    } else if let words = asset.content {
+                        Paragraph(words).font(.note).foregroundStyle(Look.quiet).textSelection(.enabled)
+                    }
                 }
-                if let address { Link(destination: address) { Image(systemName: "arrow.up.right.square").font(.system(size: 20)).frame(width: 44, height: 44) }.tint(Look.cream).accessibilityLabel("Open \(asset.name)") }
-                if person.access.isAdmin { Button("Delete \(asset.name)", systemImage: "trash") { deleting = asset }.labelStyle(.iconOnly).foregroundStyle(Look.quiet).frame(width: 44, height: 44) }
+                if let address {
+                    Link(destination: address) { Image(systemName: "arrow.up.right.square").font(.system(size: 20)).frame(width: 44, height: 44) }.tint(Look.cream)
+                        .accessibilityLabel("Open \(asset.name)")
+                }
+                if person.access.isAdmin {
+                    Button("Delete \(asset.name)", systemImage: "trash") { deleting = asset }.labelStyle(.iconOnly).foregroundStyle(Look.quiet).frame(width: 44, height: 44)
+                }
             }
         }
     }
@@ -131,9 +156,13 @@ private struct Thumbnail: View {
 
     var body: some View {
         ZStack {
-            if let picture { Image(uiImage: picture).resizable().scaledToFit().padding(10) }
-            else if failed { Text(ending).font(.heading).foregroundStyle(Look.cream) }
-            else { ProgressView() }
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFit().padding(10)
+            } else if failed {
+                Text(ending).font(.heading).foregroundStyle(Look.cream)
+            } else {
+                ProgressView()
+            }
         }
         .task(id: address) {
             picture = await Pictures.shared.picture(address, side: 480)
@@ -151,15 +180,19 @@ private struct SendingRow: View {
             HStack(spacing: 10) {
                 Words(item.file.name).font(.strong).lineLimit(1)
                 Spacer()
-                if item.problem == nil { Text(item.part, format: .percent.precision(.fractionLength(0))).font(.small).foregroundStyle(Look.quiet).monospacedDigit() }
-                else {
+                if item.problem == nil {
+                    Text(item.part, format: .percent.precision(.fractionLength(0))).font(.small).foregroundStyle(Look.quiet).monospacedDigit()
+                } else {
                     Button("Send again", systemImage: "arrow.clockwise") { model.retry(item) }.foregroundStyle(Look.cream)
                     Button("Remove", systemImage: "xmark") { model.remove(item) }.foregroundStyle(Look.quiet)
                 }
             }
             .labelStyle(.iconOnly)
-            if let problem = item.problem { Text(problem).font(.small).foregroundStyle(Look.late).padding(.top, 6) }
-            else { ProgressView(value: item.part).tint(Look.cream).padding(.top, 10) }
+            if let problem = item.problem {
+                Text(problem).font(.small).foregroundStyle(Look.late).padding(.top, 6)
+            } else {
+                ProgressView(value: item.part).tint(Look.cream).padding(.top, 10)
+            }
         }
     }
 }
@@ -174,7 +207,11 @@ private struct AddFiles: View {
     var body: some View {
         HStack(spacing: 10) {
             PhotosPicker(selection: $photos, maxSelectionCount: 30, matching: .any(of: [.images, .videos])) { PhotosLabel() }
-            Button { isChoosing = true } label: { Label("Files", systemImage: "folder").font(.strong).frame(maxWidth: .infinity, minHeight: 28) }
+            Button {
+                isChoosing = true
+            } label: {
+                Label("Files", systemImage: "folder").font(.strong).frame(maxWidth: .infinity, minHeight: 28)
+            }
             if isReading { ProgressView() }
         }
         .buttonStyle(.glass).buttonBorderShape(.capsule)
@@ -250,7 +287,9 @@ private struct EntryForm: View {
     }
 
     private func field(_ text: some View) -> some View {
-        text.font(.text).padding(.horizontal, 14).padding(.vertical, 12).background(Look.inset, in: .rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Look.line) }
+        text.font(.text).padding(.horizontal, 14).padding(.vertical, 12).background(Look.inset, in: .rect(cornerRadius: 16)).overlay {
+            RoundedRectangle(cornerRadius: 16).strokeBorder(Look.line)
+        }
     }
 
     private func save() {

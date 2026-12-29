@@ -28,10 +28,16 @@ struct PresentationView: View {
                 files(page)
                 music(page)
                 links(page)
-                Section { Button("Archive the presentation", systemImage: "archivebox", role: .destructive) { isArchiving = true } } footer: { Text("It leaves the list, and all of its links close.") }
+                Section {
+                    Button("Archive the presentation", systemImage: "archivebox", role: .destructive) { isArchiving = true }
+                } footer: {
+                    Text("It leaves the list, and all of its links close.")
+                }
             } else if let problem = remote?.error {
                 Quiet(icon: "wifi.slash", title: "This could not be loaded", words: problem, retry: remote?.refreshSoon).listRowBackground(Color.clear)
-            } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 240).listRowBackground(Color.clear) }
+            } else {
+                ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 240).listRowBackground(Color.clear)
+            }
         }
         .font(.text).scrollContentBackground(.hidden).refreshable { await remote?.refresh() }
         .navigationTitle(remote?.value?.presentation.title ?? "Presentation").navigationBarTitleDisplayMode(.inline)
@@ -44,8 +50,12 @@ struct PresentationView: View {
         .sheet(isPresented: $isLinking) { PresentationLinkSheet(presentationId: id, title: remote?.value?.presentation.title ?? "", link: nil) { remote?.refreshSoon() } }
         .fullScreenCover(isPresented: $isShowing) { if let page = remote?.value { PresentationShow(page: page) } }
         .confirmationDialog("Archive this presentation?", isPresented: $isArchiving, titleVisibility: .visible) {
-            Button("Archive", role: .destructive) { Task { if await person.change("The presentation is archived.", { try await person.workspace.archivePresentation(id) }) { dismiss() } } }
-        } message: { Text("Its links close, and clients can no longer open it.") }
+            Button("Archive", role: .destructive) {
+                Task { if await person.change("The presentation is archived.", { try await person.workspace.archivePresentation(id) }) { dismiss() } }
+            }
+        } message: {
+            Text("Its links close, and clients can no longer open it.")
+        }
         .photosPicker(isPresented: $isPhotos, selection: $photos, maxSelectionCount: 40, selectionBehavior: .ordered, matching: .images)
         .onChange(of: photos) { sendPhotos() }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.pdf, .jpeg, .png, .webP, .gif], allowsMultipleSelection: true) { sendFiles($0) }
@@ -74,7 +84,9 @@ struct PresentationView: View {
                     FilePicture(file: file)
                     VStack(alignment: .leading, spacing: 3) {
                         Words(file.name).font(.strong).lineLimit(1)
-                        Text("\(file.kind == .pdf ? "PDF" : file.pageOf != nil ? "Page of a PDF" : "Picture"), \(Int64(file.size).formatted(.byteCount(style: .file)))").font(.small).foregroundStyle(Look.quiet)
+                        Text("\(file.kind == .pdf ? "PDF" : file.pageOf != nil ? "Page of a PDF" : "Picture"), \(Int64(file.size).formatted(.byteCount(style: .file)))").font(
+                            .small
+                        ).foregroundStyle(Look.quiet)
                     }
                 }
             }
@@ -82,26 +94,53 @@ struct PresentationView: View {
                 var next = ids
                 next.move(fromOffsets: from, toOffset: to)
                 order = next
-                Task { await person.change("The order is saved.") { try await person.workspace.orderPresentation(id, next) }; await remote?.refresh(); order = nil }
+                Task {
+                    await person.change("The order is saved.") { try await person.workspace.orderPresentation(id, next) }; await remote?.refresh(); order = nil
+                }
             }
             .onDelete { gone in
                 let file = gone.first.map { ids[$0] }
                 order = ids.filter { $0 != file }
-                Task { if let file { await person.change("The file is removed.") { try await person.workspace.removePresentationFile(id, file) } }; await remote?.refresh(); order = nil }
+                Task {
+                    if let file { await person.change("The file is removed.") { try await person.workspace.removePresentationFile(id, file) } }; await remote?.refresh();
+                    order = nil
+                }
             }
             if let progress {
-                HStack(spacing: 12) { ProgressView(); Text("Sending \(progress.at) of \(progress.of): \(progress.name)").font(.note).lineLimit(1).truncationMode(.middle) }
+                HStack(spacing: 12) {
+                    ProgressView(); Text("Sending \(progress.at) of \(progress.of): \(progress.name)").font(.note).lineLimit(1).truncationMode(.middle)
+                }
             } else {
-                Menu { Button("Files", systemImage: "folder") { isMusic = false; isPicking = true }; Button("Photos", systemImage: "photo") { isPhotos = true } } label: { Label("Add PDFs or pictures", systemImage: "plus") }.foregroundStyle(Look.cream)
+                Menu {
+                    Button("Files", systemImage: "folder") {
+                        isMusic = false; isPicking = true
+                    }; Button("Photos", systemImage: "photo") { isPhotos = true }
+                } label: {
+                    Label("Add PDFs or pictures", systemImage: "plus")
+                }.foregroundStyle(Look.cream)
             }
-        } header: { Text("Files and their order") } footer: { Text(ids.count > 1 ? "Hold a file and drag it to another place. Swipe one away to remove it." : "A PDF can be 150 MB, a picture 25 MB.") }
+        } header: {
+            Text("Files and their order")
+        } footer: {
+            Text(ids.count > 1 ? "Hold a file and drag it to another place. Swipe one away to remove it." : "A PDF can be 150 MB, a picture 25 MB.")
+        }
     }
 
     private func music(_ page: PresentationPage) -> some View {
         Section("Music") {
-            Picker("Plays in the background", selection: Binding { page.presentation.soundId } set: { sound in
-                Task { await person.change(sound == nil ? "No music any more." : "The music is chosen.") { try await person.workspace.choosePresentationSound(id, sound) }; await remote?.refresh() }
-            }) { Text("None").tag(String?.none); ForEach(page.sounds) { Text($0.name).tag(String?.some($0.id)) } }
+            Picker(
+                "Plays in the background",
+                selection: Binding {
+                    page.presentation.soundId
+                } set: { sound in
+                    Task {
+                        await person.change(sound == nil ? "No music any more." : "The music is chosen.") { try await person.workspace.choosePresentationSound(id, sound) };
+                        await remote?.refresh()
+                    }
+                }
+            ) {
+                Text("None").tag(String?.none); ForEach(page.sounds) { Text($0.name).tag(String?.some($0.id)) }
+            }
             Button("Add a sound file", systemImage: "music.note") { isMusic = true }.disabled(progress != nil)
                 .fileImporter(isPresented: $isMusic, allowedContentTypes: [.mp3, .mpeg4Audio, UTType(filenameExtension: "ogg") ?? .audio]) { sendFiles($0.map { [$0] }) }
         }
@@ -110,8 +149,13 @@ struct PresentationView: View {
     @ViewBuilder private func links(_ page: PresentationPage) -> some View {
         Section {
             if page.links.isEmpty { Text("No links yet.").foregroundStyle(Look.quiet) }
-            ForEach(page.links) { link in PresentationLinkRow(link: link) { remote?.refreshSoon() }.listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0)).listRowBackground(Color.clear).listRowSeparator(.hidden) }
-        } header: { Text("Client links") }
+            ForEach(page.links) { link in
+                PresentationLinkRow(link: link) { remote?.refreshSoon() }.listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0)).listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        } header: {
+            Text("Client links")
+        }
     }
 
     // MARK: Sending
@@ -122,8 +166,11 @@ struct PresentationView: View {
         for place in places {
             let isOpen = place.startAccessingSecurityScopedResource()
             defer { if isOpen { place.stopAccessingSecurityScopedResource() } }
-            let type = UTType(filenameExtension: place.pathExtension)?.preferredMIMEType ?? "application/octet-stream", size = (try? place.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            guard size <= BrandingLimits.most(type) else { person.tell("\(place.lastPathComponent) is too big. A PDF can be 150 MB, a picture 25 MB, a sound 20 MB.", isProblem: true); continue }
+            let type = UTType(filenameExtension: place.pathExtension)?.preferredMIMEType ?? "application/octet-stream",
+                size = (try? place.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size <= BrandingLimits.most(type) else {
+                person.tell("\(place.lastPathComponent) is too big. A PDF can be 150 MB, a picture 25 MB, a sound 20 MB.", isProblem: true); continue
+            }
             if let data = try? Data(contentsOf: place, options: .mappedIfSafe) { files.append(Upload(name: place.lastPathComponent, type: type, data: data)) }
         }
         send(files)
@@ -138,8 +185,11 @@ struct PresentationView: View {
             for (place, one) in chosen.enumerated() {
                 guard let data = try? await one.loadTransferable(type: Data.self) else { continue }
                 let type = one.supportedContentTypes.first { [.png, .jpeg, .webP, .gif].contains($0) }
-                if let type, let mime = type.preferredMIMEType { files.append(Upload(name: "page-\(place + 1).\(type.preferredFilenameExtension ?? "jpg")", type: mime, data: data)) }
-                else if let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.92) { files.append(Upload(name: "page-\(place + 1).jpg", type: "image/jpeg", data: jpeg)) }
+                if let type, let mime = type.preferredMIMEType {
+                    files.append(Upload(name: "page-\(place + 1).\(type.preferredFilenameExtension ?? "jpg")", type: mime, data: data))
+                } else if let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.92) {
+                    files.append(Upload(name: "page-\(place + 1).jpg", type: "image/jpeg", data: jpeg))
+                }
             }
             send(files)
         }
@@ -152,7 +202,9 @@ struct PresentationView: View {
             var problem: String?
             for (place, file) in files.enumerated() {
                 progress = (file.name, place + 1, files.count)
-                do { try await person.workspace.addPresentationFile(id, file.data, named: file.name, type: file.type) } catch { problem = "\(file.name): \(error.localizedDescription)"; break }
+                do { try await person.workspace.addPresentationFile(id, file.data, named: file.name, type: file.type) } catch {
+                    problem = "\(file.name): \(error.localizedDescription)"; break
+                }
             }
             progress = nil
             if let problem { person.tell(problem, isProblem: true) } else { person.tell(files.count == 1 ? "The file is added." : "\(files.count) files are added.") }
@@ -169,7 +221,11 @@ private struct FilePicture: View {
     var body: some View {
         ZStack {
             Look.inset
-            if let picture { Image(uiImage: picture).resizable().scaledToFill() } else { Image(systemName: file.kind == .pdf ? "doc.richtext" : "photo").foregroundStyle(Look.cream) }
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFill()
+            } else {
+                Image(systemName: file.kind == .pdf ? "doc.richtext" : "photo").foregroundStyle(Look.cream)
+            }
         }
         .frame(width: 52, height: 44).clipShape(.rect(cornerRadius: 10))
         .task { if file.kind == .image { picture = await Pictures.shared.picture(person.workspace.presentationFile(file).absoluteString, side: 160) } }

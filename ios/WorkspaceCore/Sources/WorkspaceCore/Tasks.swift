@@ -32,7 +32,10 @@ public struct ClientRef: Decodable, Sendable {
     public var accentColor: String?
     public var reelColor: String?
     public var textColor: String?
-    enum CodingKeys: String, CodingKey { case id, name, mainLogoUrl = "main_logo_url", primaryColor = "print_primary_color", accentColor = "print_accent_color", reelColor = "print_reel_color", textColor = "print_text_color" }
+    enum CodingKeys: String, CodingKey {
+        case id, name, mainLogoUrl = "main_logo_url", primaryColor = "print_primary_color", accentColor = "print_accent_color", reelColor = "print_reel_color", textColor =
+            "print_text_color"
+    }
 }
 
 /// Designs are yellow and reels are red everywhere in the workspace.
@@ -130,14 +133,15 @@ public struct WorkspaceTask: Decodable, Sendable, Identifiable {
 
     /// The steps this person can finish now, in the order the work happens.
     public var openSteps: [TaskPhase] {
-        let steps: [TaskPhase] = switch mode {
-        case .prepare: [.prepare]
-        case .post: [.post]
-        case .both: [.prepare, .post]
-        case .production: [.production]
-        // The server has no way to finish a CGI day any more; old tasks still show it.
-        case .cgi: []
-        }
+        let steps: [TaskPhase] =
+            switch mode {
+            case .prepare: [.prepare]
+            case .post: [.post]
+            case .both: [.prepare, .post]
+            case .production: [.production]
+            // The server has no way to finish a CGI day any more; old tasks still show it.
+            case .cgi: []
+            }
         return steps.filter { canComplete.contains($0.rawValue) && status($0) == .pending }
     }
 }

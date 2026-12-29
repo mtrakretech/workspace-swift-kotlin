@@ -12,12 +12,20 @@ struct StoryArchiveView: View {
 
     var body: some View {
         ScrollView {
-            if let problem, stories.isEmpty { Quiet(icon: "wifi.slash", title: "Your archive could not be loaded", words: problem) { Task { await load(fresh: true) } } }
-            else if page == nil { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 260) }
-            else if stories.isEmpty { Quiet(icon: "clock.arrow.circlepath", title: "Nothing here yet", words: "Your stories come here when they end. Only you can see them.").padding(.top, 60) }
+            if let problem, stories.isEmpty {
+                Quiet(icon: "wifi.slash", title: "Your archive could not be loaded", words: problem) { Task { await load(fresh: true) } }
+            } else if page == nil {
+                ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 260)
+            } else if stories.isEmpty {
+                Quiet(icon: "clock.arrow.circlepath", title: "Nothing here yet", words: "Your stories come here when they end. Only you can see them.").padding(.top, 60)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 4)], spacing: 4) {
                 ForEach(stories) { story in
-                    Button { open(story) } label: { tile(story) }.buttonStyle(.press)
+                    Button {
+                        open(story)
+                    } label: {
+                        tile(story)
+                    }.buttonStyle(.press)
                         .onAppear { if story.id == stories.last?.id, page?.more == true { Task { await load() } } }
                 }
             }

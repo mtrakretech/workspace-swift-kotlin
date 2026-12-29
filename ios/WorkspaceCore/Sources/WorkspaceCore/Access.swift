@@ -81,7 +81,7 @@ public struct Access: Sendable, Equatable {
     private static let everyone: Set = ["workspace-ai", "workspace-notes", "workspace-profile", "workspace-search"]
     private static let staffExtras: Set = [
         "workspace-spaces", "workspace-inspiration", "workspace-assets-download", "workspace-assets-upload",
-        "workspace-reports-view", "view-production-team",
+        "workspace-reports-view", "view-production-team"
     ]
     private static let productionExtras: Set = ["view-production-team", "fill-production-team"]
     private static let adminOnlyPermissions: Set = ["workspace-memory", "workspace-developer"]
@@ -98,7 +98,8 @@ public struct Access: Sendable, Equatable {
         if isAdmin { return true }
         return switch area {
         case .home, .calendar, .tools, .profile, .search, .inbox, .reports, .services, .packages, .support, .feedback,
-             .logoBrief, .socialBrief, .activityLog, .screenTime: true
+            .logoBrief, .socialBrief, .activityLog, .screenTime:
+            true
         case .assistant: can("workspace-ai")
         case .notes: can("workspace-notes")
         case .monthlyReport: can("workspace-reports-view")
@@ -112,7 +113,8 @@ public struct Access: Sendable, Equatable {
         case .storyArchive: !isClient
         case .calendarSettings: !isClient && can("edit-settings")
         case .lateWork, .brandingPresentation, .fontStudio, .users, .roles, .telegram, .announcements, .storySettings,
-             .seo, .storage: false
+            .seo, .storage:
+            false
         }
     }
 

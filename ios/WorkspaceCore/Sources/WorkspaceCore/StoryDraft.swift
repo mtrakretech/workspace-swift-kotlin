@@ -49,7 +49,9 @@ public struct StoryView: Sendable, Equatable {
     public func crop(ratio: Double, screen: Double) -> StoryCrop? {
         guard zoom >= 1.005 else { return nil }
         let (w, h) = Self.box(ratio, screen)
-        func side(_ size: Double, _ move: Double) -> (Double, Double) { let long = size * zoom, from = 0.5 - long / 2 + move, start = max(0, from); return ((start - from) / long, (min(1, from + long) - start) / long) }
+        func side(_ size: Double, _ move: Double) -> (Double, Double) {
+            let long = size * zoom, from = 0.5 - long / 2 + move, start = max(0, from); return ((start - from) / long, (min(1, from + long) - start) / long)
+        }
         let (x, wide) = side(w, self.x), (y, high) = side(h, self.y)
         let across = Self.isFilling(ratio) ? min(1, screen / ratio) : 1, down = Self.isFilling(ratio) ? min(1, ratio / screen) : 1
         return StoryCrop(x: (1 - across) / 2 + x * across, y: (1 - down) / 2 + y * down, w: wide * across, h: high * down)
@@ -66,7 +68,9 @@ public struct StoryLook: Identifiable, Sendable {
     public struct Layer: Sendable { public var blend: Blend, red: Double, green: Double, blue: Double, alpha: Double }
     public var name: String, swatch: [String], layers: [Layer]
     public var id: String { name }
-    private init(_ name: String, _ swatch: String..., layers: [(Blend, Double, Double, Double, Double)]) { (self.name, self.swatch, self.layers) = (name, swatch, layers.map { Layer(blend: $0, red: $1 / 255, green: $2 / 255, blue: $3 / 255, alpha: $4) }) }
+    private init(_ name: String, _ swatch: String..., layers: [(Blend, Double, Double, Double, Double)]) {
+        (self.name, self.swatch, self.layers) = (name, swatch, layers.map { Layer(blend: $0, red: $1 / 255, green: $2 / 255, blue: $3 / 255, alpha: $4) })
+    }
     public static let all = [
         StoryLook("Normal", "#ffffff", "#ffffff", layers: []),
         StoryLook("Warm", "#ffd36e", "#f0703a", layers: [(.softLight, 255, 150, 50, 0.6)]),
@@ -74,7 +78,7 @@ public struct StoryLook: Identifiable, Sendable {
         StoryLook("Film", "#d9b38c", "#5d5063", layers: [(.softLight, 255, 205, 150, 0.45), (.lighten, 46, 38, 56, 1)]),
         StoryLook("Bold", "#ff4d6d", "#5b3df5", layers: [(.colorBurn, 222, 222, 222, 1), (.colorDodge, 30, 30, 30, 1)]),
         StoryLook("Rose", "#ffd1dc", "#e0709a", layers: [(.softLight, 255, 120, 170, 0.55), (.screen, 24, 10, 18, 1)]),
-        StoryLook("Cool", "#9be7ff", "#2f6df6", layers: [(.softLight, 50, 125, 255, 0.6)]),
+        StoryLook("Cool", "#9be7ff", "#2f6df6", layers: [(.softLight, 50, 125, 255, 0.6)])
     ]
 }
 
@@ -87,7 +91,8 @@ public enum StoryCollage {
         return rows.enumerated().flatMap { row, columns in
             (0 ..< columns).map { column in
                 let left = Double(column) / Double(columns) * width + (column > 0 ? gap : 0), top = Double(row) / Double(rows.count) * height + (row > 0 ? gap : 0)
-                let right = Double(column + 1) / Double(columns) * width - (column + 1 < columns ? gap : 0), bottom = Double(row + 1) / Double(rows.count) * height - (row + 1 < rows.count ? gap : 0)
+                let right = Double(column + 1) / Double(columns) * width - (column + 1 < columns ? gap : 0),
+                    bottom = Double(row + 1) / Double(rows.count) * height - (row + 1 < rows.count ? gap : 0)
                 return (left, top, right - left, bottom - top)
             }
         }
@@ -97,23 +102,36 @@ public enum StoryCollage {
 public extension StoryExtras {
     static let moves = ["beat", "bounce", "spin", "shake", "float", "swing"]
     static let mostStickers = 20, mostLines = 300
-    static let badges: [(text: String, look: Int, move: String)] = [("NEW", 0, "beat"), ("ON SET", 1, "swing"), ("COMING SOON", 2, "float"), ("BEHIND THE SCENES", 3, "swing"), ("SALE", 4, "shake"), ("BIG NEWS", 5, "bounce"), ("THANK YOU", 6, "beat"), ("WELL DONE", 7, "bounce")]
+    static let badges: [(text: String, look: Int, move: String)] = [
+        ("NEW", 0, "beat"), ("ON SET", 1, "swing"), ("COMING SOON", 2, "float"), ("BEHIND THE SCENES", 3, "swing"), ("SALE", 4, "shake"), ("BIG NEWS", 5, "bounce"),
+        ("THANK YOU", 6, "beat"), ("WELL DONE", 7, "bounce")
+    ]
     static let emojis = "❤️🔥😂😍🥰😎🤩🥳😅😮😢😡👏🙌👍🙏💪🤝👀🎉🎂🎁✨⭐💯✅❌⚡💡📸🎬🎨✏️📌📅⏰☕🍕🍔🍰🌹🌸🌙☀️🌧️❄️🎄🚗✈️🏆⚽🎶💜💛💚🖤".map(String.init)
     /// True once the drawing is as long as the server takes.
     static func isFull(_ lines: [Line]) -> Bool { lines.count >= mostLines || lines.reduce(0) { $0 + 40 + $1.points.reduce(0) { $0 + "\(Int($1))".count + 1 } } > 45_000 }
 }
 
 public extension StoryExtras.Sticker {
-    static func sizes(_ type: String) -> ClosedRange<Double> { ["emoji": 16 ... 200, "time": 14 ... 120, "mention": 12 ... 80, "poll": 12 ... 32, "question": 12 ... 32, "badge": 14 ... 90, "countdown": 12 ... 32][type] ?? 12 ... 60 }
+    static func sizes(_ type: String) -> ClosedRange<Double> {
+        ["emoji": 16 ... 200, "time": 14 ... 120, "mention": 12 ... 80, "poll": 12 ... 32, "question": 12 ... 32, "badge": 14 ... 90, "countdown": 12 ... 32][type] ?? 12 ... 60
+    }
     static func first(_ type: String) -> Double { ["emoji": 72, "time": 48, "poll": 20, "question": 20, "badge": 36, "date": 28, "weather": 30, "countdown": 20][type] ?? 26 }
 
-    init(_ type: String, _ text: String, x: Double = 50, y: Double = 38, options: [String] = [], user: Int? = nil, move: String? = nil, look: Int? = nil, temp: Int? = nil, icon: String? = nil, until: Date? = nil, url: String? = nil, lat: Double? = nil, lng: Double? = nil) {
-        (self.type, self.x, self.y, size, turn, self.user, self.move, self.look, self.temp, self.icon, self.url, self.lat, self.lng) = (type, x, y, Self.first(type), 0, user, move, look, temp, icon, url, lat, lng)
+    init(
+        _ type: String, _ text: String, x: Double = 50, y: Double = 38, options: [String] = [], user: Int? = nil, move: String? = nil, look: Int? = nil, temp: Int? = nil,
+        icon: String? = nil, until: Date? = nil, url: String? = nil, lat: Double? = nil, lng: Double? = nil
+    ) {
+        (self.type, self.x, self.y, size, turn, self.user, self.move, self.look, self.temp, self.icon, self.url, self.lat, self.lng) = (
+            type, x, y, Self.first(type), 0, user, move, look, temp, icon, url, lat, lng
+        )
         (self.text, self.options, self.until) = (text, options, until.map { ISO8601DateFormatter().string(from: $0) })
     }
     var json: JSON {
         func one(_ value: Double) -> JSON { .number((value * 10).rounded() / 10) }
-        var all: [String: JSON] = ["type": .string(type), "text": .string(text), "x": one(min(max(x, 0), 100)), "y": one(min(max(y, 0), 100)), "size": one(size), "turn": one(((turn ?? 0).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360))]
+        var all: [String: JSON] = [
+            "type": .string(type), "text": .string(text), "x": one(min(max(x, 0), 100)), "y": one(min(max(y, 0), 100)), "size": one(size),
+            "turn": one(((turn ?? 0).truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360))
+        ]
         if type == "poll" { all["options"] = .list(options.map(JSON.string)) }
         for (key, value) in ["move": move, "icon": icon, "until": until, "url": url] { if let value { all[key] = .string(value) } }
         for (key, value) in ["user": user, "look": look, "temp": temp] { if let value { all[key] = .int(value) } }
@@ -151,7 +169,9 @@ public enum StoryTags {
         var found: Set<Int> = [], rest = text[...]
         while let at = rest.firstIndex(of: "@") {
             rest = rest[rest.index(after: at)...]
-            if let one = sorted.first(where: { one in rest.hasPrefix(one.name) && !(rest.dropFirst(one.name.count).first.map { $0.isLetter || $0.isNumber } ?? false) }) { found.insert(one.id); rest = rest.dropFirst(one.name.count) }
+            if let one = sorted.first(where: { one in rest.hasPrefix(one.name) && !(rest.dropFirst(one.name.count).first.map { $0.isLetter || $0.isNumber } ?? false) }) {
+                found.insert(one.id); rest = rest.dropFirst(one.name.count)
+            }
         }
         return people.filter { found.contains($0.id) }.map { StoryExtras.Tag(user: $0.id, text: $0.name) }
     }
@@ -172,22 +192,34 @@ public enum StoryTags {
 /// A web address somebody typed. "violakrd.com" is enough.
 public func webAddress(_ words: String) -> URL? {
     let words = words.trimmingCharacters(in: .whitespaces), whole = words.firstMatch(of: /^(?i)https?:\/\//) == nil ? "https://\(words)" : words
-    guard whole.count <= 500, !whole.contains(" "), let url = URL(string: whole), let host = url.host(), host.contains("."), !host.hasSuffix("."), !host.hasPrefix("."), url.user() == nil else { return nil }
+    guard whole.count <= 500, !whole.contains(" "), let url = URL(string: whole), let host = url.host(), host.contains("."), !host.hasSuffix("."), !host.hasPrefix("."),
+        url.user() == nil
+    else { return nil }
     return url
 }
 
 /// The little picture for a weather of Apple's.
 public func skyEmoji(_ code: String, isDay: Bool) -> String {
-    let all: [([String], String)] = [(["Thunder", "Storm", "Hail"], "⛈️"), (["Snow", "Flurr", "Blizzard", "Sleet", "Wintry"], "❄️"), (["Rain", "Drizzle", "Shower"], "🌧️"), (["Fog", "Haze", "Smok", "Dust"], "🌫️"), (["Wind", "Breez"], "💨"), (["Partly", "MostlyClear"], "🌤️"), (["Cloud"], "☁️")]
+    let all: [([String], String)] = [
+        (["Thunder", "Storm", "Hail"], "⛈️"), (["Snow", "Flurr", "Blizzard", "Sleet", "Wintry"], "❄️"), (["Rain", "Drizzle", "Shower"], "🌧️"), (["Fog", "Haze", "Smok", "Dust"], "🌫️"),
+        (["Wind", "Breez"], "💨"), (["Partly", "MostlyClear"], "🌤️"), (["Cloud"], "☁️")
+    ]
     return all.first { words, _ in words.contains { code.contains($0) } }?.1 ?? (isDay ? "☀️" : "🌙")
 }
 
 /// A story that is ready to go.
 public struct StoryDraft: Identifiable, Sendable {
     public enum File: Sendable { case photo(Data), video(URL) }
-    public var id = UUID(), file: File?, caption = "", words = StoryWords(), stickers: [StoryExtras.Sticker] = [], lines: [StoryExtras.Line] = [], tags: [StoryExtras.Tag] = [], sound: StorySound?, crop: StoryCrop?, view = StoryView()
+    public var id = UUID(), file: File?, caption = "", words = StoryWords(), stickers: [StoryExtras.Sticker] = [], lines: [StoryExtras.Line] = [], tags: [StoryExtras.Tag] = [],
+        sound: StorySound?, crop: StoryCrop?, view = StoryView()
     public init(_ file: File? = nil) { self.file = file }
-    public var kind: Story.Kind { switch file { case .photo: .photo; case .video: .video; case nil: .text } }
+    public var kind: Story.Kind {
+        switch file {
+        case .photo: .photo;
+        case .video: .video;
+        case nil: .text
+        }
+    }
     public var isEmpty: Bool { file == nil && caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stickers.isEmpty && lines.isEmpty }
 
     /// Who sees it and for how long are the usual ones from the Stories rules; one story does not change them.
@@ -198,7 +230,10 @@ public struct StoryDraft: Identifiable, Sendable {
         if !stickers.isEmpty { extras["stickers"] = .list(stickers.map(\.json)) }
         if !lines.isEmpty { extras["lines"] = .list(lines.map(\.json)) }
         if !tags.isEmpty { extras["tags"] = .list(tags.map { .object(["user": .int($0.user), "text": .string($0.text)]) }) }
-        var all: [String: JSON] = ["kind": .string(kind.rawValue), "caption": .string(text), "hours": .int(can.usualHours), "audience": .object(["team": shares("team"), "clients": shares("clients"), "roles": .list([]), "users": .list([])])]
+        var all: [String: JSON] = [
+            "kind": .string(kind.rawValue), "caption": .string(text), "hours": .int(can.usualHours),
+            "audience": .object(["team": shares("team"), "clients": shares("clients"), "roles": .list([]), "users": .list([])])
+        ]
         if let upload { all["upload"] = .string(upload) }
         if kind == .video, let crop { all["crop"] = crop.json }
         if kind == .text || !text.isEmpty { all["background"] = .string(words.packed) }
@@ -218,10 +253,14 @@ public extension StoryFeed.Can {
 
 public extension Workspace {
     static let storyPart = 6 * 1024 * 1024
-    func storyMembers() async throws -> [StoryMember] { struct Answer: Decodable, Sendable { var users: [StoryMember] }; let answer: Answer = try await http.get("workspace/stories/people"); return answer.users }
+    func storyMembers() async throws -> [StoryMember] {
+        struct Answer: Decodable, Sendable { var users: [StoryMember] }; let answer: Answer = try await http.get("workspace/stories/people"); return answer.users
+    }
     func storyPlaces(_ words: String) async throws -> [StoryPlace] { try await places(["q": words]) }
     func storyPlace(lat: Double, lng: Double) async throws -> StoryPlace? { try await places(["lat": String(format: "%.5f", lat), "lng": String(format: "%.5f", lng)]).first }
-    private func places(_ query: [String: String?]) async throws -> [StoryPlace] { struct Answer: Decodable, Sendable { var places: [StoryPlace] }; let answer: Answer = try await http.get("workspace/stories/places", query: query); return answer.places }
+    private func places(_ query: [String: String?]) async throws -> [StoryPlace] {
+        struct Answer: Decodable, Sendable { var places: [StoryPlace] }; let answer: Answer = try await http.get("workspace/stories/places", query: query); return answer.places
+    }
 
     /// Songs of one kind or with some words, or your saved ones. `isLimited`: the song service rests, and these are from the own library.
     func songs(_ words: String?) async throws -> (songs: [StoryTrack], isLimited: Bool) {
@@ -231,7 +270,10 @@ public extension Workspace {
     }
     func saveSong(_ id: Int, _ isSaved: Bool) async throws { try await http.post("workspace/stories/music/\(id)/favorite", ["saved": .bool(isSaved)]) }
     /// Brings a song to the own server, so posting does not wait for it, and answers how loud it is along its length.
-    func prepareSong(_ id: Int) async throws -> [Double] { struct Answer: Decodable { var wave: [Double]? }; return try JSONDecoder().decode(Answer.self, from: try await http.post("workspace/stories/music/\(id)/prepare")).wave ?? [] }
+    func prepareSong(_ id: Int) async throws -> [Double] {
+        struct Answer: Decodable { var wave: [Double]? };
+        return try JSONDecoder().decode(Answer.self, from: try await http.post("workspace/stories/music/\(id)/prepare")).wave ?? []
+    }
 
     func sendStoryPart(_ upload: String, kind: String, offset: Int, size: Int, _ data: Data) async throws {
         var form = FormBody()

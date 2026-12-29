@@ -139,9 +139,10 @@ public struct ClientDraft: Sendable {
         // PHP reads files only from a POST, so a change to a client says what it is in a field.
         if id != nil { form.add("_method", "PUT") }
         for (field, value) in [
-            ("name", name.trimmingCharacters(in: .whitespacesAndNewlines)), ("description", description.trimmingCharacters(in: .whitespacesAndNewlines)), ("is_active", isActive ? "1" : "0"),
+            ("name", name.trimmingCharacters(in: .whitespacesAndNewlines)), ("description", description.trimmingCharacters(in: .whitespacesAndNewlines)),
+            ("is_active", isActive ? "1" : "0"),
             ("monthly_reels", "\(reels)"), ("monthly_posts", "\(designs)"), ("monthly_stories", "\(stories)"),
-            ("print_primary_color", primaryColor), ("print_accent_color", accentColor), ("print_reel_color", reelColor), ("print_text_color", textColor),
+            ("print_primary_color", primaryColor), ("print_accent_color", accentColor), ("print_reel_color", reelColor), ("print_text_color", textColor)
         ] { form.add(field, value) }
         if let logo { form.add("main_logo", file: logo.data, named: logo.name, type: logo.type) }
         return form
@@ -209,7 +210,8 @@ public extension Workspace {
             let part = (try? file.read(sent, min(1 << 20, file.size - sent))) ?? Data()
             guard !part.isEmpty else { throw WorkspaceError.invalid("This file changed while it was sent.", fields: [:]) }
             var form = FormBody()
-            for (field, value) in [("transfer", transfer), ("category", section.rawValue), ("name", String(file.name.prefix(255))), ("size", "\(file.size)"), ("offset", "\(sent)")] { form.add(field, value) }
+            for (field, value) in [("transfer", transfer), ("category", section.rawValue), ("name", String(file.name.prefix(255))), ("size", "\(file.size)"), ("offset", "\(sent)")]
+            { form.add(field, value) }
             if let path = file.relativePath { form.add("relative_path", path) }
             form.add("file", file: part, named: "part.bin", type: "application/octet-stream")
             let ready = form

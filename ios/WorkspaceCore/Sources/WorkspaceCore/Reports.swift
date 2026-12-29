@@ -139,7 +139,8 @@ public struct ReportPage: Decodable, Sendable {
     @Fallback<Blank> private var end: String
     private var stats: Stats
     enum CodingKeys: String, CodingKey {
-        case lateWork, designs = "designSummary", reels = "reelSummary", production = "productionReport", packages = "packageProgress", topClients, packageMonth, start = "startDate", end = "endDate", stats
+        case lateWork, designs = "designSummary", reels = "reelSummary", production = "productionReport", packages = "packageProgress", topClients, packageMonth, start =
+            "startDate", end = "endDate", stats
     }
 
     public var from: Day? { Day(start) }
@@ -161,7 +162,9 @@ public struct ReportPage: Decodable, Sendable {
     /// The busiest first. The server counts both lists over the same people in the same order.
     public var people: [Person] {
         stats.employees.enumerated().map { place, one in
-            Person(name: one.name, avatar: one.avatar, designs: one.design, reels: one.reel, total: one.count, done: stats.completion.indices.contains(place) ? stats.completion[place].completed : 0)
+            Person(
+                name: one.name, avatar: one.avatar, designs: one.design, reels: one.reel, total: one.count,
+                done: stats.completion.indices.contains(place) ? stats.completion[place].completed : 0)
         }.sorted { $0.total > $1.total }
     }
     public var byClient: [Amount] { stats.clients.sorted { $0.count > $1.count } }
@@ -217,9 +220,11 @@ public struct LateWorkPage: Decodable, Sendable {
 
 public extension Workspace {
     func report(from: Day, through: Day, client: Int?) async throws -> ReportPage {
-        try await http.page("reports", query: [
-            "start_date": from.description, "end_date": through.description, "month": String(from.description.prefix(7)), "client_id": client.map(String.init), "status": "all",
-        ])
+        try await http.page(
+            "reports",
+            query: [
+                "start_date": from.description, "end_date": through.description, "month": String(from.description.prefix(7)), "client_id": client.map(String.init), "status": "all"
+            ])
     }
 
     func lateWork() async throws -> LateWorkPage { try await http.page("reports/late-work") }
@@ -238,7 +243,9 @@ public extension Workspace {
 public extension Workspace {
     /// The filmed videos of a month as a CSV file.
     nonisolated func productionTable(_ month: Month, client: Int?) -> URL {
-        http.site.appending(path: "clients-calendar/reports/production-team/export").appending(queryItems: [.init(name: "month", value: month.text), .init(name: "client_id", value: client.map(String.init) ?? ""), .init(name: "status", value: "all")])
+        http.site.appending(path: "clients-calendar/reports/production-team/export").appending(queryItems: [
+            .init(name: "month", value: month.text), .init(name: "client_id", value: client.map(String.init) ?? ""), .init(name: "status", value: "all")
+        ])
     }
 }
 public extension Access { var canExportProduction: Bool { !isClient && !isProductionOnly } }

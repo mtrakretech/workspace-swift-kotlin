@@ -26,8 +26,9 @@ struct Night: View {
     var body: some View {
         GeometryReader { space in
             if isWinter {
-                RadialGradient(stops: [.init(color: Color(hex: 0x121A23), location: 0), .init(color: Color(hex: 0x0D1218), location: 0.65), .init(color: Color(hex: 0x0F1821), location: 1)],
-                               center: .top, startRadius: 0, endRadius: space.size.height)
+                RadialGradient(
+                    stops: [.init(color: Color(hex: 0x121A23), location: 0), .init(color: Color(hex: 0x0D1218), location: 0.65), .init(color: Color(hex: 0x0F1821), location: 1)],
+                    center: .top, startRadius: 0, endRadius: space.size.height)
             } else {
                 Look.night
             }
@@ -44,7 +45,7 @@ private struct SnowBank: Shape {
         path.move(to: point(0, 100))
         let curves: [(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat)] = [
             (1, 63, 7, 36, 17, 22), (25, 9, 34, 7, 43, 11), (53, 12, 57, 24, 68, 25), (83, 24, 94, 35, 100, 44),
-            (93, 51, 84, 58, 73, 57), (61, 59, 59, 50, 47, 53), (36, 53, 32, 65, 23, 68), (11, 77, 5, 88, 0, 100),
+            (93, 51, 84, 58, 73, 57), (61, 59, 59, 50, 47, 53), (36, 53, 32, 65, 23, 68), (11, 77, 5, 88, 0, 100)
         ]
         for (x1, y1, x2, y2, x, y) in curves { path.addCurve(to: point(x, y), control1: point(x1, y1), control2: point(x2, y2)) }
         path.closeSubpath()
@@ -67,10 +68,13 @@ struct SnowCaps: View {
     }
 
     private func bank(_ width: CGFloat, _ height: CGFloat) -> some View {
-        SnowBank().fill(LinearGradient(stops: [
-            .init(color: Color(hex: 0xFAFDFF), location: 0.12), .init(color: Color(hex: 0xEDF5FF), location: 0.38), .init(color: Color(hex: 0xC8DBEF), location: 0.64),
-            .init(color: Color(hex: 0x8EAECB), location: 0.86), .init(color: Color(hex: 0x7192B3), location: 1),
-        ], startPoint: .top, endPoint: .bottom)).frame(width: width, height: height)
+        SnowBank().fill(
+            LinearGradient(
+                stops: [
+                    .init(color: Color(hex: 0xFAFDFF), location: 0.12), .init(color: Color(hex: 0xEDF5FF), location: 0.38), .init(color: Color(hex: 0xC8DBEF), location: 0.64),
+                    .init(color: Color(hex: 0x8EAECB), location: 0.86), .init(color: Color(hex: 0x7192B3), location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+        ).frame(width: width, height: height)
     }
 }
 

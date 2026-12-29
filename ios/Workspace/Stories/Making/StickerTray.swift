@@ -5,8 +5,19 @@ import WorkspaceCore
 
 /// Widgets, badges and emojis for a story. Also used to change a poll, a question, a countdown, a place or a link.
 struct StickerTray: View {
-    enum Page: String, Hashable { case mention, poll, question, countdown, weather, place, link
-        var title: String { switch self { case .mention: "Mention"; case .poll: "Poll"; case .question: "Question"; case .countdown: "Countdown"; case .weather: "Weather"; case .place: "Location"; case .link: "Link" } }
+    enum Page: String, Hashable {
+        case mention, poll, question, countdown, weather, place, link
+        var title: String {
+            switch self {
+            case .mention: "Mention";
+            case .poll: "Poll";
+            case .question: "Question";
+            case .countdown: "Countdown";
+            case .weather: "Weather";
+            case .place: "Location";
+            case .link: "Link"
+            }
+        }
     }
     enum Part: Hashable { case widgets, badges, emojis }
     var model: StoryEditorModel
@@ -17,15 +28,22 @@ struct StickerTray: View {
 
     var body: some View {
         if let page = model.changing.flatMap({ Page(rawValue: $0.sticker.type) }) {
-            NavigationStack { form(page).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } } }.presentationDetents([.large])
+            NavigationStack { form(page).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } } }
+                .presentationDetents([.large])
         } else {
             NavigationStack(path: $path) {
                 ScrollView {
                     VStack(spacing: 18) {
                         if model.canAdd {
                             Choices(all: [(.widgets, "Widgets"), (.badges, "Stickers"), (.emojis, "Emojis")], chosen: $part)
-                            switch part { case .widgets: widgets; case .badges: badges; case .emojis: emojis }
-                        } else { Quiet(icon: "square.on.square", title: "This story is full", words: "It already has 20 stickers. Remove one first.") }
+                            switch part {
+                            case .widgets: widgets;
+                            case .badges: badges;
+                            case .emojis: emojis
+                            }
+                        } else {
+                            Quiet(icon: "square.on.square", title: "This story is full", words: "It already has 20 stickers. Remove one first.")
+                        }
                     }
                     .padding(.horizontal, 18).padding(.bottom, 24)
                 }
@@ -37,7 +55,8 @@ struct StickerTray: View {
     }
 
     private var widgets: some View {
-        let time = Date.now.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: ErbilTime.calendar, timeZone: ErbilTime.zone).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        let time = Date.now.formatted(
+            Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: ErbilTime.calendar, timeZone: ErbilTime.zone).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 10) {
             widget("Location", "mappin.and.ellipse") { path = [.place] }
             widget("Mention", "at") { path = [.mention] }
@@ -51,13 +70,21 @@ struct StickerTray: View {
         }
     }
     private func widget(_ name: String, _ icon: String, press: @escaping () -> Void) -> some View {
-        Button(action: press) { VStack(spacing: 9) { Image(systemName: icon).font(.system(size: 22, weight: .medium)).foregroundStyle(Look.cream).frame(height: 26); Text(name).font(.note) }.frame(maxWidth: .infinity, minHeight: 84).background(Look.inset, in: .rect(cornerRadius: 18)) }.buttonStyle(.press)
+        Button(action: press) {
+            VStack(spacing: 9) {
+                Image(systemName: icon).font(.system(size: 22, weight: .medium)).foregroundStyle(Look.cream).frame(height: 26); Text(name).font(.note)
+            }.frame(maxWidth: .infinity, minHeight: 84).background(Look.inset, in: .rect(cornerRadius: 18))
+        }.buttonStyle(.press)
     }
     private var badges: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
             ForEach(StoryExtras.badges, id: \.text) { badge in
                 let one = StoryExtras.Sticker("badge", badge.text, move: badge.move, look: badge.look)
-                Button { model.add(one) } label: { StickerView(sticker: one, unit: 15).frame(maxWidth: .infinity, minHeight: 66).background(Look.inset, in: .rect(cornerRadius: 18)) }.buttonStyle(.press).accessibilityLabel("Add \(badge.text)")
+                Button {
+                    model.add(one)
+                } label: {
+                    StickerView(sticker: one, unit: 15).frame(maxWidth: .infinity, minHeight: 66).background(Look.inset, in: .rect(cornerRadius: 18))
+                }.buttonStyle(.press).accessibilityLabel("Add \(badge.text)")
             }
         }
     }
@@ -66,7 +93,13 @@ struct StickerTray: View {
             Text("They move like this. Tap one on the story to change it.").font(.note).foregroundStyle(Look.quiet)
             Choices(all: [("", "Still")] + StoryExtras.moves.map { ($0, $0.capitalized) }, chosen: $move)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 6)], spacing: 6) {
-                ForEach(StoryExtras.emojis, id: \.self) { emoji in Button { model.add(.init("emoji", emoji, move: move.isEmpty ? nil : move)) } label: { Text(emoji).font(.system(size: 32)).frame(maxWidth: .infinity, minHeight: 48) }.buttonStyle(.press).accessibilityLabel("Add \(emoji)") }
+                ForEach(StoryExtras.emojis, id: \.self) { emoji in
+                    Button {
+                        model.add(.init("emoji", emoji, move: move.isEmpty ? nil : move))
+                    } label: {
+                        Text(emoji).font(.system(size: 32)).frame(maxWidth: .infinity, minHeight: 48)
+                    }.buttonStyle(.press).accessibilityLabel("Add \(emoji)")
+                }
             }
         }
     }
@@ -94,14 +127,29 @@ private struct StickerForm: View {
                 List {
                     let found = StoryTags.matching(search, model.people)
                     if found.isEmpty { Text(model.people.isEmpty ? "Nobody to mention yet" : "No matches").foregroundStyle(Look.quiet) }
-                    ForEach(found) { one in Button { model.add(.init("mention", one.name, user: one.id)) } label: { HStack(spacing: 12) { Portrait(address: one.avatar, name: one.name, size: 38); Words(one.name) } }.foregroundStyle(.white) }
+                    ForEach(found) { one in
+                        Button {
+                            model.add(.init("mention", one.name, user: one.id))
+                        } label: {
+                            HStack(spacing: 12) {
+                                Portrait(address: one.avatar, name: one.name, size: 38); Words(one.name)
+                            }
+                        }.foregroundStyle(.white)
+                    }
                 }
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search the team")
-            default: Form { fields; if let problem { Text(problem).foregroundStyle(Look.late) } }.scrollDismissesKeyboard(.interactively)
+            default:
+                Form {
+                    fields; if let problem { Text(problem).foregroundStyle(Look.late) }
+                }.scrollDismissesKeyboard(.interactively)
             }
         }
         .font(.text)
-        .toolbar { if ![.place, .mention, .weather].contains(page) { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm, action: done).disabled(page == .poll && chosen.count < 2) } } }
+        .toolbar {
+            if ![.place, .mention, .weather].contains(page) {
+                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark", role: .confirm, action: done).disabled(page == .poll && chosen.count < 2) }
+            }
+        }
         .onAppear {
             guard let before = model.changing?.sticker else { return }
             (text, address) = (before.text, before.url ?? "")
@@ -119,15 +167,40 @@ private struct StickerForm: View {
                 ForEach(options.indices, id: \.self) { place in TextField("Answer \(place + 1)", text: $options[place].limited(to: 40)) }
                 if options.count < 4 { Button("Add an answer", systemImage: "plus") { options.append("") } }
             }
-        case .question: Section { TextField("Ask me a question", text: $text.limited(to: 120)) } footer: { Text("Only you see the answers.") }
+        case .question:
+            Section {
+                TextField("Ask me a question", text: $text.limited(to: 120))
+            } footer: {
+                Text("Only you see the answers.")
+            }
         case .countdown:
             Section { TextField("What are you waiting for?", text: $text.limited(to: 60)) }
             Section { DatePicker("Ends", selection: $until, in: Date.now...).environment(\.timeZone, ErbilTime.zone) }
         case .link:
-            Section { TextField("example.com", text: $address.limited(to: 500)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled() } header: { Text("Web address") }
-            Section { TextField("Words on the sticker", text: $text.limited(to: 60)) } footer: { Text("Without words it shows the address.") }
+            Section {
+                TextField("example.com", text: $address.limited(to: 500)).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: {
+                Text("Web address")
+            }
+            Section {
+                TextField("Words on the sticker", text: $text.limited(to: 60))
+            } footer: {
+                Text("Without words it shows the address.")
+            }
         case .weather:
-            Section { ForEach(City.allCases, id: \.self) { city in Button { weather(city) } label: { HStack { Text(city.rawValue); Spacer(); if busy == city.rawValue { ProgressView() } } }.foregroundStyle(.white).disabled(busy != nil) } } footer: { Text("The story keeps the weather of this moment.") }
+            Section {
+                ForEach(City.allCases, id: \.self) { city in
+                    Button {
+                        weather(city)
+                    } label: {
+                        HStack {
+                            Text(city.rawValue); Spacer(); if busy == city.rawValue { ProgressView() }
+                        }
+                    }.foregroundStyle(.white).disabled(busy != nil)
+                }
+            } footer: {
+                Text("The story keeps the weather of this moment.")
+            }
         case .place, .mention: EmptyView()
         }
     }
@@ -146,7 +219,10 @@ private struct StickerForm: View {
     private func weather(_ city: City) {
         (busy, problem) = (city.rawValue, nil)
         Task {
-            do { let now = try await person.workspace.weather(in: city).current; model.add(.init("weather", city.rawValue, temp: Int(now.temperature.rounded()), icon: skyEmoji(now.conditionCode, isDay: now.daylight != false))) } catch { problem = "The weather is not available now. Try again later." }
+            do {
+                let now = try await person.workspace.weather(in: city).current;
+                model.add(.init("weather", city.rawValue, temp: Int(now.temperature.rounded()), icon: skyEmoji(now.conditionCode, isDay: now.daylight != false)))
+            } catch { problem = "The weather is not available now. Try again later." }
             busy = nil
         }
     }
@@ -157,7 +233,8 @@ private struct PlacePicker: View {
     var before: StoryExtras.Sticker?
     var choose: (String, CLLocationCoordinate2D) -> Void
     @Environment(SignedIn.self) private var person
-    @State private var camera: MapCameraPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 36.1911, longitude: 44.0092), latitudinalMeters: 6000, longitudinalMeters: 6000))
+    @State private var camera: MapCameraPosition = .region(
+        MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 36.1911, longitude: 44.0092), latitudinalMeters: 6000, longitudinalMeters: 6000))
     @State private var middle = CLLocationCoordinate2D(latitude: 36.1911, longitude: 44.0092)
     @State private var words = ""
     @State private var name = ""
@@ -171,7 +248,9 @@ private struct PlacePicker: View {
         Map(position: $camera) { UserAnnotation() }
             .mapControls { MapCompass() }
             .onMapCameraChange(frequency: .onEnd) { middle = $0.region.center }
-            .overlay { Image(systemName: "mappin").font(.system(size: 38, weight: .bold)).foregroundStyle(Color(hex: 0xED4956)).shadow(radius: 3).offset(y: -19).allowsHitTesting(false) }
+            .overlay {
+                Image(systemName: "mappin").font(.system(size: 38, weight: .bold)).foregroundStyle(Color(hex: 0xED4956)).shadow(radius: 3).offset(y: -19).allowsHitTesting(false)
+            }
             .overlay(alignment: .bottomTrailing) { Button("My position", systemImage: "location.fill", action: locate).modifier(CameraKnob()).padding(14) }
             .overlay(alignment: .top) {
                 if let found { results(found) }
@@ -179,7 +258,9 @@ private struct PlacePicker: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let problem { Message(text: problem, isProblem: true) }
-                    Field(label: "Name on the story") { TextField("Leave empty for the name of this point", text: $name.limited(to: 60)).onChange(of: name) { isTyped = !name.isEmpty } }
+                    Field(label: "Name on the story") {
+                        TextField("Leave empty for the name of this point", text: $name.limited(to: 60)).onChange(of: name) { isTyped = !name.isEmpty }
+                    }
                     MainButton(title: "Add this place", icon: "mappin", isBusy: isBusy, action: done)
                 }
                 .padding(16).background(Look.night)
@@ -188,7 +269,9 @@ private struct PlacePicker: View {
             .onSubmit(of: .search) { run { found = try await person.workspace.storyPlaces(words.trimmingCharacters(in: .whitespaces)) } }
             .onChange(of: words) { if words.isEmpty { found = nil } }
             .onAppear {
-                if let before, before.type == "place", let lat = before.lat, let lng = before.lng { name = before.text; look(at: lat, lng, 900) } else {
+                if let before, before.type == "place", let lat = before.lat, let lng = before.lng {
+                    name = before.text; look(at: lat, lng, 900)
+                } else {
                     let parts = last.split(separator: ",").compactMap { Double($0) }
                     if parts.count == 2 { look(at: parts[0], parts[1], 4000) }
                 }
@@ -202,7 +285,11 @@ private struct PlacePicker: View {
         VStack(alignment: .leading, spacing: 0) {
             if places.isEmpty { Text("Nothing found. Try another name, or move the map.").font(.note).padding(14) }
             ForEach(0 ..< min(6, places.count), id: \.self) { number in
-                Button { show(places[number]) } label: { row(places[number]) }.buttonStyle(.press)
+                Button {
+                    show(places[number])
+                } label: {
+                    row(places[number])
+                }.buttonStyle(.press)
             }
         }
         .background(Look.panel, in: .rect(cornerRadius: 18)).padding(12)
@@ -236,6 +323,8 @@ private struct PlacePicker: View {
     private func run(_ work: @escaping () async throws -> Void) {
         guard !isBusy else { return }
         (isBusy, problem) = (true, nil)
-        Task { do { try await work() } catch is CancellationError {} catch { problem = error.localizedDescription }; isBusy = false }
+        Task {
+            do { try await work() } catch is CancellationError {} catch { problem = error.localizedDescription }; isBusy = false
+        }
     }
 }

@@ -45,7 +45,8 @@ public enum ErbilTime {
                 return value
             }
             guard let year = number(0, 4), let month = number(5, 2), let day = number(8, 2), digits[4] == 45, digits[7] == 45,
-                  (1 ... 12).contains(month), (1 ... 31).contains(day) else { return nil }
+                (1 ... 12).contains(month), (1 ... 31).contains(day)
+            else { return nil }
             (self.year, self.month, self.day) = (year, month, day)
             guard digits.count > 10 else { return }
             guard let hour = number(11, 2), let minute = number(14, 2), hour < 24, minute < 60 else { return nil }

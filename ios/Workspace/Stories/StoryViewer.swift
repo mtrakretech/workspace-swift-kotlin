@@ -70,16 +70,18 @@ private struct StoryStage: View {
             bar.frame(height: 68)
         }
         .offset(y: pull).scaleEffect(1 - min(0.12, pull / 2400)).opacity(1 - min(0.4, pull / 900))
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { drag in
-            guard !isWriting, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 || pull > 0 else { return }
-            pull = max(0, drag.translation.height)
-            player.hold(.dragging, true)
-        }.onEnded { drag in
-            defer { player.hold(.dragging, false) }
-            if pull > 110 || (pull > 30 && drag.predictedEndTranslation.height > 420) { return dismiss() }
-            if pull == 0, drag.translation.height < -70, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 { openUp() }
-            withAnimation(.snappy) { pull = 0 }
-        })
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onChanged { drag in
+                guard !isWriting, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 || pull > 0 else { return }
+                pull = max(0, drag.translation.height)
+                player.hold(.dragging, true)
+            }.onEnded { drag in
+                defer { player.hold(.dragging, false) }
+                if pull > 110 || (pull > 30 && drag.predictedEndTranslation.height > 420) { return dismiss() }
+                if pull == 0, drag.translation.height < -70, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 { openUp() }
+                withAnimation(.snappy) { pull = 0 }
+            }
+        )
         .onChange(of: side) { if let side { player.show(person: side) } }
         .onChange(of: player.who?.id, initial: true) { _, id in
             guard id != side else { return }
@@ -115,9 +117,11 @@ private struct StoryStage: View {
             ZStack {
                 if let story {
                     StoryBack(story: story, picture: isShown ? player.picture : nil, film: isShown && story.kind == .video && player.isLoaded ? player.film : nil)
-                    StoryTop(story: story, isLive: isShown, vote: one.isMine || player.isArchive ? nil : { id, choice in Task { await player.vote(id, choice) } },
-                             ask: one.isMine || player.isArchive ? nil : { sheet = .question($0) }, show: open)
-                        .aspectRatio(9 / 16, contentMode: .fit)
+                    StoryTop(
+                        story: story, isLive: isShown, vote: one.isMine || player.isArchive ? nil : { id, choice in Task { await player.vote(id, choice) } },
+                        ask: one.isMine || player.isArchive ? nil : { sheet = .question($0) }, show: open
+                    )
+                    .aspectRatio(9 / 16, contentMode: .fit)
                     if story.words == nil, let caption = story.caption, !caption.isEmpty { StoryCaption(text: caption, isWhole: story.kind == .text) }
                     status(story, isShown: isShown)
                 }
@@ -127,8 +131,14 @@ private struct StoryStage: View {
             .onTapGesture(coordinateSpace: .local) { place in
                 if isWriting { isWriting = false } else if isPicking { isPicking = false } else if place.x < space.size.width * 0.3 { player.back() } else { player.next() }
             }
-            .onLongPressGesture(minimumDuration: 60, maximumDistance: 12) {} onPressingChanged: { player.hold(.finger, $0) }
-            .overlay(alignment: .top) { top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && sheet == nil && !isPicking ? 0 : 1).animation(.smooth(duration: 0.2), value: player.isPaused) }
+            .onLongPressGesture(minimumDuration: 60, maximumDistance: 12) {
+            } onPressingChanged: {
+                player.hold(.finger, $0)
+            }
+            .overlay(alignment: .top) {
+                top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && sheet == nil && !isPicking ? 0 : 1).animation(
+                    .smooth(duration: 0.2), value: player.isPaused)
+            }
             .overlay { if let cheer, isShown { CheerView(cheer: cheer).id(cheer.id) } }
         }
         .background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 18))
@@ -136,7 +146,9 @@ private struct StoryStage: View {
     }
 
     private func open(_ sticker: StoryExtras.Sticker) {
-        if sticker.type == "place", let lat = sticker.lat, let lng = sticker.lng, let map = URL(string: "https://maps.apple.com/?ll=\(lat),\(lng)&q=\(sticker.text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")") {
+        if sticker.type == "place", let lat = sticker.lat, let lng = sticker.lng,
+            let map = URL(string: "https://maps.apple.com/?ll=\(lat),\(lng)&q=\(sticker.text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")")
+        {
             openURL(map)
         } else if let link = sticker.url.flatMap(URL.init(string:)), ["https", "http"].contains(link.scheme) {
             openURL(link)
@@ -153,13 +165,20 @@ private struct StoryStage: View {
             }
             HStack(spacing: 10) {
                 if let song = story?.extras.song {
-                    Button { sheet = .song(song) } label: { Label(song.title, systemImage: "music.note").labelStyle(TightLabel()).font(.small).lineLimit(1) }.buttonStyle(.plain)
+                    Button {
+                        sheet = .song(song)
+                    } label: {
+                        Label(song.title, systemImage: "music.note").labelStyle(TightLabel()).font(.small).lineLimit(1)
+                    }.buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
-                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 40).contentShape(.circle).buttonStyle(.plain)
+                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 40, height: 40).contentShape(
+                    .circle
+                ).buttonStyle(.plain)
             }
             if let notice = player.notice, isShown {
-                Text(notice).font(.note).padding(.horizontal, 14).padding(.vertical, 8).background(Color(hex: 0x27272A), in: .capsule).frame(maxWidth: .infinity).transition(.opacity)
+                Text(notice).font(.note).padding(.horizontal, 14).padding(.vertical, 8).background(Color(hex: 0x27272A), in: .capsule).frame(maxWidth: .infinity).transition(
+                    .opacity)
             }
         }
         .padding(12).background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).padding(.bottom, -24).allowsHitTesting(false))
@@ -167,19 +186,24 @@ private struct StoryStage: View {
     }
 
     @ViewBuilder private func status(_ story: Story, isShown: Bool) -> some View {
-        let words: String? = switch story.status {
-        case .preparing: "Preparing your video. It appears for others when it is ready."
-        case .failed: "This video could not be converted. Delete it and try another file."
-        case .ready: isShown && player.isBroken ? "This story could not be loaded." : nil
-        }
+        let words: String? =
+            switch story.status {
+            case .preparing: "Preparing your video. It appears for others when it is ready."
+            case .failed: "This video could not be converted. Delete it and try another file."
+            case .ready: isShown && player.isBroken ? "This story could not be loaded." : nil
+            }
         if let words {
-            Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 12).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 14)).padding(40)
+            Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 12).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 14))
+                .padding(40)
         } else if isShown, !player.isLoaded, player.picture == nil {
             ProgressView().controlSize(.large)
         }
         if story.mentionsMe, isShown, !player.isPaused {
-            Button { Task { await player.share() } } label: {
-                Label("Add to your story", systemImage: "plus").labelStyle(TightLabel()).font(.strong).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 44).background(.white, in: .capsule)
+            Button {
+                Task { await player.share() }
+            } label: {
+                Label("Add to your story", systemImage: "plus").labelStyle(TightLabel()).font(.strong).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 44)
+                    .background(.white, in: .capsule)
             }
             .buttonStyle(.press).frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 14)
         }
@@ -200,7 +224,11 @@ private struct StoryStage: View {
             }
         }
         .padding(.horizontal, 12)
-        .overlay(alignment: .top) { if isPicking || isWriting, player.feed.can.react, player.who?.isMine == false { emojis.offset(y: -66).transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity)) } }
+        .overlay(alignment: .top) {
+            if isPicking || isWriting, player.feed.can.react, player.who?.isMine == false {
+                emojis.offset(y: -66).transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
+            }
+        }
         .animation(.snappy(duration: 0.25), value: isPicking).animation(.snappy(duration: 0.25), value: isWriting)
     }
 
@@ -228,7 +256,9 @@ private struct StoryStage: View {
 
     private func mine(_ now: Story) -> some View {
         HStack(spacing: 4) {
-            Button { sheet = .activity } label: {
+            Button {
+                sheet = .activity
+            } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "eye").font(.system(size: 19))
                     if now.views > 0 { Text("\(now.views)").font(.strong) }
@@ -238,7 +268,8 @@ private struct StoryStage: View {
             }
             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel("Activity, \(now.views) views")
             if player.isArchive, player.feed.can.post {
-                Button("Share again") { Task { await player.repost() } }.font(.strong).padding(.horizontal, 16).frame(height: 50).buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+                Button("Share again") { Task { await player.repost() } }.font(.strong).padding(.horizontal, 16).frame(height: 50).buttonStyle(.plain).glassEffect(
+                    .regular.interactive(), in: .capsule)
             }
         }
     }
@@ -246,14 +277,26 @@ private struct StoryStage: View {
     private func respond(_ now: Story) -> some View {
         HStack(spacing: 4) {
             if player.feed.can.react {
-                Group { if let emoji = now.emoji, !emoji.hasPrefix("❤") { Text(emoji).font(.system(size: 25)) } else { Image(systemName: now.emoji == nil ? "heart" : "heart.fill").font(.system(size: 22)).foregroundStyle(now.emoji == nil ? .white : Color(hex: 0xFF3040)) } }
-                    .frame(width: 50, height: 50).contentShape(.circle)
-                    .onTapGesture { react(player.feed.settings.emojis.first ?? "❤️") }
-                    .onLongPressGesture(minimumDuration: 0.3) { isPicking = true }
-                    .accessibilityElement().accessibilityLabel("Like").accessibilityAddTraits(now.emoji == nil ? .isButton : [.isButton, .isSelected])
-                    .accessibilityAction { react(player.feed.settings.emojis.first ?? "❤️") }.accessibilityAction(named: "More reactions") { isPicking = true }
+                Group {
+                    if let emoji = now.emoji, !emoji.hasPrefix("❤") {
+                        Text(emoji).font(.system(size: 25))
+                    } else {
+                        Image(systemName: now.emoji == nil ? "heart" : "heart.fill").font(.system(size: 22)).foregroundStyle(now.emoji == nil ? .white : Color(hex: 0xFF3040))
+                    }
+                }
+                .frame(width: 50, height: 50).contentShape(.circle)
+                .onTapGesture { react(player.feed.settings.emojis.first ?? "❤️") }
+                .onLongPressGesture(minimumDuration: 0.3) { isPicking = true }
+                .accessibilityElement().accessibilityLabel("Like").accessibilityAddTraits(now.emoji == nil ? .isButton : [.isButton, .isSelected])
+                .accessibilityAction { react(player.feed.settings.emojis.first ?? "❤️") }.accessibilityAction(named: "More reactions") { isPicking = true }
             }
-            if player.feed.can.reply { Button { isWriting = true } label: { Text("Reply").font(.strong).padding(.trailing, 18).padding(.leading, player.feed.can.react ? 2 : 18).frame(height: 50).contentShape(.rect) }.buttonStyle(.plain) }
+            if player.feed.can.reply {
+                Button {
+                    isWriting = true
+                } label: {
+                    Text("Reply").font(.strong).padding(.trailing, 18).padding(.leading, player.feed.can.react ? 2 : 18).frame(height: 50).contentShape(.rect)
+                }.buttonStyle(.plain)
+            }
         }
         .glassEffect(.regular.interactive(), in: .capsule)
         // The field is always there, only unseen, so the keyboard opens at once.
@@ -262,13 +305,16 @@ private struct StoryStage: View {
 
     private var writing: some View {
         HStack(spacing: 0) {
-            TextField("Comment on story…", text: $text, axis: .vertical).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(.vertical, 12)
-                .onChange(of: text) { if text.count > 1000 { text = String(text.prefix(1000)) } }
+            TextField("Comment on story…", text: $text, axis: .vertical).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(
+                .vertical, 12
+            )
+            .onChange(of: text) { if text.count > 1000 { text = String(text.prefix(1000)) } }
             Button("Send", systemImage: "arrow.up.circle.fill") {
                 let words = text
                 Task { if await player.reply(words) { text = ""; isWriting = false } }
             }
-            .labelStyle(.iconOnly).font(.system(size: 30)).foregroundStyle(Look.cream).padding(.horizontal, 8).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .labelStyle(.iconOnly).font(.system(size: 30)).foregroundStyle(Look.cream).padding(.horizontal, 8).disabled(
+                text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .glassEffect(.regular, in: .rect(cornerRadius: 25))
     }
@@ -276,8 +322,14 @@ private struct StoryStage: View {
     private var emojis: some View {
         HStack(spacing: 6) {
             ForEach(player.feed.settings.emojis, id: \.self) { emoji in
-                Button { react(emoji) } label: { Text(emoji).font(.system(size: 34)).frame(width: 50, height: 56).background(alignment: .bottom) { if player.now?.emoji == emoji { Circle().fill(.white).frame(width: 6, height: 6) } } }
-                    .buttonStyle(.press).accessibilityLabel("React \(emoji)")
+                Button {
+                    react(emoji)
+                } label: {
+                    Text(emoji).font(.system(size: 34)).frame(width: 50, height: 56).background(alignment: .bottom) {
+                        if player.now?.emoji == emoji { Circle().fill(.white).frame(width: 6, height: 6) }
+                    }
+                }
+                .buttonStyle(.press).accessibilityLabel("React \(emoji)")
             }
         }
         .frame(maxWidth: .infinity)
@@ -374,7 +426,8 @@ struct StoryCaption: View {
             Words(text).font(.viola(26, .bold)).multilineTextAlignment(.center).padding(.horizontal, 28).padding(.vertical, 90)
         } else {
             Words(text).font(.text).multilineTextAlignment(.center).lineLimit(8).padding(.horizontal, 20).padding(.top, 40).padding(.bottom, 24).frame(maxWidth: .infinity)
-                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .center)).frame(maxHeight: .infinity, alignment: .bottom).allowsHitTesting(false)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .center)).frame(maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(false)
         }
     }
 }
@@ -395,8 +448,10 @@ private struct CheerView: View {
             if !isCalm {
                 ForEach(0 ..< 8, id: \.self) { index in
                     let side = CGFloat((index * 53) % 210 - 105)
-                    Text(cheer.emoji).font(.system(size: CGFloat(20 + index * 2))).offset(x: step > 0 ? side : 0, y: step > 0 ? -140 - CGFloat(index * 23 % 170) : 0).opacity(step == 1 ? 1 : 0)
-                        .animation(.easeOut(duration: 0.8).delay(0.15 + Double(index) * 0.04), value: step)
+                    Text(cheer.emoji).font(.system(size: CGFloat(20 + index * 2))).offset(x: step > 0 ? side : 0, y: step > 0 ? -140 - CGFloat(index * 23 % 170) : 0).opacity(
+                        step == 1 ? 1 : 0
+                    )
+                    .animation(.easeOut(duration: 0.8).delay(0.15 + Double(index) * 0.04), value: step)
                 }
             }
             Text(cheer.emoji).font(.system(size: 104)).scaleEffect(step == 0 ? 0.2 : step == 1 ? 1 : 0.7).offset(y: step == 2 && !isCalm ? -260 : 0).opacity(step == 1 ? 1 : 0)
@@ -421,10 +476,13 @@ private struct SongCard: View {
         FittedSheet {
             Text("Song").font(.heading)
             // The songs are free to use as long as the artist is named and the source, with its licence, can be reached.
-            Button { if let page = song.page.flatMap(URL.init(string:)), page.scheme == "https" { openURL(page) } } label: {
+            Button {
+                if let page = song.page.flatMap(URL.init(string:)), page.scheme == "https" { openURL(page) }
+            } label: {
                 Inset {
                     HStack(spacing: 12) {
-                        Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(Look.cream).frame(width: 48, height: 48).background(Look.inset, in: .rect(cornerRadius: 12))
+                        Image(systemName: "music.note").font(.system(size: 20)).foregroundStyle(Look.cream).frame(width: 48, height: 48).background(
+                            Look.inset, in: .rect(cornerRadius: 12))
                         VStack(alignment: .leading, spacing: 2) {
                             Words(song.title).font(.title)
                             Words(song.artist).font(.note).foregroundStyle(Look.quiet)
@@ -455,7 +513,11 @@ private struct AnswerSheet: View {
     var body: some View {
         FittedSheet {
             Words(sticker.text).font(.heading)
-            Field(label: "Your answer") { TextField("Type something…", text: $words, axis: .vertical).lineLimit(1 ... 4).focused($isWriting).padding(.vertical, 14).onChange(of: words) { if words.count > 300 { words = String(words.prefix(300)) } } }
+            Field(label: "Your answer") {
+                TextField("Type something…", text: $words, axis: .vertical).lineLimit(1 ... 4).focused($isWriting).padding(.vertical, 14).onChange(of: words) {
+                    if words.count > 300 { words = String(words.prefix(300)) }
+                }
+            }
             MainButton(title: "Send", icon: "paperplane") {
                 send(words)
                 dismiss()

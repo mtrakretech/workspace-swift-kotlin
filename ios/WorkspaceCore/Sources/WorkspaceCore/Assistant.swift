@@ -19,12 +19,16 @@ public struct AssistantFile: Codable, Identifiable, Sendable, Equatable {
 }
 
 public struct AssistantMessage: Codable, Identifiable, Sendable, Equatable {
-    public enum Role: String, Codable, Sendable { case user, assistant, system, tool; public init(from decoder: any Decoder) throws { self = Role(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .tool } }
+    public enum Role: String, Codable, Sendable {
+        case user, assistant, system, tool; public init(from decoder: any Decoder) throws { self = Role(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .tool }
+    }
     /// Given by the phone, so a line stays the same line when the server gives it a number.
     public var key: String
     public var number: String?, role: Role, content: String, files: [AssistantFile], seconds: Int?
     public var id: String { key }
-    public init(_ role: Role, _ content: String, files: [AssistantFile] = [], number: String? = nil, key: String = UUID().uuidString) { (self.role, self.content, self.files, self.number, self.key) = (role, content, files, number, key) }
+    public init(_ role: Role, _ content: String, files: [AssistantFile] = [], number: String? = nil, key: String = UUID().uuidString) {
+        (self.role, self.content, self.files, self.number, self.key) = (role, content, files, number, key)
+    }
     enum Key: String, CodingKey { case id, role, content, attachments, seconds }
     public init(from decoder: any Decoder) throws {
         let raw = try decoder.container(keyedBy: Key.self)
@@ -36,13 +40,16 @@ public struct AssistantMessage: Codable, Identifiable, Sendable, Equatable {
     }
     public func encode(to encoder: any Encoder) throws {
         var raw = encoder.container(keyedBy: Key.self)
-        try raw.encode(number ?? key, forKey: .id); try raw.encode(role, forKey: .role); try raw.encode(content, forKey: .content); try raw.encode(files, forKey: .attachments); try raw.encodeIfPresent(seconds, forKey: .seconds)
+        try raw.encode(number ?? key, forKey: .id); try raw.encode(role, forKey: .role); try raw.encode(content, forKey: .content); try raw.encode(files, forKey: .attachments);
+        try raw.encodeIfPresent(seconds, forKey: .seconds)
     }
     public var isShown: Bool { role == .user || (role == .assistant && !(content.isEmpty && files.isEmpty)) }
 }
 
 public struct AssistantHistory: Sendable, Equatable { public var talk: AssistantTalk, messages: [AssistantMessage], before: String? }
-public struct AssistantAlternative: Decodable, Identifiable, Sendable, Equatable { public var id: String, label: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) } }
+public struct AssistantAlternative: Decodable, Identifiable, Sendable, Equatable {
+    public var id: String, label: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) }
+}
 public struct AssistantPaper: Decodable, Identifiable, Sendable, Equatable {
     public var name: String, content: String?
     public var id: String { name }
@@ -57,8 +64,16 @@ public struct AssistantClient: Decodable, Identifiable, Sendable, Equatable {
 }
 
 /// What it is doing before its words come.
-public enum AssistantActivity: String, Sendable { case thinking, picture, file, memory
-    public var title: String { switch self { case .thinking: "Thinking"; case .picture: "Making a picture"; case .file: "Making a file"; case .memory: "Looking in its notes" } }
+public enum AssistantActivity: String, Sendable {
+    case thinking, picture, file, memory
+    public var title: String {
+        switch self {
+        case .thinking: "Thinking";
+        case .picture: "Making a picture";
+        case .file: "Making a file";
+        case .memory: "Looking in its notes"
+        }
+    }
 }
 
 public struct AssistantQuestion: Sendable, Equatable {
@@ -68,12 +83,15 @@ public struct AssistantQuestion: Sendable, Equatable {
 
     /// "Make a PDF of this" asks for a file, in the three languages of the team.
     public static func wantsPDF(_ text: String) -> Bool {
-        let pattern = #"(?:\b(?:create|make|generate|export|download|render|save|give me|send me)\b[^.!?]{0,90}\bpdf\b|\bas (?:an? )?(?:a4 )?pdf\b|^(?:a4 )?pdf(?: file)?[.!]?$|(?:بە|بەشێوەی|بصيغة|ملف)\s*(?:A4\s+)?PDF\b)"#
+        let pattern =
+            #"(?:\b(?:create|make|generate|export|download|render|save|give me|send me)\b[^.!?]{0,90}\bpdf\b|\bas (?:an? )?(?:a4 )?pdf\b|^(?:a4 )?pdf(?: file)?[.!]?$|(?:بە|بەشێوەی|بصيغة|ملف)\s*(?:A4\s+)?PDF\b)"#
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
     var body: [String: JSON] {
         let making = making ?? (Self.wantsPDF(text) ? .pdf : nil)
-        var body: [String: JSON] = ["message": .string(text), "workMode": .bool(isWork), "generateImage": .bool(making == .picture), "attachmentIds": .list(edited == nil ? files.map(JSON.string) : [])]
+        var body: [String: JSON] = [
+            "message": .string(text), "workMode": .bool(isWork), "generateImage": .bool(making == .picture), "attachmentIds": .list(edited == nil ? files.map(JSON.string) : [])
+        ]
         if let talk { body["conversationId"] = .string(talk) }
         if let edited { body["editMessageId"] = .string(edited) }
         if making == .pdf { body["generateFile"] = "pdf" }
@@ -84,13 +102,17 @@ public struct AssistantQuestion: Sendable, Equatable {
 
 /// An answer as it grows, from the pieces that the server sends.
 public struct AssistantReply: Sendable, Equatable {
-    public private(set) var text = "", files: [AssistantFile] = [], activity: AssistantActivity? = .thinking, talk: String?, question: String?, number: String?, seconds: Int?, isDone = false, problem: String?
+    public private(set) var text = "", files: [AssistantFile] = [], activity: AssistantActivity? = .thinking, talk: String?, question: String?, number: String?, seconds: Int?,
+        isDone = false, problem: String?
     public init(making: AssistantQuestion.Making? = nil) { activity = making == .picture ? .picture : making == .pdf ? .file : .thinking }
 
     public mutating func take(_ line: Data) {
         guard let event = try? JSONDecoder().decode([String: JSON].self, from: line) else { return }
         switch event["type"].words {
-        case "init": (talk, question) = (event["conversationId"].words.isEmpty ? talk : event["conversationId"].words, event["userMessageId"].words.isEmpty ? nil : event["userMessageId"].words)
+        case "init":
+            (talk, question) = (
+                event["conversationId"].words.isEmpty ? talk : event["conversationId"].words, event["userMessageId"].words.isEmpty ? nil : event["userMessageId"].words
+            )
         case "status": activity = event["kind"].words == "image" ? .picture : event["kind"].words == "file" ? .file : .thinking
         case "tool_start":
             let name = event["name"].words
@@ -131,7 +153,9 @@ public struct AssistantNote: Decodable, Identifiable, Sendable, Equatable {
         return client.map { "/clients/\($0)/\(name)" } ?? "/\(name)"
     }
 }
-public struct AssistantRevision: Decodable, Identifiable, Sendable, Equatable { public var id: String, version: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) } }
+public struct AssistantRevision: Decodable, Identifiable, Sendable, Equatable {
+    public var id: String, version: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) }
+}
 public struct AssistantRules: Codable, Sendable, Equatable { public var behavior = "", custom = ""; public init() {} }
 public struct AssistantPerson: Decodable, Identifiable, Sendable, Equatable { public var id: String, displayName: String, email: String }
 public struct AssistantSummary: Decodable, Sendable, Equatable { public var summary: String, approval: String? }
@@ -141,7 +165,10 @@ public struct AssistantKey: Decodable, Identifiable, Sendable, Equatable {
     var expiresAt: String?, revokedAt: String?
     public var ends: Date? { expiresAt.flatMap(ErbilTime.moment) }
     public var isOff: Bool { revokedAt != nil }
-    public static let scopes: [(id: String, title: String)] = [("chat:read", "Read chats"), ("chat:write", "Write in chats"), ("memory:read", "Read notes"), ("memory:write", "Change notes"), ("mcp:use", "Use the tools"), ("admin:read", "Read administration"), ("admin:write", "Change administration")]
+    public static let scopes: [(id: String, title: String)] = [
+        ("chat:read", "Read chats"), ("chat:write", "Write in chats"), ("memory:read", "Read notes"), ("memory:write", "Change notes"), ("mcp:use", "Use the tools"),
+        ("admin:read", "Read administration"), ("admin:write", "Change administration")
+    ]
 }
 
 public extension Workspace {
@@ -173,7 +200,8 @@ public extension Workspace {
     /// A new talk with everything up to this message.
     func forkTalk(_ talk: String, at message: String) async throws -> String {
         struct Answer: Decodable { var conversationId: String }
-        return try JSONDecoder().decode(Answer.self, from: try await http.send(.assistant, "POST", "conversations/\(talk)/fork", ["messageId": .string(message), "edit": false])).conversationId
+        return try JSONDecoder().decode(Answer.self, from: try await http.send(.assistant, "POST", "conversations/\(talk)/fork", ["messageId": .string(message), "edit": false]))
+            .conversationId
     }
 
     func assistantPapers(_ talk: String) async throws -> [AssistantPaper] {
@@ -184,7 +212,9 @@ public extension Workspace {
         struct Answer: Decodable, Sendable { var file: AssistantPaper }
         return try await http.read(.assistant, "conversations/\(talk)/artifacts", query: ["name": name], as: Answer.self).file
     }
-    func savePaper(_ name: String, _ content: String, in talk: String) async throws { try await http.send(.assistant, "PUT", "conversations/\(talk)/artifacts", ["name": .string(name), "content": .string(content)]) }
+    func savePaper(_ name: String, _ content: String, in talk: String) async throws {
+        try await http.send(.assistant, "PUT", "conversations/\(talk)/artifacts", ["name": .string(name), "content": .string(content)])
+    }
     nonisolated func paperAddress(_ name: String, in talk: String) -> URL {
         http.site.appending(path: "api/conversations/\(talk)/artifacts").appending(queryItems: [.init(name: "download", value: "1"), .init(name: "name", value: name)])
     }
@@ -209,9 +239,15 @@ public extension Workspace {
     }
     /// A short version of an answer for a client's notes. It is saved only after somebody has read it.
     func summary(of message: String, for client: String, isWork: Bool) async throws -> AssistantSummary {
-        try JSONDecoder().decode(AssistantSummary.self, from: try await http.send(.assistant, "POST", "clients/workspace:\(client)/save-response", ["messageId": .string(message), "shareWork": .bool(isWork), "preview": true]))
+        try JSONDecoder().decode(
+            AssistantSummary.self,
+            from: try await http.send(.assistant, "POST", "clients/workspace:\(client)/save-response", ["messageId": .string(message), "shareWork": .bool(isWork), "preview": true])
+        )
     }
-    func saveSummary(_ approval: String, of message: String, for client: String, isWork: Bool) async throws { try await http.send(.assistant, "POST", "clients/workspace:\(client)/save-response", ["messageId": .string(message), "shareWork": .bool(isWork), "approval": .string(approval)]) }
+    func saveSummary(_ approval: String, of message: String, for client: String, isWork: Bool) async throws {
+        try await http.send(
+            .assistant, "POST", "clients/workspace:\(client)/save-response", ["messageId": .string(message), "shareWork": .bool(isWork), "approval": .string(approval)])
+    }
 
     func assistantNotes() async throws -> [AssistantNote] {
         struct Answer: Decodable, Sendable { var files: [AssistantNote] }
@@ -225,8 +261,12 @@ public extension Workspace {
         struct Answer: Decodable, Sendable { var revisions: [AssistantRevision] }
         return try await http.read(.assistant, "memory", query: ["path": path, "revisions": "true"], as: Answer.self).revisions
     }
-    func saveNote(_ note: AssistantNote, _ content: String) async throws { try await http.send(.assistant, "POST", "memory", ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)]) }
-    func restoreNote(_ path: String, _ revision: String) async throws { try await http.send(.assistant, "POST", "memory", ["action": "restore_revision", "path": .string(path), "revisionId": .string(revision)]) }
+    func saveNote(_ note: AssistantNote, _ content: String) async throws {
+        try await http.send(.assistant, "POST", "memory", ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)])
+    }
+    func restoreNote(_ path: String, _ revision: String) async throws {
+        try await http.send(.assistant, "POST", "memory", ["action": "restore_revision", "path": .string(path), "revisionId": .string(revision)])
+    }
     func deleteNote(_ note: AssistantNote) async throws { try await http.send(.assistant, "DELETE", "memory", query: ["path": note.path, "if_version": note.version]) }
 
     func assistantRules(of person: String? = nil) async throws -> (rules: AssistantRules, people: [AssistantPerson], me: String) {
@@ -234,7 +274,11 @@ public extension Workspace {
         let answer = try await http.read(.assistant, "user-instructions", query: ["userId": person], as: Answer.self)
         return (answer.instructions, answer.users, answer.userId)
     }
-    func saveAssistantRules(_ rules: AssistantRules, of person: String?) async throws { try await http.send(.assistant, "PUT", "user-instructions", ["behavior": .string(rules.behavior), "custom": .string(rules.custom)].merging(person.map { ["userId": .string($0)] } ?? [:]) { $1 }) }
+    func saveAssistantRules(_ rules: AssistantRules, of person: String?) async throws {
+        try await http.send(
+            .assistant, "PUT", "user-instructions",
+            ["behavior": .string(rules.behavior), "custom": .string(rules.custom)].merging(person.map { ["userId": .string($0)] } ?? [:]) { $1 })
+    }
 
     func assistantKeys() async throws -> [AssistantKey] {
         struct Answer: Decodable, Sendable { var keys: [AssistantKey] }
@@ -242,7 +286,10 @@ public extension Workspace {
     }
     func makeAssistantKey(_ name: String, _ scopes: [String], isForever: Bool) async throws -> AssistantKey {
         struct Answer: Decodable { var key: AssistantKey }
-        return try JSONDecoder().decode(Answer.self, from: try await http.send(.assistant, "POST", "api-keys", ["name": .string(name), "scopes": .list(scopes.map(JSON.string)), "neverExpires": .bool(isForever)])).key
+        return try JSONDecoder().decode(
+            Answer.self,
+            from: try await http.send(.assistant, "POST", "api-keys", ["name": .string(name), "scopes": .list(scopes.map(JSON.string)), "neverExpires": .bool(isForever)])
+        ).key
     }
     func endAssistantKey(_ id: String) async throws { try await http.send(.assistant, "DELETE", "api-keys", query: ["id": id]) }
 }

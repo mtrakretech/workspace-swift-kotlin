@@ -62,7 +62,8 @@ public struct Outline: Sendable, Equatable {
                 steps.append(.curve(toward(at), toward(to), to: to))
                 at = to
             case "A":
-                guard let rx = numbers.number(), let ry = numbers.number(), let turn = numbers.number(), let large = numbers.flag(), let sweep = numbers.flag(), let to = point() else { return }
+                guard let rx = numbers.number(), let ry = numbers.number(), let turn = numbers.number(), let large = numbers.flag(), let sweep = numbers.flag(), let to = point()
+                else { return }
                 steps += Self.arc(from: at, to: to, rx: abs(rx), ry: abs(ry), turn: turn * .pi / 180, isLarge: large, isClockwise: sweep)
                 at = to
             case "Z":
@@ -95,8 +96,9 @@ public struct Outline: Sendable, Equatable {
         func place(_ u: Double, _ v: Double) -> Point { Point(middle.x + cosine * a * u - sine * b * v, middle.y + sine * a * u + cosine * b * v) }
         return (0 ..< count).map { index in
             let one = begin + part * Double(index), two = one + part
-            return .curve(place(cos(one) - reach * sin(one), sin(one) + reach * cos(one)), place(cos(two) + reach * sin(two), sin(two) - reach * cos(two)),
-                          to: index == count - 1 ? to : place(cos(two), sin(two)))
+            return .curve(
+                place(cos(one) - reach * sin(one), sin(one) + reach * cos(one)), place(cos(two) + reach * sin(two), sin(two) - reach * cos(two)),
+                to: index == count - 1 ? to : place(cos(two), sin(two)))
         }
     }
 

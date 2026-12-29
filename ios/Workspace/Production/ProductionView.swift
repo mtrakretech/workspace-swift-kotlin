@@ -17,11 +17,17 @@ struct ProductionView: View {
                     if !page.pendingEditing.isEmpty { Queue(title: "Waiting for editing", videos: page.pendingEditing) }
                     if !page.pendingPosting.isEmpty { Queue(title: "Edited, waiting for posting", videos: page.pendingPosting) }
                     let clients = page.clients.filter(\.isActive)
-                    if clients.isEmpty { Quiet(icon: "movieclapper", title: "No production in these days") } else {
+                    if clients.isEmpty {
+                        Quiet(icon: "movieclapper", title: "No production in these days")
+                    } else {
                         SectionTitle(text: "Clients", count: clients.count)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 168), spacing: 12)], spacing: 12) {
                             ForEach(clients) { client in
-                                Button { navigator.open(.clientProduction(id: client.id, month: model.range.month?.text)) } label: { ClientCard(client: client) }.buttonStyle(.press)
+                                Button {
+                                    navigator.open(.clientProduction(id: client.id, month: model.range.month?.text))
+                                } label: {
+                                    ClientCard(client: client)
+                                }.buttonStyle(.press)
                             }
                         }
                     }
@@ -61,7 +67,11 @@ private struct Queue: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 10) {
                     ForEach(videos) { video in
-                        Button { navigator.open(.clientProduction(id: video.clientId, month: video.month)) } label: { card(video, leads: video.id == videos.first?.id && video.day != nil) }.buttonStyle(.press)
+                        Button {
+                            navigator.open(.clientProduction(id: video.clientId, month: video.month))
+                        } label: {
+                            card(video, leads: video.id == videos.first?.id && video.day != nil)
+                        }.buttonStyle(.press)
                     }
                 }
             }
@@ -99,8 +109,11 @@ private struct ClientCard: View {
                 }
                 .frame(width: 56, height: 56)
                 Spacer()
-                if client.isComplete { Image(systemName: "checkmark.seal.fill").font(.system(size: 22)).foregroundStyle(Look.done).accessibilityLabel("Everything is posted") }
-                else { Text("\(client.postedCount)/\(client.rowCount)").font(.heading).monospacedDigit().accessibilityLabel("\(client.postedCount) of \(client.rowCount) posted") }
+                if client.isComplete {
+                    Image(systemName: "checkmark.seal.fill").font(.system(size: 22)).foregroundStyle(Look.done).accessibilityLabel("Everything is posted")
+                } else {
+                    Text("\(client.postedCount)/\(client.rowCount)").font(.heading).monospacedDigit().accessibilityLabel("\(client.postedCount) of \(client.rowCount) posted")
+                }
             }
             Words(client.name).font(.strong).lineLimit(1).padding(.top, 10)
             Text("Package \(client.packageCount)" + (client.extraCount > 0 ? " +\(client.extraCount) extra" : "")).font(.small).foregroundStyle(Look.quiet)

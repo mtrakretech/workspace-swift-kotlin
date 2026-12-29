@@ -34,7 +34,11 @@ struct PersonalView: View {
                 }
                 Field(label: "Phone") { TextField("0750 000 0000", text: $phone).textContentType(.telephoneNumber).keyboardType(.phonePad) }
                 Field(label: "Job title") { TextField("What you do", text: $job).textContentType(.jobTitle) }
-                Field(label: "Email") { HStack { Text(account.email).foregroundStyle(Look.quiet); Spacer(); Button("Change") { navigator.open(.security) }.font(.strong).foregroundStyle(Look.cream) } }
+                Field(label: "Email") {
+                    HStack {
+                        Text(account.email).foregroundStyle(Look.quiet); Spacer(); Button("Change") { navigator.open(.security) }.font(.strong).foregroundStyle(Look.cream)
+                    }
+                }
                 MainButton(title: "Save", icon: "checkmark", isBusy: isBusy) { Task { await save(wanted) } }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isFree == false || (!wanted.isEmpty && !Self.fits(wanted)))
             }
@@ -90,24 +94,41 @@ struct PhotoButton: View {
 
     var body: some View {
         let account = person.account
-        Button { isAsking = true } label: {
+        Button {
+            isAsking = true
+        } label: {
             Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear)
-                .overlay(alignment: .bottom) { Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(.black.opacity(0.45)) }
+                .overlay(alignment: .bottom) {
+                    Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(
+                        .black.opacity(0.45))
+                }
                 .clipShape(.circle).overlay { if isBusy { Circle().fill(.black.opacity(0.5)).overlay { ProgressView().controlSize(.large) } } }
         }
         .buttonStyle(.press).disabled(isBusy).accessibilityLabel("Change your photo")
         .confirmationDialog("Your photo", isPresented: $isAsking) {
             if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo") { isTaking = true } }
             Button("Choose a photo") { isChoosing = true }
-            if account.avatarUrl != nil { Button("Remove the photo", role: .destructive) { Task { await send("Your photo is removed.") { try await person.workspace.removePhoto() } } } }
+            if account.avatarUrl != nil {
+                Button("Remove the photo", role: .destructive) { Task { await send("Your photo is removed.") { try await person.workspace.removePhoto() } } }
+            }
         }
         .photosPicker(isPresented: $isChoosing, selection: $chosen, matching: .images)
         .onChange(of: chosen) {
             guard let chosen else { return }
             self.chosen = nil
-            Task { if let data = try? await chosen.loadTransferable(type: Data.self), let picture = UIImage(data: data) { cutting = Cutting(picture: picture) } else { person.tell("This photo could not be opened.", isProblem: true) } }
+            Task {
+                if let data = try? await chosen.loadTransferable(type: Data.self), let picture = UIImage(data: data) {
+                    cutting = Cutting(picture: picture)
+                } else {
+                    person.tell("This photo could not be opened.", isProblem: true)
+                }
+            }
         }
-        .fullScreenCover(isPresented: $isTaking) { CameraView { picture in isTaking = false; if let picture { cutting = Cutting(picture: picture) } }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $isTaking) {
+            CameraView { picture in
+                isTaking = false; if let picture { cutting = Cutting(picture: picture) }
+            }.ignoresSafeArea()
+        }
         .fullScreenCover(item: $cutting) { one in
             CircleCut(picture: one.picture) { jpeg in
                 cutting = nil
@@ -134,7 +155,9 @@ struct CameraView: UIViewControllerRepresentable {
     final class Helper: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
         var finish: (UIImage?) -> Void
         init(_ finish: @escaping (UIImage?) -> Void) { self.finish = finish }
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) { finish(info[.originalImage] as? UIImage) }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            finish(info[.originalImage] as? UIImage)
+        }
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { finish(nil) }
     }
 
@@ -166,16 +189,20 @@ struct CircleCut: View {
             ZStack {
                 Color.black.ignoresSafeArea()
                 Image(uiImage: picture).resizable().frame(width: picture.size.width * base * scale, height: picture.size.height * base * scale).offset(at)
-                Rectangle().fill(.black.opacity(0.6)).mask { Rectangle().overlay { Circle().frame(width: side, height: side).blendMode(.destinationOut) }.compositingGroup() }.ignoresSafeArea().allowsHitTesting(false)
+                Rectangle().fill(.black.opacity(0.6)).mask { Rectangle().overlay { Circle().frame(width: side, height: side).blendMode(.destinationOut) }.compositingGroup() }
+                    .ignoresSafeArea().allowsHitTesting(false)
                 Circle().strokeBorder(.white.opacity(0.7)).frame(width: side, height: side).allowsHitTesting(false)
             }
             .frame(width: space.size.width, height: space.size.height).contentShape(.rect)
-            .gesture(DragGesture().updating($drag) { value, state, _ in state = value.translation }.onEnded { value in
-                place = held(CGSize(width: place.width + value.translation.width, height: place.height + value.translation.height), side, base * zoom)
-            }.simultaneously(with: MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }.onEnded { value in
-                zoom = min(6, max(1, zoom * value.magnification))
-                place = held(place, side, base * zoom)
-            }))
+            .gesture(
+                DragGesture().updating($drag) { value, state, _ in state = value.translation }.onEnded { value in
+                    place = held(CGSize(width: place.width + value.translation.width, height: place.height + value.translation.height), side, base * zoom)
+                }.simultaneously(
+                    with: MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }.onEnded { value in
+                        zoom = min(6, max(1, zoom * value.magnification))
+                        place = held(place, side, base * zoom)
+                    })
+            )
             .overlay(alignment: .bottom) {
                 GlassEffectContainer {
                     HStack(spacing: 12) {
@@ -201,7 +228,10 @@ struct CircleCut: View {
         format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: output, height: output), format: format).jpegData(withCompressionQuality: 0.9) { _ in
             let size = CGSize(width: picture.size.width * scale * output / side, height: picture.size.height * scale * output / side)
-            picture.draw(in: CGRect(x: (output - size.width) / 2 + place.width * output / side, y: (output - size.height) / 2 + place.height * output / side, width: size.width, height: size.height))
+            picture.draw(
+                in: CGRect(
+                    x: (output - size.width) / 2 + place.width * output / side, y: (output - size.height) / 2 + place.height * output / side, width: size.width, height: size.height
+                ))
         }
     }
 }

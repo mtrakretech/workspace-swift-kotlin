@@ -8,7 +8,9 @@ struct ScreenTimeView: View {
     @State private var span = Span.day
 
     var body: some View {
-        Loaded { try await person.workspace.screenTime() } content: { page, _ in
+        Loaded {
+            try await person.workspace.screenTime()
+        } content: { page, _ in
             let people = page.items.sorted { seconds($0) > seconds($1) }
             let most = max(1, people.map(seconds).max() ?? 1), total = people.map(seconds).reduce(0, +)
             Choices(all: Span.allCases.map { ($0, $0.rawValue) }, chosen: $span)
@@ -22,7 +24,9 @@ struct ScreenTimeView: View {
             ForEach(people) { one in
                 Panel(padding: 14, radius: 18) {
                     HStack(spacing: 12) {
-                        Portrait(address: one.avatar, name: one.name, size: 44).overlay(alignment: .bottomTrailing) { if one.online { Circle().fill(Look.done).frame(width: 12, height: 12).overlay { Circle().stroke(Look.raised, lineWidth: 2) } } }
+                        Portrait(address: one.avatar, name: one.name, size: 44).overlay(alignment: .bottomTrailing) {
+                            if one.online { Circle().fill(Look.done).frame(width: 12, height: 12).overlay { Circle().stroke(Look.raised, lineWidth: 2) } }
+                        }
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .firstTextBaseline) {
                                 Words(one.name).font(.strong).lineLimit(1)
@@ -31,13 +35,20 @@ struct ScreenTimeView: View {
                             }
                             GeometryReader { space in
                                 Capsule().fill(Look.inset)
-                                Capsule().fill(LinearGradient(colors: [Look.cream.opacity(0.6), Look.cream], startPoint: .leading, endPoint: .trailing)).frame(width: space.size.width * CGFloat(seconds(one)) / CGFloat(most))
+                                Capsule().fill(LinearGradient(colors: [Look.cream.opacity(0.6), Look.cream], startPoint: .leading, endPoint: .trailing)).frame(
+                                    width: space.size.width * CGFloat(seconds(one)) / CGFloat(most))
                             }
                             .frame(height: 6)
                             HStack {
                                 Text(one.role)
                                 Spacer()
-                                if one.online { Text("Online").foregroundStyle(Look.done) } else if let last = one.lastActive { TimelineView(.everyMinute) { Text(Clock.distance(from: $0.date, to: last)) } } else { Text("Not seen yet") }
+                                if one.online {
+                                    Text("Online").foregroundStyle(Look.done)
+                                } else if let last = one.lastActive {
+                                    TimelineView(.everyMinute) { Text(Clock.distance(from: $0.date, to: last)) }
+                                } else {
+                                    Text("Not seen yet")
+                                }
                             }
                             .font(.small).foregroundStyle(Look.quiet)
                         }

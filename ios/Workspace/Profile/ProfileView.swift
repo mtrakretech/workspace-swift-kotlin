@@ -35,18 +35,23 @@ struct ProfileView: View {
                     title("Workspace administration")
                     row(.users, "person.2", "Users", "Manage workspace accounts", 2, count: person.waiting.value?.count ?? 0)
                     row(.roles, "shield", "Roles", "Manage roles and permissions", 1)
-                    row(.activityLog, "list.bullet.clipboard", "Activity log", "Review sign-ins and workspace activity", 0, count: person.updates.value?.counts["activity-log"] ?? 0)
+                    row(
+                        .activityLog, "list.bullet.clipboard", "Activity log", "Review sign-ins and workspace activity", 0, count: person.updates.value?.counts["activity-log"] ?? 0
+                    )
                     row(.storySettings, "circle.dashed", "Stories", "Who can watch, post and manage stories", 1)
                     row(.telegram, "paperplane", "Telegram", "Messages the workspace sends", 2)
                     row(.seo, "globe", "SEO Viola", "Browser tab and link previews", 0)
                 }
-                ProfileRow(icon: "internaldrive", title: "Storage", words: access.isAdmin ? "What fills this phone and the server" : "What this phone keeps", place: 1) { navigator.open(.storage) }
+                ProfileRow(icon: "internaldrive", title: "Storage", words: access.isAdmin ? "What fills this phone and the server" : "What this phone keeps", place: 1) {
+                    navigator.open(.storage)
+                }
                 ProfileRow(icon: "rectangle.portrait.and.arrow.right", title: "Log Out", words: nil, place: 2, tint: Color(hex: 0xFB7185)) { isAsking = true }
                     .confirmationDialog("Log out of Viola? Everything saved on this phone for your account is removed.", isPresented: $isAsking, titleVisibility: .visible) {
                         Button("Log Out", role: .destructive, action: app.signOut)
                     }
                     .padding(.top, 8)
-                Text("Viola \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))").font(.small).foregroundStyle(Look.faint).padding(.vertical, 8)
+                Text("Viola \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
+                    .font(.small).foregroundStyle(Look.faint).padding(.vertical, 8)
             }
             .padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: 660).frame(maxWidth: .infinity)
         }
@@ -57,10 +62,13 @@ struct ProfileView: View {
     private var head: some View {
         let account = person.account
         return VStack(spacing: 0) {
-            Button { navigator.open(.personal) } label: {
+            Button {
+                navigator.open(.personal)
+            } label: {
                 Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear)
                     .overlay(alignment: .bottom) {
-                        Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(.black.opacity(0.45))
+                        Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(
+                            .black.opacity(0.45))
                     }
                     .clipShape(.circle)
             }
@@ -70,18 +78,30 @@ struct ProfileView: View {
             }
             .padding(.top, 40)
             Words(account.name).font(.viola(24, .medium, .title1)).foregroundStyle(Look.cream).multilineTextAlignment(.center).padding(.top, 20)
-            Words(account.jobTitle.flatMap { $0.isEmpty ? nil : $0 } ?? account.username.map { "@" + $0.trimmingCharacters(in: ["@"]) } ?? account.email).font(.note).foregroundStyle(Look.quiet).padding(.top, 8)
+            Words(account.jobTitle.flatMap { $0.isEmpty ? nil : $0 } ?? account.username.map { "@" + $0.trimmingCharacters(in: ["@"]) } ?? account.email).font(.note)
+                .foregroundStyle(Look.quiet).padding(.top, 8)
         }
         .padding(.bottom, 18)
     }
 
     @ViewBuilder private var winter: some View {
-        ProfileRow(icon: "snowflake", title: "Snow Mode", words: "Winter appearance on this device", place: nil, isOn: Binding { hasSnow } set: { isOn in
-            withAnimation(.smooth(duration: 0.4)) { hasSnow = isOn }
-            if !isOn { Task { await music.turn(false) } }
-        })
-        ProfileRow(icon: "music.note", title: "Winter Music", words: musicWords, place: nil, isOn: Binding { music.state == .playing || music.state == .starting } set: { isOn in Task { await music.turn(isOn) } })
-            .disabled(!hasSnow).opacity(hasSnow ? 1 : 0.55)
+        ProfileRow(
+            icon: "snowflake", title: "Snow Mode", words: "Winter appearance on this device", place: nil,
+            isOn: Binding {
+                hasSnow
+            } set: { isOn in
+                withAnimation(.smooth(duration: 0.4)) { hasSnow = isOn }
+                if !isOn { Task { await music.turn(false) } }
+            })
+        ProfileRow(
+            icon: "music.note", title: "Winter Music", words: musicWords, place: nil,
+            isOn: Binding {
+                music.state == .playing || music.state == .starting
+            } set: { isOn in
+                Task { await music.turn(isOn) }
+            }
+        )
+        .disabled(!hasSnow).opacity(hasSnow ? 1 : 0.55)
     }
 
     private var musicWords: String {
@@ -95,7 +115,8 @@ struct ProfileView: View {
     }
 
     private func title(_ text: String) -> some View {
-        Text(text).font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.top, 18).accessibilityAddTraits(.isHeader)
+        Text(text).font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.top, 18).accessibilityAddTraits(
+            .isHeader)
     }
 
     private func row(_ area: Area, _ icon: String, _ title: String, _ words: String, _ place: Int, count: Int = 0) -> some View {
@@ -127,7 +148,9 @@ struct ProfileRow: View {
 
     private var label: some View {
         HStack(spacing: 16) {
-            Image(systemName: icon).font(.system(size: 18)).foregroundStyle(tint).frame(width: 44, height: 44).background(.white.opacity(0.05), in: .circle).overlay { Circle().strokeBorder(.white.opacity(0.18)) }
+            Image(systemName: icon).font(.system(size: 18)).foregroundStyle(tint).frame(width: 44, height: 44).background(.white.opacity(0.05), in: .circle).overlay {
+                Circle().strokeBorder(.white.opacity(0.18))
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.viola(16, .medium, .headline)).foregroundStyle(tint)
                 if let words { Text(words).font(.viola(12, .regular, .caption1)).foregroundStyle(Look.quiet).multilineTextAlignment(.leading) }

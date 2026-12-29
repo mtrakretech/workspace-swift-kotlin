@@ -12,7 +12,9 @@ struct BioPagesView: View {
     @State private var deleting: BioSummary?
 
     var body: some View {
-        Loaded(areas: ["bio"], width: 1000) { try await person.workspace.bioPages() } content: { pages, remote in
+        Loaded(areas: ["bio"], width: 1000) {
+            try await person.workspace.bioPages()
+        } content: { pages, remote in
             HStack(spacing: 10) {
                 Figure(name: "Pages", value: "\(pages.count)")
                 Figure(name: "Visits", value: pages.reduce(0) { $0 + $1.views }.formatted())
@@ -28,15 +30,33 @@ struct BioPagesView: View {
         }
         .beside { pages, remote in
             Color.clear
-                .sheet(isPresented: $isMaking) { NewBioPageSheet(pages: pages) { slug in remote.refreshSoon(); navigator.open(.bioPage(slug: slug)) } }
-                .sheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
-                .confirmationDialog(deleting.map { "Delete \($0.title)?" } ?? "", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { page in
-                    Button("Delete page", role: .destructive) {
-                        Task { if await person.change("\(page.title) is deleted.", { try await person.workspace.deleteBioPage(page.slug) }) { person.bio.forget(page.slug) }; remote.refreshSoon() }
+                .sheet(isPresented: $isMaking) {
+                    NewBioPageSheet(pages: pages) { slug in
+                        remote.refreshSoon(); navigator.open(.bioPage(slug: slug))
                     }
-                } message: { page in Text("The page at \(address(page)) stops working and its visit numbers are removed. This cannot be undone.") }
+                }
+                .sheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
+                .confirmationDialog(
+                    deleting.map { "Delete \($0.title)?" } ?? "",
+                    isPresented: Binding {
+                        deleting != nil
+                    } set: {
+                        if !$0 { deleting = nil }
+                    }, titleVisibility: .visible, presenting: deleting
+                ) { page in
+                    Button("Delete page", role: .destructive) {
+                        Task {
+                            if await person.change("\(page.title) is deleted.", { try await person.workspace.deleteBioPage(page.slug) }) { person.bio.forget(page.slug) };
+                            remote.refreshSoon()
+                        }
+                    }
+                } message: { page in
+                    Text("The page at \(address(page)) stops working and its visit numbers are removed. This cannot be undone.")
+                }
         }
-        .sheet(item: $coding) { page in QRSheet(title: page.title, slug: page.slug, address: page.link(person.workspace.site), photo: page.photo, text: page.colour(.text), panel: page.colour(.panel)) }
+        .sheet(item: $coding) { page in
+            QRSheet(title: page.title, slug: page.slug, address: page.link(person.workspace.site), photo: page.photo, text: page.colour(.text), panel: page.colour(.panel))
+        }
         .searchable(text: $search, prompt: "Search pages")
         .navigationTitle("Bio Link").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New client page", systemImage: "plus") { isMaking = true } } }
@@ -47,7 +67,11 @@ struct BioPagesView: View {
     private func card(_ page: BioSummary) -> some View {
         Panel(padding: 0, radius: 24) {
             VStack(alignment: .leading, spacing: 0) {
-                Button { navigator.open(.bioPage(slug: page.slug)) } label: { BioCardLook(page: page) }.buttonStyle(.press).accessibilityLabel("Edit \(page.title)")
+                Button {
+                    navigator.open(.bioPage(slug: page.slug))
+                } label: {
+                    BioCardLook(page: page)
+                }.buttonStyle(.press).accessibilityLabel("Edit \(page.title)")
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .firstTextBaseline) {
                         Words(page.title).font(.title).lineLimit(1)
@@ -55,12 +79,18 @@ struct BioPagesView: View {
                         Spacer()
                         if let changed = page.changed { Text(edited(changed)).font(.small).foregroundStyle(Look.faint) }
                     }
-                    Button { UIPasteboard.general.url = page.link(person.workspace.site); person.tell("Link copied.") } label: {
-                        HStack(spacing: 7) { Text(address(page)).lineLimit(1).truncationMode(.middle); Image(systemName: "doc.on.doc").imageScale(.small) }.font(.note).foregroundStyle(Look.cream)
+                    Button {
+                        UIPasteboard.general.url = page.link(person.workspace.site); person.tell("Link copied.")
+                    } label: {
+                        HStack(spacing: 7) {
+                            Text(address(page)).lineLimit(1).truncationMode(.middle); Image(systemName: "doc.on.doc").imageScale(.small)
+                        }.font(.note).foregroundStyle(Look.cream)
                     }
                     .buttonStyle(.press).accessibilityHint("Copies the link")
                     if let own = page.address, !own.isReady { Label("\(own.host) is not switched on yet", systemImage: "clock").font(.small).foregroundStyle(Look.design) }
-                    HStack { number("Visits", page.views); number("Taps", page.taps); number("Links", page.links) }
+                    HStack {
+                        number("Visits", page.views); number("Taps", page.taps); number("Links", page.links)
+                    }
                     HStack(spacing: 8) {
                         MainButton(title: "Edit") { navigator.open(.bioPage(slug: page.slug)) }
                         QuietButton(title: "QR code", icon: "qrcode") { coding = page }
@@ -83,7 +113,9 @@ struct BioPagesView: View {
     }
 
     private func number(_ name: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(value.formatted()).font(.title).monospacedDigit().contentTransition(.numericText()); Text(name).font(.small).foregroundStyle(Look.quiet) }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value.formatted()).font(.title).monospacedDigit().contentTransition(.numericText()); Text(name).font(.small).foregroundStyle(Look.quiet)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func edited(_ date: Date) -> String {
@@ -98,15 +130,21 @@ private struct BioCardLook: View {
 
     var body: some View {
         VStack(spacing: 9) {
-            BioPicture(place: page.photo, side: 54, fills: true) { Text(page.title.first.map { String($0).uppercased() } ?? "").font(.heading).foregroundStyle(Color(bio: page.colour(.text))).frame(width: 54, height: 54).background(Color(bio: page.colour(.button))) }
-                .frame(width: 54, height: 54).clipShape(.rect(cornerRadius: page.isRound ? 27 : 14))
+            BioPicture(place: page.photo, side: 54, fills: true) {
+                Text(page.title.first.map { String($0).uppercased() } ?? "").font(.heading).foregroundStyle(Color(bio: page.colour(.text))).frame(width: 54, height: 54).background(
+                    Color(bio: page.colour(.button)))
+            }
+            .frame(width: 54, height: 54).clipShape(.rect(cornerRadius: page.isRound ? 27 : 14))
             Words(page.title).font(.strong).lineLimit(1)
             ForEach(page.firstLinks.indices, id: \.self) { one in
-                Words(page.firstLinks[one]).font(.small).lineLimit(1).frame(maxWidth: .infinity).frame(height: 27).background(Color(bio: page.colour(.button)), in: .rect(cornerRadius: CGFloat(min(page.radius, 14))))
+                Words(page.firstLinks[one]).font(.small).lineLimit(1).frame(maxWidth: .infinity).frame(height: 27).background(
+                    Color(bio: page.colour(.button)), in: .rect(cornerRadius: CGFloat(min(page.radius, 14))))
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(Color(bio: page.colour(.text))).padding(.horizontal, 16).padding(.top, 18).frame(maxWidth: 210).frame(height: 196).background(Color(bio: page.colour(.panel)), in: .rect(topLeadingRadius: 22, topTrailingRadius: 22))
+        .foregroundStyle(Color(bio: page.colour(.text))).padding(.horizontal, 16).padding(.top, 18).frame(maxWidth: 210).frame(height: 196).background(
+            Color(bio: page.colour(.panel)), in: .rect(topLeadingRadius: 22, topTrailingRadius: 22)
+        )
         .padding(.top, 18).frame(maxWidth: .infinity).background(Color(bio: page.colour(.page))).clipped()
     }
 }
@@ -129,24 +167,49 @@ private struct NewBioPageSheet: View {
     private var shownSlug: String { hasOwnSlug ? slug : BioAddress.clean(title) }
 
     var body: some View {
-        FormSheet(title: "New client page", action: "Create", problem: { title.trimmingCharacters(in: .whitespaces).isEmpty ? "Choose a client or type a name." : shownSlug.isEmpty ? "Give the page an address in English letters." : nil }, send: create) {
+        FormSheet(
+            title: "New client page", action: "Create",
+            problem: {
+                title.trimmingCharacters(in: .whitespaces).isEmpty ? "Choose a client or type a name." : shownSlug.isEmpty ? "Give the page an address in English letters." : nil
+            }, send: create
+        ) {
             Section {
                 TextField("Client name", text: $title)
-                LabeledContent("Address") { TextField("alfarabi", text: Binding { shownSlug } set: { hasOwnSlug = true; slug = BioAddress.clean($0) }).textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing) }
-            } footer: { Text("\(person.workspace.site.host() ?? "")/bio-link/\(shownSlug)") }
+                LabeledContent("Address") {
+                    TextField(
+                        "alfarabi",
+                        text: Binding {
+                            shownSlug
+                        } set: {
+                            hasOwnSlug = true; slug = BioAddress.clean($0)
+                        }
+                    ).textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing)
+                }
+            } footer: {
+                Text("\(person.workspace.site.host() ?? "")/bio-link/\(shownSlug)")
+            }
             Section {
                 if let problem { Text(problem).foregroundStyle(Look.late) }
                 if let clients {
                     if clients.count > 6 { TextField("Search workspace clients", text: $search) }
                     let shown = clients.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
                     if shown.isEmpty { Text("No client with this name. You can type it above.").foregroundStyle(Look.quiet) }
-                    ClientTiles(clients: shown, picked: picked?.id, note: { client in pages.contains { !$0.isAgency && client.owns(title: $0.title, clientId: $0.clientId) } ? "Has a page" : nil }) { client in
+                    ClientTiles(
+                        clients: shown, picked: picked?.id,
+                        note: { client in pages.contains { !$0.isAgency && client.owns(title: $0.title, clientId: $0.clientId) } ? "Has a page" : nil }
+                    ) { client in
                         let isAgain = picked?.id == client.id
                         (picked, title, hasOwnSlug) = (isAgain ? nil : client, isAgain ? "" : client.name, false)
                     }
                     .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-                } else if problem == nil { ProgressView().frame(maxWidth: .infinity) }
-            } header: { Text("Workspace clients") } footer: { Text("The name, logo, tab icon and brand colours fill in by themselves.") }
+                } else if problem == nil {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            } header: {
+                Text("Workspace clients")
+            } footer: {
+                Text("The name, logo, tab icon and brand colours fill in by themselves.")
+            }
         }
         .task { do { clients = try await person.workspace.bioClients() } catch { problem = error.localizedDescription } }
     }
@@ -160,7 +223,8 @@ private struct NewBioPageSheet: View {
                 throw LogoProblem(errorDescription: "\(error.localizedDescription) Press Create again to go on without the logo.")
             }
         }
-        made(try await person.workspace.addBioPage(title: title.trimmingCharacters(in: .whitespaces), slug: shownSlug, client: picked, photo: pictures?.photo, icon: pictures?.icon))
+        made(
+            try await person.workspace.addBioPage(title: title.trimmingCharacters(in: .whitespaces), slug: shownSlug, client: picked, photo: pictures?.photo, icon: pictures?.icon))
     }
 }
 
@@ -182,22 +246,58 @@ struct BioAddressSheet: View {
                 if let problem { Label(problem, systemImage: "exclamationmark.circle").font(.note).foregroundStyle(Look.late) }
                 Section {
                     HStack(spacing: 0) {
-                        TextField(page.isAgency ? "links" : String(page.slug.split(separator: "-").first ?? ""), text: Binding { name } set: { name = clean($0) }).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField(
+                            page.isAgency ? "links" : String(page.slug.split(separator: "-").first ?? ""),
+                            text: Binding {
+                                name
+                            } set: {
+                                name = clean($0)
+                            }
+                        ).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Text(".\(BioAddress.domain)").foregroundStyle(Look.quiet)
                     }
-                    button("Save", "save", isOff: name.isEmpty || name == address?.name) { address = try await person.workspace.bioAddress(page.slug, name: BioAddress.clean(name)) }
+                    button("Save", "save", isOff: name.isEmpty || name == address?.name) {
+                        address = try await person.workspace.bioAddress(page.slug, name: BioAddress.clean(name))
+                    }
                     if let address {
-                        Label(address.isReady ? "\(address.host) works." : "\(address.host) is saved but not switched on yet. Add it as a subdomain at the website's host.", systemImage: address.isReady ? "checkmark.circle.fill" : "clock").font(.note).foregroundStyle(address.isReady ? Look.done : Look.design)
+                        Label(
+                            address.isReady ? "\(address.host) works." : "\(address.host) is saved but not switched on yet. Add it as a subdomain at the website's host.",
+                            systemImage: address.isReady ? "checkmark.circle.fill" : "clock"
+                        ).font(.note).foregroundStyle(address.isReady ? Look.done : Look.design)
                         button("Check again", "check") { self.address = try await person.workspace.bioAddress(page.slug, name: nil) }
-                        button("Remove", "remove", role: .destructive) { self.address = try await person.workspace.bioAddress(page.slug, name: ""); name = "" }
+                        button("Remove", "remove", role: .destructive) {
+                            self.address = try await person.workspace.bioAddress(page.slug, name: ""); name = ""
+                        }
                     }
-                } header: { Text("Short address") } footer: { Text("Easy to remember, and best for QR codes and Instagram.") }
+                } header: {
+                    Text("Short address")
+                } footer: {
+                    Text("Easy to remember, and best for QR codes and Instagram.")
+                }
                 Section {
-                    if page.isAgency { Text("\(person.workspace.site.host() ?? "")/bio-link") } else {
-                        HStack(spacing: 0) { Text("bio-link/").foregroundStyle(Look.quiet); TextField("", text: Binding { slug } set: { slug = clean($0) }).textInputAutocapitalization(.never).autocorrectionDisabled() }
-                        button("Save", "rename", isOff: slug.isEmpty || BioAddress.clean(slug) == page.slug) { try await person.workspace.moveBioPage(page.slug, to: BioAddress.clean(slug)); person.bio.forget(page.slug); dismiss() }
+                    if page.isAgency {
+                        Text("\(person.workspace.site.host() ?? "")/bio-link")
+                    } else {
+                        HStack(spacing: 0) {
+                            Text("bio-link/").foregroundStyle(Look.quiet);
+                            TextField(
+                                "",
+                                text: Binding {
+                                    slug
+                                } set: {
+                                    slug = clean($0)
+                                }
+                            ).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        }
+                        button("Save", "rename", isOff: slug.isEmpty || BioAddress.clean(slug) == page.slug) {
+                            try await person.workspace.moveBioPage(page.slug, to: BioAddress.clean(slug)); person.bio.forget(page.slug); dismiss()
+                        }
                     }
-                } header: { Text("Workspace address") } footer: { Text(page.isAgency ? "The agency page always has this address." : "Always works. If you change it, links and QR codes with the old one stop working.") }
+                } header: {
+                    Text("Workspace address")
+                } footer: {
+                    Text(page.isAgency ? "The agency page always has this address." : "Always works. If you change it, links and QR codes with the old one stop working.")
+                }
             }
             .font(.text).disabled(busy != nil)
             .navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
@@ -217,6 +317,10 @@ struct BioAddressSheet: View {
                 do { try await work(); changed() } catch { problem = error.localizedDescription }
                 busy = nil
             }
-        } label: { HStack { Text(title); if busy == key { Spacer(); ProgressView() } } }.disabled(isOff)
+        } label: {
+            HStack {
+                Text(title); if busy == key { Spacer(); ProgressView() }
+            }
+        }.disabled(isOff)
     }
 }

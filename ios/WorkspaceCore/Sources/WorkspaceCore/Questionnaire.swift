@@ -124,12 +124,21 @@ public struct BriefAnswers: Codable, Sendable, Equatable {
         get {
             guard case .list(let all)? = raw[key] else { return [] }
             return all.compactMap { value in
-                guard case .object(let fields) = value, case .string(let address)? = fields["dataUrl"], let start = address.range(of: ";base64,"), let data = Data(base64Encoded: String(address[start.upperBound...])) else { return nil }
+                guard case .object(let fields) = value, case .string(let address)? = fields["dataUrl"], let start = address.range(of: ";base64,"),
+                    let data = Data(base64Encoded: String(address[start.upperBound...]))
+                else { return nil }
                 func text(_ field: String) -> String? { if case .string(let text)? = fields[field] { text } else { nil } }
                 return BriefPicture(id: text("id") ?? String(address.hashValue), name: text("name") ?? "Picture", data: data)
             }
         }
-        set { raw[key] = .list(newValue.map { .object(["id": .string($0.id), "name": .string($0.name), "dataUrl": .string("data:image/jpeg;base64," + $0.data.base64EncodedString()), "size": .int($0.data.count)]) }) }
+        set {
+            raw[key] = .list(
+                newValue.map {
+                    .object([
+                        "id": .string($0.id), "name": .string($0.name), "dataUrl": .string("data:image/jpeg;base64," + $0.data.base64EncodedString()), "size": .int($0.data.count)
+                    ])
+                })
+        }
     }
     public subscript(yes key: String) -> Bool {
         get { raw[key] == .bool(true) || raw[key] == .int(1) }
@@ -150,22 +159,24 @@ public struct BriefAnswers: Codable, Sendable, Equatable {
 
     /// Without spaces around the words, and without empty lines in lists.
     public var tidy: BriefAnswers {
-        BriefAnswers(raw.mapValues { value in
-            switch value {
-            case .string(let text): .string(text.trimmed)
-            case .list(let all):
-                .list(all.compactMap { one in
-                    switch one {
-                    case .string(let text): return text.trimmed.isEmpty ? nil : .string(text.trimmed)
-                    case .object(let fields):
-                        if case .string(let address)? = fields["url"], address.trimmed.isEmpty { return nil }
-                        return .object(fields.mapValues { if case .string(let text) = $0 { .string(text.trimmed) } else { $0 } })
-                    default: return one
-                    }
-                })
-            default: value
-            }
-        })
+        BriefAnswers(
+            raw.mapValues { value in
+                switch value {
+                case .string(let text): .string(text.trimmed)
+                case .list(let all):
+                    .list(
+                        all.compactMap { one in
+                            switch one {
+                            case .string(let text): return text.trimmed.isEmpty ? nil : .string(text.trimmed)
+                            case .object(let fields):
+                                if case .string(let address)? = fields["url"], address.trimmed.isEmpty { return nil }
+                                return .object(fields.mapValues { if case .string(let text) = $0 { .string(text.trimmed) } else { $0 } })
+                            default: return one
+                            }
+                        })
+                default: value
+                }
+            })
     }
 
     /// The answer in plain words, for sharing a brief as text.
@@ -190,67 +201,125 @@ extension String { var trimmed: String { trimmingCharacters(in: .whitespacesAndN
 
 public enum LogoBrief {
     public static let pages: [QuestionPage] = [
-        QuestionPage("business", "Business Info", "Define your brand name, languages, and core business model.", [
-            QuestionPart("Business Information", "", [
-                Question("brandNameEnglish", "Brand Name (English)", hint: "e.g., Viola Agency", isRequired: true), Question("brandNameKurdish", "Brand Name (Kurdish)", hint: "e.g., ڤیۆلا"), Question("brandNameArabic", "Brand Name (Arabic)", hint: "e.g., وكالة فيولا"),
-                Question("languages", "Which language(s) should appear in the logo?", .many(["English", "Kurdish", "Arabic"]), isRequired: true),
-                Question("industry", "Industry", hint: "Restaurant, Construction, Medical, Technology, Automotive, etc.", isRequired: true),
-                Question("aboutBusiness", "Tell us about your business", .paragraph, hint: "Describe your company, main products, or services offered...", isRequired: true),
+        QuestionPage(
+            "business", "Business Info", "Define your brand name, languages, and core business model.",
+            [
+                QuestionPart(
+                    "Business Information", "",
+                    [
+                        Question("brandNameEnglish", "Brand Name (English)", hint: "e.g., Viola Agency", isRequired: true),
+                        Question("brandNameKurdish", "Brand Name (Kurdish)", hint: "e.g., ڤیۆلا"), Question("brandNameArabic", "Brand Name (Arabic)", hint: "e.g., وكالة فيولا"),
+                        Question("languages", "Which language(s) should appear in the logo?", .many(["English", "Kurdish", "Arabic"]), isRequired: true),
+                        Question("industry", "Industry", hint: "Restaurant, Construction, Medical, Technology, Automotive, etc.", isRequired: true),
+                        Question("aboutBusiness", "Tell us about your business", .paragraph, hint: "Describe your company, main products, or services offered...", isRequired: true)
+                    ])
             ]),
-        ]),
-        QuestionPage("persona", "Brand Persona", "Tell us about your personality and audience.", [
-            QuestionPart("Brand Personality", "If your brand were a person, how would you describe it? Select all that apply.", [
-                Question("personalityTraits", "Personality", .many(["Modern", "Luxury", "Premium", "Minimal", "Professional", "Friendly", "Creative", "Bold", "Elegant", "Innovative", "Corporate", "Traditional", "Powerful", "Fun", "Youthful"])),
+        QuestionPage(
+            "persona", "Brand Persona", "Tell us about your personality and audience.",
+            [
+                QuestionPart(
+                    "Brand Personality", "If your brand were a person, how would you describe it? Select all that apply.",
+                    [
+                        Question(
+                            "personalityTraits", "Personality",
+                            .many([
+                                "Modern", "Luxury", "Premium", "Minimal", "Professional", "Friendly", "Creative", "Bold", "Elegant", "Innovative", "Corporate", "Traditional",
+                                "Powerful", "Fun", "Youthful"
+                            ]))
+                    ]),
+                QuestionPart(
+                    "Target Audience", "Who are your customers? Complete as many as fit.",
+                    [
+                        Question("audienceAge", "Age Group", hint: "e.g., 25-45, Teenagers, Seniors, etc."), Question("audienceGender", "Gender", .one(["Male", "Female", "Both"])),
+                        Question("audienceLocation", "Location", hint: "e.g., Erbil, Sulaymaniyah, National, Global"),
+                        Question("audienceProfession", "Profession", hint: "e.g., Students, Business owners, Medical experts"),
+                        Question("audienceIncome", "Income Level", hint: "e.g., Premium, Middle, Economical, All levels"),
+                        Question("audienceOther", "Other Audience Information", hint: "Tech-savvy individuals, active social media users, etc.")
+                    ])
             ]),
-            QuestionPart("Target Audience", "Who are your customers? Complete as many as fit.", [
-                Question("audienceAge", "Age Group", hint: "e.g., 25-45, Teenagers, Seniors, etc."), Question("audienceGender", "Gender", .one(["Male", "Female", "Both"])), Question("audienceLocation", "Location", hint: "e.g., Erbil, Sulaymaniyah, National, Global"),
-                Question("audienceProfession", "Profession", hint: "e.g., Students, Business owners, Medical experts"), Question("audienceIncome", "Income Level", hint: "e.g., Premium, Middle, Economical, All levels"),
-                Question("audienceOther", "Other Audience Information", hint: "Tech-savvy individuals, active social media users, etc."),
+        QuestionPage(
+            "direction", "Art Direction", "Tell us what kind of logo you have in mind.",
+            [
+                QuestionPart(
+                    "Logo Preferences", "",
+                    [
+                        Question(
+                            "logoType", "What type of logo do you prefer?",
+                            .one([
+                                "Wordmark", "Lettermark", "Monogram", "Icon", "Symbol", "Abstract", "Emblem", "Combination Mark", "Mascot", "I'm not sure (Designer Recommendation)"
+                            ]), isRequired: true),
+                        Question(
+                            "logoStyle", "Which logo style do you like most?",
+                            .many(["Minimal", "Luxury", "Geometric", "Modern", "Vintage", "Corporate", "Futuristic", "Elegant", "Handcrafted", "Simple", "Bold"]))
+                    ]),
+                QuestionPart(
+                    "Logo Concept", "Let us know if you already have some ideas in mind.",
+                    [Question("logoIdea", "Do you already have an idea for your logo?", .paragraph, hint: "Please describe your vision in your own words...")])
             ]),
-        ]),
-        QuestionPage("direction", "Art Direction", "Tell us what kind of logo you have in mind.", [
-            QuestionPart("Logo Preferences", "", [
-                Question("logoType", "What type of logo do you prefer?", .one(["Wordmark", "Lettermark", "Monogram", "Icon", "Symbol", "Abstract", "Emblem", "Combination Mark", "Mascot", "I'm not sure (Designer Recommendation)"]), isRequired: true),
-                Question("logoStyle", "Which logo style do you like most?", .many(["Minimal", "Luxury", "Geometric", "Modern", "Vintage", "Corporate", "Futuristic", "Elegant", "Handcrafted", "Simple", "Bold"])),
+        QuestionPage(
+            "colors", "Colors & Inspo", "Share the colors and references you like.",
+            [
+                QuestionPart(
+                    "Colors & Vibe", "",
+                    [
+                        Question("preferredColors", "Do you have preferred colors?", hint: "Color names or codes, like Gold & Emerald Green, #f4e8be"),
+                        Question("avoidedColors", "Are there any colors that should NOT be used?", hint: "e.g., No neon pink, avoid harsh black")
+                    ]),
+                QuestionPart(
+                    "Inspirations & Logo Uploads", "Upload logos you like. Two to ten examples help the most.",
+                    [
+                        Question("uploadedLogos", "Your examples", .pictures),
+                        Question("logoLikes", "What do you like about these logos?", .many(["Typography", "Simplicity", "Colors", "Layout", "Icon", "Luxury feel", "Minimalism"])),
+                        Question("customLogoLikes", "Other details you like about those logos", hint: "e.g. Elegant contrast, custom gold gradients"),
+                        Question("inspiringBrands", "Are there brands whose visual identity inspires you?", hint: "Their names, like Apple, Rolex, Zara, Airbnb")
+                    ])
             ]),
-            QuestionPart("Logo Concept", "Let us know if you already have some ideas in mind.", [Question("logoIdea", "Do you already have an idea for your logo?", .paragraph, hint: "Please describe your vision in your own words...")]),
-        ]),
-        QuestionPage("colors", "Colors & Inspo", "Share the colors and references you like.", [
-            QuestionPart("Colors & Vibe", "", [
-                Question("preferredColors", "Do you have preferred colors?", hint: "Color names or codes, like Gold & Emerald Green, #f4e8be"), Question("avoidedColors", "Are there any colors that should NOT be used?", hint: "e.g., No neon pink, avoid harsh black"),
-            ]),
-            QuestionPart("Inspirations & Logo Uploads", "Upload logos you like. Two to ten examples help the most.", [
-                Question("uploadedLogos", "Your examples", .pictures), Question("logoLikes", "What do you like about these logos?", .many(["Typography", "Simplicity", "Colors", "Layout", "Icon", "Luxury feel", "Minimalism"])),
-                Question("customLogoLikes", "Other details you like about those logos", hint: "e.g. Elegant contrast, custom gold gradients"), Question("inspiringBrands", "Are there brands whose visual identity inspires you?", hint: "Their names, like Apple, Rolex, Zara, Airbnb"),
-            ]),
-        ]),
-        QuestionPage("contact", "Finalize & Contact", "Add competitors, slogans, and your contact details.", [
-            QuestionPart("Brand Differentiation & Competitors", "", [
-                Question("competitorNames", "Who are your main competitors?", hint: "Please list their names..."), Question("competitorLinks", "Links to their websites or pages", hint: "e.g., www.competitor-a.com, instagram.com/competitor-b"),
-                Question("competitorLikesDislikes", "What do you like or dislike about their logos?", .paragraph, hint: "e.g. I like competitor A's simple icon but dislike their colors."),
-                Question("slogan", "Slogan or Tagline", hint: "If you have one, write it exactly as it should appear."), Question("additionalInfo", "Additional Information", .paragraph, hint: "Is there anything else our design team should know?"),
-            ]),
-            QuestionPart("Contact Information", "", [
-                Question("fullName", "Full Name", hint: "e.g., Dara Karim", isRequired: true), Question("companyName", "Company Name", hint: "If different from Brand Name"), Question("phoneWhatsApp", "Phone / WhatsApp", .phone, hint: "e.g., +964 750 123 4567", isRequired: true),
-                Question("email", "Email", .email, hint: "e.g., contact@example.com", isRequired: true), Question("preferredContact", "Preferred Contact Method", .one(["WhatsApp", "Email", "Phone Call"])),
-            ]),
-        ]),
+        QuestionPage(
+            "contact", "Finalize & Contact", "Add competitors, slogans, and your contact details.",
+            [
+                QuestionPart(
+                    "Brand Differentiation & Competitors", "",
+                    [
+                        Question("competitorNames", "Who are your main competitors?", hint: "Please list their names..."),
+                        Question("competitorLinks", "Links to their websites or pages", hint: "e.g., www.competitor-a.com, instagram.com/competitor-b"),
+                        Question(
+                            "competitorLikesDislikes", "What do you like or dislike about their logos?", .paragraph,
+                            hint: "e.g. I like competitor A's simple icon but dislike their colors."),
+                        Question("slogan", "Slogan or Tagline", hint: "If you have one, write it exactly as it should appear."),
+                        Question("additionalInfo", "Additional Information", .paragraph, hint: "Is there anything else our design team should know?")
+                    ]),
+                QuestionPart(
+                    "Contact Information", "",
+                    [
+                        Question("fullName", "Full Name", hint: "e.g., Dara Karim", isRequired: true),
+                        Question("companyName", "Company Name", hint: "If different from Brand Name"),
+                        Question("phoneWhatsApp", "Phone / WhatsApp", .phone, hint: "e.g., +964 750 123 4567", isRequired: true),
+                        Question("email", "Email", .email, hint: "e.g., contact@example.com", isRequired: true),
+                        Question("preferredContact", "Preferred Contact Method", .one(["WhatsApp", "Email", "Phone Call"]))
+                    ])
+            ])
     ]
 
     /// Fields of older briefs that the form no longer asks for, shown when a brief has them.
     static let older = [
-        Question("uniqueProposition", "Unique Selling Point"), Question("otherPersonality", "Other Personality"), Question("keywords", "Core Keywords"), Question("businessType", "Business Focus (B2B/B2C)"), Question("logoInclusion", "Logo Elements"), Question("symbolsIncluded", "Symbols to Include", .many([])),
-        Question("customSymbols", "Other Symbols"), Question("symbolsAvoided", "Symbols to Avoid"), Question("colorFeelings", "Brand Feeling", .many([])), Question("usagePlacements", "Logo Placement", .many([])), Question("otherUsage", "Other Placement"),
+        Question("uniqueProposition", "Unique Selling Point"), Question("otherPersonality", "Other Personality"), Question("keywords", "Core Keywords"),
+        Question("businessType", "Business Focus (B2B/B2C)"), Question("logoInclusion", "Logo Elements"), Question("symbolsIncluded", "Symbols to Include", .many([])),
+        Question("customSymbols", "Other Symbols"), Question("symbolsAvoided", "Symbols to Avoid"), Question("colorFeelings", "Brand Feeling", .many([])),
+        Question("usagePlacements", "Logo Placement", .many([])), Question("otherUsage", "Other Placement")
     ]
 
     /// The first thing that is missing on a page, in the website's words.
     public static func problem(_ answers: BriefAnswers, on page: QuestionPage) -> (key: String, words: String)? {
         let words = [
-            "brandNameEnglish": "Enter the brand name in English, exactly as it should appear in the logo.", "languages": "Choose at least one language for the logo.", "industry": "Tell us your industry, like Restaurant, Medical or Tech.", "aboutBusiness": "Describe your business in a few words.",
-            "logoType": "Choose the type of logo, or “I'm not sure”.", "fullName": "Enter your full name.", "phoneWhatsApp": "Enter your phone or WhatsApp number.", "email": "Enter your email address.",
+            "brandNameEnglish": "Enter the brand name in English, exactly as it should appear in the logo.", "languages": "Choose at least one language for the logo.",
+            "industry": "Tell us your industry, like Restaurant, Medical or Tech.", "aboutBusiness": "Describe your business in a few words.",
+            "logoType": "Choose the type of logo, or “I'm not sure”.", "fullName": "Enter your full name.", "phoneWhatsApp": "Enter your phone or WhatsApp number.",
+            "email": "Enter your email address."
         ]
         if let missing = page.questions.first(where: { $0.isRequired && !answers.isAnswered($0) }) { return (missing.key, words[missing.key] ?? "Answer “\(missing.label)”.") }
-        if page.questions.contains(where: { $0.key == "email" }), answers[text: "email"].trimmed.wholeMatch(of: #/\S+@\S+\.\S+/#) == nil { return ("email", "Enter a valid email address.") }
+        if page.questions.contains(where: { $0.key == "email" }), answers[text: "email"].trimmed.wholeMatch(of: #/\S+@\S+\.\S+/#) == nil {
+            return ("email", "Enter a valid email address.")
+        }
         return nil
     }
 
@@ -279,7 +348,8 @@ public struct SubmittedLogoBrief: Decodable, Sendable, Identifiable {
         return LogoBrief.pages.flatMap(\.parts) + (older.isEmpty ? [] : [QuestionPart("More", "", older)])
     }
     public var text: String {
-        ([brand] + parts.map { part in "\n\(part.title)\n" + part.questions.filter { data.isAnswered($0) }.map { "\($0.label)\n\(data.words($0))" }.joined(separator: "\n\n") }).joined(separator: "\n")
+        ([brand] + parts.map { part in "\n\(part.title)\n" + part.questions.filter { data.isAnswered($0) }.map { "\($0.label)\n\(data.words($0))" }.joined(separator: "\n\n") })
+            .joined(separator: "\n")
     }
 }
 
@@ -321,7 +391,9 @@ public struct Business: Decodable, Sendable, Identifiable, Hashable {
     public init(from decoder: any Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         name = try box.decode(String.self, forKey: .name)
-        if let number = try? box.decode(Int.self, forKey: .id) { id = number } else {
+        if let number = try? box.decode(Int.self, forKey: .id) {
+            id = number
+        } else {
             guard let number = Int(try box.decode(String.self, forKey: .id)) else { throw DecodingError.dataCorruptedError(forKey: .id, in: box, debugDescription: "no number") }
             id = number
         }
@@ -341,8 +413,12 @@ public extension Workspace {
     }
     func submitLogoBrief(_ answers: BriefAnswers) async throws { try await http.send(.logoBrief, "POST", "admin/submissions", ["data": .object(answers.tidy.raw)]) }
     func deleteLogoBrief(_ id: String) async throws { try await http.send(.logoBrief, "DELETE", "admin/submissions/\(id)") }
-    func setLogoBrief(_ id: String, _ status: LogoBrief.Status) async throws { try await http.send(.logoBrief, "PATCH", "admin/submissions/\(id)/status", ["status": .string(status.rawValue)]) }
-    func linkLogoBrief(_ id: String, to business: Int?) async throws { try await http.send(.logoBrief, "PUT", "admin/submissions/\(id)/business", ["client_id": business.map(JSON.int) ?? .null]) }
+    func setLogoBrief(_ id: String, _ status: LogoBrief.Status) async throws {
+        try await http.send(.logoBrief, "PATCH", "admin/submissions/\(id)/status", ["status": .string(status.rawValue)])
+    }
+    func linkLogoBrief(_ id: String, to business: Int?) async throws {
+        try await http.send(.logoBrief, "PUT", "admin/submissions/\(id)/business", ["client_id": business.map(JSON.int) ?? .null])
+    }
     func addNote(_ note: String, toLogoBrief id: String) async throws { try await http.send(.logoBrief, "POST", "admin/submissions/\(id)/notes", ["note": .string(note)]) }
     /// An address that shows this brief to whoever knows the password.
     func shareLogoBrief(_ id: String, password: String) async throws -> URL {

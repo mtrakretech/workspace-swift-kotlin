@@ -17,12 +17,17 @@ struct PictureViewer: View {
         .tabViewStyle(.page(indexDisplayMode: pictures.count > 1 ? .automatic : .never)).ignoresSafeArea()
         .offset(y: pull).scaleEffect(1 - min(0.15, abs(pull) / 2000))
         .background(Color.black.opacity(1 - min(0.6, abs(pull) / 500)).ignoresSafeArea())
-        .overlay(alignment: .topTrailing) { Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30).buttonStyle(.glass).buttonBorderShape(.circle).padding(18) }
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { drag in
-            if !isClose, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 || pull != 0 { pull = drag.translation.height }
-        }.onEnded { drag in
-            if !isClose, abs(pull) > 120 || abs(drag.predictedEndTranslation.height) > 420, pull != 0 { dismiss() } else { withAnimation(.snappy) { pull = 0 } }
-        })
+        .overlay(alignment: .topTrailing) {
+            Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30).buttonStyle(.glass)
+                .buttonBorderShape(.circle).padding(18)
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24).onChanged { drag in
+                if !isClose, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 || pull != 0 { pull = drag.translation.height }
+            }.onEnded { drag in
+                if !isClose, abs(pull) > 120 || abs(drag.predictedEndTranslation.height) > 420, pull != 0 { dismiss() } else { withAnimation(.snappy) { pull = 0 } }
+            }
+        )
         .presentationBackground(.clear).preferredColorScheme(.dark)
     }
 }
@@ -35,9 +40,13 @@ private struct ZoomPicture: View {
 
     var body: some View {
         ZStack {
-            if let picture { ZoomScroll(picture: picture, isClose: $isClose) }
-            else if failed { Image(systemName: "photo.badge.exclamationmark").font(.system(size: 40)).foregroundStyle(Look.faint).accessibilityLabel("This picture could not be loaded") }
-            else { ProgressView().controlSize(.large) }
+            if let picture {
+                ZoomScroll(picture: picture, isClose: $isClose)
+            } else if failed {
+                Image(systemName: "photo.badge.exclamationmark").font(.system(size: 40)).foregroundStyle(Look.faint).accessibilityLabel("This picture could not be loaded")
+            } else {
+                ProgressView().controlSize(.large)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: source) {

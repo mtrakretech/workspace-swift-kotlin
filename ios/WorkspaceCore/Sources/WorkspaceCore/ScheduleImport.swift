@@ -18,7 +18,11 @@ public struct Schedule: Sendable, Equatable {
         var cells: [Cell] {
             words.sorted { $0.x < $1.x }.reduce(into: []) { cells, word in
                 let text = word.text.trimmingCharacters(in: .whitespaces)
-                if let last = cells.last, word.x - last.end < word.height * 0.8 { cells[cells.count - 1].text += " " + text; cells[cells.count - 1].end = word.x + word.width } else { cells.append(Cell(x: word.x, text: text, end: word.x + word.width)) }
+                if let last = cells.last, word.x - last.end < word.height * 0.8 {
+                    cells[cells.count - 1].text += " " + text; cells[cells.count - 1].end = word.x + word.width
+                } else {
+                    cells.append(Cell(x: word.x, text: text, end: word.x + word.width))
+                }
             }
         }
         var height: Double { words.map(\.height).max() ?? 0 }
@@ -32,7 +36,11 @@ public struct Schedule: Sendable, Equatable {
         for words in pages {
             var rows: [Row] = []
             for word in words.filter({ !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }).sorted(by: { ($0.y, $0.x) < ($1.y, $1.x) }) {
-                if let place = rows.firstIndex(where: { abs($0.y - word.y) < max(1.25, word.height * 0.25) }) { rows[place].words.append(word) } else { rows.append(Row(y: word.y, words: [word])) }
+                if let place = rows.firstIndex(where: { abs($0.y - word.y) < max(1.25, word.height * 0.25) }) {
+                    rows[place].words.append(word)
+                } else {
+                    rows.append(Row(y: word.y, words: [word]))
+                }
             }
             // The heads of the columns: DATE, DAY, "<name> TASKS" and "<name> TASKS". Without them, where they usually stand.
             let head = rows.firstIndex { $0.cells.count { name($0) != nil } >= 2 }
@@ -44,18 +52,25 @@ public struct Schedule: Sendable, Equatable {
 
             let rest = rows.enumerated().filter { $0.offset != head }.map(\.element)
             var dated: [(row: Int, day: Int, first: [String], second: [String])] = rest.indices.compactMap { place in
-                guard let match = rest[place].text(-.infinity, a).wholeMatch(of: /(?i)(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})/), let day = Int(match.2), (1 ... 31).contains(day) else { return nil }
+                guard let match = rest[place].text(-.infinity, a).wholeMatch(of: /(?i)(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})/), let day = Int(match.2),
+                    (1 ... 31).contains(day)
+                else { return nil }
                 return (place, day, [], [])
             }
             for (place, row) in rest.enumerated() {
                 // A cell of two lines can begin above the date of its row.
                 func distance(_ one: Int) -> Double { abs(rest[dated[one].row].y - row.y) }
-                guard let owner = dated.firstIndex(where: { $0.row == place }) ?? (row.text(-.infinity, b).isEmpty ? dated.indices.min { distance($0) < distance($1) }.flatMap { distance($0) < row.height * 1.5 ? $0 : nil } : nil) else { continue }
+                guard
+                    let owner = dated.firstIndex(where: { $0.row == place })
+                        ?? (row.text(-.infinity, b).isEmpty ? dated.indices.min { distance($0) < distance($1) }.flatMap { distance($0) < row.height * 1.5 ? $0 : nil } : nil)
+                else { continue }
                 let (one, two) = (row.text(b, c), row.text(c, .infinity))
                 if !one.isEmpty { dated[owner].first.append(one) }
                 if !two.isEmpty { dated[owner].second.append(two) }
             }
-            func split(_ lines: [String]) -> [String] { lines.joined(separator: " ").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains { $0.isLetter || $0.isNumber } } }
+            func split(_ lines: [String]) -> [String] {
+                lines.joined(separator: " ").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.contains { $0.isLetter || $0.isNumber } }
+            }
             found += dated.map { Line(day: $0.day, first: split($0.first), second: split($0.second)) }.filter { !$0.first.isEmpty || !$0.second.isEmpty }
         }
         if found.isEmpty { throw UnreadableSchedule("No days were found. Use the team schedule with a date, a day and two columns of tasks.") }
@@ -131,7 +146,12 @@ public struct ScheduleImport: Sendable {
         return nil
     }
     var body: [String: JSON] {
-        func one(_ person: Int?, _ name: String, _ day: Day?) -> JSON { .object(["user_id": person.map(JSON.int) ?? .null, "client_id": client(name)?.id.map(JSON.int) ?? .null, "work_type_id": workType.map(JSON.int) ?? .null, "scheduled_date": .string(day?.description ?? "")]) }
+        func one(_ person: Int?, _ name: String, _ day: Day?) -> JSON {
+            .object([
+                "user_id": person.map(JSON.int) ?? .null, "client_id": client(name)?.id.map(JSON.int) ?? .null, "work_type_id": workType.map(JSON.int) ?? .null,
+                "scheduled_date": .string(day?.description ?? "")
+            ])
+        }
         let tasks = rows.flatMap { row in row.first.map { one(firstPerson, $0, row.date) } + row.second.map { one(secondPerson, $0, row.date) } }
         return ["import_id": .string(id), "source_filename": .string(String(fileName.prefix(255))), "target_month": .string(month.text), "tasks": .list(tasks)]
     }
@@ -145,7 +165,9 @@ public struct PastImport: Decodable, Identifiable, Sendable, Equatable {
     @Fallback<Zero> public var created: Int
     @Fallback<Zero> public var skipped: Int
     private var removedRaw: String?
-    enum CodingKeys: String, CodingKey { case id, fileName = "source_filename", month = "target_month", created = "created_count", skipped = "skipped_count", removedRaw = "removed_at" }
+    enum CodingKeys: String, CodingKey {
+        case id, fileName = "source_filename", month = "target_month", created = "created_count", skipped = "skipped_count", removedRaw = "removed_at"
+    }
     public var isRemoved: Bool { removedRaw != nil }
 }
 

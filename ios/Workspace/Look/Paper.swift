@@ -21,14 +21,16 @@ enum Paper {
             let style = NSMutableParagraphStyle()
             style.baseWritingDirection = line.text.readsFromRight ? .rightToLeft : .leftToRight
             style.alignment = line.text.readsFromRight ? .right : .left
-            let (size, weight, color, before, after): (CGFloat, Font.Weight, UIColor, CGFloat, CGFloat) = switch line.kind {
-            case .title: (24, .bold, .black, 0, 6)
-            case .heading: (15, .semibold, UIColor(red: 0.55, green: 0.44, blue: 0.13, alpha: 1), 16, 4)
-            case .label: (9, .medium, .darkGray, 7, 1)
-            case .text: (11, .regular, .black, 0, 2)
-            }
+            let (size, weight, color, before, after): (CGFloat, Font.Weight, UIColor, CGFloat, CGFloat) =
+                switch line.kind {
+                case .title: (24, .bold, .black, 0, 6)
+                case .heading: (15, .semibold, UIColor(red: 0.55, green: 0.44, blue: 0.13, alpha: 1), 16, 4)
+                case .label: (9, .medium, .darkGray, 7, 1)
+                case .text: (11, .regular, .black, 0, 2)
+                }
             (style.paragraphSpacingBefore, style.paragraphSpacing, style.lineSpacing) = (before, after, 2)
-            all.append(NSAttributedString(string: line.text + "\n", attributes: [.font: UIFont.viola(size, weight).withSize(size), .foregroundColor: color, .paragraphStyle: style]))
+            all.append(
+                NSAttributedString(string: line.text + "\n", attributes: [.font: UIFont.viola(size, weight).withSize(size), .foregroundColor: color, .paragraphStyle: style]))
         }
         let pages = Pages()
         pages.addPrintFormatter(UISimpleTextPrintFormatter(attributedText: all), startingAtPageAt: 0)

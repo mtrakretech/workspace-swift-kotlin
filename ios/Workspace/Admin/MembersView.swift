@@ -13,29 +13,45 @@ struct MembersView: View {
     private struct Opened: Identifiable { var member: AccountMember?; var id: Int { member?.id ?? 0 } }
 
     var body: some View {
-        Loaded(areas: ["people"], width: 900) { try await person.workspace.members() } content: { page, remote in
+        Loaded(areas: ["people"], width: 900) {
+            try await person.workspace.members()
+        } content: { page, remote in
             let clients = page.users.filter { $0.isClient && !$0.isWaiting }, team = page.users.filter { !$0.isClient && !$0.isWaiting }
             if !page.waiting.isEmpty {
                 SectionTitle(text: "Waiting for a yes", count: page.waiting.count)
                 ForEach(page.waiting) { member in waiting(member) }
             }
             Choices(all: [(.team, "Team \(team.count)"), (.clients, "Clients \(clients.count)")], chosen: $part)
-            let shown = (part == .team ? team : clients).filter { (state == "all" || $0.isActive == (state == "on")) && (search.isEmpty || $0.name.localizedStandardContains(search) || $0.email.localizedStandardContains(search)) }
+            let shown = (part == .team ? team : clients).filter {
+                (state == "all" || $0.isActive == (state == "on")) && (search.isEmpty || $0.name.localizedStandardContains(search) || $0.email.localizedStandardContains(search))
+            }
             if shown.isEmpty { Quiet(icon: "person.2", title: search.isEmpty ? "Nobody here" : "Nobody found") }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10)], spacing: 10) {
-                ForEach(shown) { member in Button { opened = Opened(member: member) } label: { row(member) }.buttonStyle(.press) }
+                ForEach(shown) { member in
+                    Button {
+                        opened = Opened(member: member)
+                    } label: {
+                        row(member)
+                    }.buttonStyle(.press)
+                }
             }
         }
         .beside { page, remote in
             Color.clear
-                .sheet(item: $opened) { MemberSheet(member: $0.member, page: page) { remote.refreshSoon(); person.waiting.refreshSoon() } }
+                .sheet(item: $opened) {
+                    MemberSheet(member: $0.member, page: page) {
+                        remote.refreshSoon(); person.waiting.refreshSoon()
+                    }
+                }
         }
         .searchable(text: $search, prompt: "Name or email")
         .navigationTitle("Users").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
-                    Picker("Show", selection: $state) { Text("Everybody").tag("all"); Text("Can sign in").tag("on"); Text("Switched off").tag("off") }
+                    Picker("Show", selection: $state) {
+                        Text("Everybody").tag("all"); Text("Can sign in").tag("on"); Text("Switched off").tag("off")
+                    }
                     Button("Email and access", systemImage: "envelope") { navigator.open(.mailSettings) }
                 }
             }
@@ -47,9 +63,15 @@ struct MembersView: View {
         Panel(padding: 15, radius: 20, line: Look.cream.opacity(0.4)) {
             HStack(spacing: 13) {
                 Portrait(address: member.avatarUrl, name: member.name, size: 46)
-                VStack(alignment: .leading, spacing: 3) { Words(member.name).font(.strong); Text(member.email).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
+                VStack(alignment: .leading, spacing: 3) {
+                    Words(member.name).font(.strong); Text(member.email).font(.small).foregroundStyle(Look.quiet).lineLimit(1)
+                }
                 Spacer()
-                Button { opened = Opened(member: member) } label: { Text("Review").font(.strong).foregroundStyle(Look.onCream).padding(.horizontal, 16).frame(height: 38).background(Look.cream, in: .capsule) }.buttonStyle(.press)
+                Button {
+                    opened = Opened(member: member)
+                } label: {
+                    Text("Review").font(.strong).foregroundStyle(Look.onCream).padding(.horizontal, 16).frame(height: 38).background(Look.cream, in: .capsule)
+                }.buttonStyle(.press)
             }
         }
     }
@@ -61,7 +83,10 @@ struct MembersView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Words(member.name).font(.strong).lineLimit(1)
                     Text(member.email).font(.small).foregroundStyle(Look.quiet).lineLimit(1)
-                    Text(member.isClient ? ([member.client?.name].compactMap(\.self) + member.businesses.map(\.name)).joined(separator: ", ").ifEmpty("No client yet") : member.roleWords).font(.small).foregroundStyle(member.isAdmin ? Look.cream : Look.faint).lineLimit(1)
+                    Text(
+                        member.isClient
+                            ? ([member.client?.name].compactMap(\.self) + member.businesses.map(\.name)).joined(separator: ", ").ifEmpty("No client yet") : member.roleWords
+                    ).font(.small).foregroundStyle(member.isAdmin ? Look.cream : Look.faint).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if !member.isActive { Tag(text: "Off", tint: Look.faint) }
@@ -89,11 +114,20 @@ private struct MemberSheet: View {
 
     var body: some View {
         let isClient = wish.isClient(page.roles)
-        FormSheet(title: member == nil ? "New account" : member?.isWaiting == true ? "Let them in" : "Account", action: "Save", problem: { wish.problem(isNew: member == nil, page.roles) }, send: save) {
+        FormSheet(
+            title: member == nil ? "New account" : member?.isWaiting == true ? "Let them in" : "Account", action: "Save",
+            problem: { wish.problem(isNew: member == nil, page.roles) }, send: save
+        ) {
             Section {
                 HStack(spacing: 16) {
-                    if let photo, let image = UIImage(data: photo.data) { Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.circle) } else { Portrait(address: member?.avatarUrl, name: wish.name, size: 64) }
-                    Menu(photo == nil && member?.avatarUrl == nil ? "Add a photo" : "Change the photo") { Button("Photos", systemImage: "photo") { isPhotos = true }; Button("Files", systemImage: "folder") { isFiles = true } }.foregroundStyle(Look.cream)
+                    if let photo, let image = UIImage(data: photo.data) {
+                        Image(uiImage: image).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(.circle)
+                    } else {
+                        Portrait(address: member?.avatarUrl, name: wish.name, size: 64)
+                    }
+                    Menu(photo == nil && member?.avatarUrl == nil ? "Add a photo" : "Change the photo") {
+                        Button("Photos", systemImage: "photo") { isPhotos = true }; Button("Files", systemImage: "folder") { isFiles = true }
+                    }.foregroundStyle(Look.cream)
                         .modifier(PicturePick(isPhotos: $isPhotos, isFiles: $isFiles) { data, name, type in take(data, name, type) })
                 }
                 TextField("Name", text: $wish.name).textContentType(.name)
@@ -102,19 +136,37 @@ private struct MemberSheet: View {
             }
             Section {
                 Toggle("Can sign in", isOn: $wish.isActive).tint(Look.gold)
-            } footer: { if member?.isWaiting == true { Text("Choose a role, then switch this on to let \(member?.name ?? "them") in.") } }
+            } footer: {
+                if member?.isWaiting == true { Text("Choose a role, then switch this on to let \(member?.name ?? "them") in.") }
+            }
             Section {
                 ForEach(page.roles.filter { !$0.isPlain }) { role in
-                    Button { withAnimation(.snappy) { wish.turn(role, page.roles) } } label: {
-                        HStack { VStack(alignment: .leading, spacing: 2) { Text(role.name).foregroundStyle(.white); if let about = role.description, !about.isEmpty { Text(about).font(.small).foregroundStyle(Look.quiet) } }; Spacer(); if wish.roles.contains(role.id) { Image(systemName: "checkmark").foregroundStyle(Look.cream) } }
+                    Button {
+                        withAnimation(.snappy) { wish.turn(role, page.roles) }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(role.name).foregroundStyle(.white); if let about = role.description, !about.isEmpty { Text(about).font(.small).foregroundStyle(Look.quiet) }
+                            }; Spacer(); if wish.roles.contains(role.id) { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
+                        }
                     }
                     .accessibilityAddTraits(wish.roles.contains(role.id) ? .isSelected : [])
                 }
-            } header: { Text("Role") } footer: { Text("A client's account has no other role.") }
+            } header: {
+                Text("Role")
+            } footer: {
+                Text("A client's account has no other role.")
+            }
             if isClient {
                 Section("Client") {
-                    Picker("Belongs to", selection: $wish.clientId) { Text("Choose").tag(Int?.none); ForEach(page.clients) { Text($0.name).tag(Int?.some($0.id)) } }
-                    NavigationLink { BusinessPicker(clients: page.clients.filter { $0.id != wish.clientId }, chosen: $wish.businesses) } label: { LabeledContent("Also sees", value: wish.businesses.isEmpty ? "Nobody else" : "\(wish.businesses.count) more") }
+                    Picker("Belongs to", selection: $wish.clientId) {
+                        Text("Choose").tag(Int?.none); ForEach(page.clients) { Text($0.name).tag(Int?.some($0.id)) }
+                    }
+                    NavigationLink {
+                        BusinessPicker(clients: page.clients.filter { $0.id != wish.clientId }, chosen: $wish.businesses)
+                    } label: {
+                        LabeledContent("Also sees", value: wish.businesses.isEmpty ? "Nobody else" : "\(wish.businesses.count) more")
+                    }
                 }
             } else {
                 Section {
@@ -124,19 +176,40 @@ private struct MemberSheet: View {
                             if let now = wish.employeeId, !clock.contains(where: { $0.id == now }) { Text("Now joined, number \(now)").tag(String?.some(now)) }
                             ForEach(clock.filter { one in !page.users.contains { $0.id != member?.id && $0.employeeId == one.id } }) { Text($0.name).tag(String?.some($0.id)) }
                         }
-                    } else if clockProblem { Text("The clock does not answer now. What is joined stays.").foregroundStyle(Look.quiet) } else { ProgressView() }
-                } header: { Text("Attendance") } footer: { Text("People who are joined with another account are left out.") }
+                    } else if clockProblem {
+                        Text("The clock does not answer now. What is joined stays.").foregroundStyle(Look.quiet)
+                    } else {
+                        ProgressView()
+                    }
+                } header: {
+                    Text("Attendance")
+                } footer: {
+                    Text("People who are joined with another account are left out.")
+                }
             }
             Section {
                 TextField("@name, @other", text: $wish.telegram).textInputAutocapitalization(.never).autocorrectionDisabled()
-            } header: { Text("Telegram") } footer: { Text("Messages in Telegram mention this person by these names.") }
+            } header: {
+                Text("Telegram")
+            } footer: {
+                Text("Messages in Telegram mention this person by these names.")
+            }
             if let member, !member.isAdmin { Section { Button("Delete this account", role: .destructive) { isDeleting = true } } }
         }
         .onAppear { if let member { wish = MemberWish(member); if member.isWaiting { wish.isActive = true } } }
         .task { do { clock = try await person.workspace.clockPeople() } catch { clockProblem = true } }
         .confirmationDialog("Delete \(member?.name ?? "")?", isPresented: $isDeleting, titleVisibility: .visible) {
-            Button("Delete the account", role: .destructive) { guard let member else { return }; Task { if await person.change("\(member.name)'s account is deleted.", { try await person.workspace.deleteMember(member.id) }) { dismiss() }; changed() } }
-        } message: { Text("The account, its attendance, reminders and messages are deleted. Tasks stay in the calendar and move to a teammate, to who made them, or to you. This cannot be undone.") }
+            Button("Delete the account", role: .destructive) {
+                guard let member else { return };
+                Task {
+                    if await person.change("\(member.name)'s account is deleted.", { try await person.workspace.deleteMember(member.id) }) { dismiss() }; changed()
+                }
+            }
+        } message: {
+            Text(
+                "The account, its attendance, reminders and messages are deleted. Tasks stay in the calendar and move to a teammate, to who made them, or to you. This cannot be undone."
+            )
+        }
     }
 
     private func take(_ data: Data, _ name: String, _ type: String) {
@@ -146,7 +219,11 @@ private struct MemberSheet: View {
     }
 
     private func save() async throws {
-        if let member { try await person.workspace.saveMember(member.id, wish, page.roles, photo: photo) } else { try await person.workspace.addMember(wish, page.roles, photo: photo) }
+        if let member {
+            try await person.workspace.saveMember(member.id, wish, page.roles, photo: photo)
+        } else {
+            try await person.workspace.addMember(wish, page.roles, photo: photo)
+        }
         person.tell(member == nil ? "The account is ready." : member?.isWaiting == true && wish.isActive ? "\(wish.name) can sign in now." : "The account is saved.")
         changed()
     }
@@ -159,8 +236,13 @@ private struct BusinessPicker: View {
 
     var body: some View {
         List(clients.filter { search.isEmpty || $0.name.localizedStandardContains(search) }) { client in
-            Button { if !chosen.insert(client.id).inserted { chosen.remove(client.id) } } label: {
-                HStack(spacing: 12) { Logo(address: client.logo, name: client.name, size: 36); Text(client.name).foregroundStyle(.white); Spacer(); if chosen.contains(client.id) { Image(systemName: "checkmark").foregroundStyle(Look.cream) } }
+            Button {
+                if !chosen.insert(client.id).inserted { chosen.remove(client.id) }
+            } label: {
+                HStack(spacing: 12) {
+                    Logo(address: client.logo, name: client.name, size: 36); Text(client.name).foregroundStyle(.white); Spacer();
+                    if chosen.contains(client.id) { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
+                }
             }
         }
         .searchable(text: $search, prompt: "Client").navigationTitle("Also sees").navigationBarTitleDisplayMode(.inline)

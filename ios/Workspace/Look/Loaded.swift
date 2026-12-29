@@ -17,7 +17,10 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
     @State private var remote: Remote<Value>?
     @State private var made: Key?
 
-    init(_ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil, @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content) {
+    init(
+        _ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content
+    ) {
         (self.key, self.areas, self.spacing, self.width, self.load, self.pulled, self.content) = (key, areas, spacing, width, load, pulled, content)
     }
 
@@ -61,7 +64,10 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
 }
 
 extension Loaded where Key == Int {
-    init(areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content) {
+    init(
+        areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value,
+        @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content
+    ) {
         self.init(0, areas: areas, spacing: spacing, width: width, load: load, content: content)
     }
 }
@@ -77,7 +83,9 @@ struct Choices<Value: Hashable>: View {
             HStack(spacing: 6) {
                 ForEach(all, id: \.value) { one in
                     let isOn = one.value == chosen
-                    Button { withAnimation(.snappy(duration: 0.25)) { chosen = one.value } } label: {
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { chosen = one.value }
+                    } label: {
                         Text(one.title).font(.strong).foregroundStyle(isOn ? Look.onCream : .white).padding(.horizontal, 16).frame(minHeight: 38)
                             .background { if isOn { Capsule().fill(Look.cream).matchedGeometryEffect(id: "chosen", in: space) } else { Capsule().fill(Look.inset) } }
                             .contentShape(.capsule)

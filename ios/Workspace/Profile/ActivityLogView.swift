@@ -19,13 +19,26 @@ struct ActivityLogView: View {
             LazyVStack(spacing: 10) {
                 if let book, book.users.count > 1 || book.categories.count > 1 { filters(book) }
                 if let problem {
-                    if entries.isEmpty { Quiet(icon: "wifi.slash", title: "The log could not be loaded", words: problem) { Task { await load() } } } else { OldNews(problem: problem) }
+                    if entries.isEmpty {
+                        Quiet(icon: "wifi.slash", title: "The log could not be loaded", words: problem) { Task { await load() } }
+                    } else {
+                        OldNews(problem: problem)
+                    }
                 }
-                if isLoading, entries.isEmpty { ProgressView().controlSize(.large).frame(minHeight: 260) }
-                else if entries.isEmpty, problem == nil { Quiet(icon: "waveform.path.ecg", title: "No matching activity", words: "New events appear here by themselves.").padding(.top, 40) }
+                if isLoading, entries.isEmpty {
+                    ProgressView().controlSize(.large).frame(minHeight: 260)
+                } else if entries.isEmpty, problem == nil {
+                    Quiet(icon: "waveform.path.ecg", title: "No matching activity", words: "New events appear here by themselves.").padding(.top, 40)
+                }
                 ForEach(days, id: \.day) { day, list in
                     Text(Self.name(of: day)).font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 10)
-                    ForEach(list) { one in Button { opened = one } label: { EntryRow(one: one) }.buttonStyle(.press) }
+                    ForEach(list) { one in
+                        Button {
+                            opened = one
+                        } label: {
+                            EntryRow(one: one)
+                        }.buttonStyle(.press)
+                    }
                 }
                 if hasMore { ProgressView().frame(height: 60).onAppear { Task { await loadMore() } } }
             }
@@ -63,18 +76,25 @@ struct ActivityLogView: View {
         HStack(spacing: 8) {
             if book.users.count > 1 {
                 pill(book.users.first { $0.id == filter.personId }?.name, "Everyone", "person") {
-                    Picker("Person", selection: $filter.personId) { Text("Everyone").tag(Int?.none); ForEach(book.users) { Text($0.name).tag(Int?.some($0.id)) } }
+                    Picker("Person", selection: $filter.personId) {
+                        Text("Everyone").tag(Int?.none); ForEach(book.users) { Text($0.name).tag(Int?.some($0.id)) }
+                    }
                 }
             }
             pill(filter.category?.capitalized, "Everything", "line.3.horizontal.decrease") {
-                Picker("Kind", selection: $filter.category) { Text("Everything").tag(String?.none); ForEach(book.categories, id: \.self) { Text($0.capitalized).tag(String?.some($0)) } }
+                Picker("Kind", selection: $filter.category) {
+                    Text("Everything").tag(String?.none); ForEach(book.categories, id: \.self) { Text($0.capitalized).tag(String?.some($0)) }
+                }
             }
         }
     }
 
     private func pill<Items: View>(_ chosen: String?, _ all: String, _ icon: String, @ViewBuilder _ items: () -> Items) -> some View {
         Menu(content: items) {
-            HStack(spacing: 8) { Image(systemName: icon); Words(chosen ?? all).lineLimit(1) }.font(.strong).foregroundStyle(chosen == nil ? .white : Look.cream).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 42).background(Look.inset, in: .capsule)
+            HStack(spacing: 8) {
+                Image(systemName: icon); Words(chosen ?? all).lineLimit(1)
+            }.font(.strong).foregroundStyle(chosen == nil ? .white : Look.cream).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 42).background(
+                Look.inset, in: .capsule)
         }
     }
 
@@ -114,7 +134,8 @@ private struct EntryRow: View {
             HStack(alignment: .top, spacing: 12) {
                 Portrait(address: one.userAvatar, name: one.userName ?? "?", size: 40)
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: one.icon).font(.system(size: 9, weight: .bold)).foregroundStyle(one.hasFailed ? .white : Look.onCream).frame(width: 18, height: 18).background(one.hasFailed ? Look.late : Look.cream, in: .circle).offset(x: 4, y: 4)
+                        Image(systemName: one.icon).font(.system(size: 9, weight: .bold)).foregroundStyle(one.hasFailed ? .white : Look.onCream).frame(width: 18, height: 18)
+                            .background(one.hasFailed ? Look.late : Look.cream, in: .circle).offset(x: 4, y: 4)
                     }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
@@ -124,7 +145,9 @@ private struct EntryRow: View {
                     }
                     Words(one.title).font(.note).foregroundStyle(Look.quiet).lineLimit(3)
                     if let client = one.metadata?.context?.client {
-                        HStack(spacing: 7) { Logo(address: client.logoUrl, name: client.name, size: 20); Words(client.name).lineLimit(1) }.font(.small).foregroundStyle(.white).padding(.top, 2)
+                        HStack(spacing: 7) {
+                            Logo(address: client.logoUrl, name: client.name, size: 20); Words(client.name).lineLimit(1)
+                        }.font(.small).foregroundStyle(.white).padding(.top, 2)
                     }
                 }
             }
@@ -145,12 +168,16 @@ private struct EntrySheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
                         Portrait(address: one.userAvatar, name: one.userName ?? "?", size: 48)
-                        VStack(alignment: .leading, spacing: 2) { Words(one.userName ?? "Unknown").font(.title); Text("\(Clock.day(one.at)), \(Clock.time(one.at))").font(.small).foregroundStyle(Look.quiet) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Words(one.userName ?? "Unknown").font(.title); Text("\(Clock.day(one.at)), \(Clock.time(one.at))").font(.small).foregroundStyle(Look.quiet)
+                        }
                     }
                     Paragraph(one.title).font(.text)
                     if one.hasFailed { Message(text: "This did not go through. What was sent below was not saved.", isProblem: true) }
                     if let work = one.metadata?.context?.task {
-                        Inset { fact("Task", work.name); fact("Day", work.date ?? "No day"); fact("People", work.assignees.isEmpty ? "Nobody" : work.assignees.joined(separator: ", ")) }
+                        Inset {
+                            fact("Task", work.name); fact("Day", work.date ?? "No day"); fact("People", work.assignees.isEmpty ? "Nobody" : work.assignees.joined(separator: ", "))
+                        }
                     }
                     ForEach(Array(one.changes.enumerated()), id: \.offset) { _, part in
                         Panel(radius: 18) {
@@ -158,7 +185,9 @@ private struct EntrySheet: View {
                             ForEach(part.changes) { change in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(change.field).font(.small).foregroundStyle(Look.quiet)
-                                    if change.before.isEmpty { Paragraph(change.after) } else {
+                                    if change.before.isEmpty {
+                                        Paragraph(change.after)
+                                    } else {
                                         Words(change.before).foregroundStyle(Look.faint).strikethrough()
                                         Paragraph(change.after)
                                     }
@@ -171,8 +200,13 @@ private struct EntrySheet: View {
                         Panel(radius: 18) {
                             Text("Kept files").font(.strong).padding(.bottom, 8)
                             ForEach(files) { file in
-                                Button { fetch(file) } label: {
-                                    HStack { Image(systemName: file.mime?.hasPrefix("image/") == true ? "photo" : "doc"); Words(file.name).lineLimit(1); Spacer(); if fetching == file.id { ProgressView() } else { Text(Int64(file.size), format: .byteCount(style: .file)).foregroundStyle(Look.quiet) } }.font(.note).padding(.vertical, 8)
+                                Button {
+                                    fetch(file)
+                                } label: {
+                                    HStack {
+                                        Image(systemName: file.mime?.hasPrefix("image/") == true ? "photo" : "doc"); Words(file.name).lineLimit(1); Spacer();
+                                        if fetching == file.id { ProgressView() } else { Text(Int64(file.size), format: .byteCount(style: .file)).foregroundStyle(Look.quiet) }
+                                    }.font(.note).padding(.vertical, 8)
                                 }
                             }
                         }
@@ -192,7 +226,9 @@ private struct EntrySheet: View {
     }
 
     private func fact(_ name: String, _ words: String) -> some View {
-        HStack(alignment: .firstTextBaseline) { Text(name).foregroundStyle(Look.quiet).frame(width: 78, alignment: .leading); Words(words); Spacer(minLength: 0) }.font(.note)
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).foregroundStyle(Look.quiet).frame(width: 78, alignment: .leading); Words(words); Spacer(minLength: 0)
+        }.font(.note)
     }
 
     private func fetch(_ file: ActivityEntry.File) {

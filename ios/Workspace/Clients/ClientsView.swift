@@ -37,16 +37,27 @@ struct ClientsView: View {
         .navigationTitle("Client Assets")
         .toolbar { if person.access.isAdmin { ToolbarItem(placement: .topBarTrailing) { Button("New client", systemImage: "plus") { editing = ClientDraft() } } } }
         .sheet(item: $editing) { ClientForm(draft: $0) }
-        .confirmationDialog("Delete \(deleting?.name ?? "")?", isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible, presenting: deleting) { client in
+        .confirmationDialog(
+            "Delete \(deleting?.name ?? "")?",
+            isPresented: Binding {
+                deleting != nil
+            } set: {
+                if !$0 { deleting = nil }
+            }, titleVisibility: .visible, presenting: deleting
+        ) { client in
             Button("Delete the client", role: .destructive) { Task { await person.clients.delete(client) } }
             Button("Keep it", role: .cancel) {}
-        } message: { _ in Text("Its tasks are deleted too, and nobody can bring them back.") }
+        } message: { _ in
+            Text("Its tasks are deleted too, and nobody can bring them back.")
+        }
         .task { await remote.refresh() }
     }
 
     private func folder(_ client: Client, _ page: ClientsPage) -> some View {
         let count = page.filled(client).count
-        return Button { navigator.open(.client(id: client.id)) } label: {
+        return Button {
+            navigator.open(.client(id: client.id))
+        } label: {
             FolderCard(color: client.isActive ? Color(server: client.primaryColor) ?? Color(hex: 0x303036) : Color(hex: 0x303036)) {
                 Portrait(address: client.logoUrl, name: client.name, size: 58, ring: .white.opacity(0.2))
                 Spacer(minLength: 8)
@@ -80,8 +91,14 @@ struct FolderCard<Content: View>: View {
                 ZStack {
                     FolderBack().fill(color.mix(with: .black, by: 0.35))
                     RoundedRectangle(cornerRadius: 22)
-                        .fill(LinearGradient(colors: [color.mix(with: Color(hex: 0x202127), by: 0.25), color.mix(with: Color(hex: 0x202127), by: 0.6)], startPoint: .top, endPoint: .bottom))
-                        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)) }
+                        .fill(
+                            LinearGradient(
+                                colors: [color.mix(with: Color(hex: 0x202127), by: 0.25), color.mix(with: Color(hex: 0x202127), by: 0.6)], startPoint: .top, endPoint: .bottom)
+                        )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 22).strokeBorder(
+                                LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                        }
                         .padding(.top, 28)
                 }
             }
@@ -151,10 +168,13 @@ struct ClientView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 12)], spacing: 12) {
                         ForEach(ClientSection.allCases) { section in
                             let count = page.inside(section).count
-                            Button { navigator.open(.clientFiles(id: id, section: section)) } label: {
+                            Button {
+                                navigator.open(.clientFiles(id: id, section: section))
+                            } label: {
                                 Panel {
                                     HStack(alignment: .top) {
-                                        Image(systemName: section.icon).font(.system(size: 20)).foregroundStyle(section.color).frame(width: 46, height: 46).background(section.color.opacity(0.14), in: .rect(cornerRadius: 16))
+                                        Image(systemName: section.icon).font(.system(size: 20)).foregroundStyle(section.color).frame(width: 46, height: 46).background(
+                                            section.color.opacity(0.14), in: .rect(cornerRadius: 16))
                                         Spacer()
                                         if count > 0 { Text("\(count)").font(.small).padding(.horizontal, 8).frame(minHeight: 22).background(Look.line, in: .capsule) }
                                     }
@@ -224,7 +244,14 @@ struct ClientForm: View {
     }
 
     private func color(_ name: String, _ text: Binding<String>) -> some View {
-        ColorPicker(name, selection: Binding { Color(server: text.wrappedValue) ?? .black } set: { text.wrappedValue = $0.serverText }, supportsOpacity: false).font(.text)
+        ColorPicker(
+            name,
+            selection: Binding {
+                Color(server: text.wrappedValue) ?? .black
+            } set: {
+                text.wrappedValue = $0.serverText
+            }, supportsOpacity: false
+        ).font(.text)
     }
 }
 

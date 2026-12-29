@@ -23,10 +23,11 @@ struct PlanningTests {
         let sent = fields(plan.form())
         #expect(sent.prefix(2) == ["client_id=3", "role_id=4"])
         #expect(sent.filter { $0.contains("scheduled_date") } == ["07", "14", "21", "28"].enumerated().map { "tasks[\($0)][scheduled_date]=2026-12-\($1)" })
-        #expect(Array(sent[2 ..< 8]) == [
-            "tasks[0][work_type_id]=1", "tasks[0][task_mode]=post", "tasks[0][scheduled_date]=2026-12-07", "tasks[0][notes]=Winter",
-            "tasks[0][files][0]=<a.jpg>", "tasks[0][links][0]=https://example.com/a",
-        ])
+        #expect(
+            Array(sent[2 ..< 8]) == [
+                "tasks[0][work_type_id]=1", "tasks[0][task_mode]=post", "tasks[0][scheduled_date]=2026-12-07", "tasks[0][notes]=Winter",
+                "tasks[0][files][0]=<a.jpg>", "tasks[0][links][0]=https://example.com/a"
+            ])
     }
 
     @Test func workWithTwoDaysSendsBothAndDoesNotRepeat() {
@@ -60,31 +61,40 @@ struct PlanningTests {
     }
 
     @Test func anEditStartsAsTheTaskIsAndSendsOnlyChangedSpaceNotes() throws {
-        let task = try JSONDecoder().decode(WorkspaceTask.self, from: Data("""
-        {"id":102,"user_id":7,"client_id":2,"scheduled_date":"2026-12-27T21:00:00.000000Z","prepare_date":"2026-12-26T21:00:00.000000Z","task_mode":"both",
-         "notes":"Old","work_type":{"id":1,"name":"Design","slug":"post"},"references":[{"id":9,"kind":"link","name":"a","url":"https://example.com"}],
-         "space_nodes":[{"id":50,"kind":"note","content":"One"},{"id":51,"kind":"list","content":"Two"},{"id":52,"kind":"file","file_name":"x.pdf"}]}
-        """.utf8))
+        let task = try JSONDecoder().decode(
+            WorkspaceTask.self,
+            from: Data(
+                """
+                {"id":102,"user_id":7,"client_id":2,"scheduled_date":"2026-12-27T21:00:00.000000Z","prepare_date":"2026-12-26T21:00:00.000000Z","task_mode":"both",
+                 "notes":"Old","work_type":{"id":1,"name":"Design","slug":"post"},"references":[{"id":9,"kind":"link","name":"a","url":"https://example.com"}],
+                 "space_nodes":[{"id":50,"kind":"note","content":"One"},{"id":51,"kind":"list","content":"Two"},{"id":52,"kind":"file","file_name":"x.pdf"}]}
+                """.utf8))
         var edit = WorkEdit(task, today: Day(2026, 1, 1))
         #expect(edit.problem == nil && edit.days.post == Day(2026, 12, 28) && edit.days.prepare == Day(2026, 12, 27))
         edit.spaceNotes[51] = "Changed"
         edit.removed = [9]
-        #expect(fields(edit.form()) == [
-            "_method=put", "user_id=7", "client_id=2", "work_type_id=1", "task_mode=both", "scheduled_date=2026-12-28", "prepare_date=2026-12-27", "notes=Old",
-            "removed_references[0]=9", "space_notes[0][id]=51", "space_notes[0][content]=Changed",
-        ])
+        #expect(
+            fields(edit.form()) == [
+                "_method=put", "user_id=7", "client_id=2", "work_type_id=1", "task_mode=both", "scheduled_date=2026-12-28", "prepare_date=2026-12-27", "notes=Old",
+                "removed_references[0]=9", "space_notes[0][id]=51", "space_notes[0][content]=Changed"
+            ])
     }
 
     @Test func aReminderIsSentInErbilTimeAndAnOldOneMayKeepItsTime() throws {
-        let draft = try JSONDecoder().decode(ReminderDraft.self, from: Data("""
-        {"reminder":{"id":4,"client_id":null,"subject_name":"Dentist","note":"Call","date":"2026-12-28","time":"15:00","user_ids":[7,8]},"clients":[],"employees":[{"id":7,"name":"Rona Test"}],"can_assign":true}
-        """.utf8))
+        let draft = try JSONDecoder().decode(
+            ReminderDraft.self,
+            from: Data(
+                """
+                {"reminder":{"id":4,"client_id":null,"subject_name":"Dentist","note":"Call","date":"2026-12-28","time":"15:00","user_ids":[7,8]},"clients":[],"employees":[{"id":7,"name":"Rona Test"}],"can_assign":true}
+                """.utf8))
         var plan = draft.plan
         let later = try #require(ErbilTime.moment("2026-12-28 16:00:00"))
         #expect(plan.problem(at: later, canAssign: true) == nil)
-        #expect(plan.body(canAssign: true) == [
-            "client_id": .null, "subject_name": .string("Dentist"), "note": .string("Call"), "date": .string("2026-12-28"), "time": .string("15:00"), "user_ids": .list([.int(7), .int(8)]),
-        ])
+        #expect(
+            plan.body(canAssign: true) == [
+                "client_id": .null, "subject_name": .string("Dentist"), "note": .string("Call"), "date": .string("2026-12-28"), "time": .string("15:00"),
+                "user_ids": .list([.int(7), .int(8)])
+            ])
         plan.at = later.addingTimeInterval(-60)
         #expect(plan.problem(at: later, canAssign: true) == "Choose a time that is still to come.")
         #expect(plan.body(canAssign: false)["user_ids"] == nil)
@@ -103,7 +113,9 @@ struct PlanningTests {
 
     @Test func onlyStaffAndAdministratorsMoveOrDeleteTheWorkOfOthers() throws {
         let task = try JSONDecoder().decode(WorkspaceTask.self, from: Data(#"{"id":1,"user_id":7}"#.utf8))
-        func access(_ id: Int, _ role: String, _ permissions: [String] = [], _ type: AccountType = .employee) -> Access { Access(Account(id: id, accountType: type, roles: [role], permissions: permissions)) }
+        func access(_ id: Int, _ role: String, _ permissions: [String] = [], _ type: AccountType = .employee) -> Access {
+            Access(Account(id: id, accountType: type, roles: [role], permissions: permissions))
+        }
         #expect(access(1, "viola-staff").canDelete(task) && access(1, "super-admin", [], .superAdmin).canDelete(task))
         #expect(!access(1, "manager", ["delete-tasks"]).canDelete(task) && access(7, "manager", ["delete-tasks"]).canDelete(task))
         #expect(!access(7, "designer").canDelete(task) && !access(7, "client", ["delete-tasks"], .client).canDelete(task))

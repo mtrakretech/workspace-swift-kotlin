@@ -28,10 +28,11 @@ struct ProductionTests {
         #expect(!draft.canSave)
         draft.recordingName = "New year"
         #expect(draft.canSave)
-        #expect(draft.body(month: "2026-12") == [
-            "month": .string("2026-12"), "recording_name": .string("New year"), "recorded_at": .string("2026-12-30"), "editing": .bool(false), "posted": .bool(false),
-            "cancelled": .bool(false), "notes": .string(""), "version": .int(0),
-        ])
+        #expect(
+            draft.body(month: "2026-12") == [
+                "month": .string("2026-12"), "recording_name": .string("New year"), "recorded_at": .string("2026-12-30"), "editing": .bool(false), "posted": .bool(false),
+                "cancelled": .bool(false), "notes": .string(""), "version": .int(0)
+            ])
     }
 
     @Test func whatAPersonTypedStaysWhenSomebodyElseSavedFirst() throws {

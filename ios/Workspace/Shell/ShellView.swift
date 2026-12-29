@@ -46,7 +46,7 @@ struct ShellView: View {
     private var top: Place? { navigator.stacks[navigator.tab]?.last }
     private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
     private var hasDock: Bool {
-        if case .space = top { return false } // A board needs the whole screen.
+        if case .space = top { return false }  // A board needs the whole screen.
         return top != .search && !isWriting
     }
 

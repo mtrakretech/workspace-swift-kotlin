@@ -3,7 +3,16 @@ import Foundation
 // Viola AI's administration: people, models, their use, the provider, the plugin and everybody's notes.
 
 public struct AssistantAccount: Decodable, Identifiable, Sendable, Equatable {
-    public enum Status: String, Decodable, CaseIterable, Identifiable, Sendable { case pending = "PENDING", approved = "APPROVED", suspended = "SUSPENDED"; public var id: String { rawValue }; public var title: String { switch self { case .pending: "Waiting"; case .approved: "Can use it"; case .suspended: "Stopped" } } }
+    public enum Status: String, Decodable, CaseIterable, Identifiable, Sendable {
+        case pending = "PENDING", approved = "APPROVED", suspended = "SUSPENDED"; public var id: String { rawValue };
+        public var title: String {
+            switch self {
+            case .pending: "Waiting";
+            case .approved: "Can use it";
+            case .suspended: "Stopped"
+            }
+        }
+    }
     struct Count: Decodable, Sendable, Equatable { var conversations: Int?, memoryFiles: Int? }
     public var id: String, email: String, displayName: String, role: String, status: Status
     var _count: Count?
@@ -24,7 +33,9 @@ public struct AssistantChoices: Sendable, Equatable {
     public var chat = Part(), work = Part(), backup = ""
     public init() {}
     init(_ raw: [String: JSON]) {
-        func part(_ raw: [String: JSON]) -> Part { Part(everyone: raw["global"].words, roles: raw["roles"].fields.mapValues { Optional($0).words }, people: raw["users"].fields.mapValues { Optional($0).words }) }
+        func part(_ raw: [String: JSON]) -> Part {
+            Part(everyone: raw["global"].words, roles: raw["roles"].fields.mapValues { Optional($0).words }, people: raw["users"].fields.mapValues { Optional($0).words })
+        }
         (chat, work, backup) = (part(raw), part(raw["work"].fields), raw["backup"].words)
     }
     public var used: Set<String> { Set([chat.everyone, work.everyone, backup] + [chat, work].flatMap { Array($0.roles.values) + Array($0.people.values) }).subtracting([""]) }
@@ -40,7 +51,11 @@ public struct AssistantChoices: Sendable, Equatable {
 
 public struct AssistantProvider: Sendable, Equatable {
     public var address: String, hint: String, choices: AssistantChoices, mostMegabytes: Int
-    init(_ raw: [String: JSON]) { (address, hint, choices, mostMegabytes) = (raw["ninerouterBaseUrl"].words, raw["maskedKey"].words, AssistantChoices(raw["modelDefaults"].fields), raw["maxUploadMb"].number ?? 40) }
+    init(_ raw: [String: JSON]) {
+        (address, hint, choices, mostMegabytes) = (
+            raw["ninerouterBaseUrl"].words, raw["maskedKey"].words, AssistantChoices(raw["modelDefaults"].fields), raw["maxUploadMb"].number ?? 40
+        )
+    }
 }
 
 public struct AssistantDirectory: Decodable, Sendable {
@@ -49,7 +64,9 @@ public struct AssistantDirectory: Decodable, Sendable {
     public var roles: [Role], users: [Person]
     static let order = ["super-admin", "manager", "content-writer", "designer", "production-team", "viola-staff", "employee", "client"]
     /// Somebody with several roles gets the first of these.
-    public var ranked: [Role] { roles.filter { $0.slug != "ai-no-client-info" }.sorted { (Self.order.firstIndex(of: $0.slug) ?? 99, $0.name) < (Self.order.firstIndex(of: $1.slug) ?? 99, $1.name) } }
+    public var ranked: [Role] {
+        roles.filter { $0.slug != "ai-no-client-info" }.sorted { (Self.order.firstIndex(of: $0.slug) ?? 99, $0.name) < (Self.order.firstIndex(of: $1.slug) ?? 99, $1.name) }
+    }
 }
 
 public struct AssistantUse: Decodable, Sendable, Equatable {
@@ -63,30 +80,58 @@ public struct AssistantUse: Decodable, Sendable, Equatable {
         func rows(_ key: Key, _ id: String) throws -> [Row] {
             try raw.decode([[String: JSON]].self, forKey: key).map { one in
                 let user = one["user"].fields
-                return Row(id: one[id].words, title: user["displayName"].words.isEmpty ? one[id].words : user["displayName"].words, about: user["email"].words, questions: one["requestCount"].number ?? 0, tokens: one["totalTokens"].number ?? 0, cost: one["costEstimate"].decimal ?? 0)
+                return Row(
+                    id: one[id].words, title: user["displayName"].words.isEmpty ? one[id].words : user["displayName"].words, about: user["email"].words,
+                    questions: one["requestCount"].number ?? 0, tokens: one["totalTokens"].number ?? 0, cost: one["costEstimate"].decimal ?? 0)
             }.sorted { ($0.tokens, $0.title) > ($1.tokens, $1.title) }
         }
         (people, models) = (try rows(.byUser, "userId"), try rows(.byModel, "modelId"))
-        recent = try raw.decode([[String: JSON]].self, forKey: .recentEvents).map { Event(id: $0["id"].words, person: $0["user"].fields["displayName"].words, model: $0["modelId"].words, tokens: ($0["promptTokens"].number ?? 0) + ($0["completionTokens"].number ?? 0), cost: $0["costEstimate"].decimal ?? 0, date: ErbilTime.moment($0["createdAt"].words)) }
+        recent = try raw.decode([[String: JSON]].self, forKey: .recentEvents).map {
+            Event(
+                id: $0["id"].words, person: $0["user"].fields["displayName"].words, model: $0["modelId"].words,
+                tokens: ($0["promptTokens"].number ?? 0) + ($0["completionTokens"].number ?? 0), cost: $0["costEstimate"].decimal ?? 0,
+                date: ErbilTime.moment($0["createdAt"].words))
+        }
     }
 }
 
 public struct AssistantPlugin: Sendable, Equatable {
-    public struct Key: Identifiable, Sendable, Equatable { public var id: String, token: String; public init(id: String, token: String = "") { (self.id, self.token) = (id, token) } }
+    public struct Key: Identifiable, Sendable, Equatable {
+        public var id: String, token: String; public init(id: String, token: String = "") { (self.id, self.token) = (id, token) }
+    }
     public var isOn: Bool, roles: Set<String>, keys: [Key]
-    init(_ raw: [String: JSON]) { (isOn, roles, keys) = (raw["enabled"].isOn ?? false, Set(raw["roles"].items.map { Optional($0).words }), raw["keys"].items.map { Key(id: Optional($0).fields["id"].words) }) }
-    public var problem: String? { keys.contains { $0.id.wholeMatch(of: /[A-Za-z0-9_-]{1,64}/) == nil } ? "A key's name has letters, numbers, - or _." : Set(keys.map(\.id)).count != keys.count ? "Two keys have the same name." : nil }
-    var body: [String: JSON] { ["enabled": .bool(isOn), "roles": .list(roles.sorted().map(JSON.string)), "keys": .list(keys.map { key in .object(key.token.isEmpty ? ["id": .string(key.id)] : ["id": .string(key.id), "token": .string(key.token)]) })] }
+    init(_ raw: [String: JSON]) {
+        (isOn, roles, keys) = (raw["enabled"].isOn ?? false, Set(raw["roles"].items.map { Optional($0).words }), raw["keys"].items.map { Key(id: Optional($0).fields["id"].words) })
+    }
+    public var problem: String? {
+        keys.contains { $0.id.wholeMatch(of: /[A-Za-z0-9_-]{1,64}/) == nil }
+            ? "A key's name has letters, numbers, - or _." : Set(keys.map(\.id)).count != keys.count ? "Two keys have the same name." : nil
+    }
+    var body: [String: JSON] {
+        [
+            "enabled": .bool(isOn), "roles": .list(roles.sorted().map(JSON.string)),
+            "keys": .list(keys.map { key in .object(key.token.isEmpty ? ["id": .string(key.id)] : ["id": .string(key.id), "token": .string(key.token)]) })
+        ]
+    }
 }
 
 public struct AssistantFolder: Decodable, Identifiable, Sendable, Equatable { public var id: String, name: String, slug: String, isShared: Bool }
-public struct AssistantAudit: Decodable, Identifiable, Sendable, Equatable { public var id: String, path: String, action: String, actor: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) } }
-public struct AssistantOwnedNote: Decodable, Identifiable, Sendable, Equatable { public var path: String, version: String, isShared: Bool?, sizeBytes: Int?; public var id: String { path }; public var note: AssistantNote { AssistantNote(path: path, version: version) } }
+public struct AssistantAudit: Decodable, Identifiable, Sendable, Equatable {
+    public var id: String, path: String, action: String, actor: String; var createdAt: String?; public var date: Date? { createdAt.flatMap(ErbilTime.moment) }
+}
+public struct AssistantOwnedNote: Decodable, Identifiable, Sendable, Equatable {
+    public var path: String, version: String, isShared: Bool?, sizeBytes: Int?; public var id: String { path };
+    public var note: AssistantNote { AssistantNote(path: path, version: version) }
+}
 
 public extension Workspace {
-    private func ask<Value: Decodable & Sendable>(_ path: String, _ query: [String: String?] = [:], as type: Value.Type) async throws -> Value { try await http.read(.assistant, "admin/\(path)", query: query, as: type) }
+    private func ask<Value: Decodable & Sendable>(_ path: String, _ query: [String: String?] = [:], as type: Value.Type) async throws -> Value {
+        try await http.read(.assistant, "admin/\(path)", query: query, as: type)
+    }
 
-    func assistantAccounts() async throws -> [AssistantAccount] { struct Answer: Decodable, Sendable { var users: [AssistantAccount] }; return try await ask("users", as: Answer.self).users }
+    func assistantAccounts() async throws -> [AssistantAccount] {
+        struct Answer: Decodable, Sendable { var users: [AssistantAccount] }; return try await ask("users", as: Answer.self).users
+    }
     func changeAssistantAccounts(_ ids: [String], status: AssistantAccount.Status? = nil, isAdmin: Bool? = nil) async throws {
         var body: [String: JSON] = ids.count == 1 ? ["userId": .string(ids[0])] : ["userIds": .list(ids.map(JSON.string))]
         if let status { body["status"] = .string(status.rawValue) }
@@ -95,10 +140,16 @@ public extension Workspace {
     }
     func deleteAssistantAccount(_ id: String) async throws { try await http.send(.assistant, "DELETE", "admin/users", query: ["userId": id]) }
 
-    func assistantBrains() async throws -> [AssistantBrain] { struct Answer: Decodable, Sendable { var models: [AssistantBrain] }; return try await ask("models", as: Answer.self).models }
-    func turnBrains(_ ids: [String], isOn: Bool) async throws { try await http.send(.assistant, "POST", "admin/models", ["action": "bulk", "modelIds": .list(ids.map(JSON.string)), "isActive": .bool(isOn)]) }
+    func assistantBrains() async throws -> [AssistantBrain] {
+        struct Answer: Decodable, Sendable { var models: [AssistantBrain] }; return try await ask("models", as: Answer.self).models
+    }
+    func turnBrains(_ ids: [String], isOn: Bool) async throws {
+        try await http.send(.assistant, "POST", "admin/models", ["action": "bulk", "modelIds": .list(ids.map(JSON.string)), "isActive": .bool(isOn)])
+    }
     func renameBrain(_ id: String, _ name: String) async throws { try await http.send(.assistant, "PATCH", "admin/models", ["modelId": .string(id), "name": .string(name)]) }
-    func addBrain(_ id: String, _ name: String) async throws { try await http.send(.assistant, "POST", "admin/models", ["action": "add", "modelId": .string(id), "name": .string(name)]) }
+    func addBrain(_ id: String, _ name: String) async throws {
+        try await http.send(.assistant, "POST", "admin/models", ["action": "add", "modelId": .string(id), "name": .string(name)])
+    }
     func fetchBrains() async throws { try await http.send(.assistant, "POST", "admin/models", ["action": "sync"]) }
     func assistantDirectory() async throws -> AssistantDirectory { try await http.get("workspace/ai-directory") }
 
@@ -114,20 +165,46 @@ public extension Workspace {
     func assistantPlugin() async throws -> AssistantPlugin { AssistantPlugin(try await ask("plugins", as: [String: JSON].self)) }
     func saveAssistantPlugin(_ plugin: AssistantPlugin) async throws { try await http.send(.assistant, "PUT", "admin/plugins", plugin.body) }
 
-    func notes(of person: String) async throws -> [AssistantOwnedNote] { struct Answer: Decodable, Sendable { var files: [AssistantOwnedNote] }; return try await ask("memory", ["userId": person], as: Answer.self).files }
-    func note(_ path: String, of person: String) async throws -> AssistantNote { struct Answer: Decodable, Sendable { var file: AssistantNote }; return try await ask("memory", ["userId": person, "path": path], as: Answer.self).file }
-    func revisions(_ path: String, of person: String) async throws -> [AssistantRevision] { struct Answer: Decodable, Sendable { var revisions: [AssistantRevision] }; return try await ask("memory", ["userId": person, "path": path, "revisions": "true"], as: Answer.self).revisions }
-    func audits(of person: String) async throws -> [AssistantAudit] { struct Answer: Decodable, Sendable { var audits: [AssistantAudit] }; return try await ask("memory", ["userId": person, "audits": "true"], as: Answer.self).audits }
-    private func writeNote(_ action: String?, of person: String, _ body: [String: JSON] = [:]) async throws { try await http.send(.assistant, "PUT", "admin/memory", body.merging(["userId": .string(person)]) { $1 }.merging(action.map { ["action": .string($0)] } ?? [:]) { $1 }) }
-    func saveNote(_ note: AssistantNote, _ content: String, of person: String) async throws { try await writeNote(nil, of: person, ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)]) }
-    func restoreNote(_ path: String, _ revision: String, of person: String) async throws { try await writeNote("restore_revision", of: person, ["path": .string(path), "revisionId": .string(revision)]) }
-    func shareNote(_ path: String, _ isShared: Bool, of person: String) async throws { try await writeNote("set_shared", of: person, ["path": .string(path), "isShared": .bool(isShared)]) }
-    func copyNote(_ path: String, of person: String, to others: [String]) async throws { try await writeNote("bulk_copy", of: person, ["path": .string(path), "targetUserIds": .list(others.map(JSON.string))]) }
+    func notes(of person: String) async throws -> [AssistantOwnedNote] {
+        struct Answer: Decodable, Sendable { var files: [AssistantOwnedNote] }; return try await ask("memory", ["userId": person], as: Answer.self).files
+    }
+    func note(_ path: String, of person: String) async throws -> AssistantNote {
+        struct Answer: Decodable, Sendable { var file: AssistantNote }; return try await ask("memory", ["userId": person, "path": path], as: Answer.self).file
+    }
+    func revisions(_ path: String, of person: String) async throws -> [AssistantRevision] {
+        struct Answer: Decodable, Sendable { var revisions: [AssistantRevision] };
+        return try await ask("memory", ["userId": person, "path": path, "revisions": "true"], as: Answer.self).revisions
+    }
+    func audits(of person: String) async throws -> [AssistantAudit] {
+        struct Answer: Decodable, Sendable { var audits: [AssistantAudit] }; return try await ask("memory", ["userId": person, "audits": "true"], as: Answer.self).audits
+    }
+    private func writeNote(_ action: String?, of person: String, _ body: [String: JSON] = [:]) async throws {
+        try await http.send(.assistant, "PUT", "admin/memory", body.merging(["userId": .string(person)]) { $1 }.merging(action.map { ["action": .string($0)] } ?? [:]) { $1 })
+    }
+    func saveNote(_ note: AssistantNote, _ content: String, of person: String) async throws {
+        try await writeNote(nil, of: person, ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)])
+    }
+    func restoreNote(_ path: String, _ revision: String, of person: String) async throws {
+        try await writeNote("restore_revision", of: person, ["path": .string(path), "revisionId": .string(revision)])
+    }
+    func shareNote(_ path: String, _ isShared: Bool, of person: String) async throws {
+        try await writeNote("set_shared", of: person, ["path": .string(path), "isShared": .bool(isShared)])
+    }
+    func copyNote(_ path: String, of person: String, to others: [String]) async throws {
+        try await writeNote("bulk_copy", of: person, ["path": .string(path), "targetUserIds": .list(others.map(JSON.string))])
+    }
     func tidyNotes(of person: String) async throws { try await writeNote("consolidate", of: person) }
 
-    func assistantFolders() async throws -> [AssistantFolder] { struct Answer: Decodable, Sendable { var clients: [AssistantFolder] }; return try await http.read(.assistant, "clients", as: Answer.self).clients }
-    func folderNotes(_ id: String) async throws -> [AssistantNote] { struct Answer: Decodable, Sendable { struct Client: Decodable, Sendable { var files: [AssistantNote] }; var client: Client }; return try await http.read(.assistant, "clients/\(id)", as: Answer.self).client.files }
+    func assistantFolders() async throws -> [AssistantFolder] {
+        struct Answer: Decodable, Sendable { var clients: [AssistantFolder] }; return try await http.read(.assistant, "clients", as: Answer.self).clients
+    }
+    func folderNotes(_ id: String) async throws -> [AssistantNote] {
+        struct Answer: Decodable, Sendable { struct Client: Decodable, Sendable { var files: [AssistantNote] }; var client: Client };
+        return try await http.read(.assistant, "clients/\(id)", as: Answer.self).client.files
+    }
     func addAssistantFolder(_ name: String) async throws { try await http.send(.assistant, "POST", "clients", ["name": .string(name)]) }
     func shareAssistantFolder(_ id: String, _ isShared: Bool) async throws { try await http.send(.assistant, "PATCH", "clients/\(id)", ["isShared": .bool(isShared)]) }
-    func saveFolderNote(_ note: AssistantNote, _ content: String, in folder: String) async throws { try await http.send(.assistant, "PUT", "clients/\(folder)", ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)]) }
+    func saveFolderNote(_ note: AssistantNote, _ content: String, in folder: String) async throws {
+        try await http.send(.assistant, "PUT", "clients/\(folder)", ["path": .string(note.path), "content": .string(content), "if_version": .string(note.version)])
+    }
 }

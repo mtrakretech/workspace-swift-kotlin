@@ -24,7 +24,9 @@ struct Panel<Content: View>: View {
     }
 
     private static var plain: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Look.raised, Look.raisedLow], startPoint: .topLeading, endPoint: .bottomTrailing)) }
-    private static var line: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+    private static var line: AnyShapeStyle {
+        AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
     private static var winterLine: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xD5ECFF).opacity(0.34), Winter.line], startPoint: .top, endPoint: .bottom)) }
 }
 
@@ -49,11 +51,17 @@ struct MainButton: View {
     var action: () -> Void
 
     var body: some View {
-        Button { if !isBusy { action() } } label: {
+        Button {
+            if !isBusy { action() }
+        } label: {
             ZStack {
                 if isBusy { ProgressView().tint(Look.onCream) }
-                Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
-                    .labelStyle(TightLabel()).opacity(isBusy ? 0 : 1)
+                Label {
+                    Text(title)
+                } icon: {
+                    if let icon { Image(systemName: icon) }
+                }
+                .labelStyle(TightLabel()).opacity(isBusy ? 0 : 1)
             }
             .font(.title).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 34)
         }
@@ -69,15 +77,23 @@ struct QuietButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label { Text(title) } icon: { if let icon { Image(systemName: icon) } }
-                .labelStyle(TightLabel()).font(.strong).foregroundStyle(tint).frame(maxWidth: .infinity, minHeight: 30)
+            Label {
+                Text(title)
+            } icon: {
+                if let icon { Image(systemName: icon) }
+            }
+            .labelStyle(TightLabel()).font(.strong).foregroundStyle(tint).frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
     }
 }
 
 struct TightLabel: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { HStack(spacing: 8) { configuration.icon; configuration.title } }
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 8) {
+            configuration.icon; configuration.title
+        }
+    }
 }
 
 /// Text that people wrote. Kurdish and Arabic stand on the right, also inside an English screen.
@@ -156,7 +172,8 @@ final class Pictures {
         var request = URLRequest(url: url)
         request.setValue(Browser.userAgent, forHTTPHeaderField: "User-Agent")
         guard let (data, answer) = try? await session.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200,
-              let small = await Self.small(data, side: side) else { return nil }
+            let small = await Self.small(data, side: side)
+        else { return nil }
         kept.setObject(small, forKey: name)
         return small
     }
@@ -172,7 +189,7 @@ final class Pictures {
     @concurrent private static func small(_ data: Data, side: CGFloat) async -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(side, 32) * 1.4,
+            kCGImageSourceThumbnailMaxPixelSize: max(side, 32) * 1.4
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return UIImage(cgImage: image)
@@ -255,8 +272,11 @@ struct Logo: View {
 
     var body: some View {
         ZStack {
-            if let picture { Image(uiImage: picture).resizable().scaledToFit() }
-            else { Text(name.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5) }
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFit()
+            } else {
+                Text(name.initials).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5)
+            }
         }
         .frame(width: size, height: size).accessibilityElement().accessibilityLabel(name)
         .task(id: address) { picture = await Pictures.shared.picture(address, side: size * scale) }
@@ -330,7 +350,8 @@ struct ViolaFace: Shape {
         for (x, y) in [(751.58, 218.74), (541.64, 351.97), (329.84, 218.62), (329.84, 409.88)] { path.addLine(to: point(x, y)) }
         var drawn = path.strokedPath(StrokeStyle(lineWidth: 68 * scale, lineCap: .round, lineJoin: .round))
         for x in [605.76, 408.47] {
-            drawn.addRoundedRect(in: CGRect(origin: point(x, 461.52), size: CGSize(width: 65.76 * scale, height: 109.61 * scale)), cornerSize: CGSize(width: 32.88 * scale, height: 32.88 * scale))
+            drawn.addRoundedRect(
+                in: CGRect(origin: point(x, 461.52), size: CGSize(width: 65.76 * scale, height: 109.61 * scale)), cornerSize: CGSize(width: 32.88 * scale, height: 32.88 * scale))
         }
         return drawn
     }

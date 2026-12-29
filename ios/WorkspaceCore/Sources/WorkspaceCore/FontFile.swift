@@ -6,8 +6,9 @@ public enum FontFile {
 
     /// The names that a font carries, by the number the format gives them.
     public static let names: [(id: Int, title: String)] = [
-        (1, "Family"), (2, "Style"), (4, "Full name"), (6, "PostScript name"), (5, "Version"), (0, "Copyright"), (7, "Trademark"), (8, "Manufacturer"), (9, "Designer"), (10, "Description"),
-        (11, "Manufacturer's website"), (12, "Designer's website"), (13, "Licence"), (14, "Licence website"), (16, "Typographic family"), (17, "Typographic style"),
+        (1, "Family"), (2, "Style"), (4, "Full name"), (6, "PostScript name"), (5, "Version"), (0, "Copyright"), (7, "Trademark"), (8, "Manufacturer"), (9, "Designer"),
+        (10, "Description"),
+        (11, "Manufacturer's website"), (12, "Designer's website"), (13, "Licence"), (14, "Licence website"), (16, "Typographic family"), (17, "Typographic style")
     ]
 
     public static func problem(_ names: [Int: String]) -> String? {
@@ -19,10 +20,14 @@ public enum FontFile {
     private struct Table { var tag: String; var bytes: [UInt8] }
     private static func two(_ bytes: [UInt8], _ at: Int) -> Int { Int(bytes[at]) << 8 | Int(bytes[at + 1]) }
     private static func four(_ bytes: [UInt8], _ at: Int) -> Int { two(bytes, at) << 16 | two(bytes, at + 2) }
-    private static func put(_ value: Int, _ size: Int, _ bytes: inout [UInt8], _ at: Int) { for step in 0 ..< size { bytes[at + step] = UInt8(truncatingIfNeeded: value >> (8 * (size - 1 - step))) } }
+    private static func put(_ value: Int, _ size: Int, _ bytes: inout [UInt8], _ at: Int) {
+        for step in 0 ..< size { bytes[at + step] = UInt8(truncatingIfNeeded: value >> (8 * (size - 1 - step))) }
+    }
 
     private static func tables(_ file: [UInt8]) throws -> [Table] {
-        guard file.count >= 12, [0x0001_0000, 0x4F54_544F, 0x7472_7565].contains(four(file, 0)) else { throw Problem(errorDescription: "Only TTF and OTF files can be renamed. This one stays as it is.") }
+        guard file.count >= 12, [0x0001_0000, 0x4F54_544F, 0x7472_7565].contains(four(file, 0)) else {
+            throw Problem(errorDescription: "Only TTF and OTF files can be renamed. This one stays as it is.")
+        }
         let count = two(file, 4)
         guard (1 ... 200).contains(count), 12 + count * 16 <= file.count else { throw Problem(errorDescription: "This font file is damaged.") }
         return try (0 ..< count).map { one in
@@ -36,10 +41,14 @@ public enum FontFile {
     public static func rename(_ data: Data, _ names: [Int: String]) throws -> Data {
         let file = [UInt8](data)
         var tables = try tables(file)
-        if let sign = tables.first(where: { $0.tag == "DSIG" }), sign.bytes.count != 8 || two(sign.bytes, 4) != 0 { throw Problem(errorDescription: "This font is signed by its maker, and a change would break the signature.") }
+        if let sign = tables.first(where: { $0.tag == "DSIG" }), sign.bytes.count != 8 || two(sign.bytes, 4) != 0 {
+            throw Problem(errorDescription: "This font is signed by its maker, and a change would break the signature.")
+        }
         guard let place = tables.firstIndex(where: { $0.tag == "name" }), tables[place].bytes.count >= 6 else { throw Problem(errorDescription: "This font has no names.") }
         let table = tables[place].bytes, count = two(table, 2), storage = two(table, 4)
-        guard two(table, 0) == 0, 6 + count * 12 <= table.count, storage <= table.count else { throw Problem(errorDescription: "The names of this font are written in a way that can't be changed here.") }
+        guard two(table, 0) == 0, 6 + count * 12 <= table.count, storage <= table.count else {
+            throw Problem(errorDescription: "The names of this font are written in a way that can't be changed here.")
+        }
         var header = Array(table[0 ..< 6 + count * 12]), words: [UInt8] = [], found: Set<Int> = []
         put(header.count, 2, &header, 4)
         for record in 0 ..< count {
@@ -48,16 +57,22 @@ public enum FontFile {
             var text = Array(table[storage + offset ..< storage + offset + length])
             if let name = names[id] {
                 found.insert(id)
-                if platform == 0 || platform == 3 { text = name.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 255)] } }
-                else if platform == 1, name.utf8.allSatisfy({ (0x20 ... 0x7E).contains($0) }) { text = Array(name.utf8) }
-                else { throw Problem(errorDescription: "This font keeps an old copy of the name that only holds English letters.") }
+                if platform == 0 || platform == 3 {
+                    text = name.utf16.flatMap { [UInt8($0 >> 8), UInt8($0 & 255)] }
+                } else if platform == 1, name.utf8.allSatisfy({ (0x20 ... 0x7E).contains($0) }) {
+                    text = Array(name.utf8)
+                } else {
+                    throw Problem(errorDescription: "This font keeps an old copy of the name that only holds English letters.")
+                }
             }
             guard text.count <= 65535, words.count + text.count <= 65535 else { throw Problem(errorDescription: "The names are too long.") }
             put(text.count, 2, &header, at + 8)
             put(words.count, 2, &header, at + 10)
             words += text
         }
-        if let missing = names.keys.sorted().first(where: { !found.contains($0) }) { throw Problem(errorDescription: "This font has no \((self.names.first { $0.id == missing }?.title ?? "such name").lowercased()), so it was not changed.") }
+        if let missing = names.keys.sorted().first(where: { !found.contains($0) }) {
+            throw Problem(errorDescription: "This font has no \((self.names.first { $0.id == missing }?.title ?? "such name").lowercased()), so it was not changed.")
+        }
         tables[place].bytes = header + words
         guard let head = tables.firstIndex(where: { $0.tag == "head" }), tables[head].bytes.count >= 12 else { throw Problem(errorDescription: "This font file is damaged.") }
         put(0, 4, &tables[head].bytes, 8)
@@ -114,7 +129,9 @@ public enum ZipFile {
             }
             let title = Data(name.utf8), size = file.data.count
             // Bit 11 says that the names are UTF-8. The day is 1 January 1980: a ZIP must have one.
-            let about = little(20, 2) + little(0x800, 2) + little(0, 2) + little(0, 2) + little(33, 2) + little(Int(sum(file.data)), 4) + little(size, 4) + little(size, 4) + little(title.count, 2) + little(0, 2)
+            let about =
+                little(20, 2) + little(0x800, 2) + little(0, 2) + little(0, 2) + little(33, 2) + little(Int(sum(file.data)), 4) + little(size, 4) + little(size, 4)
+                + little(title.count, 2) + little(0, 2)
             list += little(0x0201_4B50, 4) + little(20, 2) + about + little(0, 2) + little(0, 2) + little(0, 2) + little(0, 4) + little(body.count, 4) + title
             body += little(0x0403_4B50, 4) + about + title + file.data
         }
@@ -126,7 +143,9 @@ public enum ZipFile {
         let file = [UInt8](data)
         func number(_ at: Int, _ size: Int) -> Int { (0 ..< size).reduce(0) { $0 | Int(file[at + $1]) << (8 * $1) } }
         let broken = Problem(errorDescription: "This ZIP file can't be opened.")
-        guard file.count >= 22, let end = stride(from: file.count - 22, through: max(0, file.count - 65557), by: -1).first(where: { number($0, 4) == 0x0605_4B50 }) else { throw broken }
+        guard file.count >= 22, let end = stride(from: file.count - 22, through: max(0, file.count - 65557), by: -1).first(where: { number($0, 4) == 0x0605_4B50 }) else {
+            throw broken
+        }
         var at = number(end + 16, 4), total = 0, found: [(name: String, data: Data)] = []
         for _ in 0 ..< number(end + 10, 2) {
             guard at + 46 <= file.count, number(at, 4) == 0x0201_4B50 else { throw broken }
@@ -169,5 +188,7 @@ public extension Workspace {
         form.add("edited", file: edited, named: name, type: "application/octet-stream")
         _ = try await http.post("workspace/fonts", form: form)
     }
-    nonisolated func sharedFont(_ font: SharedFont, isEdited: Bool) -> URL { http.site.appending(path: "clients-calendar/workspace/fonts/\(font.id)/\(isEdited ? "edited" : "original")") }
+    nonisolated func sharedFont(_ font: SharedFont, isEdited: Bool) -> URL {
+        http.site.appending(path: "clients-calendar/workspace/fonts/\(font.id)/\(isEdited ? "edited" : "original")")
+    }
 }

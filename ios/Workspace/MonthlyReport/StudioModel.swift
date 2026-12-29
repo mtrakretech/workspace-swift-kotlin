@@ -73,7 +73,9 @@ final class StudioModel {
     func read(_ clients: [ReportStudio.Client]) {
         let ready = clients.filter { !$0.sources(settings.channels).isEmpty }
         guard reading == nil else { return }
-        guard let first = ready.first else { return person.tell(clients.count == 1 ? "Add an Instagram profile first." : "No chosen client has an Instagram profile.", isProblem: true) }
+        guard let first = ready.first else {
+            return person.tell(clients.count == 1 ? "Add an Instagram profile first." : "No chosen client has an Instagram profile.", isProblem: true)
+        }
         reading = Reading(name: first.name, done: 0, total: ready.count)
         // A reading that is cut off when the app goes to the back is started again by hand; this gives it the time iOS allows.
         let rest = UIApplication.shared.beginBackgroundTask()
@@ -91,8 +93,14 @@ final class StudioModel {
             }
             let isStopped = Task.isCancelled
             reading = nil
-            if isStopped { person.tell("Stopped. The posts read so far are saved.") }
-            else if ready.count > 1 || failed.isEmpty { person.tell(failed.isEmpty ? (ready.count == 1 ? "\(first.name) is up to date." : "\(ready.count) clients are up to date.") : "\(ready.count - failed.count) of \(ready.count) are up to date. Not read: \(failed.joined(separator: ", ")).", isProblem: !failed.isEmpty) }
+            if isStopped {
+                person.tell("Stopped. The posts read so far are saved.")
+            } else if ready.count > 1 || failed.isEmpty {
+                person.tell(
+                    failed.isEmpty
+                        ? (ready.count == 1 ? "\(first.name) is up to date." : "\(ready.count) clients are up to date.")
+                        : "\(ready.count - failed.count) of \(ready.count) are up to date. Not read: \(failed.joined(separator: ", ")).", isProblem: !failed.isEmpty)
+            }
             UIApplication.shared.endBackgroundTask(rest)
         }
     }

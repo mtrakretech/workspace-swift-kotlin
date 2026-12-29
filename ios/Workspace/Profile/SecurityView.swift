@@ -31,7 +31,10 @@ struct SecurityView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         head("envelope", "Email", "Now: \(person.account.email)")
                         if problem?.part == .email { Message(text: problem?.words ?? "", isProblem: true) }
-                        Field(label: "New email") { TextField("you@example.com", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(hasCode) }
+                        Field(label: "New email") {
+                            TextField("you@example.com", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                                .autocorrectionDisabled().disabled(hasCode)
+                        }
                         if hasCode {
                             Text("The code is on its way to \(person.account.email). It works for 10 minutes.").font(.note).foregroundStyle(Look.quiet)
                             CodeBoxes(code: $code, count: 6)
@@ -53,7 +56,9 @@ struct SecurityView: View {
     private func head(_ icon: String, _ title: String, _ words: String) -> some View {
         HStack(spacing: 14) {
             Image(systemName: icon).font(.system(size: 18)).foregroundStyle(Look.cream).frame(width: 44, height: 44).background(Look.cream.opacity(0.1), in: .circle)
-            VStack(alignment: .leading, spacing: 3) { Text(title).font(.title); Text(words).font(.small).foregroundStyle(Look.quiet) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.title); Text(words).font(.small).foregroundStyle(Look.quiet)
+            }
         }
     }
 
@@ -82,7 +87,8 @@ struct SecurityView: View {
     private func changeEmail() async {
         let account = person.account
         await work(.email) {
-            try await person.workspace.saveProfile(name: account.name, email: email, username: account.username ?? "", phone: account.phone ?? "", job: account.jobTitle ?? "", code: code)
+            try await person.workspace.saveProfile(
+                name: account.name, email: email, username: account.username ?? "", phone: account.phone ?? "", job: account.jobTitle ?? "", code: code)
             await person.app.checkNow()
             (email, code, hasCode) = ("", "", false)
             person.tell("Your email is changed.")

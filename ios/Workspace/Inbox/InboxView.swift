@@ -15,7 +15,11 @@ struct InboxView: View {
                     let items = inbox.items.filter { kind == .all || $0.isReminder == (kind == .reminders) }
                     if items.isEmpty { Quiet(icon: "bell", title: "Nothing here yet").padding(.top, 60) }
                     ForEach(items) { item in
-                        Button { open(item) } label: { InboxRow(item: item) }.buttonStyle(.press)
+                        Button {
+                            open(item)
+                        } label: {
+                            InboxRow(item: item)
+                        }.buttonStyle(.press)
                     }
                 } else if let problem = person.inbox.error {
                     Quiet(icon: "wifi.slash", title: "Could not load your notifications", words: problem, retry: person.inbox.refreshSoon)
@@ -48,7 +52,9 @@ private struct InboxRow: View {
     var body: some View {
         Panel(padding: 14) {
             HStack(alignment: .top, spacing: 12) {
-                if let logo = item.logoUrl { Portrait(address: logo, name: item.title, size: 42) } else {
+                if let logo = item.logoUrl {
+                    Portrait(address: logo, name: item.title, size: 42)
+                } else {
                     Image(systemName: item.isReminder ? "alarm" : "bell").foregroundStyle(Look.cream).frame(width: 42, height: 42).background(Look.cream.opacity(0.1), in: .circle)
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -76,14 +82,17 @@ struct SearchView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
-                if let problem { Quiet(icon: "wifi.slash", title: "Search did not work", words: problem) }
-                else if let found {
+                if let problem {
+                    Quiet(icon: "wifi.slash", title: "Search did not work", words: problem)
+                } else if let found {
                     if found.isEmpty { Quiet(icon: "magnifyingglass", title: "Nothing found") }
                     let groups = Dictionary(grouping: found, by: \.category)
                     ForEach(found.map(\.category).uniqued(), id: \.self) { category in
                         SectionTitle(text: category, count: groups[category]?.count).padding(.top, 8)
                         ForEach(groups[category] ?? []) { one in
-                            Button { app.open(link: one.url) } label: {
+                            Button {
+                                app.open(link: one.url)
+                            } label: {
                                 Panel(padding: 14) {
                                     Words(one.title).font(.strong).foregroundStyle(.white).lineLimit(2)
                                     if !one.subtitle.isEmpty { Words(one.subtitle).font(.note).foregroundStyle(Look.quiet).lineLimit(2).padding(.top, 3) }
@@ -92,7 +101,9 @@ struct SearchView: View {
                             .buttonStyle(.press)
                         }
                     }
-                } else { Quiet(icon: "magnifyingglass", title: "Find anything", words: "Type at least two letters.") }
+                } else {
+                    Quiet(icon: "magnifyingglass", title: "Find anything", words: "Type at least two letters.")
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }

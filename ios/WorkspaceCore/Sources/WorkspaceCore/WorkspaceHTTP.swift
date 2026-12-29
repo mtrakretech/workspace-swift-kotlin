@@ -45,10 +45,13 @@ public protocol Transport: Sendable {
 public extension Transport {
     func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
         let answer = try await send(request)
-        return (answer, AsyncThrowingStream { stream in
-            for line in String(decoding: answer.body, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false) { stream.yield(String(line)) }
-            stream.finish()
-        })
+        return (
+            answer,
+            AsyncThrowingStream { stream in
+                for line in String(decoding: answer.body, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false) { stream.yield(String(line)) }
+                stream.finish()
+            }
+        )
     }
 }
 
@@ -140,10 +143,12 @@ public actor WorkspaceHTTP {
 
     private func moved(_ answer: Answer, from url: URL) -> Moved? {
         guard (300 ..< 400).contains(answer.status), !answer.leadsToSignIn, let place = answer.location.flatMap({ URL(string: $0, relativeTo: url)?.absoluteURL }),
-              place.host() == site.host(), place.path().contains("/clients-calendar/"), url.query()?.contains("moved=1") != true,
-              var parts = URLComponents(url: place, resolvingAgainstBaseURL: false) else { return nil }
+            place.host() == site.host(), place.path().contains("/clients-calendar/"), url.query()?.contains("moved=1") != true,
+            var parts = URLComponents(url: place, resolvingAgainstBaseURL: false)
+        else { return nil }
         // The mark keeps two pages that point at each other from going round for ever.
-        parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "workspace_embed" } + [URLQueryItem(name: "workspace_embed", value: "1"), URLQueryItem(name: "moved", value: "1")]
+        parts.queryItems =
+            (parts.queryItems ?? []).filter { $0.name != "workspace_embed" } + [URLQueryItem(name: "workspace_embed", value: "1"), URLQueryItem(name: "moved", value: "1")]
         parts.fragment = nil
         return parts.url.map(Moved.init)
     }
@@ -229,7 +234,9 @@ public actor WorkspaceHTTP {
     // MARK: The services beside the calendar
 
     /// They live on the same site, know the person by the same cookie, and ask a write for the page it came from.
-    public enum Service: String, Sendable { case logoBrief = "logo-brief/api", bioLink = "bio-link/api", monthlyReport = "monthly-report/api", assistant = "api", branding = "branding-presentation" }
+    public enum Service: String, Sendable {
+        case logoBrief = "logo-brief/api", bioLink = "bio-link/api", monthlyReport = "monthly-report/api", assistant = "api", branding = "branding-presentation"
+    }
 
     public func read<Value: Decodable & Sendable>(_ service: Service, _ path: String, query: [String: String?] = [:], as type: Value.Type = Value.self) async throws -> Value {
         try Self.decode(try await call(service, "GET", path, query: query))
@@ -246,7 +253,9 @@ public actor WorkspaceHTTP {
     }
 
     /// A service that cannot reach the calendar says 401 too. That must not sign the person out.
-    public func call(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]) async throws -> Data {
+    public func call(
+        _ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]
+    ) async throws -> Data {
         let answer = try await send(ask(service, method, path, query: query, body: body, type: type, headers: headers))
         if answer.status == 401 {
             // Viola AI has a sign-in of its own, made from the workspace's. It is renewed once, unseen.
@@ -296,10 +305,14 @@ public actor WorkspaceHTTP {
     }
 
     private func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
-        do { return try await transport.open(request) } catch let error as WorkspaceError { throw error } catch { throw Task.isCancelled || (error as? URLError)?.code == .cancelled ? CancellationError() : WorkspaceError.offline }
+        do { return try await transport.open(request) } catch let error as WorkspaceError { throw error } catch {
+            throw Task.isCancelled || (error as? URLError)?.code == .cancelled ? CancellationError() : WorkspaceError.offline
+        }
     }
 
-    private func ask(_ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]) -> URLRequest {
+    private func ask(
+        _ service: Service, _ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, type: String? = nil, headers: [String: String] = [:]
+    ) -> URLRequest {
         var url = site.appending(path: service.rawValue).appending(path: path)
         let items = query.compactMap { name, value in value.map { URLQueryItem(name: name, value: $0) } }
         if !items.isEmpty { url.append(queryItems: items.sorted { $0.name < $1.name }) }
@@ -321,7 +334,9 @@ public actor WorkspaceHTTP {
                 brandingToken = Self.pageToken(try checked(try await send(request)).body)
                 guard brandingToken != nil else { throw WorkspaceError.unreadable }
             }
-            do { return try await call(.branding, "POST", "api.php", query: ["action": action], body: body, type: type, headers: ["X-CSRF-Token": brandingToken ?? ""]) } catch WorkspaceError.notAllowed(let words) {
+            do {
+                return try await call(.branding, "POST", "api.php", query: ["action": action], body: body, type: type, headers: ["X-CSRF-Token": brandingToken ?? ""])
+            } catch WorkspaceError.notAllowed(let words) {
                 // Its session ended, and a new one has a new token.
                 brandingToken = nil
                 if isSecond { throw WorkspaceError.notAllowed(words) }
@@ -336,9 +351,11 @@ public actor WorkspaceHTTP {
 
     /// True when the account still waits for an administrator.
     public func signIn(email: String, password: String) async throws -> Bool {
-        let answer = try await post("workspace/login", [
-            "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)), "password": .string(password), "remember": .bool(true),
-        ])
+        let answer = try await post(
+            "workspace/login",
+            [
+                "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)), "password": .string(password), "remember": .bool(true)
+            ])
         // Signing in starts a new session, and with it a new token.
         forgetSession()
         return (try? JSONDecoder().decode(SignInAnswer.self, from: answer))?.pending == true
@@ -454,7 +471,8 @@ public struct FormBody: Sendable {
     }
 
     public mutating func add(_ name: String, file: Data, named fileName: String, type: String) {
-        parts.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(Self.quoted(name))\"; filename=\"\(Self.quoted(fileName))\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
+        parts.append(
+            Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(Self.quoted(name))\"; filename=\"\(Self.quoted(fileName))\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
         parts.append(file)
         parts.append(Data("\r\n".utf8))
     }
@@ -473,9 +491,12 @@ public enum JSON: Codable, Sendable, Equatable {
 
     public init(from decoder: any Decoder) throws {
         let box = try decoder.singleValueContainer()
-        self = if box.decodeNil() { .null } else if let value = try? box.decode(Bool.self) { .bool(value) } else if let value = try? box.decode(Int.self) { .int(value) }
-        else if let value = try? box.decode(Double.self) { .number(value) } else if let value = try? box.decode(String.self) { .string(value) }
-        else if let value = try? box.decode([JSON].self) { .list(value) } else { try .object(box.decode([String: JSON].self)) }
+        self =
+            if box.decodeNil() { .null } else if let value = try? box.decode(Bool.self) { .bool(value) } else if let value = try? box.decode(Int.self) {
+                .int(value)
+            } else if let value = try? box.decode(Double.self) { .number(value) } else if let value = try? box.decode(String.self) {
+                .string(value)
+            } else if let value = try? box.decode([JSON].self) { .list(value) } else { try .object(box.decode([String: JSON].self)) }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -501,13 +522,28 @@ extension JSON {
 
 extension JSON? {
     var words: String {
-        switch self { case .string(let text)?: text; case .int(let number)?: String(number); case .number(let number)?: String(number); default: "" }
+        switch self {
+        case .string(let text)?: text;
+        case .int(let number)?: String(number);
+        case .number(let number)?: String(number);
+        default: ""
+        }
     }
     var number: Int? {
-        switch self { case .int(let number)?: number; case .number(let number)?: Int(number); case .string(let text)?: Int(text); default: nil }
+        switch self {
+        case .int(let number)?: number;
+        case .number(let number)?: Int(number);
+        case .string(let text)?: Int(text);
+        default: nil
+        }
     }
     var decimal: Double? {
-        switch self { case .int(let number)?: Double(number); case .number(let number)?: number; case .string(let text)?: Double(text); default: nil }
+        switch self {
+        case .int(let number)?: Double(number);
+        case .number(let number)?: number;
+        case .string(let text)?: Double(text);
+        default: nil
+        }
     }
     var isOn: Bool? { if case .bool(let value)? = self { value } else { nil } }
     var items: [JSON] { if case .list(let all)? = self { all } else { [] } }

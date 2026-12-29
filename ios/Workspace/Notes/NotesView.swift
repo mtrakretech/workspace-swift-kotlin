@@ -12,17 +12,31 @@ struct NotesView: View {
 
     var body: some View {
         List {
-            if let problem, notes == nil { Quiet(icon: "wifi.slash", title: "Your notes could not be loaded", words: problem) { Task { await load() } }.listRowBackground(Color.clear).listRowSeparator(.hidden) }
-            else if notes == nil { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 260).listRowBackground(Color.clear).listRowSeparator(.hidden) }
-            else if groups.isEmpty { Quiet(icon: "note.text", title: search.isEmpty ? "No notes yet" : "Nothing found", words: search.isEmpty ? "Only you can see your notes." : nil).padding(.top, 60).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+            if let problem, notes == nil {
+                Quiet(icon: "wifi.slash", title: "Your notes could not be loaded", words: problem) { Task { await load() } }.listRowBackground(Color.clear).listRowSeparator(
+                    .hidden)
+            } else if notes == nil {
+                ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 260).listRowBackground(Color.clear).listRowSeparator(.hidden)
+            } else if groups.isEmpty {
+                Quiet(icon: "note.text", title: search.isEmpty ? "No notes yet" : "Nothing found", words: search.isEmpty ? "Only you can see your notes." : nil).padding(.top, 60)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
             ForEach(groups, id: \.name) { group in
                 Section {
                     ForEach(group.notes) { note in
-                        Button { navigator.open(.note(id: note.id)) } label: { row(note) }
-                            .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { doomed = note }.tint(Look.late) }
-                            .contextMenu { ShareLink(item: "\(note.title)\n\(NoteText.plain(note.body))"); Button("Delete", systemImage: "trash", role: .destructive) { doomed = note } }
+                        Button {
+                            navigator.open(.note(id: note.id))
+                        } label: {
+                            row(note)
+                        }
+                        .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { doomed = note }.tint(Look.late) }
+                        .contextMenu {
+                            ShareLink(item: "\(note.title)\n\(NoteText.plain(note.body))"); Button("Delete", systemImage: "trash", role: .destructive) { doomed = note }
+                        }
                     }
-                } header: { Text(group.name).font(.strong) }
+                } header: {
+                    Text(group.name).font(.strong)
+                }
                 .listRowBackground(Look.raised)
             }
         }
@@ -31,13 +45,22 @@ struct NotesView: View {
         .navigationTitle("Notes").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New note", systemImage: "square.and.pencil") { navigator.open(.note(id: nil)) } } }
         .onAppear { Task { await load() } }
-        .confirmationDialog("Delete this note? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { note in
+        .confirmationDialog(
+            "Delete this note? This cannot be undone.",
+            isPresented: Binding {
+                doomed != nil
+            } set: {
+                if !$0 { doomed = nil }
+            }, titleVisibility: .visible, presenting: doomed
+        ) { note in
             Button("Delete note", role: .destructive) { Task { await delete(note) } }
         }
     }
 
     private var groups: [(name: String, notes: [Note])] {
-        let found = (notes ?? []).filter { search.isEmpty || $0.title.localizedStandardContains(search) || NoteText.plain($0.body).localizedStandardContains(search) }.sorted { $0.updated > $1.updated }
+        let found = (notes ?? []).filter { search.isEmpty || $0.title.localizedStandardContains(search) || NoteText.plain($0.body).localizedStandardContains(search) }.sorted {
+            $0.updated > $1.updated
+        }
         let today = Day(at: .now)
         let groups = Dictionary(grouping: found) { note in
             let day = Day(at: note.updated)

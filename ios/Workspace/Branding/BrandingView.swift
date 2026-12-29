@@ -20,26 +20,40 @@ struct BrandingView: View {
     }
 
     private var library: some View {
-        Loaded(areas: ["branding"], width: 1000) { try await person.workspace.presentations() } content: { all, _ in
+        Loaded(areas: ["branding"], width: 1000) {
+            try await person.workspace.presentations()
+        } content: { all, _ in
             HStack(spacing: 10) {
                 Figure(name: "Presentations", value: "\(all.count)")
                 Figure(name: "Open links", value: "\(all.reduce(0) { $0 + $1.openLinks })")
                 Figure(name: "Times opened", value: all.reduce(0) { $0 + $1.views }.formatted(), tint: Look.cream)
             }
             let shown = all.filter { search.isEmpty || $0.title.localizedStandardContains(search) || $0.client.localizedStandardContains(search) }
-            if shown.isEmpty { Quiet(icon: "rectangle.on.rectangle.angled", title: search.isEmpty ? "No presentations yet" : "Nothing found", words: search.isEmpty ? "Start one, then add your PDFs and pictures." : nil) }
+            if shown.isEmpty {
+                Quiet(
+                    icon: "rectangle.on.rectangle.angled", title: search.isEmpty ? "No presentations yet" : "Nothing found",
+                    words: search.isEmpty ? "Start one, then add your PDFs and pictures." : nil)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 14, alignment: .top)], spacing: 14) {
                 ForEach(shown) { one in
-                    Button { navigator.open(.presentation(id: one.id)) } label: { PresentationCard(presentation: one, number: (all.firstIndex(of: one) ?? 0) + 1) }.buttonStyle(.press)
+                    Button {
+                        navigator.open(.presentation(id: one.id))
+                    } label: {
+                        PresentationCard(presentation: one, number: (all.firstIndex(of: one) ?? 0) + 1)
+                    }.buttonStyle(.press)
                 }
             }
         }
     }
 
     private var links: some View {
-        Loaded(areas: ["branding"]) { try await person.workspace.presentationLinks() } content: { all, remote in
+        Loaded(areas: ["branding"]) {
+            try await person.workspace.presentationLinks()
+        } content: { all, remote in
             let shown = all.filter { search.isEmpty || $0.label.localizedStandardContains(search) || $0.presentation.localizedStandardContains(search) }
-            if shown.isEmpty { Quiet(icon: "link", title: search.isEmpty ? "No links yet" : "Nothing found", words: search.isEmpty ? "Open a presentation to make a link for its client." : nil) }
+            if shown.isEmpty {
+                Quiet(icon: "link", title: search.isEmpty ? "No links yet" : "Nothing found", words: search.isEmpty ? "Open a presentation to make a link for its client." : nil)
+            }
             ForEach(shown) { link in PresentationLinkRow(link: link, showsPresentation: true) { remote.refreshSoon() } }
         }
     }
@@ -84,17 +98,27 @@ struct PresentationDetailsSheet: View {
     @State private var notes = ""
 
     var body: some View {
-        FormSheet(title: presentation == nil ? "New presentation" : "Details", action: presentation == nil ? "Create" : "Save", problem: { title.trimmingCharacters(in: .whitespaces).isEmpty ? "Give the presentation a title." : nil }, send: {
-            if let presentation {
-                try await person.workspace.savePresentation(presentation.id, title: title, client: client, notes: notes)
-                saved(presentation.id)
-            } else { saved(try await person.workspace.addPresentation(title: title, client: client, notes: notes)) }
-        }) {
+        FormSheet(
+            title: presentation == nil ? "New presentation" : "Details", action: presentation == nil ? "Create" : "Save",
+            problem: { title.trimmingCharacters(in: .whitespaces).isEmpty ? "Give the presentation a title." : nil },
+            send: {
+                if let presentation {
+                    try await person.workspace.savePresentation(presentation.id, title: title, client: client, notes: notes)
+                    saved(presentation.id)
+                } else {
+                    saved(try await person.workspace.addPresentation(title: title, client: client, notes: notes))
+                }
+            }
+        ) {
             Section {
                 TextField("Title", text: $title.limited(to: 160))
                 TextField("Client or project", text: $client.limited(to: 160))
             }
-            Section { TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).lineLimit(3 ... 10) } footer: { Text("Only the studio sees the notes.") }
+            Section {
+                TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).lineLimit(3 ... 10)
+            } footer: {
+                Text("Only the studio sees the notes.")
+            }
         }
         .onAppear { if let presentation { (title, client, notes) = (presentation.title, presentation.client, presentation.notes) } }
     }
@@ -128,22 +152,35 @@ struct PresentationLinkRow: View {
                 .font(.small).foregroundStyle(Look.quiet).labelStyle(TightLabel())
                 if isOpen, let url = link.url {
                     HStack(spacing: 9) {
-                        QuietButton(title: "Copy", icon: "doc.on.doc") { UIPasteboard.general.url = url; person.tell("Link copied.") }
-                        ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").labelStyle(TightLabel()).font(.strong).frame(maxWidth: .infinity).frame(height: 46).glassEffect(.regular.interactive(), in: .capsule) }.buttonStyle(.plain)
+                        QuietButton(title: "Copy", icon: "doc.on.doc") {
+                            UIPasteboard.general.url = url; person.tell("Link copied.")
+                        }
+                        ShareLink(item: url) {
+                            Label("Share", systemImage: "square.and.arrow.up").labelStyle(TightLabel()).font(.strong).frame(maxWidth: .infinity).frame(height: 46).glassEffect(
+                                .regular.interactive(), in: .capsule)
+                        }.buttonStyle(.plain)
                         Menu("More", systemImage: "ellipsis") {
                             Button("Edit", systemImage: "slider.horizontal.3") { isEditing = true }
                             Button("Close this link", systemImage: "xmark.circle", role: .destructive) { isRevoking = true }
                         }
                         .labelStyle(.iconOnly).foregroundStyle(.white).frame(width: 46, height: 46).glassEffect(.regular.interactive(), in: .circle)
                     }
-                } else if state == .ended { QuietButton(title: "Open it again", icon: "calendar") { isEditing = true } }
+                } else if state == .ended {
+                    QuietButton(title: "Open it again", icon: "calendar") { isEditing = true }
+                }
             }
         }
         .opacity(isOpen ? 1 : 0.7)
         .sheet(isPresented: $isEditing) { PresentationLinkSheet(presentationId: link.presentationId, title: link.presentation, link: link) { changed() } }
         .confirmationDialog("Close this link?", isPresented: $isRevoking, titleVisibility: .visible) {
-            Button("Close the link", role: .destructive) { Task { await person.change("The link is closed.") { try await person.workspace.revokePresentationLink(link.presentationId, link.id) }; changed() } }
-        } message: { Text("Whoever has it can no longer open the presentation.") }
+            Button("Close the link", role: .destructive) {
+                Task {
+                    await person.change("The link is closed.") { try await person.workspace.revokePresentationLink(link.presentationId, link.id) }; changed()
+                }
+            }
+        } message: {
+            Text("Whoever has it can no longer open the presentation.")
+        }
     }
 }
 
@@ -157,25 +194,60 @@ struct PresentationLinkSheet: View {
     @State private var hasEnd = false
 
     var body: some View {
-        FormSheet(title: link == nil ? "New link" : "Edit the link", action: link == nil ? "Create" : "Save", problem: { wish.problem }, send: {
-            let url = try await person.workspace.savePresentationLink(presentationId, wish, changing: link?.id)
-            if link == nil, let url { UIPasteboard.general.url = url; person.tell("The link is ready and copied.") } else { person.tell("The link is saved.") }
-            changed()
-        }) {
+        FormSheet(
+            title: link == nil ? "New link" : "Edit the link", action: link == nil ? "Create" : "Save", problem: { wish.problem },
+            send: {
+                let url = try await person.workspace.savePresentationLink(presentationId, wish, changing: link?.id)
+                if link == nil, let url { UIPasteboard.general.url = url; person.tell("The link is ready and copied.") } else { person.tell("The link is saved.") }
+                changed()
+            }
+        ) {
             Section {
                 TextField("Name, like “Cedar team, first review”", text: $wish.label.limited(to: 160))
                 HStack(spacing: 0) {
                     Text("/").foregroundStyle(Look.quiet)
-                    TextField("cedar-cafe", text: Binding { wish.slug } set: { wish.slug = String($0.lowercased().map { $0 == " " ? "-" : $0 }.prefix(80)) }).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    TextField(
+                        "cedar-cafe",
+                        text: Binding {
+                            wish.slug
+                        } set: {
+                            wish.slug = String($0.lowercased().map { $0 == " " ? "-" : $0 }.prefix(80))
+                        }
+                    ).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-            } footer: { Text("The name is for the studio. The address is what the client sees.") }
+            } footer: {
+                Text("The name is for the studio. The address is what the client sees.")
+            }
             Section {
                 Toggle("Anyone with the address can open it", isOn: $wish.isPublic).tint(Look.gold)
                 Toggle("Clients can download the files", isOn: $wish.canDownload).tint(Look.gold)
-            } footer: { Text(wish.isPublic ? "Without a key, whoever guesses or gets the address sees the presentation." : "The address holds a private key, so only people you send it to can open it.") }
+            } footer: {
+                Text(
+                    wish.isPublic
+                        ? "Without a key, whoever guesses or gets the address sees the presentation."
+                        : "The address holds a private key, so only people you send it to can open it.")
+            }
             Section {
-                Toggle("Close it by itself", isOn: Binding { hasEnd } set: { isOn in withAnimation { hasEnd = isOn; wish.ends = isOn ? Calendar.current.date(byAdding: .day, value: 14, to: .now) : nil } }).tint(Look.gold)
-                if hasEnd { DatePicker("Until", selection: Binding { wish.ends ?? .now } set: { wish.ends = $0 }, in: Date.now...).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar) }
+                Toggle(
+                    "Close it by itself",
+                    isOn: Binding {
+                        hasEnd
+                    } set: { isOn in
+                        withAnimation {
+                            hasEnd = isOn; wish.ends = isOn ? Calendar.current.date(byAdding: .day, value: 14, to: .now) : nil
+                        }
+                    }
+                ).tint(Look.gold)
+                if hasEnd {
+                    DatePicker(
+                        "Until",
+                        selection: Binding {
+                            wish.ends ?? .now
+                        } set: {
+                            wish.ends = $0
+                        }, in: Date.now...
+                    ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+                }
             }
         }
         .onAppear {

@@ -61,7 +61,8 @@ public struct TimeRequest: Decodable, Sendable, Identifiable {
     public var punchAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, userId = "user_id", name, kind, status, hasPhoto = "has_photo", approval, createdAt = "created_at", startDate = "start_date", endDate = "end_date", punchAt = "punch_at"
+        case id, userId = "user_id", name, kind, status, hasPhoto = "has_photo", approval, createdAt = "created_at", startDate = "start_date", endDate = "end_date", punchAt =
+            "punch_at"
     }
 
     public var created: Date { ErbilTime.moment(createdAt) ?? .distantPast }
@@ -164,7 +165,9 @@ public struct ClockBook: Decodable, Sendable {
         @Fallback<Blank> public var checkIn: String
         @Fallback<Blank> public var checkOut: String
         public var cancelledAt: String?
-        enum CodingKeys: String, CodingKey { case id, employeeId = "employee_id", kind, start, end, reason, checkIn = "check_in", checkOut = "check_out", cancelledAt = "cancelled_at" }
+        enum CodingKeys: String, CodingKey {
+            case id, employeeId = "employee_id", kind, start, end, reason, checkIn = "check_in", checkOut = "check_out", cancelledAt = "cancelled_at"
+        }
         public var canBeEdited: Bool { cancelledAt == nil && ["times", "arrival", "departure"].contains(kind) }
     }
     public struct Leave: Decodable, Sendable, Identifiable {
@@ -240,8 +243,10 @@ public struct ClockCorrection: Sendable, Equatable {
     }
 
     public var body: [String: JSON] {
-        var body: [String: JSON] = ["employee_id": .string(employee ?? ""), "kind": .string(kind.rawValue), "start": .string("\(start)"), "end": .string("\(kind.hasEnd ? end : start)"),
-                                    "friday": .bool(kind.asksForFriday && worksFriday), "reason": .string(reason.trimmingCharacters(in: .whitespacesAndNewlines))]
+        var body: [String: JSON] = [
+            "employee_id": .string(employee ?? ""), "kind": .string(kind.rawValue), "start": .string("\(start)"), "end": .string("\(kind.hasEnd ? end : start)"),
+            "friday": .bool(kind.asksForFriday && worksFriday), "reason": .string(reason.trimmingCharacters(in: .whitespacesAndNewlines))
+        ]
         if kind.hasArrival { body["check_in"] = .string(arrival) }
         if kind.hasDeparture { body["check_out"] = .string(departure) }
         if kind == .hours { body["minutes"] = .int(Int((hours * 60).rounded())) }
@@ -261,7 +266,9 @@ public extension Workspace {
     func timeRequests(page: Int = 1) async throws -> TimeRequests { try await http.get("workspace/attendance/requests", query: ["page": "\(page)"]) }
     func requestThread(_ id: String) async throws -> RequestThread { try await http.get("workspace/attendance/requests/\(id)/messages") }
     func answer(request id: String, _ words: String) async throws { try await http.post("workspace/attendance/requests/\(id)/messages", ["body": .string(words)]) }
-    func decide(request id: String, approve: Bool) async throws { try await http.post("workspace/attendance/requests/\(id)/decision", ["decision": .string(approve ? "approved" : "declined")]) }
+    func decide(request id: String, approve: Bool) async throws {
+        try await http.post("workspace/attendance/requests/\(id)/decision", ["decision": .string(approve ? "approved" : "declined")])
+    }
     func staffChat(before: Int? = nil) async throws -> StaffChat { try await http.get("workspace/attendance/requests/chat", query: ["before": before.map(String.init)]) }
     func write(toStaff words: String) async throws { try await http.post("workspace/attendance/requests/chat", ["body": .string(words)]) }
     /// The photo is a JPG taken now, and only time off needs none.
@@ -287,9 +294,13 @@ public extension Workspace {
         if let departure { body["check_out"] = .string(departure) }
         try await http.post("workspace/attendance/manage/correction", body)
     }
-    func cancel(correction id: Int, reason: String) async throws { try await http.post("workspace/attendance/manage/correction", ["action": .string("cancel"), "id": .int(id), "reason": .string(reason)]) }
+    func cancel(correction id: Int, reason: String) async throws {
+        try await http.post("workspace/attendance/manage/correction", ["action": .string("cancel"), "id": .int(id), "reason": .string(reason)])
+    }
     func saveLeave(of employee: String, _ type: String, from start: Day, to end: Day, minutes: Int, note: String) async throws {
-        try await http.post("workspace/attendance/manage/status", ["employee_id": .string(employee), "type": .string(type), "start": .string("\(start)"), "end": .string("\(end)"), "minutes": .int(minutes), "note": .string(note)])
+        try await http.post(
+            "workspace/attendance/manage/status",
+            ["employee_id": .string(employee), "type": .string(type), "start": .string("\(start)"), "end": .string("\(end)"), "minutes": .int(minutes), "note": .string(note)])
     }
     func importScans(_ file: Data, named name: String) async throws -> Int {
         struct Answer: Decodable { @Fallback<Zero> var added: Int }

@@ -50,7 +50,9 @@ import WorkspaceCore
                 let upright = CGRect(origin: .zero, size: size).applying(turn)
                 if upright.height > 0 { ratio = upright.width / upright.height }
             }
-            end = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.restart() } }
+            end = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restart() }
+            }
         }
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: .mixWithOthers)
         restart()
@@ -68,7 +70,10 @@ import WorkspaceCore
     // MARK: Sound
 
     func restart() { film?.seek(to: .zero); film?.play(); playSound() }
-    func setSound(_ sound: StorySound?) { let isOther = sound?.track.id != draft.sound?.track.id || sound?.start != draft.sound?.start || sound?.plays != draft.sound?.plays; draft.sound = sound; if isOther { restart() } else { level() } }
+    func setSound(_ sound: StorySound?) {
+        let isOther = sound?.track.id != draft.sound?.track.id || sound?.start != draft.sound?.start || sound?.plays != draft.sound?.plays; draft.sound = sound;
+        if isOther { restart() } else { level() }
+    }
     private func level() { music.volume = Float(draft.sound?.volume ?? 100) / 100; film?.volume = isSilent ? 0 : Float(draft.sound?.original ?? 100) / 100 }
     private func playSound() {
         loop?.cancel()
@@ -97,7 +102,9 @@ import WorkspaceCore
             var new = sticker
             (new.x, new.y, new.size, new.turn) = (changing.sticker.x, changing.sticker.y, changing.sticker.size, changing.sticker.turn)
             stickers[place].sticker = new
-        } else if canAdd { stickers.append(Placed(sticker: sticker)) }
+        } else if canAdd {
+            stickers.append(Placed(sticker: sticker))
+        }
         (changing, tray) = (nil, nil)
     }
     func tap(_ one: Placed) {
@@ -133,7 +140,8 @@ import WorkspaceCore
         isBusy = false
     }
     @concurrent private static func finished(_ picture: UIImage, _ crop: StoryCrop?, _ layers: [StoryLook.Layer]) async -> Data {
-        let whole = picture.size, part = crop.map { CGRect(x: $0.x * whole.width, y: $0.y * whole.height, width: $0.w * whole.width, height: $0.h * whole.height) } ?? CGRect(origin: .zero, size: whole)
+        let whole = picture.size,
+            part = crop.map { CGRect(x: $0.x * whole.width, y: $0.y * whole.height, width: $0.w * whole.width, height: $0.h * whole.height) } ?? CGRect(origin: .zero, size: whole)
         let share = min(1, 1920 / max(part.width, part.height)), size = CGSize(width: max(1, (part.width * share).rounded()), height: max(1, (part.height * share).rounded()))
         let format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque, format.preferredRange) = (1, true, .standard)
@@ -171,8 +179,26 @@ import WorkspaceCore
 }
 
 extension StoryLook.Blend {
-    var onScreen: BlendMode { switch self { case .softLight: .softLight; case .saturation: .saturation; case .lighten: .lighten; case .colorBurn: .colorBurn; case .colorDodge: .colorDodge; case .screen: .screen } }
-    nonisolated var forPrint: CGBlendMode { switch self { case .softLight: .softLight; case .saturation: .saturation; case .lighten: .lighten; case .colorBurn: .colorBurn; case .colorDodge: .colorDodge; case .screen: .screen } }
+    var onScreen: BlendMode {
+        switch self {
+        case .softLight: .softLight;
+        case .saturation: .saturation;
+        case .lighten: .lighten;
+        case .colorBurn: .colorBurn;
+        case .colorDodge: .colorDodge;
+        case .screen: .screen
+        }
+    }
+    nonisolated var forPrint: CGBlendMode {
+        switch self {
+        case .softLight: .softLight;
+        case .saturation: .saturation;
+        case .lighten: .lighten;
+        case .colorBurn: .colorBurn;
+        case .colorDodge: .colorDodge;
+        case .screen: .screen
+        }
+    }
 }
 
 /// The finished story as one picture of 1080 by 1920.
@@ -181,17 +207,33 @@ private struct StoryPrint: View {
     var back: UIImage?
     var body: some View {
         ZStack {
-            if let back { Color(hex: 0x111111); Image(uiImage: back).resizable().aspectRatio(contentMode: StoryView.isFilling(back.size.width / max(1, back.size.height)) ? .fill : .fit).frame(width: 360, height: 640).clipped() } else { StoryPaper(back: draft.words.back) }
+            if let back {
+                Color(hex: 0x111111);
+                Image(uiImage: back).resizable().aspectRatio(contentMode: StoryView.isFilling(back.size.width / max(1, back.size.height)) ? .fill : .fit).frame(
+                    width: 360, height: 640
+                ).clipped()
+            } else {
+                StoryPaper(back: draft.words.back)
+            }
             StoryDrawing(lines: draft.lines)
-            ForEach(Array(draft.stickers.enumerated()), id: \.offset) { _, one in StickerView(sticker: one, unit: one.size / 400 * 360, isLive: false).fixedSize().rotationEffect(.degrees(one.turn ?? 0)).position(x: 3.6 * one.x, y: 6.4 * one.y) }
-            if !draft.caption.isEmpty { StoryWordsView(text: draft.caption, words: draft.words, tags: draft.tags, width: 360).rotationEffect(.degrees(Double(draft.words.turn))).position(x: 3.6 * Double(draft.words.x), y: 6.4 * Double(draft.words.y)) }
+            ForEach(Array(draft.stickers.enumerated()), id: \.offset) { _, one in
+                StickerView(sticker: one, unit: one.size / 400 * 360, isLive: false).fixedSize().rotationEffect(.degrees(one.turn ?? 0)).position(x: 3.6 * one.x, y: 6.4 * one.y)
+            }
+            if !draft.caption.isEmpty {
+                StoryWordsView(text: draft.caption, words: draft.words, tags: draft.tags, width: 360).rotationEffect(.degrees(Double(draft.words.turn))).position(
+                    x: 3.6 * Double(draft.words.x), y: 6.4 * Double(draft.words.y))
+            }
         }
         .frame(width: 360, height: 640).clipped()
     }
 }
 struct StoryPaper: View {
     var back: Int
-    var body: some View { LinearGradient(colors: StoryWords.backs[min(max(0, back), StoryWords.backs.count - 1)].split(separator: ",").compactMap { Color(server: String($0)) }, startPoint: .topLeading, endPoint: .bottomTrailing) }
+    var body: some View {
+        LinearGradient(
+            colors: StoryWords.backs[min(max(0, back), StoryWords.backs.count - 1)].split(separator: ",").compactMap { Color(server: String($0)) }, startPoint: .topLeading,
+            endPoint: .bottomTrailing)
+    }
 }
 
 struct StoryEditor: View {
@@ -207,7 +249,9 @@ struct StoryEditor: View {
             GeometryReader { space in
                 let size = space.size
                 ZStack {
-                    back(size).contentShape(.rect).gesture(picture(size)).onTapGesture { if model.hasLooks { withAnimation(.snappy) { model.hasLooks = false } } else { model.isTyping = true } }
+                    back(size).contentShape(.rect).gesture(picture(size)).onTapGesture {
+                        if model.hasLooks { withAnimation(.snappy) { model.hasLooks = false } } else { model.isTyping = true }
+                    }
                     if !model.isDrawing { StoryDrawing(lines: model.draft.lines).allowsHitTesting(false) }
                     ForEach(model.stickers) { one in sticker(one, size) }
                     if model.hasWords, !model.isTyping { words(size) }
@@ -220,7 +264,15 @@ struct StoryEditor: View {
             }
             .aspectRatio(9 / 16, contentMode: .fit).background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 18))
             .overlay(alignment: .top) { if !model.isTyping, !model.isDrawing, isOverBin == nil { top } }
-            .overlay(alignment: .bottom) { if let words = model.problem ?? model.note { Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(model.problem == nil ? Color(hex: 0x27272A) : Color(hex: 0x7F1D1D), in: .rect(cornerRadius: 14)).padding(18).onTapGesture { (model.problem, model.note) = (nil, nil) }.task(id: words) { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { (model.problem, model.note) = (nil, nil) } } } }
+            .overlay(alignment: .bottom) {
+                if let words = model.problem ?? model.note {
+                    Text(words).font(.note).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 11).background(
+                        model.problem == nil ? Color(hex: 0x27272A) : Color(hex: 0x7F1D1D), in: .rect(cornerRadius: 14)
+                    ).padding(18).onTapGesture { (model.problem, model.note) = (nil, nil) }.task(id: words) {
+                        try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { (model.problem, model.note) = (nil, nil) }
+                    }
+                }
+            }
             Spacer(minLength: 0)
             if !model.isTyping, !model.isDrawing { bottom.padding(.bottom, 6) }
         }
@@ -233,15 +285,25 @@ struct StoryEditor: View {
             case .sound: SoundTray(model: model)
             }
         }
-        .confirmationDialog("Leave this story?", isPresented: $isLeaving, titleVisibility: .visible) { Button("Leave it", role: .destructive, action: leave) } message: { Text("What you made is lost.") }
+        .confirmationDialog("Leave this story?", isPresented: $isLeaving, titleVisibility: .visible) {
+            Button("Leave it", role: .destructive, action: leave)
+        } message: {
+            Text("What you made is lost.")
+        }
         .sensoryFeedback(.selection, trigger: isOverBin)
     }
 
     private var top: some View {
         HStack {
-            Button("Back", systemImage: "xmark") { if model.stickers.isEmpty, model.draft.lines.isEmpty, !model.hasWords { leave() } else { isLeaving = true } }.modifier(CameraKnob())
+            Button("Back", systemImage: "xmark") { if model.stickers.isEmpty, model.draft.lines.isEmpty, !model.hasWords { leave() } else { isLeaving = true } }.modifier(
+                CameraKnob())
             Spacer()
-            Button { Task { await model.share(share) } } label: { Group { if model.isBusy { ProgressView().tint(.black) } else { Text("Share").font(.strong) } }.foregroundStyle(.black).frame(minWidth: 54).padding(.horizontal, 16).frame(height: 42).background(Look.cream, in: .capsule) }.buttonStyle(.press).disabled(model.isEmpty || model.isBusy).opacity(model.isEmpty ? 0.5 : 1)
+            Button {
+                Task { await model.share(share) }
+            } label: {
+                Group { if model.isBusy { ProgressView().tint(.black) } else { Text("Share").font(.strong) } }.foregroundStyle(.black).frame(minWidth: 54).padding(.horizontal, 16)
+                    .frame(height: 42).background(Look.cream, in: .capsule)
+            }.buttonStyle(.press).disabled(model.isEmpty || model.isBusy).opacity(model.isEmpty ? 0.5 : 1)
         }
         .padding(12)
     }
@@ -254,14 +316,22 @@ struct StoryEditor: View {
                 tool("Stickers", "face.smiling") { model.tray = .stickers }
                 tool("Audio", "music.note", isOn: model.draft.sound != nil) { model.tray = .sound }
                 if model.film == nil { tool("Effects", "sparkles", isOn: model.hasLooks || model.look > 0) { withAnimation(.snappy) { model.hasLooks.toggle() } } }
-                tool("Draw", "scribble.variable") { model.hasLooks = false; model.isDrawing = true }
+                tool("Draw", "scribble.variable") {
+                    model.hasLooks = false; model.isDrawing = true
+                }
                 tool(model.isSaving ? "Saving" : "Save", "square.and.arrow.down") { Task { await model.save() } }.disabled(model.isSaving || model.isEmpty)
             }
         }
         .padding(.top, 10).padding(.horizontal, 8)
     }
     private func tool(_ title: String, _ icon: String, isOn: Bool = false, press: @escaping () -> Void) -> some View {
-        Button(action: press) { VStack(spacing: 5) { Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 46, height: 46).foregroundStyle(isOn ? .black : .white).background(isOn ? Look.cream : Color(hex: 0x27272A), in: .circle); Text(title).font(.small).foregroundStyle(Look.quiet) }.frame(maxWidth: .infinity) }.buttonStyle(.press)
+        Button(action: press) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 46, height: 46).foregroundStyle(isOn ? .black : .white).background(
+                    isOn ? Look.cream : Color(hex: 0x27272A), in: .circle);
+                Text(title).font(.small).foregroundStyle(Look.quiet)
+            }.frame(maxWidth: .infinity)
+        }.buttonStyle(.press)
     }
     private var looks: some View {
         ScrollView(.horizontal) {
@@ -269,7 +339,12 @@ struct StoryEditor: View {
                 if model.picture != nil {
                     ForEach(Array(StoryLook.all.enumerated()), id: \.element.id) { place, one in choice(one.name, one.swatch, isOn: model.look == place) { model.look = place } }
                 } else {
-                    ForEach(StoryWords.backs.indices, id: \.self) { place in choice(["Violet", "Ocean", "Forest", "Sunset", "Gold", "Slate", "Berry", "Night"][place], StoryWords.backs[place].split(separator: ",").map(String.init), isOn: model.draft.words.back == place) { model.draft.words.back = place } }
+                    ForEach(StoryWords.backs.indices, id: \.self) { place in
+                        choice(
+                            ["Violet", "Ocean", "Forest", "Sunset", "Gold", "Slate", "Berry", "Night"][place], StoryWords.backs[place].split(separator: ",").map(String.init),
+                            isOn: model.draft.words.back == place
+                        ) { model.draft.words.back = place }
+                    }
                 }
             }
             .padding(.horizontal, 12)
@@ -277,7 +352,13 @@ struct StoryEditor: View {
         .scrollIndicators(.hidden)
     }
     private func choice(_ name: String, _ colours: [String], isOn: Bool, press: @escaping () -> Void) -> some View {
-        Button(action: press) { VStack(spacing: 5) { Circle().fill(LinearGradient(colors: colours.compactMap { Color(server: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 46, height: 46).padding(3).overlay { Circle().stroke(isOn ? .white : .clear, lineWidth: 2) }; Text(name).font(.small).foregroundStyle(isOn ? .white : Look.quiet) } }.buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : [])
+        Button(action: press) {
+            VStack(spacing: 5) {
+                Circle().fill(LinearGradient(colors: colours.compactMap { Color(server: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 46, height: 46)
+                    .padding(3).overlay { Circle().stroke(isOn ? .white : .clear, lineWidth: 2) };
+                Text(name).font(.small).foregroundStyle(isOn ? .white : Look.quiet)
+            }
+        }.buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: The story
@@ -287,13 +368,20 @@ struct StoryEditor: View {
         if let picture = model.picture {
             ZStack {
                 Color(hex: 0x111111)
-                Image(uiImage: picture).resizable().aspectRatio(contentMode: StoryView.isFilling(model.ratio) ? .fill : .fit).frame(width: size.width, height: size.height).scaleEffect(view.zoom).offset(x: view.x * size.width, y: view.y * size.height)
-                ForEach(Array(StoryLook.all[model.look].layers.enumerated()), id: \.offset) { _, one in Color(red: one.red, green: one.green, blue: one.blue, opacity: one.alpha).blendMode(one.blend.onScreen) }
+                Image(uiImage: picture).resizable().aspectRatio(contentMode: StoryView.isFilling(model.ratio) ? .fill : .fit).frame(width: size.width, height: size.height)
+                    .scaleEffect(view.zoom).offset(x: view.x * size.width, y: view.y * size.height)
+                ForEach(Array(StoryLook.all[model.look].layers.enumerated()), id: \.offset) { _, one in
+                    Color(red: one.red, green: one.green, blue: one.blue, opacity: one.alpha).blendMode(one.blend.onScreen)
+                }
             }
             .compositingGroup().frame(width: size.width, height: size.height).clipped().accessibilityLabel("Your photo")
         } else if let film = model.film {
-            FilmView(player: film).scaleEffect(view.zoom).offset(x: view.x * size.width, y: view.y * size.height).frame(width: size.width, height: size.height).background(Color(hex: 0x111111)).clipped().accessibilityLabel("Your video")
-        } else { StoryPaper(back: model.draft.words.back) }
+            FilmView(player: film).scaleEffect(view.zoom).offset(x: view.x * size.width, y: view.y * size.height).frame(width: size.width, height: size.height).background(
+                Color(hex: 0x111111)
+            ).clipped().accessibilityLabel("Your video")
+        } else {
+            StoryPaper(back: model.draft.words.back)
+        }
     }
     /// Two fingers size the picture, and the spot under them stays under them. One finger moves it once it is larger.
     private func picture(_ size: CGSize) -> some Gesture {
@@ -316,24 +404,40 @@ struct StoryEditor: View {
     }
 
     private func sticker(_ one: StoryEditorModel.Placed, _ size: CGSize) -> some View {
-        Movable(spot: Spot(x: one.sticker.x, y: one.sticker.y, size: one.sticker.size, turn: one.sticker.turn ?? 0), sizes: StoryExtras.Sticker.sizes(one.sticker.type), frame: size, isOverBin: $isOverBin, change: { spot in
-            guard let place = model.stickers.firstIndex(where: { $0.id == one.id }) else { return }
-            (model.stickers[place].sticker.x, model.stickers[place].sticker.y, model.stickers[place].sticker.size, model.stickers[place].sticker.turn) = (spot.x, spot.y, spot.size, spot.turn)
-        }, tap: { model.tap(one) }, lift: { model.toFront(one.id) }, remove: { model.stickers.removeAll { $0.id == one.id } }) {
+        Movable(
+            spot: Spot(x: one.sticker.x, y: one.sticker.y, size: one.sticker.size, turn: one.sticker.turn ?? 0), sizes: StoryExtras.Sticker.sizes(one.sticker.type), frame: size,
+            isOverBin: $isOverBin,
+            change: { spot in
+                guard let place = model.stickers.firstIndex(where: { $0.id == one.id }) else { return }
+                (model.stickers[place].sticker.x, model.stickers[place].sticker.y, model.stickers[place].sticker.size, model.stickers[place].sticker.turn) = (
+                    spot.x, spot.y, spot.size, spot.turn
+                )
+            }, tap: { model.tap(one) }, lift: { model.toFront(one.id) }, remove: { model.stickers.removeAll { $0.id == one.id } }
+        ) {
             StickerView(sticker: one.sticker, unit: one.sticker.size / 400 * size.width).fixedSize()
         }
         .accessibilityLabel("\(one.sticker.type) sticker, \(one.sticker.text)")
     }
     private func words(_ size: CGSize) -> some View {
         let words = model.draft.words
-        return Movable(spot: Spot(x: Double(words.x), y: Double(words.y), size: Double(words.size), turn: Double(words.turn)), sizes: 12 ... 80, frame: size, isOverBin: $isOverBin, change: { spot in
-            (model.draft.words.x, model.draft.words.y, model.draft.words.size, model.draft.words.turn) = (Int(spot.x.rounded()), Int(spot.y.rounded()), Int(spot.size.rounded()), Int(spot.turn.rounded()))
-        }, tap: { model.isTyping = true }, lift: {}, remove: { model.draft.caption = ""; let back = words.back; model.draft.words = StoryWords(); model.draft.words.back = back }) {
+        return Movable(
+            spot: Spot(x: Double(words.x), y: Double(words.y), size: Double(words.size), turn: Double(words.turn)), sizes: 12 ... 80, frame: size, isOverBin: $isOverBin,
+            change: { spot in
+                (model.draft.words.x, model.draft.words.y, model.draft.words.size, model.draft.words.turn) = (
+                    Int(spot.x.rounded()), Int(spot.y.rounded()), Int(spot.size.rounded()), Int(spot.turn.rounded())
+                )
+            }, tap: { model.isTyping = true }, lift: {},
+            remove: {
+                model.draft.caption = ""; let back = words.back; model.draft.words = StoryWords(); model.draft.words.back = back
+            }
+        ) {
             StoryWordsView(text: model.draft.caption, words: words, tags: model.tags, width: size.width)
         }
     }
     private func bin(_ isOver: Bool) -> some View {
-        Image(systemName: "trash").font(.system(size: 22, weight: .semibold)).frame(width: 58, height: 58).background(isOver ? Color(hex: 0xED4956) : .black.opacity(0.55), in: .circle).scaleEffect(isOver ? 1.25 : 1).animation(.snappy(duration: 0.18), value: isOver).allowsHitTesting(false)
+        Image(systemName: "trash").font(.system(size: 22, weight: .semibold)).frame(width: 58, height: 58).background(
+            isOver ? Color(hex: 0xED4956) : .black.opacity(0.55), in: .circle
+        ).scaleEffect(isOver ? 1.25 : 1).animation(.snappy(duration: 0.18), value: isOver).allowsHitTesting(false)
     }
 }
 
@@ -357,14 +461,20 @@ struct Movable<Content: View>: View {
     @State private var isInLine = false
 
     var body: some View {
-        content.padding(14).contentShape(.rect).scaleEffect(isOverBin == true && place != nil ? 0.5 : 1).rotationEffect(.degrees(spot.turn)).position(x: frame.width * spot.x / 100, y: frame.height * spot.y / 100)
-            .overlay { if place != nil, isInLine { Rectangle().fill(Look.cream.opacity(0.7)).frame(width: 1).frame(maxHeight: .infinity).position(x: frame.width / 2, y: frame.height / 2) } }
-            .gesture(moving.simultaneously(with: sizing).simultaneously(with: turning))
-            .simultaneousGesture(TapGesture().onEnded(tap))
-            .animation(.snappy(duration: 0.18), value: isOverBin)
-            .sensoryFeedback(.alignment, trigger: isInLine) { _, now in now }
-            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction(.default, tap).accessibilityAction(named: "Remove", remove)
-            .accessibilityAdjustableAction { way in var next = spot; next.size = min(max(spot.size * (way == .increment ? 1.15 : 0.87), sizes.lowerBound), sizes.upperBound); change(next) }
+        content.padding(14).contentShape(.rect).scaleEffect(isOverBin == true && place != nil ? 0.5 : 1).rotationEffect(.degrees(spot.turn)).position(
+            x: frame.width * spot.x / 100, y: frame.height * spot.y / 100
+        )
+        .overlay {
+            if place != nil, isInLine { Rectangle().fill(Look.cream.opacity(0.7)).frame(width: 1).frame(maxHeight: .infinity).position(x: frame.width / 2, y: frame.height / 2) }
+        }
+        .gesture(moving.simultaneously(with: sizing).simultaneously(with: turning))
+        .simultaneousGesture(TapGesture().onEnded(tap))
+        .animation(.snappy(duration: 0.18), value: isOverBin)
+        .sensoryFeedback(.alignment, trigger: isInLine) { _, now in now }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction(.default, tap).accessibilityAction(named: "Remove", remove)
+        .accessibilityAdjustableAction { way in
+            var next = spot; next.size = min(max(spot.size * (way == .increment ? 1.15 : 0.87), sizes.lowerBound), sizes.upperBound); change(next)
+        }
     }
     private var moving: some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .named("story")).onChanged { drag in
@@ -422,15 +532,37 @@ private struct WordsEditor: View {
                 .padding(.horizontal, size * 0.4).padding(.vertical, size * 0.22)
                 .background { if words.fill > 0, model.hasWords { RoundedRectangle(cornerRadius: size * 0.32).fill(words.fill == 1 ? ink : .black.opacity(0.65)) } }
                 .frame(maxWidth: width * 0.8).fixedSize(horizontal: false, vertical: true).focused($isWriting).padding(.bottom, 180)
-            HStack { SizeSlider(value: Binding { Double(model.draft.words.size) } set: { model.draft.words.size = Int($0) }, range: 12 ... 80).padding(.leading, 10); Spacer() }.padding(.bottom, 180)
+            HStack {
+                SizeSlider(
+                    value: Binding {
+                        Double(model.draft.words.size)
+                    } set: {
+                        model.draft.words.size = Int($0)
+                    }, range: 12 ... 80
+                ).padding(.leading, 10); Spacer()
+            }.padding(.bottom, 180)
         }
         .overlay(alignment: .top) {
             HStack(spacing: 10) {
-                Button("Alignment", systemImage: ["text.aligncenter", "text.alignleft", "text.alignright"][words.align]) { model.draft.words.align = (words.align + 1) % 3 }.modifier(CameraKnob())
-                Button { model.draft.words.fill = (words.fill + 1) % 3 } label: { Text("A").font(.viola(18, .bold)).foregroundStyle(words.fill == 1 ? .black : .white).frame(width: 27, height: 27).background(words.fill == 1 ? .white : words.fill == 2 ? .black : .clear, in: .rect(cornerRadius: 7)).overlay { RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5) }.frame(width: 44, height: 44).background(.black.opacity(0.4), in: .circle) }.buttonStyle(.plain).accessibilityLabel(["No background", "Filled background", "Dark background"][words.fill])
-                if model.draft.file == nil { Button { model.draft.words.back = (words.back + 1) % StoryWords.backs.count } label: { StoryPaper(back: words.back).clipShape(.circle).frame(width: 27, height: 27).overlay { Circle().stroke(.white, lineWidth: 2) }.frame(width: 44, height: 44) }.buttonStyle(.plain).accessibilityLabel("Change background") }
+                Button("Alignment", systemImage: ["text.aligncenter", "text.alignleft", "text.alignright"][words.align]) { model.draft.words.align = (words.align + 1) % 3 }
+                    .modifier(CameraKnob())
+                Button {
+                    model.draft.words.fill = (words.fill + 1) % 3
+                } label: {
+                    Text("A").font(.viola(18, .bold)).foregroundStyle(words.fill == 1 ? .black : .white).frame(width: 27, height: 27).background(
+                        words.fill == 1 ? .white : words.fill == 2 ? .black : .clear, in: .rect(cornerRadius: 7)
+                    ).overlay { RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5) }.frame(width: 44, height: 44).background(.black.opacity(0.4), in: .circle)
+                }.buttonStyle(.plain).accessibilityLabel(["No background", "Filled background", "Dark background"][words.fill])
+                if model.draft.file == nil {
+                    Button {
+                        model.draft.words.back = (words.back + 1) % StoryWords.backs.count
+                    } label: {
+                        StoryPaper(back: words.back).clipShape(.circle).frame(width: 27, height: 27).overlay { Circle().stroke(.white, lineWidth: 2) }.frame(width: 44, height: 44)
+                    }.buttonStyle(.plain).accessibilityLabel("Change background")
+                }
                 Spacer()
-                Button("Done", action: done).font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(.black.opacity(0.4), in: .capsule).buttonStyle(.plain)
+                Button("Done", action: done).font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(.black.opacity(0.4), in: .capsule)
+                    .buttonStyle(.plain)
             }
             .padding(12)
         }
@@ -443,9 +575,34 @@ private struct WordsEditor: View {
         let offers = StoryTags.offers(model.draft.caption, model.people)
         return VStack(spacing: 10) {
             if !offers.isEmpty {
-                ScrollView(.horizontal) { HStack(spacing: 12) { ForEach(offers.prefix(12)) { one in Button { model.draft.caption = StoryTags.finish(model.draft.caption, with: one) } label: { VStack(spacing: 4) { Portrait(address: one.avatar, name: one.name, size: 44); Words(one.name).font(.small).lineLimit(1) }.frame(width: 70) }.buttonStyle(.press) } }.padding(.horizontal, 12) }.scrollIndicators(.hidden)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(offers.prefix(12)) { one in
+                            Button {
+                                model.draft.caption = StoryTags.finish(model.draft.caption, with: one)
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Portrait(address: one.avatar, name: one.name, size: 44); Words(one.name).font(.small).lineLimit(1)
+                                }.frame(width: 70)
+                            }.buttonStyle(.press)
+                        }
+                    }.padding(.horizontal, 12)
+                }.scrollIndicators(.hidden)
             } else {
-                ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(StoryWords.fonts.indices, id: \.self) { place in let isOn = model.draft.words.font == place; Button { model.draft.words.font = place } label: { Text(StoryWords.fonts[place]).font(StoryWordsView.font(place, 15)).foregroundStyle(isOn ? .black : .white).padding(.horizontal, 14).frame(height: 36).background(isOn ? .white : .black.opacity(0.5), in: .capsule) }.buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : []) } }.padding(.horizontal, 12) }.scrollIndicators(.hidden)
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(StoryWords.fonts.indices, id: \.self) { place in
+                            let isOn = model.draft.words.font == place;
+                            Button {
+                                model.draft.words.font = place
+                            } label: {
+                                Text(StoryWords.fonts[place]).font(StoryWordsView.font(place, 15)).foregroundStyle(isOn ? .black : .white).padding(.horizontal, 14).frame(
+                                    height: 36
+                                ).background(isOn ? .white : .black.opacity(0.5), in: .capsule)
+                            }.buttonStyle(.press).accessibilityAddTraits(isOn ? .isSelected : [])
+                        }
+                    }.padding(.horizontal, 12)
+                }.scrollIndicators(.hidden)
                 InkRow(chosen: model.draft.words.color) { model.draft.words.color = $0 }
             }
         }
@@ -456,10 +613,14 @@ private struct OverKeyboard: ViewModifier {
     @State private var height: CGFloat = 0
     func body(content: Content) -> some View {
         content.offset(y: -max(0, height)).animation(.smooth(duration: 0.25), value: height)
-            .background { GeometryReader { space in Color.clear.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { news in
-                guard let keyboard = news.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                height = space.frame(in: .global).maxY + height + 14 - keyboard.minY
-            } } }
+            .background {
+                GeometryReader { space in
+                    Color.clear.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { news in
+                        guard let keyboard = news.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                        height = space.frame(in: .global).maxY + height + 14 - keyboard.minY
+                    }
+                }
+            }
     }
 }
 
@@ -467,7 +628,18 @@ struct InkRow: View {
     var chosen: String
     var choose: (String) -> Void
     var body: some View {
-        ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(StoryWords.inks, id: \.self) { ink in Button { choose(ink) } label: { Circle().fill(Color(server: ink) ?? .white).frame(width: 26, height: 26).overlay { Circle().stroke(.white, lineWidth: chosen == ink ? 3 : 1.2) }.scaleEffect(chosen == ink ? 1.2 : 1).frame(width: 34, height: 40) }.buttonStyle(.plain).accessibilityLabel("Colour \(ink)").accessibilityAddTraits(chosen == ink ? .isSelected : []) } }.padding(.horizontal, 12) }.scrollIndicators(.hidden)
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(StoryWords.inks, id: \.self) { ink in
+                    Button {
+                        choose(ink)
+                    } label: {
+                        Circle().fill(Color(server: ink) ?? .white).frame(width: 26, height: 26).overlay { Circle().stroke(.white, lineWidth: chosen == ink ? 3 : 1.2) }
+                            .scaleEffect(chosen == ink ? 1.2 : 1).frame(width: 34, height: 40)
+                    }.buttonStyle(.plain).accessibilityLabel("Colour \(ink)").accessibilityAddTraits(chosen == ink ? .isSelected : [])
+                }
+            }.padding(.horizontal, 12)
+        }.scrollIndicators(.hidden)
     }
 }
 
@@ -479,12 +651,19 @@ struct SizeSlider: View {
     var body: some View {
         let share = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
         ZStack(alignment: .bottom) {
-            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 8).fill(.white.opacity(0.35)).frame(width: 8, height: height)
+            UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 8).fill(.white.opacity(0.35)).frame(
+                width: 8, height: height)
             Circle().fill(.white).frame(width: 26, height: 26).offset(y: -(height - 26) * share)
         }
         .frame(width: 44, height: height).contentShape(.rect)
-        .gesture(DragGesture(minimumDistance: 0).onChanged { value = range.lowerBound + min(max(1 - ($0.location.y - 13) / (height - 26), 0), 1) * (range.upperBound - range.lowerBound) })
-        .accessibilityElement().accessibilityLabel("Size").accessibilityValue("\(Int(share * 100)) percent").accessibilityAdjustableAction { value = min(max(value + ($0 == .increment ? 5 : -5), range.lowerBound), range.upperBound) }
+        .gesture(
+            DragGesture(minimumDistance: 0).onChanged {
+                value = range.lowerBound + min(max(1 - ($0.location.y - 13) / (height - 26), 0), 1) * (range.upperBound - range.lowerBound)
+            }
+        )
+        .accessibilityElement().accessibilityLabel("Size").accessibilityValue("\(Int(share * 100)) percent").accessibilityAdjustableAction {
+            value = min(max(value + ($0 == .increment ? 5 : -5), range.lowerBound), range.upperBound)
+        }
     }
 }
 
@@ -500,16 +679,31 @@ private struct DrawingPad: View {
         GeometryReader { space in
             StoryDrawing(lines: model.draft.lines + (points.isEmpty ? [] : [.init(color: ink, width: width, points: points)]))
                 .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                    guard !isFull, points.count < 4000 else { return }
-                    let x = min(max(drag.location.x / space.size.width * 1000, -100), 1100), y = min(max(drag.location.y / space.size.height * 1778, -100), 1900)
-                    if points.count < 2 || hypot(x - points[points.count - 2], y - points[points.count - 1]) >= 3 { points += [x, y] }
-                }.onEnded { _ in if !points.isEmpty { model.draft.lines.append(.init(color: ink, width: width, drawn: points)) }; points = [] })
+                .gesture(
+                    DragGesture(minimumDistance: 0).onChanged { drag in
+                        guard !isFull, points.count < 4000 else { return }
+                        let x = min(max(drag.location.x / space.size.width * 1000, -100), 1100), y = min(max(drag.location.y / space.size.height * 1778, -100), 1900)
+                        if points.count < 2 || hypot(x - points[points.count - 2], y - points[points.count - 1]) >= 3 { points += [x, y] }
+                    }.onEnded { _ in
+                        if !points.isEmpty { model.draft.lines.append(.init(color: ink, width: width, drawn: points)) }; points = []
+                    })
         }
         .overlay(alignment: .leading) { SizeSlider(value: $width, range: 4 ... 60).padding(.leading, 10) }
         .overlay(alignment: .top) {
-            HStack { Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.lines.removeLast() }.modifier(CameraKnob()).disabled(model.draft.lines.isEmpty).opacity(model.draft.lines.isEmpty ? 0.4 : 1); Spacer(); Button("Done") { model.isDrawing = false }.font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(.black.opacity(0.4), in: .capsule).buttonStyle(.plain) }.padding(12)
+            HStack {
+                Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.lines.removeLast() }.modifier(CameraKnob()).disabled(model.draft.lines.isEmpty).opacity(
+                    model.draft.lines.isEmpty ? 0.4 : 1);
+                Spacer();
+                Button("Done") { model.isDrawing = false }.font(.strong).foregroundStyle(.white).padding(.horizontal, 16).frame(height: 42).background(
+                    .black.opacity(0.4), in: .capsule
+                ).buttonStyle(.plain)
+            }.padding(12)
         }
-        .overlay(alignment: .bottom) { VStack(spacing: 8) { if isFull { Text("The drawing is full. Undo a line to draw more.").font(.note).padding(10).background(.black.opacity(0.6), in: .capsule) }; InkRow(chosen: ink) { ink = $0 } }.padding(.bottom, 14) }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                if isFull { Text("The drawing is full. Undo a line to draw more.").font(.note).padding(10).background(.black.opacity(0.6), in: .capsule) };
+                InkRow(chosen: ink) { ink = $0 }
+            }.padding(.bottom, 14)
+        }
     }
 }

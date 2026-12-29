@@ -10,12 +10,18 @@ struct InspirationView: View {
 
     var body: some View {
         let team = person.access.sharesInspiration
-        Loaded(areas: ["inspiration"], width: 1000) { try await person.workspace.inspiration(team: team) } content: { board, remote in
+        Loaded(areas: ["inspiration"], width: 1000) {
+            try await person.workspace.inspiration(team: team)
+        } content: { board, remote in
             if board.categories.isEmpty { Quiet(icon: "sparkles", title: "No categories yet", words: "Add the first one with the plus above.").padding(.top, 60) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 14)], spacing: 14) {
                 ForEach(Array(board.categories.enumerated()), id: \.element.id) { index, one in
                     let ideas = board.ideas(in: one)
-                    Button { navigator.open(.ideas(one)) } label: { CategoryCard(category: one, count: ideas.count, cover: ideas.lazy.compactMap(\.thumbnail).first) }.buttonStyle(.press).arriving(index)
+                    Button {
+                        navigator.open(.ideas(one))
+                    } label: {
+                        CategoryCard(category: one, count: ideas.count, cover: ideas.lazy.compactMap(\.thumbnail).first)
+                    }.buttonStyle(.press).arriving(index)
                 }
             }
         }
@@ -35,7 +41,9 @@ struct InspirationView: View {
     private func add(_ typed: String, to board: InspirationBoard, _ remote: Remote<InspirationBoard>, _ team: Bool) {
         let name = String(typed.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(60))
         guard !name.isEmpty else { return }
-        guard !board.categories.contains(where: { $0.name.lowercased() == name.lowercased() }) else { return person.tell("A category with this name already exists.", isProblem: true) }
+        guard !board.categories.contains(where: { $0.name.lowercased() == name.lowercased() }) else {
+            return person.tell("A category with this name already exists.", isProblem: true)
+        }
         guard board.categories.count < 40 else { return person.tell("There are already 40 categories.", isProblem: true) }
         let new = IdeaCategory(name: name)
         Task {
@@ -55,18 +63,28 @@ private struct CategoryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             IdeaPicture(address: cover) { Image(systemName: category.icon).font(.system(size: 34, weight: .light)).foregroundStyle(Look.cream) }
-                .aspectRatio(4 / 3, contentMode: .fit).overlay { LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false) }
-                .overlay(alignment: .topTrailing) { Text(count == 1 ? "1 idea" : "\(count) ideas").font(.system(size: 11, weight: .bold)).padding(.horizontal, 9).padding(.vertical, 4).background(.black.opacity(0.7), in: .capsule).overlay { Capsule().strokeBorder(.white.opacity(0.1)) }.padding(8) }
+                .aspectRatio(4 / 3, contentMode: .fit).overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.4)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
+                }
+                .overlay(alignment: .topTrailing) {
+                    Text(count == 1 ? "1 idea" : "\(count) ideas").font(.system(size: 11, weight: .bold)).padding(.horizontal, 9).padding(.vertical, 4).background(
+                        .black.opacity(0.7), in: .capsule
+                    ).overlay { Capsule().strokeBorder(.white.opacity(0.1)) }.padding(8)
+                }
                 .clipShape(.rect(cornerRadius: 18))
             HStack(spacing: 9) {
-                Image(systemName: category.icon).font(.system(size: 14, weight: .medium)).foregroundStyle(Look.cream).frame(width: 32, height: 32).background(Look.inset, in: .circle).overlay { Circle().strokeBorder(Look.line) }
+                Image(systemName: category.icon).font(.system(size: 14, weight: .medium)).foregroundStyle(Look.cream).frame(width: 32, height: 32).background(
+                    Look.inset, in: .circle
+                ).overlay { Circle().strokeBorder(Look.line) }
                 Words(category.name).font(.strong).foregroundStyle(.white).lineLimit(2)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint)
             }
             .frame(minHeight: 36).padding(.horizontal, 2)
         }
-        .padding(11).background(Look.raised, in: .rect(cornerRadius: 26)).overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.1)) }.contentShape(.rect(cornerRadius: 26)).accessibilityElement(children: .combine)
+        .padding(11).background(Look.raised, in: .rect(cornerRadius: 26)).overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.1)) }.contentShape(
+            .rect(cornerRadius: 26)
+        ).accessibilityElement(children: .combine)
     }
 }
 
@@ -104,10 +122,14 @@ struct IdeasView: View {
 
     var body: some View {
         let team = person.access.sharesInspiration
-        Loaded(areas: ["inspiration"], width: 1000) { try await person.workspace.inspiration(team: team) } content: { board, remote in
+        Loaded(areas: ["inspiration"], width: 1000) {
+            try await person.workspace.inspiration(team: team)
+        } content: { board, remote in
             let now = board.categories.first { $0.id == category.id } ?? category, ideas = board.ideas(in: category)
             HStack(spacing: 16) {
-                Image(systemName: now.icon).font(.system(size: 28, weight: .light)).foregroundStyle(Look.cream).frame(width: 68, height: 68).background(Look.raised, in: .rect(cornerRadius: 20)).overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Look.line) }
+                Image(systemName: now.icon).font(.system(size: 28, weight: .light)).foregroundStyle(Look.cream).frame(width: 68, height: 68).background(
+                    Look.raised, in: .rect(cornerRadius: 20)
+                ).overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Look.line) }
                 VStack(alignment: .leading, spacing: 4) {
                     Words(now.name).font(.viola(28, .bold, .title1))
                     Text(ideas.count == 1 ? "1 saved idea" : "\(ideas.count) saved ideas").font(.note).foregroundStyle(Look.quiet)
@@ -130,18 +152,29 @@ struct IdeasView: View {
             if ideas.isEmpty { Quiet(icon: "photo.on.rectangle.angled", title: "Nothing saved here yet", words: "Add a picture or a link with the plus above.").padding(.top, 40) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 14, alignment: .top)], spacing: 20) {
                 ForEach(ideas) { idea in
-                    IdeaCard(idea: idea) { open(idea, in: ideas) } edit: { writing = idea }
-                        .contextMenu {
-                            if let link = idea.link { Link(destination: link) { Label(idea.platform.map { "Open on \($0.rawValue)" } ?? "Open link", systemImage: "arrow.up.right") } }
-                            Button("Edit note and link", systemImage: "pencil") { writing = idea }
-                            Button("Delete", systemImage: "trash", role: .destructive) { doomed = idea }
-                        }
+                    IdeaCard(idea: idea) {
+                        open(idea, in: ideas)
+                    } edit: {
+                        writing = idea
+                    }
+                    .contextMenu {
+                        if let link = idea.link { Link(destination: link) { Label(idea.platform.map { "Open on \($0.rawValue)" } ?? "Open link", systemImage: "arrow.up.right") } }
+                        Button("Edit note and link", systemImage: "pencil") { writing = idea }
+                        Button("Delete", systemImage: "trash", role: .destructive) { doomed = idea }
+                    }
                 }
             }
         }
         .beside { _, remote in
             Color.clear
-                .confirmationDialog("Delete this idea? This cannot be undone.", isPresented: Binding { doomed != nil } set: { if !$0 { doomed = nil } }, titleVisibility: .visible, presenting: doomed) { idea in
+                .confirmationDialog(
+                    "Delete this idea? This cannot be undone.",
+                    isPresented: Binding {
+                        doomed != nil
+                    } set: {
+                        if !$0 { doomed = nil }
+                    }, titleVisibility: .visible, presenting: doomed
+                ) { idea in
                     Button("Delete idea", role: .destructive) { change(remote) { $0.delete(idea) } }
                 }
         }
@@ -163,7 +196,9 @@ struct IdeasView: View {
     private func open(_ idea: Idea, in ideas: [Idea]) {
         if let link = idea.link, idea.opensSource || idea.picture == nil { return openURL(link) }
         let withPictures = ideas.filter { $0.picture != nil && !$0.opensSource }
-        if let place = withPictures.firstIndex(where: { $0.id == idea.id }) { shown = Shown(pictures: withPictures.compactMap { $0.picture.map(PictureViewer.Picture.address) }, place: place) }
+        if let place = withPictures.firstIndex(where: { $0.id == idea.id }) {
+            shown = Shown(pictures: withPictures.compactMap { $0.picture.map(PictureViewer.Picture.address) }, place: place)
+        }
     }
 
     private func change(_ remote: Remote<InspirationBoard>, then finish: (() -> Void)? = nil, _ how: @escaping @Sendable (inout InspirationBoard) -> Void) {
@@ -189,24 +224,43 @@ private struct IdeaCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 8) { Portrait(address: idea.authorPhoto, name: idea.authorName, size: 26); Text(idea.authorName).font(.small).lineLimit(1) }.accessibilityElement(children: .combine).accessibilityLabel("Added by \(idea.authorName)")
+            HStack(spacing: 8) {
+                Portrait(address: idea.authorPhoto, name: idea.authorName, size: 26); Text(idea.authorName).font(.small).lineLimit(1)
+            }.accessibilityElement(children: .combine).accessibilityLabel("Added by \(idea.authorName)")
             Button(action: open) {
                 IdeaPicture(address: idea.thumbnail) {
                     if idea.picture == nil {
-                        VStack(spacing: 8) { Image(systemName: "arrow.up.right.square").font(.system(size: 28, weight: .light)).foregroundStyle(Look.cream); Text(idea.platform?.rawValue ?? "Saved link").font(.strong); Text("Open original post").font(.small).foregroundStyle(Look.quiet) }
-                    } else { ProgressView() }
+                        VStack(spacing: 8) {
+                            Image(systemName: "arrow.up.right.square").font(.system(size: 28, weight: .light)).foregroundStyle(Look.cream);
+                            Text(idea.platform?.rawValue ?? "Saved link").font(.strong); Text("Open original post").font(.small).foregroundStyle(Look.quiet)
+                        }
+                    } else {
+                        ProgressView()
+                    }
                 }
                 .aspectRatio(1, contentMode: .fit).clipShape(.rect(cornerRadius: 20)).overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.1)) }
-                .overlay(alignment: .bottomTrailing) { if idea.opensSource, idea.picture != nil { Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 28).background(.black.opacity(0.65), in: .circle).padding(8) } }
+                .overlay(alignment: .bottomTrailing) {
+                    if idea.opensSource, idea.picture != nil {
+                        Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 28).background(.black.opacity(0.65), in: .circle)
+                            .padding(8)
+                    }
+                }
             }
             .buttonStyle(.press).foregroundStyle(.white).accessibilityLabel(idea.opensSource ? "Open the original post" : "Open \(idea.title)")
             if let link = idea.link {
                 Link(destination: link) {
-                    HStack(spacing: 7) { Image(systemName: "link").foregroundStyle(Look.cream); Text(idea.platform?.rawValue ?? (link.host() ?? "").replacing("www.", with: "")).lineLimit(1); Spacer(minLength: 0); Image(systemName: "arrow.up.right").foregroundStyle(Look.faint) }
-                        .font(.small).foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 40).background(Look.inset, in: .rect(cornerRadius: 13))
+                    HStack(spacing: 7) {
+                        Image(systemName: "link").foregroundStyle(Look.cream); Text(idea.platform?.rawValue ?? (link.host() ?? "").replacing("www.", with: "")).lineLimit(1);
+                        Spacer(minLength: 0); Image(systemName: "arrow.up.right").foregroundStyle(Look.faint)
+                    }
+                    .font(.small).foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 40).background(Look.inset, in: .rect(cornerRadius: 13))
                 }
             }
-            Button(action: edit) { Group { if idea.note.isEmpty { Text("Add a note…").foregroundStyle(Look.faint) } else { Paragraph(idea.note).foregroundStyle(.white).lineLimit(3) } }.font(.note).padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).background(Look.inset, in: .rect(cornerRadius: 13)) }.buttonStyle(.press)
+            Button(action: edit) {
+                Group { if idea.note.isEmpty { Text("Add a note…").foregroundStyle(Look.faint) } else { Paragraph(idea.note).foregroundStyle(.white).lineLimit(3) } }.font(.note)
+                    .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).background(
+                        Look.inset, in: .rect(cornerRadius: 13))
+            }.buttonStyle(.press)
         }
     }
 }
@@ -227,8 +281,20 @@ private struct IdeaForm: View {
 
     var body: some View {
         FormSheet(title: idea == nil ? "Add to \(category.name)" : "Edit idea", action: idea == nil ? "Add" : "Save", problem: problem, send: send) {
-            if idea == nil { Section { UploadRows(files: $files, most: 20, picturesOnly: true) } footer: { Text("Each picture becomes an idea of its own.") } }
-            Section { TextField("https://", text: $link).font(.text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled() } header: { Text("Link") } footer: { if idea == nil { Text("Posts from Instagram, TikTok, Pinterest, Facebook and X bring their cover when the site gives it.") } }
+            if idea == nil {
+                Section {
+                    UploadRows(files: $files, most: 20, picturesOnly: true)
+                } footer: {
+                    Text("Each picture becomes an idea of its own.")
+                }
+            }
+            Section {
+                TextField("https://", text: $link).font(.text).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: {
+                Text("Link")
+            } footer: {
+                if idea == nil { Text("Posts from Instagram, TikTok, Pinterest, Facebook and X bring their cover when the site gives it.") }
+            }
             Section("Note") { TextField("What do you like about it?", text: $note, axis: .vertical).font(.text).lineLimit(2 ... 8) }
         }
     }
@@ -236,7 +302,9 @@ private struct IdeaForm: View {
     private var fullLink: String { let typed = link.trimmingCharacters(in: .whitespacesAndNewlines); return typed.lowercased().hasPrefix("www.") ? "https://" + typed : typed }
 
     private func problem() -> String? {
-        if !fullLink.isEmpty { guard let url = URL(string: fullLink), ["https", "http"].contains(url.scheme?.lowercased()), url.host() != nil else { return "Enter a link that starts with https://." } }
+        if !fullLink.isEmpty {
+            guard let url = URL(string: fullLink), ["https", "http"].contains(url.scheme?.lowercased()), url.host() != nil else { return "Enter a link that starts with https://." }
+        }
         if idea == nil, files.isEmpty, fullLink.isEmpty { return "Choose a picture or enter a link." }
         return note.count > 4000 ? "The note can have 4000 letters at most." : nil
     }
@@ -262,13 +330,19 @@ extension IdeaCategory {
     /// A sign that fits the name, from the website's own list of words.
     var icon: String {
         let known: [(String, String)] = [
-            ("laundry|laundries|dry clean", "washer"), ("3d|logos?", "cube.transparent"), ("christmas|xmas|festive|holidays?", "gift"), ("rest[ao]?u?ra?u?nts?|food|dining|catering|kitchen", "fork.knife"), ("gyms?|fitness|workouts?|training|sports?", "dumbbell"),
-            ("coffee|caf[eé]s?|baker(y|ies)", "cup.and.saucer"), ("juice|drinks?|beverages?|bars?", "wineglass"), ("lasers?", "rays"), ("beauty|salon|spa|cosmetics?|makeup|skincare|flowers?|florist", "camera.macro"), ("cleaning|cleaners?|car wash", "sparkles"),
-            ("interiors?|furniture|decor(ation)?", "sofa"), ("real estate|propert(y|ies)|construction|arch(itects?|itecture|itectural)?|building", "building.2"), ("cars?|automotive|auto|vehicles?|garage", "car"), ("jewell?ery|jewels?|luxury|diamonds?", "diamond"),
-            ("technology|tech|software|digital|computers?|it", "cpu"), ("health(care)?|medical|clinic|hospital|dent(al|ist)|pharmacy", "heart.text.square"), ("fashion|cloth(ing|es)|apparel|boutique", "tshirt"), ("education|school|university|learning|courses?", "graduationcap"),
-            ("travel|tourism|tours?|airline|flights?", "airplane"), ("hotels?|hospitality|resorts?|accommodation", "bed.double"), ("finance|bank(ing)?|accounting|investment", "building.columns"), ("photograph(y|er)|camera|video|film", "camera"), ("pets?|animals?|vet(erinary)?", "pawprint"),
-            ("gam(es?|ing)|toys?|play", "gamecontroller"), ("art(ists?|work)?|illustrat(ion|or)", "paintpalette"), ("agenc(y|ies)|advertising|marketing|branding", "megaphone"), ("products?|goods|packaging", "shippingbox"), ("services?|maintenance|repair", "wrench.and.screwdriver"),
-            ("shops?|shopping|store|retail|market", "bag"),
+            ("laundry|laundries|dry clean", "washer"), ("3d|logos?", "cube.transparent"), ("christmas|xmas|festive|holidays?", "gift"),
+            ("rest[ao]?u?ra?u?nts?|food|dining|catering|kitchen", "fork.knife"), ("gyms?|fitness|workouts?|training|sports?", "dumbbell"),
+            ("coffee|caf[eé]s?|baker(y|ies)", "cup.and.saucer"), ("juice|drinks?|beverages?|bars?", "wineglass"), ("lasers?", "rays"),
+            ("beauty|salon|spa|cosmetics?|makeup|skincare|flowers?|florist", "camera.macro"), ("cleaning|cleaners?|car wash", "sparkles"),
+            ("interiors?|furniture|decor(ation)?", "sofa"), ("real estate|propert(y|ies)|construction|arch(itects?|itecture|itectural)?|building", "building.2"),
+            ("cars?|automotive|auto|vehicles?|garage", "car"), ("jewell?ery|jewels?|luxury|diamonds?", "diamond"),
+            ("technology|tech|software|digital|computers?|it", "cpu"), ("health(care)?|medical|clinic|hospital|dent(al|ist)|pharmacy", "heart.text.square"),
+            ("fashion|cloth(ing|es)|apparel|boutique", "tshirt"), ("education|school|university|learning|courses?", "graduationcap"),
+            ("travel|tourism|tours?|airline|flights?", "airplane"), ("hotels?|hospitality|resorts?|accommodation", "bed.double"),
+            ("finance|bank(ing)?|accounting|investment", "building.columns"), ("photograph(y|er)|camera|video|film", "camera"), ("pets?|animals?|vet(erinary)?", "pawprint"),
+            ("gam(es?|ing)|toys?|play", "gamecontroller"), ("art(ists?|work)?|illustrat(ion|or)", "paintpalette"), ("agenc(y|ies)|advertising|marketing|branding", "megaphone"),
+            ("products?|goods|packaging", "shippingbox"), ("services?|maintenance|repair", "wrench.and.screwdriver"),
+            ("shops?|shopping|store|retail|market", "bag")
         ]
         return known.first { name.range(of: "\\b(\($0.0))\\b", options: [.regularExpression, .caseInsensitive]) != nil }?.1 ?? "square.3.layers.3d"
     }

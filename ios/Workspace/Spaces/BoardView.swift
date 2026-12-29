@@ -30,7 +30,14 @@ private struct Board: View {
 
     enum Opened: Identifiable {
         case card(Int), task(Int?), library, writer
-        var id: String { switch self { case .card(let id): "card-\(id)"; case .task(let id): "task-\(id ?? 0)"; case .library: "library"; case .writer: "writer" } }
+        var id: String {
+            switch self {
+            case .card(let id): "card-\(id)";
+            case .task(let id): "task-\(id ?? 0)";
+            case .library: "library";
+            case .writer: "writer"
+            }
+        }
     }
 
     var body: some View {
@@ -44,8 +51,14 @@ private struct Board: View {
                 ForEach(model.cards) { card in
                     if isSeen(card, in: room.size) { CardBox(model: model, card: card) { opened = card.kind == .task ? .task(card.id) : .card(card.id) } }
                 }
-                if model.board == nil { waiting.frame(width: room.size.width, height: room.size.height) }
-                else if model.cards.isEmpty { Quiet(icon: "square.on.square.dashed", title: "This space is ready", words: model.board?.canEdit == true ? "Add text, files or links, then join them to a task." : "No ideas here yet.").frame(width: room.size.width, height: room.size.height).allowsHitTesting(false) }
+                if model.board == nil {
+                    waiting.frame(width: room.size.width, height: room.size.height)
+                } else if model.cards.isEmpty {
+                    Quiet(
+                        icon: "square.on.square.dashed", title: "This space is ready",
+                        words: model.board?.canEdit == true ? "Add text, files or links, then join them to a task." : "No ideas here yet."
+                    ).frame(width: room.size.width, height: room.size.height).allowsHitTesting(false)
+                }
             }
             .frame(width: room.size.width, height: room.size.height).clipped()
             .coordinateSpace(.named("board"))
@@ -69,7 +82,14 @@ private struct Board: View {
             case .writer: SpaceWriter(model: model)
             }
         }
-        .confirmationDialog("Cut this line?", isPresented: Binding { cutting != nil } set: { if !$0 { cutting = nil } }, titleVisibility: .visible, presenting: cutting) { wire in Button("Cut the line", role: .destructive) { model.cut(wire) } }
+        .confirmationDialog(
+            "Cut this line?",
+            isPresented: Binding {
+                cutting != nil
+            } set: {
+                if !$0 { cutting = nil }
+            }, titleVisibility: .visible, presenting: cutting
+        ) { wire in Button("Cut the line", role: .destructive) { model.cut(wire) } }
     }
 
     private func isSeen(_ card: SpaceCard, in size: CGSize) -> Bool {
@@ -78,7 +98,13 @@ private struct Board: View {
     }
 
     private var waiting: some View {
-        Group { if let problem = model.remote.error { Quiet(icon: "wifi.slash", title: "This could not be loaded", words: problem, retry: model.remote.refreshSoon) } else { ProgressView().controlSize(.large) } }
+        Group {
+            if let problem = model.remote.error {
+                Quiet(icon: "wifi.slash", title: "This could not be loaded", words: problem, retry: model.remote.refreshSoon)
+            } else {
+                ProgressView().controlSize(.large)
+            }
+        }
     }
 
     private var panning: some Gesture {
@@ -94,7 +120,9 @@ private struct Board: View {
             pan = nil
             // It glides on for a moment, as every list on the phone does.
             let far = CGSize(width: drag.predictedEndTranslation.width - drag.translation.width, height: drag.predictedEndTranslation.height - drag.translation.height)
-            withAnimation(.smooth(duration: 0.5)) { model.look.x += far.width * 0.6; model.look.y += far.height * 0.6 }
+            withAnimation(.smooth(duration: 0.5)) {
+                model.look.x += far.width * 0.6; model.look.y += far.height * 0.6
+            }
             model.keepLook()
         }
     }
@@ -105,12 +133,16 @@ private struct Board: View {
             let point = (Double(fingers.startLocation.x), Double(fingers.startLocation.y))
             model.look = start.pinched(by: fingers.magnification, from: point, to: point)
         }
-        .onEnded { _ in pinch = nil; model.keepLook() }
+        .onEnded { _ in
+            pinch = nil; model.keepLook()
+        }
     }
 
     private var hint: some View {
-        HStack(spacing: 12) { Text("Press the card to join").font(.strong); Button("Cancel") { model.held = nil }.foregroundStyle(Look.cream) }
-            .font(.strong).padding(.horizontal, 18).frame(height: 44).glassEffect(.regular, in: .capsule).padding(.top, 10).transition(.move(edge: .top).combined(with: .opacity))
+        HStack(spacing: 12) {
+            Text("Press the card to join").font(.strong); Button("Cancel") { model.held = nil }.foregroundStyle(Look.cream)
+        }
+        .font(.strong).padding(.horizontal, 18).frame(height: 44).glassEffect(.regular, in: .capsule).padding(.top, 10).transition(.move(edge: .top).combined(with: .opacity))
     }
 
     private var controls: some View {
@@ -126,7 +158,11 @@ private struct Board: View {
                 Button("Arrange", systemImage: "rectangle.grid.2x2") { model.arrange() }.frame(width: 46, height: 46).disabled(model.isBusy)
             }
             Button("Smaller", systemImage: "minus") { model.zoom(by: 1 / 1.3) }.frame(width: 42, height: 46)
-            Button { model.fit() } label: { Text("\(Int((model.look.zoom * 100).rounded()))%").font(.small).monospacedDigit().contentTransition(.numericText()) }.frame(width: 48, height: 46).accessibilityLabel("See everything")
+            Button {
+                model.fit()
+            } label: {
+                Text("\(Int((model.look.zoom * 100).rounded()))%").font(.small).monospacedDigit().contentTransition(.numericText())
+            }.frame(width: 48, height: 46).accessibilityLabel("See everything")
             Button("Bigger", systemImage: "plus.magnifyingglass") { model.zoom(by: 1.3) }.frame(width: 42, height: 46)
         }
         .labelStyle(.iconOnly).font(.system(size: 17, weight: .medium)).foregroundStyle(.white).buttonStyle(.plain)
@@ -143,7 +179,18 @@ private struct Board: View {
 }
 
 extension SpaceCard.Kind {
-    var icon: String { switch self { case .text: "textformat"; case .note: "note.text"; case .comment: "bubble.left"; case .list: "list.bullet"; case .reference: "photo"; case .link: "link"; case .file: "doc"; case .task: "calendar" } }
+    var icon: String {
+        switch self {
+        case .text: "textformat";
+        case .note: "note.text";
+        case .comment: "bubble.left";
+        case .list: "list.bullet";
+        case .reference: "photo";
+        case .link: "link";
+        case .file: "doc";
+        case .task: "calendar"
+        }
+    }
 }
 
 /// The points behind the board. They move and grow with it.
@@ -155,7 +202,9 @@ private struct Dots: View {
             while step < 18 { step *= 2 }
             let startX = look.x.truncatingRemainder(dividingBy: step), startY = look.y.truncatingRemainder(dividingBy: step)
             var points = Path()
-            for x in stride(from: startX - step, to: size.width + step, by: step) { for y in stride(from: startY - step, to: size.height + step, by: step) { points.addEllipse(in: CGRect(x: x - 0.9, y: y - 0.9, width: 1.8, height: 1.8)) } }
+            for x in stride(from: startX - step, to: size.width + step, by: step) {
+                for y in stride(from: startY - step, to: size.height + step, by: step) { points.addEllipse(in: CGRect(x: x - 0.9, y: y - 0.9, width: 1.8, height: 1.8)) }
+            }
             canvas.fill(points, with: .color(.white.opacity(0.13)))
         }
         .background(.black.opacity(0.25))
@@ -169,7 +218,9 @@ private struct Wires: View {
             let look = model.look, places = Dictionary(uniqueKeysWithValues: model.cards.map { ($0.id, $0.place) })
             func path(_ curve: SpaceMap.Curve) -> Path {
                 func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * look.zoom + look.x, y: y * look.zoom + look.y) }
-                return Path { $0.move(to: at(curve.x1, curve.y1)); $0.addCurve(to: at(curve.x4, curve.y4), control1: at(curve.x2, curve.y2), control2: at(curve.x3, curve.y3)) }
+                return Path {
+                    $0.move(to: at(curve.x1, curve.y1)); $0.addCurve(to: at(curve.x4, curve.y4), control1: at(curve.x2, curve.y2), control2: at(curve.x3, curve.y3))
+                }
             }
             for wire in model.wires {
                 guard let from = places[wire.from], let to = places[wire.to] else { continue }
@@ -204,7 +255,11 @@ private struct CardBox: View {
             .frame(width: SpaceMap.cardWidth).fixedSize(horizontal: false, vertical: true)
             .background(Look.raised, in: .rect(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(isTarget ? Look.cream : model.held?.card == card.id ? Look.gold : Look.line, lineWidth: isTarget ? 1.6 : 1) }
-            .onGeometryChange(for: Double.self) { $0.size.height } action: { model.heights[card.id] = $0 }
+            .onGeometryChange(for: Double.self) {
+                $0.size.height
+            } action: {
+                model.heights[card.id] = $0
+            }
             .contentShape(.rect(cornerRadius: 16))
             .onTapGesture { if let held = model.held { model.join(held, with: card.id) } else { open() } }
             .gesture(moving, including: canEdit && model.held == nil ? .all : .subviews)
@@ -238,15 +293,17 @@ private struct CardBox: View {
             .background(model.held == hold ? Look.cream : Look.raised, in: .circle).overlay { Circle().strokeBorder(Color(bio: card.colour).opacity(0.8), lineWidth: 1.4) }
             .padding(7).contentShape(.circle)
             .onTapGesture { if let held = model.held, held.card != card.id { model.join(held, with: card.id) } else { model.held = model.held == hold ? nil : hold } }
-            .highPriorityGesture(DragGesture(minimumDistance: 5, coordinateSpace: .named("board")).onChanged { drag in
-                let point = model.look.board(drag.location.x, drag.location.y)
-                (model.held, model.pull) = (nil, (hold, point.x, point.y))
-            }
-            .onEnded { drag in
-                let point = model.look.board(drag.location.x, drag.location.y)
-                model.pull = nil
-                if let other = model.card(at: point.x, point.y, not: card.id) { model.join(hold, with: other) }
-            })
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 5, coordinateSpace: .named("board")).onChanged { drag in
+                    let point = model.look.board(drag.location.x, drag.location.y)
+                    (model.held, model.pull) = (nil, (hold, point.x, point.y))
+                }
+                .onEnded { drag in
+                    let point = model.look.board(drag.location.x, drag.location.y)
+                    model.pull = nil
+                    if let other = model.card(at: point.x, point.y, not: card.id) { model.join(hold, with: other) }
+                }
+            )
             .accessibilityLabel("Join \(card.name)").accessibilityAddTraits(.isButton)
     }
 }
@@ -268,11 +325,23 @@ private struct CardFace: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if card.kind == .task { if let task = model.board?.tasks.first(where: { $0.id == card.task }) { taskFace(task) } }
-            else {
-                HStack(spacing: 8) { Image(systemName: card.kind.icon).font(.system(size: 13)).foregroundStyle(Color(bio: card.colour)); Words(card.name).font(.strong).lineLimit(1); Spacer(minLength: 0) }
-                if card.kind.isWritten { if let text = card.content, !text.isEmpty { Text(text.boardText).font(.note).foregroundStyle(.white.opacity(0.86)).lineLimit(14).multilineTextAlignment(text.readsFromRight ? .trailing : .leading).frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading) } else { Text("Empty").font(.note).foregroundStyle(Look.faint) } }
-                else { reference }
+            if card.kind == .task {
+                if let task = model.board?.tasks.first(where: { $0.id == card.task }) { taskFace(task) }
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: card.kind.icon).font(.system(size: 13)).foregroundStyle(Color(bio: card.colour)); Words(card.name).font(.strong).lineLimit(1);
+                    Spacer(minLength: 0)
+                }
+                if card.kind.isWritten {
+                    if let text = card.content, !text.isEmpty {
+                        Text(text.boardText).font(.note).foregroundStyle(.white.opacity(0.86)).lineLimit(14).multilineTextAlignment(text.readsFromRight ? .trailing : .leading)
+                            .frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading)
+                    } else {
+                        Text("Empty").font(.note).foregroundStyle(Look.faint)
+                    }
+                } else {
+                    reference
+                }
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -288,7 +357,9 @@ private struct CardFace: View {
             }
             if let name = card.fileName { Label(name, systemImage: "doc").font(.small).lineLimit(1) }
             if let link = card.content, !link.isEmpty { Label(link, systemImage: "link").font(.small).lineLimit(1) }
-            ForEach(card.assets.filter { !$0.isPicture }.prefix(4)) { one in Label(one.name, systemImage: one.isVideo ? "play.rectangle" : one.isFile ? "doc" : "link").font(.small).lineLimit(1) }
+            ForEach(card.assets.filter { !$0.isPicture }.prefix(4)) { one in
+                Label(one.name, systemImage: one.isVideo ? "play.rectangle" : one.isFile ? "doc" : "link").font(.small).lineLimit(1)
+            }
             if card.assets.count > 8 { Text("and more").font(.small).foregroundStyle(Look.faint) }
             if card.assets.isEmpty, card.fileName == nil, card.content?.isEmpty != false { Text("Add files or links").font(.note).foregroundStyle(Look.faint) }
         }
@@ -297,8 +368,16 @@ private struct CardFace: View {
 
     private func taskFace(_ task: SpaceTask) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 10) { Logo(address: task.client?.logo, name: task.client?.name ?? "Client", size: 34); VStack(alignment: .leading, spacing: 1) { Words(task.client?.name ?? "Client").font(.strong).lineLimit(1); Text(task.typeName).font(.small).foregroundStyle(Look.quiet) } }
-            HStack(spacing: 8) { Portrait(address: task.user?.photo, name: task.user?.name ?? "?", size: 22); Words(task.user?.name ?? "Nobody yet").font(.small).lineLimit(1); Spacer(); if let day = task.day { Text(Clock.shortDay(day.start)).font(.small).foregroundStyle(Look.cream) } }
+            HStack(spacing: 10) {
+                Logo(address: task.client?.logo, name: task.client?.name ?? "Client", size: 34);
+                VStack(alignment: .leading, spacing: 1) {
+                    Words(task.client?.name ?? "Client").font(.strong).lineLimit(1); Text(task.typeName).font(.small).foregroundStyle(Look.quiet)
+                }
+            }
+            HStack(spacing: 8) {
+                Portrait(address: task.user?.photo, name: task.user?.name ?? "?", size: 22); Words(task.user?.name ?? "Nobody yet").font(.small).lineLimit(1); Spacer();
+                if let day = task.day { Text(Clock.shortDay(day.start)).font(.small).foregroundStyle(Look.cream) }
+            }
         }
     }
 }

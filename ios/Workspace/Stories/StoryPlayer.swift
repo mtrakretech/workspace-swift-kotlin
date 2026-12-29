@@ -150,7 +150,9 @@ final class StoryPlayer {
     }
 
     /// A film or a song of the workspace, asked for as this person.
-    static func asset(_ address: URL) -> AVURLAsset { AVURLAsset(url: address, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? [], AVURLAssetHTTPUserAgentKey: Browser.userAgent]) }
+    static func asset(_ address: URL) -> AVURLAsset {
+        AVURLAsset(url: address, options: [AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: AppModel.site) ?? [], AVURLAssetHTTPUserAgentKey: Browser.userAgent])
+    }
 
     /// What came ahead of time is read from the phone.
     private static func picture(_ path: String) async -> UIImage? {
@@ -189,8 +191,14 @@ final class StoryPlayer {
     // MARK: Answers
 
     private func change(_ id: Int, _ how: @escaping (inout Story) -> Void) {
-        feed.change(id) { how(&$0); return true }
-        owner.home.change { $0.stories?.change(id) { how(&$0); return true } }
+        feed.change(id) {
+            how(&$0); return true
+        }
+        owner.home.change {
+            $0.stories?.change(id) {
+                how(&$0); return true
+            }
+        }
     }
 
     private func send(_ work: () async throws -> Void, undo: () -> Void = {}) async -> Bool {
@@ -217,7 +225,11 @@ final class StoryPlayer {
         guard let now else { return }
         let before = now.emoji, after = before == emoji ? nil : emoji
         change(now.id) { $0.emoji = after }
-        _ = await send { try await owner.workspace.react(to: now.id, after) } undo: { change(now.id) { $0.emoji = before } }
+        _ = await send {
+            try await owner.workspace.react(to: now.id, after)
+        } undo: {
+            change(now.id) { $0.emoji = before }
+        }
     }
 
     func reply(_ words: String) async -> Bool {
@@ -230,7 +242,11 @@ final class StoryPlayer {
     func vote(_ sticker: String, _ choice: Int) async {
         guard let now, now.answers[sticker] == nil else { return }
         change(now.id) { $0.answers[sticker] = .choice(choice) }
-        _ = await send { try await owner.workspace.vote(on: now.id, sticker: sticker, choice) } undo: { change(now.id) { $0.answers[sticker] = nil } }
+        _ = await send {
+            try await owner.workspace.vote(on: now.id, sticker: sticker, choice)
+        } undo: {
+            change(now.id) { $0.answers[sticker] = nil }
+        }
     }
 
     func answer(_ sticker: String, _ words: String) async {

@@ -42,14 +42,19 @@ struct BriefTests {
         let links = try Fixtures.read("form-links", as: Page.self).links
         let now = try #require(ErbilTime.moment("2026-12-28 12:00:00"))
         #expect(links.map { $0.state(now) } == ["Active", "Revoked"])
-        #expect(links.map { $0.address(on: URL(string: "https://example.com")!).absoluteString } == ["https://example.com/logo-brief/form/cedar", "https://example.com/logo-brief/form/9f8e7d"])
+        #expect(
+            links.map { $0.address(on: URL(string: "https://example.com")!).absoluteString } == [
+                "https://example.com/logo-brief/form/cedar", "https://example.com/logo-brief/form/9f8e7d"
+            ])
         #expect(try JSONDecoder().decode([Business].self, from: Data(#"[{"id":"4","name":"A"},{"id":5,"name":"B"}]"#.utf8)).map(\.id) == [4, 5])
     }
 
-    private var form: SocialBriefForm { get throws {
-        let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Workspace/Briefs/social-brief.json").standardizedFileURL
-        return try JSONDecoder().decode(SocialBriefForm.self, from: Data(contentsOf: file))
-    } }
+    private var form: SocialBriefForm {
+        get throws {
+            let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Workspace/Briefs/social-brief.json").standardizedFileURL
+            return try JSONDecoder().decode(SocialBriefForm.self, from: Data(contentsOf: file))
+        }
+    }
 
     @Test func theSocialFormSpeaksThreeLanguages() throws {
         let form = try form

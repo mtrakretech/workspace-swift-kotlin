@@ -21,7 +21,11 @@ struct PicturePick: ViewModifier {
             .onChange(of: photo) {
                 guard let chosen = photo else { return }
                 photo = nil
-                Task { if let data = try? await chosen.loadTransferable(type: Data.self) { hand(data, "photo.\(chosen.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg")", chosen.supportedContentTypes.first) } }
+                Task {
+                    if let data = try? await chosen.loadTransferable(type: Data.self) {
+                        hand(data, "photo.\(chosen.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg")", chosen.supportedContentTypes.first)
+                    }
+                }
             }
     }
 
@@ -29,7 +33,8 @@ struct PicturePick: ViewModifier {
         let plain: [UTType] = [.png, .jpeg, .webP, .gif, .svg]
         if let type, plain.contains(where: type.conforms(to:)), let mime = type.preferredMIMEType, data.count < 4 << 20 || type.conforms(to: .svg) { return take(data, name, mime) }
         guard let picture = UIImage(data: data) else { return }
-        let most: CGFloat = 2400, scale = min(1, most / max(picture.size.width * picture.scale, picture.size.height * picture.scale)), size = CGSize(width: picture.size.width * picture.scale * scale, height: picture.size.height * picture.scale * scale)
+        let most: CGFloat = 2400, scale = min(1, most / max(picture.size.width * picture.scale, picture.size.height * picture.scale)),
+            size = CGSize(width: picture.size.width * picture.scale * scale, height: picture.size.height * picture.scale * scale)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in picture.draw(in: CGRect(origin: .zero, size: size)) }

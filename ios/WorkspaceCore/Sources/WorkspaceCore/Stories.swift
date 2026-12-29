@@ -55,7 +55,9 @@ public struct StoryFeed: Decodable, Sendable {
     }
 
     public mutating func markWatched(_ ids: Set<Int>) {
-        for person in people.indices { for story in people[person].stories.indices where ids.contains(people[person].stories[story].id) { people[person].stories[story].isSeen = true } }
+        for person in people.indices {
+            for story in people[person].stories.indices where ids.contains(people[person].stories[story].id) { people[person].stories[story].isSeen = true }
+        }
     }
 
     /// Changes one story. When the change gives nothing back the story is gone, and with their last one its person too.
@@ -203,7 +205,9 @@ public struct StoryWords: Sendable, Equatable {
     public var font = 0, fill = 0, align = 0, color = "#ffffff", x = 50, y = 50, size = 28, turn = 0, back = 0
     public static let fonts = ["Classic", "Strong", "Modern", "Typewriter", "Elegant", "Neon"]
     public static let inks = ["#ffffff", "#000000", "#3897f0", "#70c050", "#fdcb5c", "#fd8d32", "#ed4956", "#d10869", "#a307ba", "#ffc6d0", "#8a5a3c", "#7d7d7d"]
-    public static let backs = ["#7c3aed,#db2777", "#0ea5e9,#4f46e5", "#059669,#0f766e", "#ea580c,#e11d48", "#ca8a04,#9a3412", "#334155,#0f172a", "#be185d,#4c1d95", "#111827,#111827"]
+    public static let backs = [
+        "#7c3aed,#db2777", "#0ea5e9,#4f46e5", "#059669,#0f766e", "#ea580c,#e11d48", "#ca8a04,#9a3412", "#334155,#0f172a", "#be185d,#4c1d95", "#111827,#111827"
+    ]
 
     public init() {}
 
@@ -213,14 +217,16 @@ public struct StoryWords: Sendable, Equatable {
         func number(_ from: Int, _ count: Int) -> Int? { letters[from ..< from + count].allSatisfy(\.isNumber) ? Int(String(letters[from ..< from + count])) : nil }
         let ink = String(letters[4 ..< 10])
         guard ink.allSatisfy(\.isHexDigit), let font = number(1, 1), let fill = number(2, 1), let align = number(3, 1), let x = number(10, 2), let y = number(12, 2),
-              let size = number(14, 2), let turn = number(16, 3), let back = number(19, 1) else { return nil }
+            let size = number(14, 2), let turn = number(16, 3), let back = number(19, 1)
+        else { return nil }
         (self.font, self.fill, self.align, color) = (min(font, Self.fonts.count - 1), fill, min(align, 2), "#\(ink)")
         (self.x, self.y, self.size, self.turn, self.back) = (x, y, size, turn, min(back, Self.backs.count - 1))
     }
 
     public var packed: String {
         func pad(_ value: Int, _ length: Int) -> String { String(repeating: "0", count: max(0, length - "\(value)".count)) + "\(value)" }
-        return "T\(font)\(fill)\(align)\(color.dropFirst())\(pad(min(99, max(0, x)), 2))\(pad(min(99, max(0, y)), 2))\(pad(min(99, max(10, size)), 2))\(pad((turn % 360 + 360) % 360, 3))\(back)"
+        return
+            "T\(font)\(fill)\(align)\(color.dropFirst())\(pad(min(99, max(0, x)), 2))\(pad(min(99, max(0, y)), 2))\(pad(min(99, max(10, size)), 2))\(pad((turn % 360 + 360) % 360, 3))\(back)"
     }
 }
 
@@ -285,8 +291,12 @@ public extension Workspace {
 
     /// Nil takes the reaction back.
     func react(to story: Int, _ emoji: String?) async throws { try await http.post("workspace/stories/\(story)/react", ["emoji": emoji.map(JSON.string) ?? .null]) }
-    func reply(to story: Int, _ words: String) async throws { try await http.post("workspace/stories/\(story)/reply", ["body": .string(words.trimmingCharacters(in: .whitespacesAndNewlines))]) }
-    func vote(on story: Int, sticker: String, _ choice: Int) async throws { try await http.post("workspace/stories/\(story)/answer", ["sticker": .string(sticker), "choice": .int(choice)]) }
+    func reply(to story: Int, _ words: String) async throws {
+        try await http.post("workspace/stories/\(story)/reply", ["body": .string(words.trimmingCharacters(in: .whitespacesAndNewlines))])
+    }
+    func vote(on story: Int, sticker: String, _ choice: Int) async throws {
+        try await http.post("workspace/stories/\(story)/answer", ["sticker": .string(sticker), "choice": .int(choice)])
+    }
     func answer(_ story: Int, sticker: String, _ words: String) async throws {
         try await http.post("workspace/stories/\(story)/answer", ["sticker": .string(sticker), "body": .string(words.trimmingCharacters(in: .whitespacesAndNewlines))])
     }

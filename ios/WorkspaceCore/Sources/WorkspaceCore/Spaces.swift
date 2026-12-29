@@ -19,7 +19,18 @@ public struct SpacePoint: Codable, Hashable, Sendable {
 public struct SpaceCard: Decodable, Identifiable, Sendable, Equatable {
     public enum Kind: String, Decodable, CaseIterable, Sendable {
         case text, note, comment, list, reference, link, file, task
-        public var title: String { switch self { case .text: "Text"; case .note: "Note"; case .comment: "Comment"; case .list: "List"; case .reference: "Reference"; case .link: "Link"; case .file: "File"; case .task: "Task" } }
+        public var title: String {
+            switch self {
+            case .text: "Text";
+            case .note: "Note";
+            case .comment: "Comment";
+            case .list: "List";
+            case .reference: "Reference";
+            case .link: "Link";
+            case .file: "File";
+            case .task: "Task"
+            }
+        }
         public var isWritten: Bool { [.text, .note, .comment, .list].contains(self) }
     }
     public struct Asset: Decodable, Identifiable, Sendable, Equatable {
@@ -32,18 +43,28 @@ public struct SpaceCard: Decodable, Identifiable, Sendable, Equatable {
     @Fallback<Empty<Asset>> public private(set) var assets: [Asset]
     private var wire_color: String?
     enum CodingKeys: String, CodingKey { case id, kind, title, content, fileName = "file_name", task = "task_id", x, y, assets, wire_color }
-    public var place: SpacePoint { get { SpacePoint(x: x, y: y) } set { (x, y) = (newValue.x, newValue.y) } }
-    public var colour: String { get { wire_color ?? "#c2c2c2" } set { wire_color = newValue } }
+    public var place: SpacePoint {
+        get { SpacePoint(x: x, y: y) }
+        set { (x, y) = (newValue.x, newValue.y) }
+    }
+    public var colour: String {
+        get { wire_color ?? "#c2c2c2" }
+        set { wire_color = newValue }
+    }
     public var name: String { title.flatMap { $0.isEmpty ? nil : $0 } ?? kind.title }
 }
 
 public struct SpaceTask: Decodable, Identifiable, Sendable, Equatable {
-    public struct Business: Decodable, Sendable, Equatable { public var name: String; var main_logo_path: String?; public var logo: String? { main_logo_path.map { $0.isEmpty ? nil : "/clients-calendar/storage/\($0)" } ?? nil } }
+    public struct Business: Decodable, Sendable, Equatable {
+        public var name: String; var main_logo_path: String?; public var logo: String? { main_logo_path.map { $0.isEmpty ? nil : "/clients-calendar/storage/\($0)" } ?? nil }
+    }
     public struct Person: Decodable, Sendable, Equatable { public var name: String; var avatar_url: String?; public var photo: String? { avatar_url } }
     public struct Kind: Decodable, Sendable, Equatable { public var name: String }
     public var id: Int, client: Business?, user: Person?, clientId: Int, userId: Int?, workTypeId: Int?
     var work_type: Kind?, scheduled_date: String?, prepare_date: String?, production_date: String?
-    enum CodingKeys: String, CodingKey { case id, client, user, work_type, clientId = "client_id", userId = "user_id", workTypeId = "work_type_id", scheduled_date, prepare_date, production_date }
+    enum CodingKeys: String, CodingKey {
+        case id, client, user, work_type, clientId = "client_id", userId = "user_id", workTypeId = "work_type_id", scheduled_date, prepare_date, production_date
+    }
     public var typeName: String { work_type?.name ?? "Task" }
     public var day: Day? { (scheduled_date ?? prepare_date ?? production_date).flatMap { Day($0) } }
 }
@@ -62,7 +83,8 @@ public struct SpaceBoard: Decodable, Sendable {
     }
     public struct Piece: Decodable, Identifiable, Sendable, Equatable { public var id: Int, title: String, kind: String }
     public var space: SpaceEntry
-    public var cards: [SpaceCard], lines: [SpaceLine], library: [Piece], tasks: [SpaceTask], clients: [Choice], employees: [Choice], workTypes: [Choice], canEdit: Bool, canCreateTask: Bool
+    public var cards: [SpaceCard], lines: [SpaceLine], library: [Piece], tasks: [SpaceTask], clients: [Choice], employees: [Choice], workTypes: [Choice], canEdit: Bool,
+        canCreateTask: Bool
     enum CodingKeys: String, CodingKey { case space = "client", cards = "nodes", lines = "connections", library, tasks, clients, employees, workTypes, canEdit, canCreateTask }
 
     public func card(_ id: Int) -> SpaceCard? { cards.first { $0.id == id } }
@@ -83,16 +105,20 @@ public struct SpaceBoard: Decodable, Sendable {
         }
     }
 
-    public struct Wire: Identifiable, Sendable, Equatable { public enum Kind: Hashable, Sendable { case line(Int), task(card: Int) }; public var id: Kind, from: Int, to: Int, colour: String }
+    public struct Wire: Identifiable, Sendable, Equatable {
+        public enum Kind: Hashable, Sendable { case line(Int), task(card: Int) }; public var id: Kind, from: Int, to: Int, colour: String
+    }
     public var wires: [Wire] {
         let shown = Set(shown.map(\.id))
-        return (cards.compactMap { card in
-            guard card.kind != .task, let task = card.task, let to = taskCard(task), shown.contains(to.id) else { return nil }
-            return Wire(id: .task(card: card.id), from: card.id, to: to.id, colour: card.colour)
-        } + lines.compactMap { line in
-            guard let from = card(line.from), shown.contains(line.from), shown.contains(line.to) else { return nil }
-            return Wire(id: .line(line.id), from: line.from, to: line.to, colour: from.colour)
-        })
+        return
+            (cards.compactMap { card in
+                guard card.kind != .task, let task = card.task, let to = taskCard(task), shown.contains(to.id) else { return nil }
+                return Wire(id: .task(card: card.id), from: card.id, to: to.id, colour: card.colour)
+            }
+            + lines.compactMap { line in
+                guard let from = card(line.from), shown.contains(line.from), shown.contains(line.to) else { return nil }
+                return Wire(id: .line(line.id), from: line.from, to: line.to, colour: from.colour)
+            })
     }
 }
 
@@ -130,7 +156,8 @@ public enum SpaceMap {
         guard !cards.isEmpty else { return [:] }
         let joined = Set(wires.flatMap { [$0.from, $0.to] })
         let order = cards.filter { joined.contains($0.id) } + cards.filter { !joined.contains($0.id) }
-        let columns = max(1, Int((Double(cards.count) * 1.4).squareRoot().rounded(.up))), width = Int(cardWidth) + 140, height = Int((cards.map(\.height).max() ?? 0).rounded(.up)) + 100
+        let columns = max(1, Int((Double(cards.count) * 1.4).squareRoot().rounded(.up))), width = Int(cardWidth) + 140,
+            height = Int((cards.map(\.height).max() ?? 0).rounded(.up)) + 100
         return Dictionary(uniqueKeysWithValues: order.enumerated().map { index, card in (card.id, SpacePoint(x: 100 + index % columns * width, y: 80 + index / columns * height)) })
     }
 
@@ -183,7 +210,16 @@ public enum SpaceStep: Sendable, Equatable {
 }
 
 public struct SpaceTaskWish: Sendable, Equatable {
-    public enum Phase: String, CaseIterable, Identifiable, Sendable { case post, prepare, production; public var id: String { rawValue }; public var title: String { switch self { case .post: "Posting"; case .prepare: "Preparing"; case .production: "Production" } } }
+    public enum Phase: String, CaseIterable, Identifiable, Sendable {
+        case post, prepare, production; public var id: String { rawValue };
+        public var title: String {
+            switch self {
+            case .post: "Posting";
+            case .prepare: "Preparing";
+            case .production: "Production"
+            }
+        }
+    }
     public var client: Int?, person: Int?, type: Int?, day: Day, phase = Phase.post
     public init(day: Day) { self.day = day }
     public init(_ task: SpaceTask, today: Day) { (client, person, type, day) = (task.clientId, task.userId, task.workTypeId, task.day ?? today) }
@@ -205,7 +241,9 @@ public extension Workspace {
     func duplicateCard(_ id: Int, in space: Int) async throws { try await http.post("spaces/\(space)/nodes/\(id)/duplicate") }
     func deleteCard(_ id: Int, in space: Int) async throws { try await http.delete("spaces/\(space)/nodes/\(id)") }
     func keepCard(_ id: Int, as title: String, in space: Int) async throws { try await http.post("spaces/\(space)/nodes/\(id)/library", ["title": .string(title)]) }
-    func addPiece(_ piece: Int, at place: SpacePoint, in space: Int) async throws { try await http.post("spaces/\(space)/library/\(piece)", ["x": .int(place.x), "y": .int(place.y)]) }
+    func addPiece(_ piece: Int, at place: SpacePoint, in space: Int) async throws {
+        try await http.post("spaces/\(space)/library/\(piece)", ["x": .int(place.x), "y": .int(place.y)])
+    }
     func addAssets(_ files: [Upload], link: String? = nil, to card: Int, in space: Int) async throws {
         var form = FormBody()
         if let link { form.add("link", link) }
@@ -213,7 +251,9 @@ public extension Workspace {
         _ = try await http.post("spaces/\(space)/nodes/\(card)/assets", form: form)
     }
 
-    func addSpaceTask(_ wish: SpaceTaskWish, in space: Int) async throws { try await http.post("spaces/\(space)/tasks", wish.fields.merging(["phase": .string(wish.phase.rawValue)]) { $1 }) }
+    func addSpaceTask(_ wish: SpaceTaskWish, in space: Int) async throws {
+        try await http.post("spaces/\(space)/tasks", wish.fields.merging(["phase": .string(wish.phase.rawValue)]) { $1 })
+    }
     func changeSpaceTask(_ card: Int, _ wish: SpaceTaskWish, in space: Int) async throws { try await http.put("spaces/\(space)/tasks/\(card)", wish.fields) }
 
     func connect(_ from: Int, _ to: Int, in space: Int) async throws { try await http.post("spaces/\(space)/connections", ["source_id": .int(from), "target_id": .int(to)]) }

@@ -9,8 +9,10 @@ public struct BioPage: Sendable, Equatable {
 
     /// A backup that somebody saved here or on the website.
     public init?(backup: Data) {
-        guard backup.count < 1 << 20, let all = try? JSONDecoder().decode(JSON.self, from: backup).object, all["format"] == "viola-profile", all["version"].number == 1, let page = all["profile"]?.object,
-              case .string? = page["title"], case .list? = page["links"], page["theme"]?.object != nil, page["seo"]?.object != nil else { return nil }
+        guard backup.count < 1 << 20, let all = try? JSONDecoder().decode(JSON.self, from: backup).object, all["format"] == "viola-profile", all["version"].number == 1,
+            let page = all["profile"]?.object,
+            case .string? = page["title"], case .list? = page["links"], page["theme"]?.object != nil, page["seo"]?.object != nil
+        else { return nil }
         raw = page
     }
     public var backup: Data {
@@ -32,34 +34,71 @@ public struct BioPage: Sendable, Equatable {
     public enum Language: String, CaseIterable, Identifiable, Sendable {
         case english = "en", kurdish = "ckb", arabic = "ar"
         public var id: String { rawValue }
-        public var title: String { switch self { case .english: "English"; case .kurdish: "کوردی"; case .arabic: "العربية" } }
+        public var title: String {
+            switch self {
+            case .english: "English";
+            case .kurdish: "کوردی";
+            case .arabic: "العربية"
+            }
+        }
         public var readsFromRight: Bool { self != .english }
     }
     /// A part of the page that can be switched off.
     public enum Part: String, CaseIterable, Identifiable, Sendable {
-        case avatar, title, bio, shareButton, links, brand, brandTag, kicker, linksHeading, linkCount, emptyLinks, footer, footerRule, footerBrand, madeBy, hoursWeek, contactStats, monthlySummary
+        case avatar, title, bio, shareButton, links, brand, brandTag, kicker, linksHeading, linkCount, emptyLinks, footer, footerRule, footerBrand, madeBy, hoursWeek, contactStats,
+            monthlySummary
         public var id: String { rawValue }
-        public static let onPage: [Part] = [.avatar, .title, .bio, .shareButton, .links, .brand, .brandTag, .kicker, .linksHeading, .linkCount, .emptyLinks, .footer, .footerRule, .footerBrand, .madeBy]
+        public static let onPage: [Part] = [
+            .avatar, .title, .bio, .shareButton, .links, .brand, .brandTag, .kicker, .linksHeading, .linkCount, .emptyLinks, .footer, .footerRule, .footerBrand, .madeBy
+        ]
         public var name: String {
             switch self {
-            case .avatar: "Photo"; case .title: "Name"; case .bio: "Bio"; case .shareButton: "Share button"; case .links: "Links"; case .brand: "Top corner"; case .brandTag: "Top tagline"; case .kicker: "Welcome label"
-            case .linksHeading: "Heading over the links"; case .linkCount: "Link counter"; case .emptyLinks: "Message without links"; case .footer: "Footer"; case .footerRule: "Footer line"; case .footerBrand: "Footer name"
-            case .madeBy: "Developed by Viola Agency"; case .hoursWeek: "Tap to see the whole week"; case .contactStats: "Calls and WhatsApp on their own"; case .monthlySummary: "Monthly summary"
+            case .avatar: "Photo";
+            case .title: "Name";
+            case .bio: "Bio";
+            case .shareButton: "Share button";
+            case .links: "Links";
+            case .brand: "Top corner";
+            case .brandTag: "Top tagline";
+            case .kicker: "Welcome label"
+            case .linksHeading: "Heading over the links";
+            case .linkCount: "Link counter";
+            case .emptyLinks: "Message without links";
+            case .footer: "Footer";
+            case .footerRule: "Footer line";
+            case .footerBrand: "Footer name"
+            case .madeBy: "Developed by Viola Agency";
+            case .hoursWeek: "Tap to see the whole week";
+            case .contactStats: "Calls and WhatsApp on their own";
+            case .monthlySummary: "Monthly summary"
             }
         }
         /// The text that belongs to it, with its longest length.
         public var copy: (key: Copy, most: Int)? {
             switch self {
-            case .brand: (.brandName, 120); case .brandTag: (.brandTag, 100); case .kicker: (.kicker, 100); case .linksHeading: (.sectionTitle, 100); case .linkCount: (.linkCountSuffix, 32); case .emptyLinks: (.emptyLinks, 160)
-            case .footerBrand: (.footerBrand, 120); case .footer: (.footerText, 160); default: nil
+            case .brand: (.brandName, 120);
+            case .brandTag: (.brandTag, 100);
+            case .kicker: (.kicker, 100);
+            case .linksHeading: (.sectionTitle, 100);
+            case .linkCount: (.linkCountSuffix, 32);
+            case .emptyLinks: (.emptyLinks, 160)
+            case .footerBrand: (.footerBrand, 120);
+            case .footer: (.footerText, 160);
+            default: nil
             }
         }
     }
     public enum Copy: String, Sendable { case brandName, brandTag, kicker, sectionTitle, linkCountSuffix, footerText, footerBrand, bottomLine, emptyLinks }
     public enum Search: String, Sendable { case title, description, image, favicon, keywords }
 
-    public var title: String { get { raw["title"].words } set { raw["title"] = .string(newValue) } }
-    public var words: String { get { raw["description"].words } set { raw["description"] = .string(newValue) } }
+    public var title: String {
+        get { raw["title"].words }
+        set { raw["title"] = .string(newValue) }
+    }
+    public var words: String {
+        get { raw["description"].words }
+        set { raw["description"] = .string(newValue) }
+    }
     /// Where the photo is, on this server or somewhere else.
     public var photo: String {
         get { raw["avatar"].words }
@@ -69,15 +108,27 @@ public struct BioPage: Sendable, Equatable {
             theme["avatarFit"] = .string(newValue.lowercased().contains(#/\.(png|svg)(\?|#|$)/#) ? "contain" : "cover")
         }
     }
-    public var language: Language { get { Language(rawValue: raw["language"].words) ?? .english } set { raw["language"] = .string(newValue.rawValue) } }
-    public var clientId: String? { get { raw["clientId"].words.isEmpty ? nil : raw["clientId"].words } set { raw["clientId"] = newValue.map(JSON.string) } }
+    public var language: Language {
+        get { Language(rawValue: raw["language"].words) ?? .english }
+        set { raw["language"] = .string(newValue.rawValue) }
+    }
+    public var clientId: String? {
+        get { raw["clientId"].words.isEmpty ? nil : raw["clientId"].words }
+        set { raw["clientId"] = newValue.map(JSON.string) }
+    }
     public var address: BioAddress? { BioAddress(raw["address"]) }
     public subscript(_ part: Part) -> Bool {
         get { raw["visibility"].fields[part.rawValue].isOn ?? (part != .monthlySummary) }
         set { set("visibility", part.rawValue, .bool(newValue)) }
     }
-    public subscript(_ copy: Copy) -> String { get { raw["copy"].fields[copy.rawValue].words } set { set("copy", copy.rawValue, .string(newValue)) } }
-    public subscript(_ search: Search) -> String { get { raw["seo"].fields[search.rawValue].words } set { set("seo", search.rawValue, .string(newValue)) } }
+    public subscript(_ copy: Copy) -> String {
+        get { raw["copy"].fields[copy.rawValue].words }
+        set { set("copy", copy.rawValue, .string(newValue)) }
+    }
+    public subscript(_ search: Search) -> String {
+        get { raw["seo"].fields[search.rawValue].words }
+        set { set("seo", search.rawValue, .string(newValue)) }
+    }
 
     private mutating func set(_ group: String, _ key: String, _ value: JSON) {
         var all = raw[group].fields
@@ -87,8 +138,14 @@ public struct BioPage: Sendable, Equatable {
 
     // MARK: How it looks
 
-    var theme: [String: JSON] { get { raw["theme"].fields } set { raw["theme"] = .object(newValue) } }
-    public subscript(_ colour: BioLook.Colour) -> String { get { let now = theme[colour.rawValue].words; return BioLook.isHex(now) ? now : colour.usual } set { theme[colour.rawValue] = .string(newValue) } }
+    var theme: [String: JSON] {
+        get { raw["theme"].fields }
+        set { raw["theme"] = .object(newValue) }
+    }
+    public subscript(_ colour: BioLook.Colour) -> String {
+        get { let now = theme[colour.rawValue].words; return BioLook.isHex(now) ? now : colour.usual }
+        set { theme[colour.rawValue] = .string(newValue) }
+    }
 
     /// A choice between a few words, such as the shape of the photo.
     public enum Choice: String, Sendable {
@@ -103,21 +160,80 @@ public struct BioPage: Sendable, Equatable {
             case .avatarFit: [("cover", "Fill"), ("contain", "Whole")]
             }
         }
-        var usual: String { switch self { case .cardStyle: "floating"; case .brandStyle: "name"; case .linkLayout: "classic"; case .linkAction: "arrow"; case .avatarShape: "circle"; case .avatarFit: "contain" } }
+        var usual: String {
+            switch self {
+            case .cardStyle: "floating";
+            case .brandStyle: "name";
+            case .linkLayout: "classic";
+            case .linkAction: "arrow";
+            case .avatarShape: "circle";
+            case .avatarFit: "contain"
+            }
+        }
     }
     public enum Size: String, Sendable {
         case linkHeight, linkGap, linkRadius, iconSize, avatarSize, width, radius, shadow
-        public var name: String { switch self { case .linkHeight: "Button height"; case .linkGap: "Space between"; case .linkRadius: "Corner roundness"; case .iconSize: "Icon size"; case .avatarSize: "Size"; case .width: "Card width"; case .radius: "Card corners"; case .shadow: "Shadow" } }
-        public var range: ClosedRange<Int> { switch self { case .linkHeight: 44 ... 160; case .linkGap: 0 ... 40; case .linkRadius: 0 ... 48; case .iconSize: 24 ... 96; case .avatarSize: 48 ... 220; case .width: 300 ... 900; case .radius: 0 ... 64; case .shadow: 0 ... 100 } }
-        var usual: Int { switch self { case .linkHeight: 70; case .linkGap: 10; case .linkRadius: 17; case .iconSize: 44; case .avatarSize: 112; case .width: 537; case .radius: 38; case .shadow: 42 } }
+        public var name: String {
+            switch self {
+            case .linkHeight: "Button height";
+            case .linkGap: "Space between";
+            case .linkRadius: "Corner roundness";
+            case .iconSize: "Icon size";
+            case .avatarSize: "Size";
+            case .width: "Card width";
+            case .radius: "Card corners";
+            case .shadow: "Shadow"
+            }
+        }
+        public var range: ClosedRange<Int> {
+            switch self {
+            case .linkHeight: 44 ... 160;
+            case .linkGap: 0 ... 40;
+            case .linkRadius: 0 ... 48;
+            case .iconSize: 24 ... 96;
+            case .avatarSize: 48 ... 220;
+            case .width: 300 ... 900;
+            case .radius: 0 ... 64;
+            case .shadow: 0 ... 100
+            }
+        }
+        var usual: Int {
+            switch self {
+            case .linkHeight: 70;
+            case .linkGap: 10;
+            case .linkRadius: 17;
+            case .iconSize: 44;
+            case .avatarSize: 112;
+            case .width: 537;
+            case .radius: 38;
+            case .shadow: 42
+            }
+        }
     }
     public enum Switch: String, Sendable {
         case glow, deco, linkBorder, iconTile, avatarRing
-        public var name: String { switch self { case .glow: "Soft light in the background"; case .deco: "Rings in the background"; case .linkBorder: "Outline around buttons"; case .iconTile: "Tile behind icons"; case .avatarRing: "Ring around the photo" } }
+        public var name: String {
+            switch self {
+            case .glow: "Soft light in the background";
+            case .deco: "Rings in the background";
+            case .linkBorder: "Outline around buttons";
+            case .iconTile: "Tile behind icons";
+            case .avatarRing: "Ring around the photo"
+            }
+        }
     }
-    public subscript(_ choice: Choice) -> String { get { let now = theme[choice.rawValue].words; return choice.options.contains { $0.value == now } ? now : choice.usual } set { theme[choice.rawValue] = .string(newValue) } }
-    public subscript(_ size: Size) -> Int { get { theme[size.rawValue].number ?? size.usual } set { theme[size.rawValue] = .int(newValue) } }
-    public subscript(_ choice: Switch) -> Bool { get { theme[choice.rawValue].isOn ?? true } set { theme[choice.rawValue] = .bool(newValue) } }
+    public subscript(_ choice: Choice) -> String {
+        get { let now = theme[choice.rawValue].words; return choice.options.contains { $0.value == now } ? now : choice.usual }
+        set { theme[choice.rawValue] = .string(newValue) }
+    }
+    public subscript(_ size: Size) -> Int {
+        get { theme[size.rawValue].number ?? size.usual }
+        set { theme[size.rawValue] = .int(newValue) }
+    }
+    public subscript(_ choice: Switch) -> Bool {
+        get { theme[choice.rawValue].isOn ?? true }
+        set { theme[choice.rawValue] = .bool(newValue) }
+    }
 
     public func wears(_ look: BioLook.Theme) -> Bool { look.colours.allSatisfy { self[$0.key].lowercased() == $0.value } }
     public mutating func wear(_ look: BioLook.Theme) { for (colour, value) in look.colours { self[colour] = value } }
@@ -135,8 +251,18 @@ public struct BioPage: Sendable, Equatable {
         public var id: String { rawValue }
         public var name: String {
             switch self {
-            case .brand: "Brand name"; case .brandTag: "Brand tagline"; case .footerBrand: "Footer brand"; case .title: "Profile title"; case .kicker: "Welcome label"; case .bio: "Bio"; case .sectionTitle: "Section heading"
-            case .linkCount: "Link counter"; case .linkTitle: "Link title"; case .linkSubtitle: "Link description"; case .footer: "Footer text"; case .emptyLinks: "Message without links"
+            case .brand: "Brand name";
+            case .brandTag: "Brand tagline";
+            case .footerBrand: "Footer brand";
+            case .title: "Profile title";
+            case .kicker: "Welcome label";
+            case .bio: "Bio";
+            case .sectionTitle: "Section heading"
+            case .linkCount: "Link counter";
+            case .linkTitle: "Link title";
+            case .linkSubtitle: "Link description";
+            case .footer: "Footer text";
+            case .emptyLinks: "Message without links"
             }
         }
     }
@@ -147,7 +273,9 @@ public struct BioPage: Sendable, Equatable {
     public subscript(_ text: Text) -> TextStyle {
         get {
             let one = theme["typography"].fields[text.rawValue].fields
-            return TextStyle(font: one["font"].words.isEmpty ? "sans" : one["font"].words, size: one["size"].decimal ?? 0, weight: one["weight"].number ?? 0, spacing: one["letterSpacing"].decimal ?? 0, line: one["lineHeight"].decimal ?? 0, isUpper: one["uppercase"].isOn ?? false)
+            return TextStyle(
+                font: one["font"].words.isEmpty ? "sans" : one["font"].words, size: one["size"].decimal ?? 0, weight: one["weight"].number ?? 0,
+                spacing: one["letterSpacing"].decimal ?? 0, line: one["lineHeight"].decimal ?? 0, isUpper: one["uppercase"].isOn ?? false)
         }
         set {
             var all = theme["typography"].fields, one = all[text.rawValue].fields
@@ -161,16 +289,28 @@ public struct BioPage: Sendable, Equatable {
     public struct OwnFont: Sendable, Equatable, Identifiable {
         var raw: [String: JSON]
         public var id: String { raw["id"].words }
-        public var family: String { get { raw["family"].words } set { raw["family"] = .string(newValue) } }
+        public var family: String {
+            get { raw["family"].words }
+            set { raw["family"] = .string(newValue) }
+        }
         public var file: String { raw["src"].words }
-        public var weight: String { get { raw["weight"].words.isEmpty ? "400" : raw["weight"].words } set { raw["weight"] = .string(newValue) } }
-        public var isItalic: Bool { get { raw["style"].words == "italic" } set { raw["style"] = newValue ? "italic" : "normal" } }
+        public var weight: String {
+            get { raw["weight"].words.isEmpty ? "400" : raw["weight"].words }
+            set { raw["weight"] = .string(newValue) }
+        }
+        public var isItalic: Bool {
+            get { raw["style"].words == "italic" }
+            set { raw["style"] = newValue ? "italic" : "normal" }
+        }
         public init(family: String, file: String, format: String) {
             raw = ["id": .string(UUID().uuidString.lowercased()), "family": .string(family), "src": .string(file), "format": .string(format), "weight": "400", "style": "normal"]
         }
         init(raw: [String: JSON]) { self.raw = raw }
     }
-    public var fonts: [OwnFont] { get { theme["customFonts"].items.compactMap(\.object).map(OwnFont.init(raw:)) } set { theme["customFonts"] = .list(newValue.map { .object($0.raw) }) } }
+    public var fonts: [OwnFont] {
+        get { theme["customFonts"].items.compactMap(\.object).map(OwnFont.init(raw:)) }
+        set { theme["customFonts"] = .list(newValue.map { .object($0.raw) }) }
+    }
     public mutating func remove(_ font: OwnFont) {
         fonts.removeAll { $0.id == font.id }
         for text in Text.allCases where self[text].font == font.family { self[text].font = "sans" }
@@ -178,7 +318,10 @@ public struct BioPage: Sendable, Equatable {
 
     // MARK: Links and hours
 
-    public var links: [BioLink] { get { raw["links"].items.compactMap(\.object).map(BioLink.init(raw:)) } set { raw["links"] = .list(newValue.map { .object($0.raw) }) } }
+    public var links: [BioLink] {
+        get { raw["links"].items.compactMap(\.object).map(BioLink.init(raw:)) }
+        set { raw["links"] = .list(newValue.map { .object($0.raw) }) }
+    }
     /// The links a visitor sees.
     public var shownLinks: [BioLink] { self[.links] ? links.filter { $0.isOn && !$0.address.isEmpty } : [] }
 
@@ -187,7 +330,10 @@ public struct BioPage: Sendable, Equatable {
         get { if case .list(let days)? = raw["hours"], days.count == 7 { days.map(BioHours.init) } else { nil } }
         set { raw["hours"] = newValue.map { .list($0.map { $0?.json ?? .null }) } }
     }
-    public var specialDays: [SpecialDay] { get { raw["specialDays"].items.compactMap(SpecialDay.init) } set { raw["specialDays"] = .list(newValue.map(\.json)) } }
+    public var specialDays: [SpecialDay] {
+        get { raw["specialDays"].items.compactMap(SpecialDay.init) }
+        set { raw["specialDays"] = .list(newValue.map(\.json)) }
+    }
 }
 
 public struct BioHours: Sendable, Equatable {
@@ -241,14 +387,48 @@ public struct BioHours: Sendable, Equatable {
     private struct Say {
         var language: BioPage.Language
         init(_ language: BioPage.Language) { self.language = language }
-        var open: String { switch language { case .english: "Open now"; case .kurdish: "ئێستا کراوەیە"; case .arabic: "مفتوح الآن" } }
-        var closed: String { switch language { case .english: "Closed"; case .kurdish: "داخراوە"; case .arabic: "مغلق" } }
-        var allDay: String { switch language { case .english: "Open 24 hours"; case .kurdish: "٢٤ کاتژمێر"; case .arabic: "٢٤ ساعة" } }
-        var tomorrow: String { switch language { case .english: "tomorrow"; case .kurdish: "سبەی"; case .arabic: "غداً" } }
-        func until(_ time: String) -> String { switch language { case .english: "until \(time)"; case .kurdish: "تا \(time)"; case .arabic: "حتى \(time)" } }
+        var open: String {
+            switch language {
+            case .english: "Open now";
+            case .kurdish: "ئێستا کراوەیە";
+            case .arabic: "مفتوح الآن"
+            }
+        }
+        var closed: String {
+            switch language {
+            case .english: "Closed";
+            case .kurdish: "داخراوە";
+            case .arabic: "مغلق"
+            }
+        }
+        var allDay: String {
+            switch language {
+            case .english: "Open 24 hours";
+            case .kurdish: "٢٤ کاتژمێر";
+            case .arabic: "٢٤ ساعة"
+            }
+        }
+        var tomorrow: String {
+            switch language {
+            case .english: "tomorrow";
+            case .kurdish: "سبەی";
+            case .arabic: "غداً"
+            }
+        }
+        func until(_ time: String) -> String {
+            switch language {
+            case .english: "until \(time)";
+            case .kurdish: "تا \(time)";
+            case .arabic: "حتى \(time)"
+            }
+        }
         func opens(_ time: String, _ day: String) -> String {
             let day = day.isEmpty ? "" : day + " "
-            return switch language { case .english: "opens \(day)\(time)"; case .kurdish: "\(day)\(time) دەکرێتەوە"; case .arabic: "يفتح \(day)\(time)" }
+            return switch language {
+            case .english: "opens \(day)\(time)";
+            case .kurdish: "\(day)\(time) دەکرێتەوە";
+            case .arabic: "يفتح \(day)\(time)"
+            }
         }
         var days: [String] {
             switch language {
@@ -274,11 +454,26 @@ public struct SpecialDay: Sendable, Equatable {
 public struct BioLink: Identifiable, Sendable, Equatable {
     var raw: [String: JSON]
     public var id: String { raw["id"].words }
-    public var title: String { get { raw["title"].words } set { raw["title"] = .string(newValue) } }
-    public var words: String { get { raw["subtitle"].words } set { raw["subtitle"] = .string(newValue) } }
-    public var icon: String { get { raw["icon"].words } set { raw["icon"] = .string(newValue) } }
-    public var isOn: Bool { get { raw["enabled"].isOn ?? true } set { raw["enabled"] = .bool(newValue) } }
-    public var isSmall: Bool { get { raw["place"].words == "icon" } set { raw["place"] = newValue ? "icon" : "button" } }
+    public var title: String {
+        get { raw["title"].words }
+        set { raw["title"] = .string(newValue) }
+    }
+    public var words: String {
+        get { raw["subtitle"].words }
+        set { raw["subtitle"] = .string(newValue) }
+    }
+    public var icon: String {
+        get { raw["icon"].words }
+        set { raw["icon"] = .string(newValue) }
+    }
+    public var isOn: Bool {
+        get { raw["enabled"].isOn ?? true }
+        set { raw["enabled"] = .bool(newValue) }
+    }
+    public var isSmall: Bool {
+        get { raw["place"].words == "icon" }
+        set { raw["place"] = newValue ? "icon" : "button" }
+    }
     /// The old value no longer fits another kind. An icon that somebody chose stays.
     public var kind: Kind {
         get { Kind(rawValue: raw["kind"].words) ?? .link }
@@ -308,16 +503,57 @@ public struct BioLink: Identifiable, Sendable, Equatable {
 
     init(raw: [String: JSON]) { self.raw = raw }
     public init(_ kind: Kind = .link, title: String = BioLink.newTitle) {
-        raw = ["id": .string(UUID().uuidString.lowercased()), "title": .string(title), "kind": .string(kind.rawValue), "value": "", "url": "", "icon": .string(kind.icon), "enabled": true, "place": "button"]
+        raw = [
+            "id": .string(UUID().uuidString.lowercased()), "title": .string(title), "kind": .string(kind.rawValue), "value": "", "url": "", "icon": .string(kind.icon),
+            "enabled": true, "place": "button"
+        ]
     }
 
     public enum Kind: String, CaseIterable, Identifiable, Sendable {
         case link, phone, whatsapp, email, sms, telegram, maps
         public var id: String { rawValue }
-        public var title: String { switch self { case .link: "Website or link"; case .phone: "Phone number"; case .whatsapp: "WhatsApp"; case .email: "Email address"; case .sms: "Text message"; case .telegram: "Telegram"; case .maps: "Map location" } }
-        public var ask: String { switch self { case .link: "Link"; case .phone: "Phone number"; case .whatsapp: "WhatsApp number"; case .email: "Email address"; case .sms: "Mobile number"; case .telegram: "Telegram username"; case .maps: "Address or place" } }
-        public var example: String { switch self { case .link: "instagram.com/name"; case .phone, .whatsapp, .sms: "0750 000 0000"; case .email: "hello@example.com"; case .telegram: "yourname"; case .maps: "Business name, street, city" } }
-        public var icon: String { switch self { case .link: "website"; case .phone: "phone"; case .whatsapp: "whatsapp"; case .email: "mail"; case .sms: "chat"; case .telegram: "telegram"; case .maps: "location" } }
+        public var title: String {
+            switch self {
+            case .link: "Website or link";
+            case .phone: "Phone number";
+            case .whatsapp: "WhatsApp";
+            case .email: "Email address";
+            case .sms: "Text message";
+            case .telegram: "Telegram";
+            case .maps: "Map location"
+            }
+        }
+        public var ask: String {
+            switch self {
+            case .link: "Link";
+            case .phone: "Phone number";
+            case .whatsapp: "WhatsApp number";
+            case .email: "Email address";
+            case .sms: "Mobile number";
+            case .telegram: "Telegram username";
+            case .maps: "Address or place"
+            }
+        }
+        public var example: String {
+            switch self {
+            case .link: "instagram.com/name";
+            case .phone, .whatsapp, .sms: "0750 000 0000";
+            case .email: "hello@example.com";
+            case .telegram: "yourname";
+            case .maps: "Business name, street, city"
+            }
+        }
+        public var icon: String {
+            switch self {
+            case .link: "website";
+            case .phone: "phone";
+            case .whatsapp: "whatsapp";
+            case .email: "mail";
+            case .sms: "chat";
+            case .telegram: "telegram";
+            case .maps: "location"
+            }
+        }
 
         public func address(_ value: String) -> String {
             let text = value.trimmingCharacters(in: .whitespacesAndNewlines), digits = String(text.compactMap { $0.wholeNumberValue.map { Character(String($0)) } })
@@ -338,30 +574,39 @@ public struct BioLink: Identifiable, Sendable, Equatable {
                 return String(name).wholeMatch(of: /[A-Za-z0-9_]{4,32}/) != nil ? "https://t.me/\(name)" : ""
             case .maps:
                 if text.lowercased().hasPrefix("http") { return Self.safe(text) }
-                return text.count >= 2 ? "https://www.google.com/maps/search/?api=1&query=\(text.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))) ?? "")" : ""
+                return text.count >= 2
+                    ? "https://www.google.com/maps/search/?api=1&query=\(text.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))) ?? "")"
+                    : ""
             case .link: return Self.safe(text.lowercased().contains(#/^[a-z0-9-]+(\.[a-z0-9-]+)+([\/?#]|$)/#) ? "https://\(text)" : text)
             }
         }
         /// Never an address that would run something on the visitor's phone.
         private static func safe(_ text: String) -> String {
             if text.hasPrefix("/"), !text.hasPrefix("//") { return text }
-            guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto", "tel"].contains(scheme), scheme.hasPrefix("http") ? url.host() != nil : true else { return "" }
+            guard let url = URL(string: text), let scheme = url.scheme?.lowercased(), ["http", "https", "mailto", "tel"].contains(scheme),
+                scheme.hasPrefix("http") ? url.host() != nil : true
+            else { return "" }
             return text
         }
     }
 
     private static let sites: [(hosts: [String], icon: String, title: String)] = [
-        (["instagram.com"], "instagram", "Instagram"), (["tiktok.com"], "tiktok", "TikTok"), (["facebook.com", "fb.com", "fb.me"], "facebook", "Facebook"), (["wa.me", "whatsapp.com"], "whatsapp", "WhatsApp"), (["t.me", "telegram.me"], "telegram", "Telegram"),
-        (["x.com", "twitter.com"], "x", "X"), (["youtube.com", "youtu.be"], "youtube", "YouTube"), (["spotify.com"], "spotify", "Spotify"), (["linkedin.com"], "linkedin", "LinkedIn"), (["snapchat.com"], "snapchat", "Snapchat"),
-        (["threads.net", "threads.com"], "threads", "Threads"), (["pinterest.com"], "pinterest", "Pinterest"), (["m.me", "messenger.com"], "messenger", "Messenger"), (["maps.app.goo.gl", "maps.google.com"], "location", "Location"), (["drive.google.com"], "folder", "Google Drive"),
+        (["instagram.com"], "instagram", "Instagram"), (["tiktok.com"], "tiktok", "TikTok"), (["facebook.com", "fb.com", "fb.me"], "facebook", "Facebook"),
+        (["wa.me", "whatsapp.com"], "whatsapp", "WhatsApp"), (["t.me", "telegram.me"], "telegram", "Telegram"),
+        (["x.com", "twitter.com"], "x", "X"), (["youtube.com", "youtu.be"], "youtube", "YouTube"), (["spotify.com"], "spotify", "Spotify"),
+        (["linkedin.com"], "linkedin", "LinkedIn"), (["snapchat.com"], "snapchat", "Snapchat"),
+        (["threads.net", "threads.com"], "threads", "Threads"), (["pinterest.com"], "pinterest", "Pinterest"), (["m.me", "messenger.com"], "messenger", "Messenger"),
+        (["maps.app.goo.gl", "maps.google.com"], "location", "Location"), (["drive.google.com"], "folder", "Google Drive")
     ]
     static func guess(_ address: String) -> (icon: String, title: String)? {
         guard let host = URL(string: address)?.host()?.lowercased() else { return nil }
         return sites.first { $0.hosts.contains { host == $0 || host.hasSuffix("." + $0) } }.map { ($0.icon, $0.title) }
     }
     public static let icons = [
-        "location", "instagram", "tiktok", "facebook", "whatsapp", "telegram", "x", "youtube", "spotify", "github", "linkedin", "discord", "snapchat", "threads", "pinterest", "reddit", "apple", "google", "website", "mail", "phone", "link", "star", "heart",
-        "cart", "calendar", "music", "video", "download", "chat", "menu", "coffee", "food", "sticker", "gift", "camera", "image", "clock", "ticket", "delivery", "store", "book", "briefcase", "messenger", "folder", "home",
+        "location", "instagram", "tiktok", "facebook", "whatsapp", "telegram", "x", "youtube", "spotify", "github", "linkedin", "discord", "snapchat", "threads", "pinterest",
+        "reddit", "apple", "google", "website", "mail", "phone", "link", "star", "heart",
+        "cart", "calendar", "music", "video", "download", "chat", "menu", "coffee", "food", "sticker", "gift", "camera", "image", "clock", "ticket", "delivery", "store", "book",
+        "briefcase", "messenger", "folder", "home"
     ]
 }
 
@@ -514,5 +759,7 @@ public extension Workspace {
     }
     /// A client's logo as the file it is.
     func bioLogoFile(_ client: BioClient) async throws -> Data { try await http.call(.bioLink, "GET", "admin/client-logos", query: ["id": client.id]) }
-    nonisolated func bioLogo(_ client: BioClient) -> String { http.site.appending(path: "bio-link/api/admin/client-logos").appending(queryItems: [URLQueryItem(name: "id", value: client.id)]).absoluteString }
+    nonisolated func bioLogo(_ client: BioClient) -> String {
+        http.site.appending(path: "bio-link/api/admin/client-logos").appending(queryItems: [URLQueryItem(name: "id", value: client.id)]).absoluteString
+    }
 }

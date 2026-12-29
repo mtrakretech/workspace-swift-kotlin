@@ -43,7 +43,11 @@ import WorkspaceCore
         var upload: String?
         if let file = draft.file {
             let name = UUID().uuidString.lowercased()
-            let source: any StorySource = switch file { case .photo(let data): data; case .video(let place): try FileHandle(forReadingFrom: place) }
+            let source: any StorySource =
+                switch file {
+                case .photo(let data): data;
+                case .video(let place): try FileHandle(forReadingFrom: place)
+                }
             let size = try source.length(), kind = draft.kind.rawValue
             var offset = 0
             while offset < size {
@@ -52,7 +56,10 @@ import WorkspaceCore
                 // A part can be sent again safely, so one lost connection does not lose the whole upload.
                 for attempt in 0 ... 3 {
                     do { try await person.workspace.sendStoryPart(name, kind: kind, offset: offset, size: size, part); break } catch {
-                        switch error { case WorkspaceError.offline, WorkspaceError.server: if attempt == 3 { throw error }; default: throw error }
+                        switch error {
+                        case WorkspaceError.offline, WorkspaceError.server: if attempt == 3 { throw error };
+                        default: throw error
+                        }
                         try await Task.sleep(for: .seconds(1.5 * Double(attempt + 1)))
                     }
                 }
@@ -117,10 +124,13 @@ struct StoryMaker: View {
         ZStack {
             Color(hex: 0x0B0F12).ignoresSafeArea()
             if let editor {
-                StoryEditor(model: editor, leave: { if can.photo || can.video { withAnimation(.smooth(duration: 0.25)) { self.editor = nil } } else { dismiss() } }, share: { draft in share([draft] + start.rest) })
-                    .transition(.opacity)
+                StoryEditor(
+                    model: editor, leave: { if can.photo || can.video { withAnimation(.smooth(duration: 0.25)) { self.editor = nil } } else { dismiss() } },
+                    share: { draft in share([draft] + start.rest) }
+                )
+                .transition(.opacity)
             } else {
-                StoryCameraView(can: can, take: open, words: can.text ? { edit(StoryDraft(), nil, isTyping: true) } : nil, share: share) .transition(.opacity)
+                StoryCameraView(can: can, take: open, words: can.text ? { edit(StoryDraft(), nil, isTyping: true) } : nil, share: share).transition(.opacity)
             }
         }
         .foregroundStyle(.white).statusBarHidden()
@@ -129,7 +139,9 @@ struct StoryMaker: View {
             if let draft = start.draft {
                 if case .photo(let data) = draft.file { edit(draft, UIImage(data: data)) } else { edit(draft, nil) }
                 editor?.problem = start.problem
-            } else if !can.photo, !can.video { edit(StoryDraft(), nil, isTyping: true) }
+            } else if !can.photo, !can.video {
+                edit(StoryDraft(), nil, isTyping: true)
+            }
         }
     }
     private func open(_ find: StoryFind) {
@@ -172,7 +184,9 @@ struct StoryCameraView: View {
                 if let words = problem ?? camera.problem {
                     VStack(spacing: 14) {
                         Text(words).font(.text).multilineTextAlignment(.center)
-                        if problem == nil { Button("Open Settings") { if let place = URL(string: UIApplication.openSettingsURLString) { openURL(place) } }.font(.strong).foregroundStyle(Look.cream) }
+                        if problem == nil {
+                            Button("Open Settings") { if let place = URL(string: UIApplication.openSettingsURLString) { openURL(place) } }.font(.strong).foregroundStyle(Look.cream)
+                        }
                     }
                     .padding(22).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 18)).padding(34)
                 }
@@ -185,14 +199,29 @@ struct StoryCameraView: View {
             bottom.frame(height: 132)
         }
         .task { if can.photo || can.video { await camera.open(withSound: can.video) } }
-        .onDisappear { hold?.cancel(); camera.close() }
+        .onDisappear {
+            hold?.cancel(); camera.close()
+        }
         .onChange(of: phase) { if phase == .active { Task { await camera.open(withSound: can.video) } } else { Task { await finish() }; camera.close() } }
         .onChange(of: chosen) { if !chosen.isEmpty { let items = chosen; chosen = []; Task { await read(items) } } }
-        .confirmationDialog("\(several.count) chosen", isPresented: Binding { !several.isEmpty } set: { if !$0 { several = [] } }, titleVisibility: .visible) {
+        .confirmationDialog(
+            "\(several.count) chosen",
+            isPresented: Binding {
+                !several.isEmpty
+            } set: {
+                if !$0 { several = [] }
+            }, titleVisibility: .visible
+        ) {
             let photos = several.compactMap { if case .photo(let picture) = $0 { picture } else { nil } }
             if photos.count == several.count, photos.count < 7 { Button("One collage") { take(.photo(collage(photos))) } }
             Button("Share \(several.count) stories") {
-                share(several.compactMap { one in switch one { case .photo(let picture): picture.jpegData(compressionQuality: 0.9).map { StoryDraft(.photo($0)) }; case .video(let file): StoryDraft(.video(file)) } })
+                share(
+                    several.compactMap { one in
+                        switch one {
+                        case .photo(let picture): picture.jpegData(compressionQuality: 0.9).map { StoryDraft(.photo($0)) };
+                        case .video(let file): StoryDraft(.video(file))
+                        }
+                    })
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: camera.isFilming)
@@ -214,23 +243,38 @@ struct StoryCameraView: View {
         HStack {
             Button("Close", systemImage: "xmark") { dismiss() }.modifier(CameraKnob())
             Spacer()
-            if camera.isReady { Button(camera.light.title, systemImage: camera.light.icon) { let all = StoryCamera.Light.allCases; camera.light = all[((all.firstIndex(of: camera.light) ?? 0) + 1) % all.count] }.modifier(CameraKnob()) }
+            if camera.isReady {
+                Button(camera.light.title, systemImage: camera.light.icon) {
+                    let all = StoryCamera.Light.allCases; camera.light = all[((all.firstIndex(of: camera.light) ?? 0) + 1) % all.count]
+                }.modifier(CameraKnob())
+            }
         }
         .padding(12).opacity(camera.isFilming ? 0 : 1)
     }
 
     private var bottom: some View {
         HStack {
-            PhotosPicker(selection: $chosen, maxSelectionCount: 10, selectionBehavior: .ordered, matching: can.photo && can.video ? .any(of: [.images, .videos]) : can.photo ? .images : .videos) {
-                Image(systemName: "photo.on.rectangle.angled").font(.system(size: 20, weight: .medium)).frame(width: 52, height: 52).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 15))
+            PhotosPicker(
+                selection: $chosen, maxSelectionCount: 10, selectionBehavior: .ordered,
+                matching: can.photo && can.video ? .any(of: [.images, .videos]) : can.photo ? .images : .videos
+            ) {
+                Image(systemName: "photo.on.rectangle.angled").font(.system(size: 20, weight: .medium)).frame(width: 52, height: 52).background(
+                    Color(hex: 0x27272A), in: .rect(cornerRadius: 15))
             }
             .disabled(isBusy || camera.isFilming).accessibilityLabel("Choose from your photos")
             Spacer()
-            if let words { Button(action: words) { Text("Aa").font(.viola(20, .semibold)).frame(width: 52, height: 52).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 15)) }.buttonStyle(.press).disabled(camera.isFilming).accessibilityLabel("A story of words") }
+            if let words {
+                Button(action: words) { Text("Aa").font(.viola(20, .semibold)).frame(width: 52, height: 52).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 15)) }
+                    .buttonStyle(.press).disabled(camera.isFilming).accessibilityLabel("A story of words")
+            }
             Spacer()
             shutter
             Spacer()
-            Button { Task { await flip() } } label: { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 21, weight: .medium)).frame(width: 52, height: 52).background(Color(hex: 0x27272A), in: .circle) }.buttonStyle(.press).disabled(!camera.isReady).accessibilityLabel("Switch camera")
+            Button {
+                Task { await flip() }
+            } label: {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 21, weight: .medium)).frame(width: 52, height: 52).background(Color(hex: 0x27272A), in: .circle)
+            }.buttonStyle(.press).disabled(!camera.isReady).accessibilityLabel("Switch camera")
         }
         .padding(.horizontal, 24).overlay { if isBusy { ProgressView("Opening").font(.note).padding(18).background(Color(hex: 0x27272A), in: .rect(cornerRadius: 16)) } }
     }
@@ -238,15 +282,23 @@ struct StoryCameraView: View {
     private var shutter: some View {
         ZStack {
             Circle().stroke(.white, lineWidth: 4).frame(width: 78, height: 78)
-            if camera.isFilming { Circle().trim(from: 0, to: min(1, camera.seconds / can.mostSeconds)).stroke(Color(hex: 0xED4956), style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 92, height: 92) }
-            RoundedRectangle(cornerRadius: camera.isFilming ? 9 : 33).fill(camera.isFilming || !can.photo ? Color(hex: 0xED4956) : .white).frame(width: camera.isFilming ? 34 : 66, height: camera.isFilming ? 34 : 66).scaleEffect(isPressed && !camera.isFilming ? 0.9 : 1)
+            if camera.isFilming {
+                Circle().trim(from: 0, to: min(1, camera.seconds / can.mostSeconds)).stroke(Color(hex: 0xED4956), style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(
+                    .degrees(-90)
+                ).frame(width: 92, height: 92)
+            }
+            RoundedRectangle(cornerRadius: camera.isFilming ? 9 : 33).fill(camera.isFilming || !can.photo ? Color(hex: 0xED4956) : .white).frame(
+                width: camera.isFilming ? 34 : 66, height: camera.isFilming ? 34 : 66
+            ).scaleEffect(isPressed && !camera.isFilming ? 0.9 : 1)
         }
         .animation(.snappy(duration: 0.22), value: camera.isFilming).animation(.snappy(duration: 0.15), value: isPressed)
         .frame(width: 96, height: 96).contentShape(.circle)
-        .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-            if !isPressed { press() }
-            if camera.isFilming, can.photo { camera.zoom(to: zoomBefore * pow(2, max(0, -drag.translation.height - 20) / 110)) }
-        }.onEnded { _ in lift() })
+        .gesture(
+            DragGesture(minimumDistance: 0).onChanged { drag in
+                if !isPressed { press() }
+                if camera.isFilming, can.photo { camera.zoom(to: zoomBefore * pow(2, max(0, -drag.translation.height - 20) / 110)) }
+            }.onEnded { _ in lift() }
+        )
         .allowsHitTesting(camera.isReady && !isBusy).opacity(camera.isReady ? 1 : 0.4)
         .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityLabel(camera.isFilming ? "Stop filming" : can.photo ? "Take a photo" : "Start filming")
         .accessibilityAction { if camera.isFilming { Task { await finish() } } else if can.photo { Task { await shoot() } } else { film() } }
@@ -259,7 +311,9 @@ struct StoryCameraView: View {
         // Without photos one tap starts the film and the next one ends it.
         guard can.photo else { return }
         guard can.video else { return }
-        hold = Task { try? await Task.sleep(for: .milliseconds(320)); if !Task.isCancelled, isPressed { film() } }
+        hold = Task {
+            try? await Task.sleep(for: .milliseconds(320)); if !Task.isCancelled, isPressed { film() }
+        }
     }
     private func lift() {
         isPressed = false
@@ -267,7 +321,11 @@ struct StoryCameraView: View {
         zoomBefore = camera.zoom
         if camera.isFilming { Task { await finish() } } else if can.photo { Task { await shoot() } } else { film() }
     }
-    private func film() { Task { await camera.film(most: can.mostSeconds) { Task { await finish() } } ; if !isPressed, can.photo { await finish() } } }
+    private func film() {
+        Task {
+            await camera.film(most: can.mostSeconds) { Task { await finish() } }; if !isPressed, can.photo { await finish() }
+        }
+    }
     private func flip() async { await camera.flip(); zoomBefore = camera.zoom }
     private func shoot() async {
         let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first, before = screen?.brightness ?? 0.5
@@ -315,5 +373,8 @@ struct StoryCameraView: View {
 }
 
 struct CameraKnob: ViewModifier {
-    func body(content: Content) -> some View { content.labelStyle(.iconOnly).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.4), in: .circle).contentShape(.circle).buttonStyle(.plain) }
+    func body(content: Content) -> some View {
+        content.labelStyle(.iconOnly).font(.system(size: 18, weight: .semibold)).foregroundStyle(.white).frame(width: 44, height: 44).background(.black.opacity(0.4), in: .circle)
+            .contentShape(.circle).buttonStyle(.plain)
+    }
 }

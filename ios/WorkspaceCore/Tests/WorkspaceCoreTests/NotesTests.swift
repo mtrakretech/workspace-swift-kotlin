@@ -3,31 +3,37 @@ import Testing
 @testable import WorkspaceCore
 
 struct NotesTests {
-    private var notes: [Note] { get throws {
-        struct Page: Decodable { var notes: [JSON] }
-        return try Fixtures.read("notes", as: Page.self).notes.compactMap(Note.init)
-    } }
+    private var notes: [Note] {
+        get throws {
+            struct Page: Decodable { var notes: [JSON] }
+            return try Fixtures.read("notes", as: Page.self).notes.compactMap(Note.init)
+        }
+    }
 
     @Test func aRichNoteIsRead() throws {
         let note = try notes[0]
         let blocks = NoteText.blocks(note.body)
-        #expect(blocks == [
-            .line(NoteLine(.heading, text: "To bring")),
-            .line(NoteLine(.check(true), [.init("Two "), .init("lights", bold: true)])),
-            .line(NoteLine(.check(false), text: "The 50 mm lens")),
-            .line(NoteLine(.plain)),
-            .line(NoteLine(.plain, [.init("Call Lana & Rona before "), .init("nine", italic: true), .init(".")])),
-            .line(NoteLine(.bullet, text: "Coffee first")),
-            .line(NoteLine(.bullet, [.init("Then the "), .init("terrace", bold: true, italic: true)])),
-            .table([["10:00", "Bar"], ["11:30", ""]]),
-        ])
+        #expect(
+            blocks == [
+                .line(NoteLine(.heading, text: "To bring")),
+                .line(NoteLine(.check(true), [.init("Two "), .init("lights", bold: true)])),
+                .line(NoteLine(.check(false), text: "The 50 mm lens")),
+                .line(NoteLine(.plain)),
+                .line(NoteLine(.plain, [.init("Call Lana & Rona before "), .init("nine", italic: true), .init(".")])),
+                .line(NoteLine(.bullet, text: "Coffee first")),
+                .line(NoteLine(.bullet, [.init("Then the "), .init("terrace", bold: true, italic: true)])),
+                .table([["10:00", "Bar"], ["11:30", ""]])
+            ])
         #expect(note.files.map(\.name) == ["plan.pdf"] && !note.isEmpty)
     }
 
     @Test func whatIsWrittenIsReadAlike() throws {
         let body = try notes[0].body
         #expect(NoteText.body(NoteText.blocks(body)) == body)
-        let deep: [NoteBlock] = [.line(NoteLine(.number, text: "One")), .line(NoteLine(.bullet, [.init("a < b & c")], depth: 1)), .line(NoteLine(.number, text: "Two")), .line(NoteLine(.plain)), .line(NoteLine(.plain, text: "End"))]
+        let deep: [NoteBlock] = [
+            .line(NoteLine(.number, text: "One")), .line(NoteLine(.bullet, [.init("a < b & c")], depth: 1)), .line(NoteLine(.number, text: "Two")), .line(NoteLine(.plain)),
+            .line(NoteLine(.plain, text: "End"))
+        ]
         #expect(NoteText.blocks(NoteText.body(deep)) == deep)
         #expect(NoteText.body(deep).contains("<ol><li>One</li><ul><li>a &lt; b &amp; c</li></ul><li>Two</li></ol><div><br></div><div>End</div>"))
     }

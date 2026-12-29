@@ -17,12 +17,18 @@ nonisolated struct QRArt: Sendable {
         guard let made = filter.outputImage, let image = CIContext(options: [.useSoftwareRenderer: true]).createCGImage(made, from: made.extent) else { return nil }
         let side = image.width
         var dots = [UInt8](repeating: 255, count: side * side)
-        guard dots.withUnsafeMutableBytes({ room -> Bool in
-            guard let canvas = CGContext(data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
-            canvas.interpolationQuality = .none
-            canvas.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
-        }) else { return nil }
+        guard
+            dots.withUnsafeMutableBytes({ room -> Bool in
+                guard
+                    let canvas = CGContext(
+                        data: room.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
+                        bitmapInfo: CGImageAlphaInfo.none.rawValue)
+                else { return false }
+                canvas.interpolationQuality = .none
+                canvas.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+                return true
+            })
+        else { return nil }
         // The three big corners reach the edges of the code, so its first and last dark squares are its border.
         guard let first = dots.firstIndex(where: { $0 < 128 }).map({ $0 % side }), first * 2 < side else { return nil }
         let count = side - first * 2
@@ -56,7 +62,8 @@ nonisolated struct QRArt: Sendable {
     @MainActor private func words(_ text: String, _ size: CGFloat, _ weight: Font.Weight, _ colour: String, top: CGFloat) {
         let style: [NSAttributedString.Key: Any] = [.font: UIFont.viola(size, weight).withSize(size), .foregroundColor: UIColor(bio: colour) ?? .black]
         let whole = NSAttributedString(string: text, attributes: style).size(), scale = min(1, 1040 / max(1, whole.width))
-        let line = NSAttributedString(string: text, attributes: [.font: UIFont.viola(size, weight).withSize(size * scale), .foregroundColor: UIColor(bio: colour) ?? .black]), fit = line.size()
+        let line = NSAttributedString(string: text, attributes: [.font: UIFont.viola(size, weight).withSize(size * scale), .foregroundColor: UIColor(bio: colour) ?? .black]),
+            fit = line.size()
         line.draw(at: CGPoint(x: (Self.cardSize.width - fit.width) / 2, y: top + (whole.height - fit.height) / 2))
     }
 
@@ -109,7 +116,8 @@ nonisolated struct QRArt: Sendable {
             UIBezierPath(roundedRect: CGRect(x: mark + 2, y: mark + 2, width: 1, height: 1), cornerRadius: round.2 / 4).fill()
         }
         if let logo, hole > 1 {
-            let room = CGRect(x: CGFloat(from) + 0.5, y: CGFloat(from) + 0.5, width: CGFloat(hole - 1), height: CGFloat(hole - 1)), wide = CGFloat(logo.picture.width), high = CGFloat(logo.picture.height), scale = min(room.width / wide, room.height / high)
+            let room = CGRect(x: CGFloat(from) + 0.5, y: CGFloat(from) + 0.5, width: CGFloat(hole - 1), height: CGFloat(hole - 1)), wide = CGFloat(logo.picture.width),
+                high = CGFloat(logo.picture.height), scale = min(room.width / wide, room.height / high)
             let place = CGRect(x: room.midX - wide * scale / 2, y: room.midY - high * scale / 2, width: wide * scale, height: high * scale), canvas = UIGraphicsGetCurrentContext()
             canvas?.saveGState()
             if logo.isSolid, shape != .square { UIBezierPath(roundedRect: place, cornerRadius: min(place.width, place.height) * 0.2).addClip() }
@@ -145,14 +153,27 @@ struct QRSheet: View {
                 VStack(alignment: .leading, spacing: 18) {
                     if let code = QRArt(address.absoluteString) {
                         let size = isCard ? QRArt.cardSize : QRArt.codeSize
-                        Image(uiImage: picture(code, size, scale: 0.6)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 22)).frame(maxWidth: 330).frame(maxWidth: .infinity).accessibilityLabel("QR code that opens \(shownAddress)")
-                        Button { UIPasteboard.general.url = address; isCopied += 1; person.tell("Link copied.") } label: {
-                            Inset { HStack { VStack(alignment: .leading, spacing: 3) { Text("Opens").font(.small).foregroundStyle(Look.quiet); Text(shownAddress).font(.strong).lineLimit(1) }; Spacer(); Image(systemName: "doc.on.doc").foregroundStyle(Look.cream) } }
+                        Image(uiImage: picture(code, size, scale: 0.6)).resizable().scaledToFit().clipShape(.rect(cornerRadius: 22)).frame(maxWidth: 330).frame(maxWidth: .infinity)
+                            .accessibilityLabel("QR code that opens \(shownAddress)")
+                        Button {
+                            UIPasteboard.general.url = address; isCopied += 1; person.tell("Link copied.")
+                        } label: {
+                            Inset {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text("Opens").font(.small).foregroundStyle(Look.quiet); Text(shownAddress).font(.strong).lineLimit(1)
+                                    }; Spacer(); Image(systemName: "doc.on.doc").foregroundStyle(Look.cream)
+                                }
+                            }
                         }
                         .buttonStyle(.press).sensoryFeedback(.success, trigger: isCopied)
-                        Picker("Print as", selection: $isCard) { Text("Card with name").tag(true); Text("Code only").tag(false) }.pickerStyle(.segmented)
+                        Picker("Print as", selection: $isCard) {
+                            Text("Card with name").tag(true); Text("Code only").tag(false)
+                        }.pickerStyle(.segmented)
                         Picker("Shape", selection: $shape) { ForEach(QRArt.Shape.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
-                        if BioLook.contrast(text, "#ffffff") >= 5, BioLook.contrast(text, LogoArt.ink) > 1.3 { Swatches(title: "Colour", all: [(LogoArt.ink, "Black"), (text, "Page colour")], chosen: $colour) }
+                        if BioLook.contrast(text, "#ffffff") >= 5, BioLook.contrast(text, LogoArt.ink) > 1.3 {
+                            Swatches(title: "Colour", all: [(LogoArt.ink, "Black"), (text, "Page colour")], chosen: $colour)
+                        }
                         if logo != nil { Toggle("Logo in the middle", isOn: $hasLogo).font(.text).tint(Look.gold) }
                         HStack(spacing: 10) {
                             share("Picture", "photo") { Paper.file(picture(code, size, scale: isCard ? 2 : 1).pngData() ?? Data(), named: "\(name).png") }
@@ -182,12 +203,16 @@ struct QRSheet: View {
     private func picture(_ code: QRArt, _ size: CGSize, scale: CGFloat) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque) = (scale, true)
-        return UIGraphicsImageRenderer(size: size, format: format).image { code.draw(in: $0.cgContext, size: size, colour: colour, shape: shape, logo: hasLogo ? logo : nil, card: card) }
+        return UIGraphicsImageRenderer(size: size, format: format).image {
+            code.draw(in: $0.cgContext, size: size, colour: colour, shape: shape, logo: hasLogo ? logo : nil, card: card)
+        }
     }
     private func pdf(_ code: QRArt, _ size: CGSize) -> Data {
         // 72 points are one inch: the card prints 10 cm wide.
         let page = CGSize(width: 283.5, height: 283.5 * size.height / size.width)
-        return UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: page)).pdfData { $0.beginPage(); code.draw(in: $0.cgContext, size: page, colour: colour, shape: shape, logo: hasLogo ? logo : nil, card: card) }
+        return UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: page)).pdfData {
+            $0.beginPage(); code.draw(in: $0.cgContext, size: page, colour: colour, shape: shape, logo: hasLogo ? logo : nil, card: card)
+        }
     }
 
     private func share(_ title: String, _ icon: String, _ make: @escaping () -> URL?) -> some View { ShareFileButton(title: title, icon: icon, make: make) }
@@ -202,7 +227,9 @@ struct ShareFileButton: View {
     struct SharedFile: Identifiable { var id: URL }
 
     var body: some View {
-        QuietButton(title: title, icon: icon) { file = make().map(SharedFile.init) }.sheet(item: $file) { ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea() }
+        QuietButton(title: title, icon: icon) { file = make().map(SharedFile.init) }.sheet(item: $file) {
+            ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea()
+        }
     }
 }
 

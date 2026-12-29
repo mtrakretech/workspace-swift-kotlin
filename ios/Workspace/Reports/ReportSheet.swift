@@ -14,11 +14,17 @@ enum ReportSheet: Drawn {
             rest = rest.dropFirst(most)
         } while !rest.isEmpty
 
-        let columns: [(name: String, place: CGFloat)] = isPackages ? [("Designs", 0.73), ("Reels", 0.91)] : [("Designs", 0.45), ("Reels", 0.6), ("Stories", 0.75), ("Coverage", 0.9)], at: At = isPackages ? .center : .start
+        let
+            columns: [(name: String, place: CGFloat)] =
+                isPackages ? [("Designs", 0.73), ("Reels", 0.91)] : [("Designs", 0.45), ("Reels", 0.6), ("Stories", 0.75), ("Coverage", 0.9)],
+            at: At = isPackages ? .center : .start
         func x(_ part: CGFloat) -> CGFloat { left + (right - left) * part }
         return UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: mm(210), height: mm(297))).pdfData { file in
             let context = file.cgContext
-            func line(_ y: CGFloat) { context.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor); context.setLineWidth(0.75); context.move(to: CGPoint(x: left, y: y)); context.addLine(to: CGPoint(x: right, y: y)); context.strokePath() }
+            func line(_ y: CGFloat) {
+                context.setStrokeColor(UIColor(white: 0.8, alpha: 1).cgColor); context.setLineWidth(0.75); context.move(to: CGPoint(x: left, y: y));
+                context.addLine(to: CGPoint(x: right, y: y)); context.strokePath()
+            }
             for (page, clients) in parts.enumerated() {
                 file.beginPage()
                 var y = page == 0 ? head : mm(18)
@@ -31,15 +37,24 @@ enum ReportSheet: Drawn {
                     let middle = y + row / 2, name = text(client.name, 9, ink, bold: true, most: x(isPackages ? 0.6 : 0.42) - left - mm(isPackages ? 13 : 2))
                     if isPackages {
                         let frame = CGRect(x: left + mm(2), y: middle - mm(4.5), width: mm(9), height: mm(9))
-                        if let logo = logos[client.id] { picture(logo, in: frame) } else { write(text(String(client.name.prefix(2)).uppercased(), 9, ink), frame.midX, middle, .center) }
+                        if let logo = logos[client.id] {
+                            picture(logo, in: frame)
+                        } else {
+                            write(text(String(client.name.prefix(2)).uppercased(), 9, ink), frame.midX, middle, .center)
+                        }
                     }
                     write(name, left + mm(isPackages ? 13 : 2), middle)
-                    let values = isPackages ? ["\(client.designs.quota)", "\(client.reels.quota)"] : [client.designs, client.reels, client.stories].map { "\($0.scheduled) / \($0.quota)" } + [client.hasPackage ? "\(client.progress)%" : "—"]
+                    let values =
+                        isPackages
+                        ? ["\(client.designs.quota)", "\(client.reels.quota)"]
+                        : [client.designs, client.reels, client.stories].map { "\($0.scheduled) / \($0.quota)" } + [client.hasPackage ? "\(client.progress)%" : "—"]
                     for (value, column) in zip(values, columns) { write(text(value, 9, ink), x(column.place), middle, at) }
                     line(y + row)
                 }
                 if clients.isEmpty { write(text("No active clients match these filters.", 10, ink), left, y + row * 1.6) }
-                if page == parts.count - 1, !isPackages { write(text("Counts shown against package targets. Reel coverage includes saved production recordings.", 9, ink), left, min(y + row + mm(8), mm(285))) }
+                if page == parts.count - 1, !isPackages {
+                    write(text("Counts shown against package targets. Reel coverage includes saved production recordings.", 9, ink), left, min(y + row + mm(8), mm(285)))
+                }
             }
         }
     }
@@ -54,7 +69,10 @@ enum ReportSheet: Drawn {
         write(text(report.packageMonth, 10, ink), left, mm(36))
         context.setFillColor(UIColor(red: 0.608, green: 0.49, blue: 0.259, alpha: 1).cgColor)
         context.fill(CGRect(x: left, y: mm(42), width: right - left, height: 2.25))
-        write(text("Designs: \(report.designs.completed) completed / \(report.designs.planned) total · Reels: \(report.reels.completed) posted / \(report.reels.planned) planned", 10, ink), left, mm(50))
+        write(
+            text(
+                "Designs: \(report.designs.completed) completed / \(report.designs.planned) total · Reels: \(report.reels.completed) posted / \(report.reels.planned) planned", 10,
+                ink), left, mm(50))
         write(text("Client breakdown", 15, ink, bold: true), left, mm(61))
     }
 }
@@ -76,7 +94,13 @@ struct PaperButtons: View {
             if person.access.canExportProduction { QuietButton(title: "Production table", icon: "tablecells", tint: Look.cream) { fetch() } }
         }
         .disabled(isBusy).padding(.top, 8)
-        .sheet(isPresented: Binding { table != nil } set: { if !$0 { table = nil } }) { if let table { ShareSheet(items: [table]) } }
+        .sheet(
+            isPresented: Binding {
+                table != nil
+            } set: {
+                if !$0 { table = nil }
+            }
+        ) { if let table { ShareSheet(items: [table]) } }
     }
     private func print(isPackages: Bool) {
         isBusy = true
@@ -84,7 +108,8 @@ struct PaperButtons: View {
             var logos: [Int: UIImage] = [:]
             // Only the package sheet shows logos. One that does not come leaves its letters.
             if isPackages { for one in page.printedPackages { logos[one.id] = await Pictures.shared.picture(one.logo, side: 120) } }
-            Paper.printOut(ReportSheet.pdf(page, isPackages: isPackages, logos: logos), named: "\(isPackages ? "Viola Client package" : "Design and Video Report") \(page.packageMonth)")
+            Paper.printOut(
+                ReportSheet.pdf(page, isPackages: isPackages, logos: logos), named: "\(isPackages ? "Viola Client package" : "Design and Video Report") \(page.packageMonth)")
             isBusy = false
         }
     }
@@ -92,7 +117,9 @@ struct PaperButtons: View {
         isBusy = true
         let month = Month(of: model.range.from)
         Task {
-            do { table = try await Downloads.file(person.workspace.productionTable(month, client: model.clientId), named: "Production Team - \(month.text).csv") } catch { person.tell("The table could not be loaded.", isProblem: true) }
+            do { table = try await Downloads.file(person.workspace.productionTable(month, client: model.clientId), named: "Production Team - \(month.text).csv") } catch {
+                person.tell("The table could not be loaded.", isProblem: true)
+            }
             isBusy = false
         }
     }

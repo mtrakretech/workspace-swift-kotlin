@@ -13,7 +13,9 @@ struct AlertSoundsView: View {
     @State private var player: AVPlayer?
 
     var body: some View {
-        Loaded(spacing: 10) { try await person.workspace.alertSounds() } content: { sounds, remote in
+        Loaded(spacing: 10) {
+            try await person.workspace.alertSounds()
+        } content: { sounds, remote in
             Text("The phones fetch a new sound the next time Viola opens on them. It can be up to 29 seconds long.").font(.note).foregroundStyle(Look.quiet).padding(.horizontal, 4)
             row(AlertSound(name: "The phone’s own sound", active: !sounds.contains { $0.active }), remote)
             ForEach(sounds) { row($0, remote) }
@@ -22,7 +24,14 @@ struct AlertSoundsView: View {
         }
         .beside { _, remote in
             Color.clear
-                .confirmationDialog("Delete this sound?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible, presenting: leaving) { sound in
+                .confirmationDialog(
+                    "Delete this sound?",
+                    isPresented: Binding {
+                        leaving != nil
+                    } set: {
+                        if !$0 { leaving = nil }
+                    }, titleVisibility: .visible, presenting: leaving
+                ) { sound in
                     Button("Delete \(sound.name)", role: .destructive) { change(remote, "The sound is deleted.") { try await person.workspace.removeSound(sound.id ?? 0) } }
                 }
         }
@@ -34,16 +43,21 @@ struct AlertSoundsView: View {
         let id = sound.id ?? 0
         return Panel(padding: 14, radius: 20, snow: 0) {
             HStack(spacing: 12) {
-                Button(playing == id ? "Stop" : "Listen", systemImage: id == 0 ? "bell.fill" : playing == id ? "stop.fill" : "play.fill") { listen(sound) }.labelStyle(.iconOnly).disabled(id == 0)
+                Button(playing == id ? "Stop" : "Listen", systemImage: id == 0 ? "bell.fill" : playing == id ? "stop.fill" : "play.fill") { listen(sound) }.labelStyle(.iconOnly)
+                    .disabled(id == 0)
                     .foregroundStyle(Look.cream).frame(width: 42, height: 42).background(Look.inset, in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Words(sound.name).font(.strong).lineLimit(1)
-                    if let length = sound.durationMs { Text("\((Double(length) / 1000).formatted(.number.precision(.fractionLength(1)))) seconds").font(.small).foregroundStyle(Look.quiet) }
+                    if let length = sound.durationMs {
+                        Text("\((Double(length) / 1000).formatted(.number.precision(.fractionLength(1)))) seconds").font(.small).foregroundStyle(Look.quiet)
+                    }
                 }
                 Spacer(minLength: 0)
                 if sound.active { Tag(text: "In use", tint: Look.done) }
                 Menu("More", systemImage: "ellipsis") {
-                    if !sound.active { Button("Use this sound", systemImage: "checkmark") { change(remote, "This is the sound for everybody now.") { try await person.workspace.useSound(id) } } }
+                    if !sound.active {
+                        Button("Use this sound", systemImage: "checkmark") { change(remote, "This is the sound for everybody now.") { try await person.workspace.useSound(id) } }
+                    }
                     Button("Send me a test", systemImage: "bell.badge") { change(nil, "A test alert is on its way to your phones.") { try await person.workspace.tryOutSound(id) } }
                     if id != 0 { Button("Delete", systemImage: "trash", role: .destructive) { leaving = sound } }
                 }
@@ -94,13 +108,21 @@ nonisolated enum PlainSound {
         defer { try? FileManager.default.removeItem(at: goal) }
         // 3 MB is the most the server takes: 29 seconds in two channels at 44.1 kHz are too many, so long ones have one channel.
         let channels = Double(source.length) / form.sampleRate > 15 ? 1 : min(2, form.channelCount)
-        guard let kind = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100, channels: channels, interleaved: false), let change = AVAudioConverter(from: form, to: kind) else { throw Trouble("This sound could not be read.") }
+        guard let kind = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100, channels: channels, interleaved: false),
+            let change = AVAudioConverter(from: form, to: kind)
+        else { throw Trouble("This sound could not be read.") }
         do {
-            let file = try AVAudioFile(forWriting: goal, settings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44100, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false], commonFormat: .pcmFormatFloat32, interleaved: false)
+            let file = try AVAudioFile(
+                forWriting: goal,
+                settings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44100, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false,
+                    AVLinearPCMIsBigEndianKey: false
+                ], commonFormat: .pcmFormatFloat32, interleaved: false)
             while let part = AVAudioPCMBuffer(pcmFormat: kind, frameCapacity: 16384) {
                 var problem: NSError?
                 let state = change.convert(to: part, error: &problem) { count, status in
-                    guard let taken = AVAudioPCMBuffer(pcmFormat: form, frameCapacity: count), (try? source.read(into: taken, frameCount: count)) != nil, taken.frameLength > 0 else { status.pointee = .endOfStream; return nil }
+                    guard let taken = AVAudioPCMBuffer(pcmFormat: form, frameCapacity: count), (try? source.read(into: taken, frameCount: count)) != nil, taken.frameLength > 0
+                    else { status.pointee = .endOfStream; return nil }
                     status.pointee = .haveData
                     return taken
                 }

@@ -38,26 +38,46 @@ struct NoteView: View {
 
     var body: some View {
         ScrollView {
-            if note != nil { page } else if let problem { Quiet(icon: "wifi.slash", title: "This note could not be opened", words: problem) { Task { await open() } } } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 300) }
+            if note != nil {
+                page
+            } else if let problem {
+                Quiet(icon: "wifi.slash", title: "This note could not be opened", words: problem) { Task { await open() } }
+            } else {
+                ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 300)
+            }
         }
         .scrollDisabled(isDrawing).scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) { if desk.writer != nil, !isDrawing { tools } }
         .navigationBarTitleDisplayMode(.inline).navigationBarBackButtonHidden(isDrawing)
         .toolbar { bar }
         .task { if note == nil { await open() } }
-        .onDisappear { waiting?.cancel(); Task { await save() } }
-        .confirmationDialog("Delete this note? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) { Button("Delete note", role: .destructive) { Task { await delete() } } }
+        .onDisappear {
+            waiting?.cancel(); Task { await save() }
+        }
+        .confirmationDialog("Delete this note? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
+            Button("Delete note", role: .destructive) { Task { await delete() } }
+        }
         .fullScreenCover(item: $adding) { what in
             switch what {
-            case .camera: CameraView { picture in adding = nil; if let data = picture?.fitted(2400).jpegData(compressionQuality: 0.88) { Task { await upload(data, "photo.jpg", "image/jpeg") } } }.ignoresSafeArea()
-            case .scan: ScanView { pdf in adding = nil; if let pdf { Task { await upload(pdf, "scan.pdf", "application/pdf") } } }.ignoresSafeArea()
+            case .camera:
+                CameraView { picture in
+                    adding = nil; if let data = picture?.fitted(2400).jpegData(compressionQuality: 0.88) { Task { await upload(data, "photo.jpg", "image/jpeg") } }
+                }.ignoresSafeArea()
+            case .scan:
+                ScanView { pdf in
+                    adding = nil; if let pdf { Task { await upload(pdf, "scan.pdf", "application/pdf") } }
+                }.ignoresSafeArea()
             }
         }
         .photosPicker(isPresented: $isChoosingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) {
             guard let photo else { return }
             self.photo = nil
-            Task { if let data = try? await photo.loadTransferable(type: Data.self), let jpeg = UIImage(data: data)?.fitted(2400).jpegData(compressionQuality: 0.88) { await upload(jpeg, "photo.jpg", "image/jpeg") } }
+            Task {
+                if let data = try? await photo.loadTransferable(type: Data.self), let jpeg = UIImage(data: data)?.fitted(2400).jpegData(compressionQuality: 0.88) {
+                    await upload(jpeg, "photo.jpg", "image/jpeg")
+                }
+            }
         }
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.item]) { result in
             guard case .success(let file) = result else { return }
@@ -73,7 +93,14 @@ struct NoteView: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: 14) {
-            TextField("Title", text: Binding { note?.title ?? "" } set: { note?.title = $0; changed() }, axis: .vertical).font(.viola(28, .bold, .title1)).focused($isTitle).submitLabel(.next)
+            TextField(
+                "Title",
+                text: Binding {
+                    note?.title ?? ""
+                } set: {
+                    note?.title = $0; changed()
+                }, axis: .vertical
+            ).font(.viola(28, .bold, .title1)).focused($isTitle).submitLabel(.next)
             if let files = note?.files, !files.isEmpty {
                 FlowRow(spacing: 8) { ForEach(files) { file in chip(file) } }
             }
@@ -87,19 +114,36 @@ struct NoteView: View {
                     }
                 }
                 .frame(minHeight: 560, alignment: .top)
-                if let data = note?.sketch, let picture = UIImage(data: data) { Image(uiImage: picture).resizable().scaledToFit().frame(maxWidth: .infinity, alignment: .top).allowsHitTesting(false).accessibilityLabel("A drawing over the note") }
+                if let data = note?.sketch, let picture = UIImage(data: data) {
+                    Image(uiImage: picture).resizable().scaledToFit().frame(maxWidth: .infinity, alignment: .top).allowsHitTesting(false).accessibilityLabel(
+                        "A drawing over the note")
+                }
                 if isDrawing { DrawingBoard(canvas: canvas) }
             }
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { boardSize = $0 }
+            .onGeometryChange(for: CGSize.self) {
+                $0.size
+            } action: {
+                boardSize = $0
+            }
         }
         .padding(.horizontal, 20).padding(.vertical, 10).frame(maxWidth: 760).frame(maxWidth: .infinity)
     }
 
     private func chip(_ file: Note.File) -> some View {
-        Button { fetch(file) } label: {
-            Label { Words(file.name).lineLimit(1) } icon: { Image(systemName: (UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .image) ?? false) ? "photo" : "doc") }.labelStyle(TightLabel()).font(.note).foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 38).background(Look.inset, in: .rect(cornerRadius: 12))
+        Button {
+            fetch(file)
+        } label: {
+            Label {
+                Words(file.name).lineLimit(1)
+            } icon: {
+                Image(systemName: (UTType(filenameExtension: (file.name as NSString).pathExtension)?.conforms(to: .image) ?? false) ? "photo" : "doc")
+            }.labelStyle(TightLabel()).font(.note).foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 38).background(Look.inset, in: .rect(cornerRadius: 12))
         }
-        .buttonStyle(.press).contextMenu { Button("Remove \(file.name)", systemImage: "trash", role: .destructive) { note?.files.removeAll { $0.id == file.id }; changed() } }
+        .buttonStyle(.press).contextMenu {
+            Button("Remove \(file.name)", systemImage: "trash", role: .destructive) {
+                note?.files.removeAll { $0.id == file.id }; changed()
+            }
+        }
     }
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
@@ -124,9 +168,15 @@ struct NoteView: View {
                     if VNDocumentCameraViewController.isSupported { Button("Scan", systemImage: "doc.viewfinder") { adding = .scan } }
                     Button("File", systemImage: "paperclip") { isChoosingFile = true }
                     Divider()
-                    Button("Table", systemImage: "tablecells") { parts.append(Part(blocks: .table([["", ""], ["", ""]]))); parts.append(Part(blocks: .lines([NoteLine()]))); changed() }
+                    Button("Table", systemImage: "tablecells") {
+                        parts.append(Part(blocks: .table([["", ""], ["", ""]]))); parts.append(Part(blocks: .lines([NoteLine()]))); changed()
+                    }
                     Button("Draw", systemImage: "pencil.tip.crop.circle") { startDrawing() }
-                    if note?.sketch != nil { Button("Remove the drawing", systemImage: "eraser", role: .destructive) { note?.sketch = nil; changed() } }
+                    if note?.sketch != nil {
+                        Button("Remove the drawing", systemImage: "eraser", role: .destructive) {
+                            note?.sketch = nil; changed()
+                        }
+                    }
                     Divider()
                     ShareLink(item: "\(note?.title ?? "")\n\(NoteText.plain(note?.body ?? ""))")
                     Button("Delete", systemImage: "trash", role: .destructive) { isAsking = true }
@@ -157,7 +207,9 @@ struct NoteView: View {
     }
 
     private func tool(_ name: String, _ icon: String, _ isOn: Bool, _ press: @escaping () -> Void) -> some View {
-        Button(name, systemImage: icon, action: press).labelStyle(.iconOnly).font(.system(size: 17, weight: .medium)).foregroundStyle(isOn ? Look.onCream : .white).frame(width: 42, height: 42).background { if isOn { Circle().fill(Look.cream) } }.contentShape(.circle).buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
+        Button(name, systemImage: icon, action: press).labelStyle(.iconOnly).font(.system(size: 17, weight: .medium)).foregroundStyle(isOn ? Look.onCream : .white).frame(
+            width: 42, height: 42
+        ).background { if isOn { Circle().fill(Look.cream) } }.contentShape(.circle).buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: Changing and saving
@@ -205,12 +257,13 @@ struct NoteView: View {
 
     /// Saves shortly after the last letter.
     private func changed() {
-        note?.body = NoteText.body(parts.flatMap { part -> [NoteBlock] in
-            switch part.blocks {
-            case .lines(let lines): lines.map(NoteBlock.line)
-            case .table(let rows): [.table(rows)]
-            }
-        })
+        note?.body = NoteText.body(
+            parts.flatMap { part -> [NoteBlock] in
+                switch part.blocks {
+                case .lines(let lines): lines.map(NoteBlock.line)
+                case .table(let rows): [.table(rows)]
+                }
+            })
         note?.touch()
         state = .writing
         waiting?.cancel()
@@ -259,7 +312,9 @@ struct NoteView: View {
 
     private func fetch(_ file: Note.File) {
         Task {
-            do { previewed = try await Downloads.file(AppModel.site.appending(path: "clients-calendar/workspace/note-attachments/\(file.id)"), named: file.name) } catch { person.tell("This file could not be opened.", isProblem: true) }
+            do { previewed = try await Downloads.file(AppModel.site.appending(path: "clients-calendar/workspace/note-attachments/\(file.id)"), named: file.name) } catch {
+                person.tell("This file could not be opened.", isProblem: true)
+            }
         }
     }
 
@@ -273,7 +328,8 @@ struct NoteView: View {
     private func keepDrawing() {
         isDrawing = false
         guard !canvas.drawing.strokes.isEmpty, boardSize.width > 0 else { return }
-        let old = note?.sketch.flatMap(UIImage.init), size = CGSize(width: boardSize.width, height: max(boardSize.height, old.map { $0.size.height * boardSize.width / $0.size.width } ?? 0))
+        let old = note?.sketch.flatMap(UIImage.init),
+            size = CGSize(width: boardSize.width, height: max(boardSize.height, old.map { $0.size.height * boardSize.width / $0.size.width } ?? 0))
         let format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque) = (2, false)
         let picture = UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -300,8 +356,15 @@ private struct NoteTable: View {
                     ForEach(rows.indices, id: \.self) { row in
                         GridRow {
                             ForEach(rows[row].indices, id: \.self) { column in
-                                TextField("", text: Binding { row < rows.count && column < rows[row].count ? rows[row][column] : "" } set: { if row < rows.count, column < rows[row].count { rows[row][column] = $0; change(rows) } }, axis: .vertical)
-                                    .font(.text).padding(10).frame(minWidth: 110, minHeight: 44, alignment: .topLeading).border(.white.opacity(0.14), width: 0.5)
+                                TextField(
+                                    "",
+                                    text: Binding {
+                                        row < rows.count && column < rows[row].count ? rows[row][column] : ""
+                                    } set: {
+                                        if row < rows.count, column < rows[row].count { rows[row][column] = $0; change(rows) }
+                                    }, axis: .vertical
+                                )
+                                .font(.text).padding(10).frame(minWidth: 110, minHeight: 44, alignment: .topLeading).border(.white.opacity(0.14), width: 0.5)
                             }
                         }
                     }
@@ -310,10 +373,22 @@ private struct NoteTable: View {
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             Menu("Table", systemImage: "ellipsis.circle") {
-                Button("Add a row", systemImage: "plus") { rows.append(Array(repeating: "", count: rows.first?.count ?? 1)); change(rows) }.disabled(rows.count >= 20)
-                Button("Add a column", systemImage: "plus") { rows = rows.map { $0 + [""] }; change(rows) }.disabled((rows.first?.count ?? 0) >= 10)
-                if rows.count > 1 { Button("Remove the last row", systemImage: "minus") { rows.removeLast(); change(rows) } }
-                if (rows.first?.count ?? 0) > 1 { Button("Remove the last column", systemImage: "minus") { rows = rows.map { Array($0.dropLast()) }; change(rows) } }
+                Button("Add a row", systemImage: "plus") {
+                    rows.append(Array(repeating: "", count: rows.first?.count ?? 1)); change(rows)
+                }.disabled(rows.count >= 20)
+                Button("Add a column", systemImage: "plus") {
+                    rows = rows.map { $0 + [""] }; change(rows)
+                }.disabled((rows.first?.count ?? 0) >= 10)
+                if rows.count > 1 {
+                    Button("Remove the last row", systemImage: "minus") {
+                        rows.removeLast(); change(rows)
+                    }
+                }
+                if (rows.first?.count ?? 0) > 1 {
+                    Button("Remove the last column", systemImage: "minus") {
+                        rows = rows.map { Array($0.dropLast()) }; change(rows)
+                    }
+                }
                 Button("Remove the table", systemImage: "trash", role: .destructive, action: remove)
             }
             .labelStyle(.iconOnly).foregroundStyle(Look.quiet)
@@ -327,7 +402,7 @@ private struct DrawingBoard: UIViewRepresentable {
     final class Helper {
         let tools = PKToolPicker(toolItems: [
             PKToolPickerInkingItem(type: .pen, color: NoteLook.cream, width: 4), PKToolPickerInkingItem(type: .marker), PKToolPickerInkingItem(type: .pencil),
-            PKToolPickerEraserItem(type: .vector), PKToolPickerLassoItem(), PKToolPickerRulerItem(),
+            PKToolPickerEraserItem(type: .vector), PKToolPickerLassoItem(), PKToolPickerRulerItem()
         ])
     }
     func makeCoordinator() -> Helper { Helper() }
@@ -356,13 +431,14 @@ struct ScanView: UIViewControllerRepresentable {
         init(_ finish: @escaping (Data?) -> Void) { self.finish = finish }
         func documentCameraViewController(_ camera: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
             let pages = (0 ..< scan.pageCount).map { scan.imageOfPage(at: $0).fitted(1800) }
-            finish(UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { file in
-                for page in pages {
-                    let share = min(595 / page.size.width, 842 / page.size.height), size = CGSize(width: page.size.width * share, height: page.size.height * share)
-                    file.beginPage()
-                    page.draw(in: CGRect(x: (595 - size.width) / 2, y: (842 - size.height) / 2, width: size.width, height: size.height))
-                }
-            })
+            finish(
+                UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { file in
+                    for page in pages {
+                        let share = min(595 / page.size.width, 842 / page.size.height), size = CGSize(width: page.size.width * share, height: page.size.height * share)
+                        file.beginPage()
+                        page.draw(in: CGRect(x: (595 - size.width) / 2, y: (842 - size.height) / 2, width: size.width, height: size.height))
+                    }
+                })
         }
         func documentCameraViewControllerDidCancel(_ camera: VNDocumentCameraViewController) { finish(nil) }
         func documentCameraViewController(_ camera: VNDocumentCameraViewController, didFailWithError error: any Error) { finish(nil) }

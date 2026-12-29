@@ -24,9 +24,10 @@ struct ProfileTests {
         let logs = try Fixtures.read("activity-logs", as: Page.self).props.logs
         #expect(logs.items.map(\.title) == ["Completed Design for Cedar Cafe", "Updated Production Entry · Record #3", "Signed in"])
         #expect(logs.items.map(\.device) == ["Safari on iOS", "Chrome on Windows", "Unknown device"])
-        #expect(logs.items[0].changes[0].changes == [
-            .init(field: "Completed at", before: "Not set", after: "2026-12-28 14:05:00"), .init(field: "Posting status", before: "pending", after: "completed"),
-        ])
+        #expect(
+            logs.items[0].changes[0].changes == [
+                .init(field: "Completed at", before: "Not set", after: "2026-12-28 14:05:00"), .init(field: "Posting status", before: "pending", after: "completed")
+            ])
         #expect(logs.items[1].changes.map(\.title) == ["Production Entry · Record #3", "Submitted information"])
         #expect(logs.items[1].changes[0].changes == [.init(field: "editing", before: "No", after: "Yes")])
         #expect(logs.items[2].metadata == nil && logs.items[2].changes.isEmpty)

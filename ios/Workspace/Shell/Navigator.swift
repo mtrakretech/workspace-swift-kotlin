@@ -107,7 +107,11 @@ final class Navigator {
     @ObservationIgnored private var lastPress: (tab: AppTab, at: Date)?
 
     func stack(_ tab: AppTab) -> Binding<[Place]> {
-        Binding { self.stacks[tab] ?? [] } set: { self.stacks[tab] = $0 }
+        Binding {
+            self.stacks[tab] ?? []
+        } set: {
+            self.stacks[tab] = $0
+        }
     }
 
     // MARK: The dock
@@ -153,8 +157,7 @@ final class Navigator {
         let step = new - old
         guard abs(step) >= 1, abs(step) < 400 else { return }
         way = (way < 0) == (step < 0) ? way + step : step
-        if new < 32 || way < -16 { if isDockSmall { isDockSmall = false } }
-        else if new > 80, way > 24, !isMenuOpen, !isDockSmall { isDockSmall = true }
+        if new < 32 || way < -16 { if isDockSmall { isDockSmall = false } } else if new > 80, way > 24, !isMenuOpen, !isDockSmall { isDockSmall = true }
     }
 
     func open(_ place: Place, on tab: AppTab? = nil) {

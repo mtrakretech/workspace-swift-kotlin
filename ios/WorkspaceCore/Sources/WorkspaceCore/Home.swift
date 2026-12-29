@@ -84,15 +84,12 @@ public enum Sky: Sendable {
     public init(_ conditionCode: String) {
         let code = conditionCode.lowercased()
         func has(_ words: String...) -> Bool { words.contains(where: code.contains) }
-        self = if has("thunder") || (has("storm") && !has("snow")) { .thunder }
-        else if has("snow", "flurr", "sleet", "blizzard", "ice", "frigid", "wintry", "hail") { .snow }
-        else if has("drizzle") { .drizzle }
-        else if has("rain", "shower") { .rain }
-        else if has("fog", "haze", "smok", "dust") { .fog }
-        else if has("wind", "breez") { .wind }
-        else if has("partly", "mostlyclear", "mostlysunny") { .partlyCloudy }
-        else if has("cloud", "overcast") { .cloudy }
-        else { .clear }
+        self =
+            if has("thunder") || (has("storm") && !has("snow")) { .thunder } else if has("snow", "flurr", "sleet", "blizzard", "ice", "frigid", "wintry", "hail") {
+                .snow
+            } else if has("drizzle") { .drizzle } else if has("rain", "shower") { .rain } else if has("fog", "haze", "smok", "dust") { .fog } else if has("wind", "breez") {
+                .wind
+            } else if has("partly", "mostlyclear", "mostlysunny") { .partlyCloudy } else if has("cloud", "overcast") { .cloudy } else { .clear }
     }
 
     /// `CloudyThenRain` as a person reads it.

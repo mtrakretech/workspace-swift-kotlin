@@ -50,7 +50,10 @@ struct ToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(groups, id: \.group) { group, tools in
-                    if let title = group.title { Text(title).font(.title).foregroundStyle(group == .admin ? Self.adminInk : .white).padding(.top, 18).padding(.horizontal, 4).accessibilityAddTraits(.isHeader) }
+                    if let title = group.title {
+                        Text(title).font(.title).foregroundStyle(group == .admin ? Self.adminInk : .white).padding(.top, 18).padding(.horizontal, 4).accessibilityAddTraits(
+                            .isHeader)
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: most, maximum: 260), spacing: 12)], alignment: .leading, spacing: 12) {
                         ForEach(Array(tools.enumerated()), id: \.element.id) { index, tool in movable(tool, group, index) }
                     }
@@ -74,7 +77,9 @@ struct ToolsView: View {
                     guard let moved = items.first.flatMap(Tool.init(rawValue:)), moved != tool, moved.group == tool.group else { return false }
                     person.move(moved, to: tool)
                     return true
-                } isTargeted: { isOver in if isOver { target = tool } else if target == tool { target = nil } }
+                } isTargeted: { isOver in
+                    if isOver { target = tool } else if target == tool { target = nil }
+                }
         } else {
             card(tool, group, index)
         }
@@ -82,12 +87,21 @@ struct ToolsView: View {
 
     private func card(_ tool: Tool, _ group: ToolGroup, _ index: Int) -> some View {
         let isLater = tool.area == nil, isAdmin = group == .admin
-        return Button { if let area = tool.area { navigator.open(area) } } label: {
-            Panel(padding: 12, radius: 18, snow: index, fill: isAdmin ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x321B22), Color(hex: 0x211519)], startPoint: .topLeading, endPoint: .bottomTrailing)) : nil,
-                  line: isAdmin ? Color(hex: 0xA34B57).opacity(0.3) : nil) {
+        return Button {
+            if let area = tool.area { navigator.open(area) }
+        } label: {
+            Panel(
+                padding: 12, radius: 18, snow: index,
+                fill: isAdmin ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x321B22), Color(hex: 0x211519)], startPoint: .topLeading, endPoint: .bottomTrailing)) : nil,
+                line: isAdmin ? Color(hex: 0xA34B57).opacity(0.3) : nil
+            ) {
                 VStack(spacing: 14) {
-                    if tool == .workTimer { WorkTimer() } else {
-                        ToolTile(icon: tool.icon, tint: isAdmin ? Self.adminInk : isLater ? Look.quiet : tool == .inspiration ? Color(hex: 0xFFC2CB) : Color(hex: 0xC9E5EE), back: isAdmin || tool == .inspiration ? Color(hex: 0x7A2430) : Color(hex: 0x2B5561))
+                    if tool == .workTimer {
+                        WorkTimer()
+                    } else {
+                        ToolTile(
+                            icon: tool.icon, tint: isAdmin ? Self.adminInk : isLater ? Look.quiet : tool == .inspiration ? Color(hex: 0xFFC2CB) : Color(hex: 0xC9E5EE),
+                            back: isAdmin || tool == .inspiration ? Color(hex: 0x7A2430) : Color(hex: 0x2B5561))
                         Text(tool.title).font(.strong).foregroundStyle(isLater ? Look.quiet : .white).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
                     }
                 }
@@ -104,7 +118,9 @@ struct ToolsView: View {
     /// Talk with Manager has its own small door in the corner of the timer.
     @ViewBuilder private var talk: some View {
         if person.access.canOpen(.attendanceRequests) || person.access.canOpen(.teamAttendance) {
-            Button { navigator.open(.attendanceRequests) } label: {
+            Button {
+                navigator.open(.attendanceRequests)
+            } label: {
                 Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 11, weight: .medium)).foregroundStyle(Look.cream).frame(width: 28, height: 28)
                     .background(Look.cream.opacity(0.12), in: .circle).overlay { Circle().strokeBorder(Look.cream.opacity(0.3)) }.padding(8).contentShape(.circle)
             }
@@ -137,9 +153,12 @@ private struct WorkTimer: View {
             let seconds = (base?.seconds ?? 0) + counts
             let isOver = Double(seconds) >= 8.5 * 3600
             VStack(spacing: 10) {
-                Ring(part: Double(seconds) / (8 * 3600), color: isOver ? Look.reel : Look.cream, width: 6) { Image(systemName: "stopwatch").font(.system(size: 18, weight: .medium)).foregroundStyle(isOver ? Look.reel : Look.cream) }.frame(width: 54, height: 54)
+                Ring(part: Double(seconds) / (8 * 3600), color: isOver ? Look.reel : Look.cream, width: 6) {
+                    Image(systemName: "stopwatch").font(.system(size: 18, weight: .medium)).foregroundStyle(isOver ? Look.reel : Look.cream)
+                }.frame(width: 54, height: 54)
                 VStack(spacing: 3) {
-                    Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.viola(23, .light, .title2)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(Duration.seconds(seconds), format: .time(pattern: .hourMinuteSecond)).font(.viola(23, .light, .title2)).monospacedDigit().foregroundStyle(.white)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                     Text("Work Timer").font(.strong).foregroundStyle(.white)
                 }
             }

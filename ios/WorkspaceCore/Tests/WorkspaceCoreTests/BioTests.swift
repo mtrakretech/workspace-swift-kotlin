@@ -17,10 +17,12 @@ struct BioTests {
     }
 
     @Test func linksBuildTheirAddress() {
-        #expect(BioLink.Kind.whatsapp.address("0750 000 0000") == "https://wa.me/9647500000000" && BioLink.Kind.whatsapp.address("+964 0750 000 0000") == "https://wa.me/9647500000000")
+        #expect(
+            BioLink.Kind.whatsapp.address("0750 000 0000") == "https://wa.me/9647500000000" && BioLink.Kind.whatsapp.address("+964 0750 000 0000") == "https://wa.me/9647500000000")
         #expect(BioLink.Kind.phone.address("٠٧٥٠ ٠٠٠ ٠٠٠٠") == "tel:07500000000" && BioLink.Kind.phone.address("12") == "")
         #expect(BioLink.Kind.link.address("instagram.com/name") == "https://instagram.com/name" && BioLink.Kind.link.address("javascript:alert(1)") == "")
-        #expect(BioLink.Kind.telegram.address("@cedar_cafe") == "https://t.me/cedar_cafe" && BioLink.Kind.telegram.address("https://t.me/cedar_cafe/3") == "https://t.me/cedar_cafe")
+        #expect(
+            BioLink.Kind.telegram.address("@cedar_cafe") == "https://t.me/cedar_cafe" && BioLink.Kind.telegram.address("https://t.me/cedar_cafe/3") == "https://t.me/cedar_cafe")
         #expect(BioLink.Kind.email.address("hello@example.com") == "mailto:hello@example.com" && BioLink.Kind.email.address("hello") == "")
         #expect(BioLink.Kind.maps.address("Cedar Cafe, Erbil") == "https://www.google.com/maps/search/?api=1&query=Cedar%20Cafe%2C%20Erbil")
     }
@@ -73,7 +75,9 @@ struct BioTests {
         #expect(pages.map(\.taps) == [301, 655, 0] && pages[0].isAgency && pages[2].changed == nil)
         #expect(pages.map { $0.link(site).absoluteString } == ["https://example.com/bio-link", "https://cedar.violakrd.com", "https://example.com/bio-link/blue-hill"])
         let clients = try Fixtures.read("bio-clients", as: Clients.self).clients
-        #expect(clients[0].owns(title: "Cedar", clientId: nil) && !clients[2].owns(title: "Cedar", clientId: nil) && clients[1].owns(title: "x", clientId: "14") && clients[1].themes.isEmpty)
+        #expect(
+            clients[0].owns(title: "Cedar", clientId: nil) && !clients[2].owns(title: "Cedar", clientId: nil) && clients[1].owns(title: "x", clientId: "14")
+                && clients[1].themes.isEmpty)
         let stats = try Fixtures.read("bio-stats", as: BioStats.self), menu = try page.links[0]
         #expect(stats.contacts?.whatsapp == 212 && stats.taps(menu) == 281)
         #expect(BioAddress.clean("Café Cedar & Co.") == "cafe-cedar-co")

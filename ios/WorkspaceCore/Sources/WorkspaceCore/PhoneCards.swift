@@ -46,7 +46,10 @@ public struct AlertSound: Decodable, Sendable, Identifiable {
 public extension Workspace {
     /// Says which cards this phone shows. The token changes now and then: the one before tells the server that it is the same phone.
     func reminderCards(token: String, before: String?, shown: [String]) async throws -> ReminderCards {
-        try JSONDecoder().decode(ReminderCards.self, from: try await http.post("workspace/live-activities/device", ["token": .string(token), "before": before.map { .string($0) } ?? .null, "shown": .list(shown.map { .string($0) })]))
+        try JSONDecoder().decode(
+            ReminderCards.self,
+            from: try await http.post(
+                "workspace/live-activities/device", ["token": .string(token), "before": before.map { .string($0) } ?? .null, "shown": .list(shown.map { .string($0) })]))
     }
 
     /// Nobody may be signed in while the system wakes the app, so the card's ticket is the proof, and no cookie goes along.

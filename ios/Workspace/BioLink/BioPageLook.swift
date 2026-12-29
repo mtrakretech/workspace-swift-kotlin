@@ -51,12 +51,15 @@ struct BioPageLook: View {
     }
 
     private func rings(_ side: CGFloat, _ step: CGFloat) -> some View {
-        ZStack { ForEach(0 ..< 3) { ring in Circle().strokeBorder(.white.opacity(ring == 0 ? 0.5 : 0.13)).frame(width: side + CGFloat(ring) * step * 2) } }.frame(width: side, height: side)
+        ZStack { ForEach(0 ..< 3) { ring in Circle().strokeBorder(.white.opacity(ring == 0 ? 0.5 : 0.13)).frame(width: side + CGFloat(ring) * step * 2) } }.frame(
+            width: side, height: side)
     }
 
     @ViewBuilder private func credit(on surface: String) -> some View {
         if page[.madeBy] {
-            HStack(spacing: 4) { Text("Developed by"); Text("Viola Agency").bold() }.font(fonts.font("sans", 13, 400)).foregroundStyle(Color(bio: BioLook.readable(page[.text], on: surface, 4.5)))
+            HStack(spacing: 4) {
+                Text("Developed by"); Text("Viola Agency").bold()
+            }.font(fonts.font("sans", 13, 400)).foregroundStyle(Color(bio: BioLook.readable(page[.text], on: surface, 4.5)))
                 .frame(minHeight: 44).padding(.bottom, 12).environment(\.layoutDirection, .leftToRight)
         }
     }
@@ -78,7 +81,9 @@ struct BioPageLook: View {
 
     private func words(_ text: String, _ style: BioPage.Text, _ size: CGFloat, _ weight: Int, spacing: CGFloat = 0, line: CGFloat = 1.3) -> some View {
         let own = page[style], size = own.size > 0 ? CGFloat(own.size) : size, line = own.line > 0 ? CGFloat(own.line) : line
-        return Text(text).font(fonts.font(own.font, size, own.weight > 0 ? own.weight : weight)).tracking(size * (own.spacing != 0 ? CGFloat(own.spacing) : spacing)).lineSpacing(max(0, (line - 1.2) * size)).textCase(own.isUpper ? .uppercase : nil)
+        return Text(text).font(fonts.font(own.font, size, own.weight > 0 ? own.weight : weight)).tracking(size * (own.spacing != 0 ? CGFloat(own.spacing) : spacing)).lineSpacing(
+            max(0, (line - 1.2) * size)
+        ).textCase(own.isUpper ? .uppercase : nil)
     }
 
     private var top: some View {
@@ -87,26 +92,36 @@ struct BioPageLook: View {
             case "name":
                 if page[.brand] || page[.brandTag] {
                     HStack(spacing: 10) {
-                        if page[.brand] { Text(first(page[.brandName].ifEmpty(page.title))).font(fonts.font("serif", 20, 700)).foregroundStyle(colour(.iconText)).frame(width: 36, height: 36).background(colour(.accentSoft), in: .rect(cornerRadius: 12)) }
+                        if page[.brand] {
+                            Text(first(page[.brandName].ifEmpty(page.title))).font(fonts.font("serif", 20, 700)).foregroundStyle(colour(.iconText)).frame(width: 36, height: 36)
+                                .background(colour(.accentSoft), in: .rect(cornerRadius: 12))
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             if page[.brand] { words(page[.brandName].ifEmpty(page.title), .brand, 12, 700, spacing: 0.1).lineLimit(1) }
-                            if page[.brandTag], !page[.brandTag as BioPage.Copy].isEmpty { words(page[.brandTag as BioPage.Copy], .brandTag, 8, 400, spacing: 0.17).foregroundStyle(colour(.muted)) }
+                            if page[.brandTag], !page[.brandTag as BioPage.Copy].isEmpty {
+                                words(page[.brandTag as BioPage.Copy], .brandTag, 8, 400, spacing: 0.17).foregroundStyle(colour(.muted))
+                            }
                         }
                     }
                 }
             case let style:
                 if page[.brand] {
                     Group {
-                        if style == "viola" { ViolaMark().foregroundStyle(colour(.topButtonText)).frame(width: 22, height: 22) }
-                        else { BioPicture(place: page.photo, side: 40) { Text(first(page.title)).font(fonts.font("sans", 16, 700)).foregroundStyle(colour(.topButtonText)) } }
+                        if style == "viola" {
+                            ViolaMark().foregroundStyle(colour(.topButtonText)).frame(width: 22, height: 22)
+                        } else {
+                            BioPicture(place: page.photo, side: 40) { Text(first(page.title)).font(fonts.font("sans", 16, 700)).foregroundStyle(colour(.topButtonText)) }
+                        }
                     }
                     .frame(width: 40, height: 40).background(colour(.topButton)).clipShape(.rect(cornerRadius: isSheet ? 14 : 20))
                 }
             }
             Spacer(minLength: 0)
             if page[.shareButton] {
-                Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .medium)).foregroundStyle(colour(.topButtonText)).frame(width: 40, height: 40).background(colour(.topButton), in: .rect(cornerRadius: isSheet ? 14 : 20))
-                    .overlay { if !isSheet { Circle().strokeBorder(colour(.line)) } }
+                Image(systemName: "square.and.arrow.up").font(.system(size: 15, weight: .medium)).foregroundStyle(colour(.topButtonText)).frame(width: 40, height: 40).background(
+                    colour(.topButton), in: .rect(cornerRadius: isSheet ? 14 : 20)
+                )
+                .overlay { if !isSheet { Circle().strokeBorder(colour(.line)) } }
             }
         }
         .frame(height: isSheet ? 40 : 43)
@@ -116,24 +131,34 @@ struct BioPageLook: View {
         VStack(spacing: 0) {
             if page[.avatar] { photo.padding(.bottom, isSheet ? 15 : 19) }
             if page[.kicker], !page[.kicker as BioPage.Copy].isEmpty {
-                HStack(spacing: 7) { Circle().fill(colour(.accent)).frame(width: 6, height: 6); words(page[.kicker as BioPage.Copy], .kicker, 9, 700, spacing: 0.2) }.foregroundStyle(colour(.accent)).padding(.bottom, 9)
+                HStack(spacing: 7) {
+                    Circle().fill(colour(.accent)).frame(width: 6, height: 6); words(page[.kicker as BioPage.Copy], .kicker, 9, 700, spacing: 0.2)
+                }.foregroundStyle(colour(.accent)).padding(.bottom, 9)
             }
             if page[.title] { words(page.title, .title, isSheet ? 24 : isPhone ? 31 : 35, 600, spacing: isSheet ? 0 : -0.02, line: 1.15) }
-            if page[.bio], !page.words.isEmpty { words(page.words, .bio, 14, 400, line: 1.6).foregroundStyle(colour(isSheet ? .text : .muted)).frame(maxWidth: 390).padding(.top, isSheet ? 8 : 11) }
+            if page[.bio], !page.words.isEmpty {
+                words(page.words, .bio, 14, 400, line: 1.6).foregroundStyle(colour(isSheet ? .text : .muted)).frame(maxWidth: 390).padding(.top, isSheet ? 8 : 11)
+            }
             openNow
             if !small.isEmpty {
-                FlowRow(spacing: 6, line: 6) { ForEach(small) { link in LinkIcon(name: link.icon, tint: colour(.iconText), side: link.icon.contains("/") ? 32 : 26).frame(width: 44, height: 44) } }.fixedSize().padding(.top, 14)
+                FlowRow(spacing: 6, line: 6) {
+                    ForEach(small) { link in LinkIcon(name: link.icon, tint: colour(.iconText), side: link.icon.contains("/") ? 32 : 26).frame(width: 44, height: 44) }
+                }.fixedSize().padding(.top, 14)
             }
         }
         .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, isSheet ? isPhone ? 50 : 36 : 34).padding(.bottom, isSheet ? 37 : 30)
     }
 
     private var photo: some View {
-        let side = CGFloat(page[.avatarSize]), hasRing = page[.avatarRing], isWhole = page[.avatarFit] == "contain", shape = RoundedRectangle(cornerRadius: page[.avatarShape] == "circle" ? side / 2 : page[.avatarShape] == "rounded" ? side * 0.22 : 0)
+        let side = CGFloat(page[.avatarSize]), hasRing = page[.avatarRing], isWhole = page[.avatarFit] == "contain",
+            shape = RoundedRectangle(cornerRadius: page[.avatarShape] == "circle" ? side / 2 : page[.avatarShape] == "rounded" ? side * 0.22 : 0)
         return BioPicture(place: page.photo, side: side, fills: !isWhole) {
-            Text(first(page.title)).font(fonts.font("serif", 38, 600)).foregroundStyle(colour(.text).opacity(hasRing ? 0.6 : 1)).frame(width: side, height: side).background(colour(.avatarBg))
+            Text(first(page.title)).font(fonts.font("serif", 38, 600)).foregroundStyle(colour(.text).opacity(hasRing ? 0.6 : 1)).frame(width: side, height: side).background(
+                colour(.avatarBg))
         }
-        .frame(width: hasRing && isWhole && !page.photo.isEmpty ? side * 0.76 : side, height: hasRing && isWhole && !page.photo.isEmpty ? side * 0.76 : side).frame(width: side, height: side)
+        .frame(width: hasRing && isWhole && !page.photo.isEmpty ? side * 0.76 : side, height: hasRing && isWhole && !page.photo.isEmpty ? side * 0.76 : side).frame(
+            width: side, height: side
+        )
         .background(hasRing ? colour(.avatarBg) : .clear).clipShape(shape)
         .overlay { if hasRing { shape.strokeBorder(colour(.cardBorder)); shape.inset(by: -6).stroke(colour(.line).opacity(0.8)) } }
     }
@@ -148,13 +173,17 @@ struct BioPageLook: View {
                             Text(now.words)
                             if page[.hoursWeek] { Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).rotationEffect(.degrees(showsWeek ? 180 : 0)) }
                         }
-                        .font(fonts.font("sans", 13, 400)).frame(minHeight: 30).contentShape(.rect).onTapGesture { if page[.hoursWeek] { withAnimation(.snappy) { showsWeek.toggle() } } }
+                        .font(fonts.font("sans", 13, 400)).frame(minHeight: 30).contentShape(.rect).onTapGesture {
+                            if page[.hoursWeek] { withAnimation(.snappy) { showsWeek.toggle() } }
+                        }
                         if showsWeek, page[.hoursWeek] {
                             let days = BioHours.week(week, page.specialDays, from: time.date, page.language)
                             VStack(spacing: 14) {
                                 ForEach(days.indices, id: \.self) { one in
                                     HStack(alignment: .firstTextBaseline) {
-                                        VStack(alignment: .leading) { Text(days[one].day); if !days[one].name.isEmpty { Text(days[one].name).font(fonts.font("sans", 12, 400)) } }
+                                        VStack(alignment: .leading) {
+                                            Text(days[one].day); if !days[one].name.isEmpty { Text(days[one].name).font(fonts.font("sans", 12, 400)) }
+                                        }
                                         Spacer()
                                         Text(days[one].time).monospacedDigit()
                                     }
@@ -178,7 +207,9 @@ struct BioPageLook: View {
             HStack {
                 words(page[.sectionTitle], .sectionTitle, 18, 600)
                 Spacer()
-                if page[.linkCount] { words("\(large.count < 10 ? "0" : "")\(large.count) \(page[.linkCountSuffix])", .linkCount, 9, 400, spacing: 0.14).foregroundStyle(colour(.muted)) }
+                if page[.linkCount] {
+                    words("\(large.count < 10 ? "0" : "")\(large.count) \(page[.linkCountSuffix])", .linkCount, 9, 400, spacing: 0.14).foregroundStyle(colour(.muted))
+                }
             }
             .padding(.horizontal, 2).padding(.bottom, 12)
         }
@@ -188,7 +219,8 @@ struct BioPageLook: View {
         let gap = CGFloat(page[.linkGap])
         if page.shownLinks.isEmpty {
             if page[.emptyLinks], !page[.emptyLinks as BioPage.Copy].isEmpty {
-                words(page[.emptyLinks as BioPage.Copy], .emptyLinks, 11, 400, line: 1.6).foregroundStyle(colour(.muted)).multilineTextAlignment(.center).padding(.vertical, 26).padding(.horizontal, 12).frame(maxWidth: .infinity)
+                words(page[.emptyLinks as BioPage.Copy], .emptyLinks, 11, 400, line: 1.6).foregroundStyle(colour(.muted)).multilineTextAlignment(.center).padding(.vertical, 26)
+                    .padding(.horizontal, 12).frame(maxWidth: .infinity)
                     .overlay { RoundedRectangle(cornerRadius: CGFloat(page[.linkRadius])).strokeBorder(colour(.line), style: StrokeStyle(dash: [4])) }
             }
         } else if page[.linkLayout] == "grid" {
@@ -206,8 +238,13 @@ struct BioPageLook: View {
 
     @ViewBuilder private func action(_ side: CGFloat) -> some View {
         switch page[.linkAction] {
-        case "arrow": Image(systemName: "arrow.up.right").font(.system(size: side * 0.4, weight: .medium)).foregroundStyle(colour(.iconText)).frame(width: side, height: side).background(colour(.accentSoft), in: .circle).flipsForRightToLeftLayoutDirection(true)
-        case "menu": Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).rotationEffect(.degrees(90)).foregroundStyle(colour(.text).opacity(0.55)).frame(width: side, height: side)
+        case "arrow":
+            Image(systemName: "arrow.up.right").font(.system(size: side * 0.4, weight: .medium)).foregroundStyle(colour(.iconText)).frame(width: side, height: side).background(
+                colour(.accentSoft), in: .circle
+            ).flipsForRightToLeftLayoutDirection(true)
+        case "menu":
+            Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).rotationEffect(.degrees(90)).foregroundStyle(colour(.text).opacity(0.55)).frame(
+                width: side, height: side)
         default: EmptyView()
         }
     }
@@ -257,7 +294,9 @@ struct BioPageLook: View {
                 if page[.footer] {
                     if page[.footerRule] { colour(.line).frame(width: 34, height: 1) }
                     if !text.isEmpty { words(text, .footer, 8, 400, spacing: 0.2) }
-                    if page[.footerBrand] { words(page[.footerBrand as BioPage.Copy].ifEmpty(page.title), .footerBrand, 12, 400, spacing: 0.08).foregroundStyle(colour(.text).opacity(0.7)) }
+                    if page[.footerBrand] {
+                        words(page[.footerBrand as BioPage.Copy].ifEmpty(page.title), .footerBrand, 12, 400, spacing: 0.08).foregroundStyle(colour(.text).opacity(0.7))
+                    }
                 }
             }
             .multilineTextAlignment(.center).foregroundStyle(colour(.muted)).padding(.top, 27)
@@ -301,6 +340,8 @@ struct SmallBioPage: View {
             let size = subviews.first?.sizeThatFits(.unspecified) ?? .zero
             return CGSize(width: size.width * scale, height: min(most, size.height * scale))
         }
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: .unspecified) }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: .unspecified)
+        }
     }
 }

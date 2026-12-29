@@ -68,10 +68,12 @@ public struct Workspace: Sendable {
     public func signIn(email: String, password: String) async throws -> Bool { try await http.signIn(email: email, password: password) }
     /// Sends a four digit code to the address. The account is made in ``confirmSignUp(code:photo:)``.
     public func signUp(name: String, email: String, password: String) async throws {
-        try await http.post("workspace/signup", [
-            "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "email": .string(Self.address(email)),
-            "password": .string(password), "password_confirmation": .string(password),
-        ])
+        try await http.post(
+            "workspace/signup",
+            [
+                "name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "email": .string(Self.address(email)),
+                "password": .string(password), "password_confirmation": .string(password)
+            ])
     }
 
     /// The photo is required. The new account then waits for an administrator.

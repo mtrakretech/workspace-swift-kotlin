@@ -10,9 +10,11 @@ public struct Idea: Sendable, Identifiable, Equatable {
     init(link: String, picture: String?, note: String, in category: IdeaCategory, now: Date = .now) {
         let time = JSON.string(now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
         raw = [
-            "id": .string("insp_" + UUID().uuidString.lowercased()), "title": .string("Web Resource"), "category": .string(category.name), "clientId": .string(category.id), "industryType": .string(category.id),
-            "note": .string(note), "sourceUrl": .string(link), "images": .list(picture.map { [.string($0)] } ?? []), "isPinned": .bool(false), "linkPreview": .bool(true), "viewerLiked": .bool(false), "likeCount": .int(0),
-            "createdAt": time, "updatedAt": time,
+            "id": .string("insp_" + UUID().uuidString.lowercased()), "title": .string("Web Resource"), "category": .string(category.name), "clientId": .string(category.id),
+            "industryType": .string(category.id),
+            "note": .string(note), "sourceUrl": .string(link), "images": .list(picture.map { [.string($0)] } ?? []), "isPinned": .bool(false), "linkPreview": .bool(true),
+            "viewerLiked": .bool(false), "likeCount": .int(0),
+            "createdAt": time, "updatedAt": time
         ]
     }
 
@@ -31,7 +33,11 @@ public struct Idea: Sendable, Identifiable, Equatable {
 
     private static func isLink(_ text: String) -> Bool { ["http://", "https://", "www."].contains { text.lowercased().hasPrefix($0) } }
     /// Older ideas have their link in the note, so a note that is only a link counts as the link.
-    public var link: URL? { URL(string: linkText.lowercased().hasPrefix("www.") ? "https://" + linkText : linkText).flatMap { ["https", "http"].contains($0.scheme?.lowercased()) && $0.host() != nil ? $0 : nil } }
+    public var link: URL? {
+        URL(string: linkText.lowercased().hasPrefix("www.") ? "https://" + linkText : linkText).flatMap {
+            ["https", "http"].contains($0.scheme?.lowercased()) && $0.host() != nil ? $0 : nil
+        }
+    }
     public var linkText: String { text("sourceUrl").isEmpty && Self.isLink(text("note")) ? text("note") : text("sourceUrl") }
     public var note: String { text("note") == linkText ? "" : text("note") }
     public var platform: Platform? { link?.host().flatMap(Platform.init(host:)) }
@@ -59,7 +65,10 @@ public struct Idea: Sendable, Identifiable, Equatable {
     public enum Platform: String, Sendable, CaseIterable {
         case instagram = "Instagram", facebook = "Facebook", tiktok = "TikTok", pinterest = "Pinterest", x = "X"
         init?(host: String) {
-            let sites: [Platform: [String]] = [.instagram: ["instagram.com"], .facebook: ["facebook.com", "fb.watch", "fb.com"], .tiktok: ["tiktok.com"], .pinterest: ["pinterest.com", "pin.it"], .x: ["x.com", "twitter.com"]]
+            let sites: [Platform: [String]] = [
+                .instagram: ["instagram.com"], .facebook: ["facebook.com", "fb.watch", "fb.com"], .tiktok: ["tiktok.com"], .pinterest: ["pinterest.com", "pin.it"],
+                .x: ["x.com", "twitter.com"]
+            ]
             let host = host.lowercased()
             guard let found = sites.first(where: { $0.value.contains { host == $0 || host.hasSuffix("." + $0) } })?.key else { return nil }
             self = found
@@ -103,11 +112,16 @@ public struct InspirationBoard: Decodable, Sendable {
         ideas.removeAll { $0.categoryId == category.id }
     }
     public mutating func delete(_ idea: Idea) { ideas.removeAll { $0.id == idea.id } }
-    public mutating func write(_ idea: Idea, note: String, link: String) { for place in ideas.indices where ideas[place].id == idea.id { ideas[place].write(note: note, link: link) } }
+    public mutating func write(_ idea: Idea, note: String, link: String) {
+        for place in ideas.indices where ideas[place].id == idea.id { ideas[place].write(note: note, link: link) }
+    }
 
     /// The server puts the authors back itself.
     var body: [String: JSON] {
-        ["items": .list(ideas.map { idea in .object(idea.raw.filter { $0.key != "author" }) }), "categories": .list(categories.map { .object(["id": .string($0.id), "name": .string($0.name)]) }), "revision": .int(revision)]
+        [
+            "items": .list(ideas.map { idea in .object(idea.raw.filter { $0.key != "author" }) }),
+            "categories": .list(categories.map { .object(["id": .string($0.id), "name": .string($0.name)]) }), "revision": .int(revision)
+        ]
     }
 }
 
@@ -119,7 +133,9 @@ public extension Access {
 public extension Workspace {
     private struct BoardAnswer: Decodable, Sendable { var board: InspirationBoard? }
 
-    func inspiration(team: Bool) async throws -> InspirationBoard { try await http.get("workspace/inspiration", query: ["team": team ? "1" : nil], as: BoardAnswer.self).board ?? InspirationBoard() }
+    func inspiration(team: Bool) async throws -> InspirationBoard {
+        try await http.get("workspace/inspiration", query: ["team": team ? "1" : nil], as: BoardAnswer.self).board ?? InspirationBoard()
+    }
 
     /// The board is saved as a whole. When a colleague was first, the change is made again on their newer board.
     func changeInspiration(team: Bool, _ change: @Sendable (inout InspirationBoard) -> Void) async throws -> InspirationBoard {

@@ -13,7 +13,9 @@ nonisolated struct LogoArt: Sendable {
     var isSolid: Bool
 
     @concurrent static func read(_ data: Data) async throws -> LogoArt {
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1024]
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1024
+        ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw LogoProblem(errorDescription: "This logo can't be opened on the phone. Add it as a PNG.")
         }
@@ -21,7 +23,11 @@ nonisolated struct LogoArt: Sendable {
         var dots = [UInt8](repeating: 0, count: wide * high * 4)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         let isDrawn = dots.withUnsafeMutableBytes { room -> Bool in
-            guard let canvas = CGContext(data: room.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            guard
+                let canvas = CGContext(
+                    data: room.baseAddress, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide * 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
             canvas.draw(image, in: CGRect(x: 0, y: 0, width: wide, height: high))
             return true
         }
@@ -37,7 +43,9 @@ nonisolated struct LogoArt: Sendable {
                 weight += alpha
             }
         }
-        guard right >= 0, let cut = image.cropping(to: CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)) else { throw LogoProblem(errorDescription: "This logo is empty.") }
+        guard right >= 0, let cut = image.cropping(to: CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)) else {
+            throw LogoProblem(errorDescription: "This logo is empty.")
+        }
         return LogoArt(picture: cut, light: sum / weight, isSolid: weight / 255 > Double(cut.width * cut.height) * 0.97)
     }
 
@@ -64,7 +72,8 @@ nonisolated struct LogoArt: Sendable {
                 (use == .photo ? UIBezierPath(rect: whole) : UIBezierPath(roundedRect: whole, cornerRadius: side * 0.22)).fill()
             }
             let room = side * (background.isEmpty ? 0.98 : use == .photo ? 0.64 : 0.76)
-            let scale = min(room / CGFloat(picture.width), room / CGFloat(picture.height)), size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
+            let scale = min(room / CGFloat(picture.width), room / CGFloat(picture.height)),
+                size = CGSize(width: CGFloat(picture.width) * scale, height: CGFloat(picture.height) * scale)
             tinted(colour).draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
         }
     }
@@ -79,7 +88,9 @@ nonisolated struct LogoArt: Sendable {
         let logo = try await read(try await workspace.bioLogoFile(client))
         func send(_ use: Use) async throws -> String {
             let start = logo.start(use, surface: surface, text: text)
-            return try await workspace.addBioPicture(logo.draw(use, colour: start.colour, background: start.background).pngData() ?? Data(), named: "\(BioAddress.clean(client.name).ifEmpty("client"))-logo.png", type: "image/png")
+            return try await workspace.addBioPicture(
+                logo.draw(use, colour: start.colour, background: start.background).pngData() ?? Data(), named: "\(BioAddress.clean(client.name).ifEmpty("client"))-logo.png",
+                type: "image/png")
         }
         return (try await send(.photo), try await send(.tab))
     }
@@ -114,8 +125,12 @@ struct ClientLogoSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let picked { editor(picked) } else {
-                    Loaded(width: 700) { try await person.workspace.bioClients() } content: { clients, _ in
+                if let picked {
+                    editor(picked)
+                } else {
+                    Loaded(width: 700) {
+                        try await person.workspace.bioClients()
+                    } content: { clients, _ in
                         if let problem { Message(text: problem, isProblem: true) }
                         // The page's own client comes first.
                         let shown = clients.filter { !$0.logo.isEmpty && (search.isEmpty || $0.name.localizedStandardContains(search)) }
@@ -126,9 +141,17 @@ struct ClientLogoSheet: View {
                     .searchable(text: $search, prompt: "Client")
                 }
             }
-            .navigationTitle(picked?.name ?? (use == .tab ? "Tab icon from a client" : use == .photo ? "Photo from a client" : "Icon from a client")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(picked?.name ?? (use == .tab ? "Tab icon from a client" : use == .photo ? "Photo from a client" : "Icon from a client")).navigationBarTitleDisplayMode(
+                .inline
+            )
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { if picked == nil { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } else { Button("Clients", systemImage: "chevron.left") { (picked, logo) = (nil, nil) } } }
+                ToolbarItem(placement: .cancellationAction) {
+                    if picked == nil {
+                        Button("Close", systemImage: "xmark", role: .close) { dismiss() }
+                    } else {
+                        Button("Clients", systemImage: "chevron.left") { (picked, logo) = (nil, nil) }
+                    }
+                }
             }
         }
     }
@@ -139,12 +162,20 @@ struct ClientLogoSheet: View {
                 if let problem { Message(text: problem, isProblem: true) }
                 if let logo {
                     let picture = logo.draw(use, colour: colour, background: background)
-                    Image(uiImage: picture).resizable().scaledToFit().frame(width: use == .tab ? 72 : 150).clipShape(use == .photo ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 4)))
-                        .frame(maxWidth: .infinity).frame(height: 210).background(Color(bio: use == .tab ? "#dee1e6" : surface), in: .rect(cornerRadius: 22))
-                    if !logo.isSolid { Swatches(title: "Logo colour", all: [("", "Original"), ("#ffffff", "White"), (LogoArt.ink, "Black"), (page[.text], "Page text")], chosen: $colour) }
-                    Swatches(title: "Background", all: [("", "None"), ("#ffffff", "White"), (LogoArt.ink, "Black"), (page[.panel], "Page card"), (page[.text], "Page text")], chosen: $background)
+                    Image(uiImage: picture).resizable().scaledToFit().frame(width: use == .tab ? 72 : 150).clipShape(
+                        use == .photo ? AnyShape(.circle) : AnyShape(.rect(cornerRadius: 4))
+                    )
+                    .frame(maxWidth: .infinity).frame(height: 210).background(Color(bio: use == .tab ? "#dee1e6" : surface), in: .rect(cornerRadius: 22))
+                    if !logo.isSolid {
+                        Swatches(title: "Logo colour", all: [("", "Original"), ("#ffffff", "White"), (LogoArt.ink, "Black"), (page[.text], "Page text")], chosen: $colour)
+                    }
+                    Swatches(
+                        title: "Background", all: [("", "None"), ("#ffffff", "White"), (LogoArt.ink, "Black"), (page[.panel], "Page card"), (page[.text], "Page text")],
+                        chosen: $background)
                     MainButton(title: "Use this logo", isBusy: isBusy) { send(picture, client) }
-                } else if problem == nil { ProgressView().frame(maxWidth: .infinity).padding(.top, 60) }
+                } else if problem == nil {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+                }
             }
             .padding(18)
         }
@@ -169,7 +200,9 @@ struct ClientLogoSheet: View {
         (isBusy, problem) = (true, nil)
         Task {
             do {
-                choose(try await person.workspace.addBioPicture(data, named: "\(BioAddress.clean(client.name).ifEmpty("client"))-logo.\(isFull ? "jpg" : "png")", type: isFull ? "image/jpeg" : "image/png"))
+                choose(
+                    try await person.workspace.addBioPicture(
+                        data, named: "\(BioAddress.clean(client.name).ifEmpty("client"))-logo.\(isFull ? "jpg" : "png")", type: isFull ? "image/jpeg" : "image/png"))
                 dismiss()
             } catch { problem = error.localizedDescription }
             isBusy = false
@@ -185,12 +218,16 @@ struct ClientTiles: View {
     var press: (BioClient) -> Void
     @Environment(SignedIn.self) private var person
 
-    init(clients: [BioClient], picked: String?, note: @escaping (BioClient) -> String? = { _ in nil }, press: @escaping (BioClient) -> Void) { (self.clients, self.picked, self.note, self.press) = (clients, picked, note, press) }
+    init(clients: [BioClient], picked: String?, note: @escaping (BioClient) -> String? = { _ in nil }, press: @escaping (BioClient) -> Void) {
+        (self.clients, self.picked, self.note, self.press) = (clients, picked, note, press)
+    }
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
             ForEach(clients) { client in
-                Button { press(client) } label: {
+                Button {
+                    press(client)
+                } label: {
                     VStack(spacing: 7) {
                         Logo(address: client.logo.isEmpty ? nil : person.workspace.bioLogo(client), name: client.name, size: 46)
                         Words(client.name).font(.small).lineLimit(1)
@@ -217,12 +254,19 @@ struct Swatches: View {
             FlowRow {
                 ForEach(all.indices.filter { one in all.firstIndex { $0.colour == all[one].colour } == one }, id: \.self) { one in
                     let colour = all[one].colour, isChosen = chosen == colour
-                    Button { withAnimation(.snappy) { chosen = colour } } label: {
+                    Button {
+                        withAnimation(.snappy) { chosen = colour }
+                    } label: {
                         HStack(spacing: 7) {
-                            Circle().fill(colour.isEmpty ? .clear : Color(bio: colour)).frame(width: 18, height: 18).overlay { Circle().strokeBorder(.white.opacity(0.4)); if colour.isEmpty { Image(systemName: "line.diagonal").font(.system(size: 9)).foregroundStyle(Look.quiet) } }
+                            Circle().fill(colour.isEmpty ? .clear : Color(bio: colour)).frame(width: 18, height: 18).overlay {
+                                Circle().strokeBorder(.white.opacity(0.4));
+                                if colour.isEmpty { Image(systemName: "line.diagonal").font(.system(size: 9)).foregroundStyle(Look.quiet) }
+                            }
                             Text(all[one].name).font(.note)
                         }
-                        .padding(.leading, 8).padding(.trailing, 13).frame(height: 38).background(isChosen ? Look.cream.opacity(0.16) : Look.inset, in: .capsule).overlay { Capsule().strokeBorder(isChosen ? Look.cream : Look.line) }
+                        .padding(.leading, 8).padding(.trailing, 13).frame(height: 38).background(isChosen ? Look.cream.opacity(0.16) : Look.inset, in: .capsule).overlay {
+                            Capsule().strokeBorder(isChosen ? Look.cream : Look.line)
+                        }
                     }
                     .buttonStyle(.press).accessibilityAddTraits(isChosen ? .isSelected : [])
                 }

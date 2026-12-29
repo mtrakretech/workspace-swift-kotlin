@@ -51,7 +51,8 @@ nonisolated struct ShapeReader {
             case 72: now.x = base.x + number(); path.addLine(to: now)
             case 86: now.y = base.y + number(); path.addLine(to: now)
             case 67, 83:
-                let first = command & 0xDF == 67 ? moved(number(), number()) : CGPoint(x: 2 * now.x - bend.x, y: 2 * now.y - bend.y), second = moved(number(), number()), end = moved(number(), number())
+                let first = command & 0xDF == 67 ? moved(number(), number()) : CGPoint(x: 2 * now.x - bend.x, y: 2 * now.y - bend.y), second = moved(number(), number()),
+                    end = moved(number(), number())
                 path.addCurve(to: end, control1: first, control2: second)
                 (now, nextBend) = (end, second)
             case 65:
@@ -96,7 +97,15 @@ nonisolated struct LinkDrawing: Decodable, Sendable {
     }()
 
     static func name(_ icon: String) -> String {
-        switch icon { case "x": "X"; case "tiktok": "TikTok"; case "whatsapp": "WhatsApp"; case "youtube": "YouTube"; case "linkedin": "LinkedIn"; case "github": "GitHub"; default: icon.capitalized }
+        switch icon {
+        case "x": "X";
+        case "tiktok": "TikTok";
+        case "whatsapp": "WhatsApp";
+        case "youtube": "YouTube";
+        case "linkedin": "LinkedIn";
+        case "github": "GitHub";
+        default: icon.capitalized
+        }
     }
 }
 
@@ -112,7 +121,11 @@ struct LinkIcon: View {
                 canvas.scaleBy(x: size.width / 32, y: size.height / 32)
                 for one in drawings {
                     let ink = GraphicsContext.Shading.color(Color(server: one.colour) ?? tint)
-                    if let line = one.line { canvas.stroke(one.path, with: ink, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round)) } else { canvas.fill(one.path, with: ink, style: FillStyle(eoFill: one.isEvenOdd)) }
+                    if let line = one.line {
+                        canvas.stroke(one.path, with: ink, style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+                    } else {
+                        canvas.fill(one.path, with: ink, style: FillStyle(eoFill: one.isEvenOdd))
+                    }
                 }
             }
             .frame(width: side, height: side)
@@ -153,7 +166,9 @@ final class BioFonts {
 
     func fetch(for page: BioPage, _ workspace: Workspace) async {
         let used = Set(BioPage.Text.allCases.map { page[$0].font })
-        for (id, file) in Self.builtIn where used.contains(id) || id == "sans" || id == "serif" { await fetch(id, workspace.bioPicture("/fonts/\(file).woff2").map { $0.replacingOccurrences(of: "/fonts/", with: "/bio-link/fonts/") }) }
+        for (id, file) in Self.builtIn where used.contains(id) || id == "sans" || id == "serif" {
+            await fetch(id, workspace.bioPicture("/fonts/\(file).woff2").map { $0.replacingOccurrences(of: "/fonts/", with: "/bio-link/fonts/") })
+        }
         for font in page.fonts where used.contains(font.family) { await fetch(font.family, workspace.bioPicture(font.file)) }
     }
 
@@ -169,7 +184,16 @@ final class BioFonts {
     }
 
     func font(_ id: String, _ size: CGFloat, _ weight: Int) -> Font {
-        let weight: Font.Weight = switch weight { case ..<250: .thin; case ..<350: .light; case ..<450: .regular; case ..<550: .medium; case ..<650: .semibold; case ..<750: .bold; default: .heavy }
+        let weight: Font.Weight =
+            switch weight {
+            case ..<250: .thin;
+            case ..<350: .light;
+            case ..<450: .regular;
+            case ..<550: .medium;
+            case ..<650: .semibold;
+            case ..<750: .bold;
+            default: .heavy
+            }
         if let name = names[id] { return .custom(name, fixedSize: size).weight(weight) }
         return .system(size: size, weight: weight, design: id == "serif" ? .serif : .default)
     }

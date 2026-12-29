@@ -26,7 +26,8 @@ struct ClientProductionView: View {
                         }
                         if page.rows.isEmpty { Quiet(icon: "movieclapper", title: "No videos are planned", words: "A client's package, or an extra video, brings rows here.") }
                         ForEach(groups(page), id: \.month) { group in
-                            Text(group.month.map { Clock.month($0.first.start) } ?? "Without a recording day").font(.title).foregroundStyle(Look.quiet).padding(.leading, 4).padding(.top, 8)
+                            Text(group.month.map { Clock.month($0.first.start) } ?? "Without a recording day").font(.title).foregroundStyle(Look.quiet).padding(.leading, 4)
+                                .padding(.top, 8)
                             ForEach(group.rows) { row in
                                 if let editor = model.editor(row) { RowCard(editor: editor, canFill: page.canFill).id("\(page.month)-\(row.position)") }
                             }
@@ -59,7 +60,9 @@ struct ClientProductionView: View {
             Button("Add extra video") { Task { goTo = await model?.addExtra() } }
             Button("Cancel", role: .cancel) {}
         } message: { page in
-            Text("It is counted beyond the \(page.client.monthlyReels) videos of the package, in \(Month(page.month).map { Clock.month($0.first.start) } ?? page.month). The package stays the same.")
+            Text(
+                "It is counted beyond the \(page.client.monthlyReels) videos of the package, in \(Month(page.month).map { Clock.month($0.first.start) } ?? page.month). The package stays the same."
+            )
         }
         .task {
             let opened = model ?? person.production.client(id, month: month)
@@ -119,7 +122,9 @@ private struct WaitingPlaces: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 8) {
                     ForEach(places) { place in
-                        Button { open(place) } label: {
+                        Button {
+                            open(place)
+                        } label: {
                             Panel(padding: 12, radius: 20) {
                                 Words(place.recordingName).font(.strong).lineLimit(1)
                                 Text(place.day.map { Clock.shortDay($0.start) } ?? "No recording day").font(.small).foregroundStyle(Look.quiet)
@@ -152,8 +157,11 @@ private struct RowCard: View {
         Panel {
             HStack(spacing: 8) {
                 Text(row.extra ? "Extra video \(row.position)" : "Video \(row.position)").font(.title)
-                if editor.failed { Button(editor.state) { editor.save() }.font(.small).foregroundStyle(Look.late) }
-                else { Text(row.archived ? "Outside the plan" : editor.state).font(.small).foregroundStyle(Look.quiet) }
+                if editor.failed {
+                    Button(editor.state) { editor.save() }.font(.small).foregroundStyle(Look.late)
+                } else {
+                    Text(row.archived ? "Outside the plan" : editor.state).font(.small).foregroundStyle(Look.quiet)
+                }
                 Spacer()
                 if canEdit, draft.has(.named) || draft.cancelled {
                     Button(draft.cancelled ? "Not cancelled" : "Cancel video") { if draft.cancelled { editor.change { $0.cancelled = false } } else { isAsking = true } }
@@ -161,10 +169,15 @@ private struct RowCard: View {
                 }
             }
             if canEdit {
-                TextField("What the video is about", text: Binding { draft.recordingName } set: { typed in
-                    needsName = false
-                    editor.change { $0.recordingName = String(typed.prefix(255)) }
-                })
+                TextField(
+                    "What the video is about",
+                    text: Binding {
+                        draft.recordingName
+                    } set: { typed in
+                        needsName = false
+                        editor.change { $0.recordingName = String(typed.prefix(255)) }
+                    }
+                )
                 .font(.text).focused($isNaming).submitLabel(.done).padding(.horizontal, 14).frame(minHeight: 48)
                 .background(Look.inset, in: .rect(cornerRadius: 16))
                 .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(needsName ? Look.late : isNaming ? Look.cream : Look.line) }
@@ -200,7 +213,9 @@ private struct RowCard: View {
         .confirmationDialog("Cancel this video?", isPresented: $isAsking, titleVisibility: .visible) {
             Button("Cancel the video", role: .destructive) { editor.change { $0.cancelled = true } }
             Button("Keep it", role: .cancel) {}
-        } message: { Text(draft.recordingName) }
+        } message: {
+            Text(draft.recordingName)
+        }
     }
 
     /// Every step after the first needs the video to have a name, as the server does.
@@ -236,15 +251,28 @@ private struct RowCard: View {
 
         var body: some View {
             NavigationStack {
-                DatePicker("Recording day", selection: Binding { day.start } set: { day = Day(at: $0) }, displayedComponents: .date)
-                    .datePickerStyle(.graphical).tint(Look.cream).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar).padding(.horizontal)
-                    .navigationTitle("Recording day").navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(hadDay ? "Remove the day" : "Cancel", systemImage: hadDay ? "trash" : "xmark", role: .cancel) { if hadDay { choose(nil) }; dismiss() }
+                DatePicker(
+                    "Recording day",
+                    selection: Binding {
+                        day.start
+                    } set: {
+                        day = Day(at: $0)
+                    }, displayedComponents: .date
+                )
+                .datePickerStyle(.graphical).tint(Look.cream).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar).padding(.horizontal)
+                .navigationTitle("Recording day").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(hadDay ? "Remove the day" : "Cancel", systemImage: hadDay ? "trash" : "xmark", role: .cancel) {
+                            if hadDay { choose(nil) }; dismiss()
                         }
-                        ToolbarItem(placement: .confirmationAction) { Button("Choose", systemImage: "checkmark", role: .confirm) { choose(day); dismiss() } }
                     }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Choose", systemImage: "checkmark", role: .confirm) {
+                            choose(day); dismiss()
+                        }
+                    }
+                }
             }
             .presentationDetents([.medium, .large])
         }

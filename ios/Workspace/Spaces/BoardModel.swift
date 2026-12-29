@@ -32,7 +32,11 @@ import WorkspaceCore
     }
 
     var board: SpaceBoard? { remote.value }
-    var cards: [SpaceCard] { (board?.shown ?? []).map { card in var card = card; if let place = moved[card.id] { card.place = place }; return card } }
+    var cards: [SpaceCard] {
+        (board?.shown ?? []).map { card in
+            var card = card; if let place = moved[card.id] { card.place = place }; return card
+        }
+    }
     var wires: [SpaceBoard.Wire] { board?.wires ?? [] }
     var canUndo: Bool { done > 0 && !isBusy }
     var canRedo: Bool { done < steps.count && !isBusy }
@@ -53,7 +57,9 @@ import WorkspaceCore
         if animated { withAnimation(.smooth(duration: 0.4)) { look = next } } else { look = next }
         keepLook()
     }
-    func zoom(by amount: Double) { withAnimation(.snappy) { look = look.pinched(by: amount, from: (room.width / 2, room.height / 2), to: (room.width / 2, room.height / 2)) }; keepLook() }
+    func zoom(by amount: Double) {
+        withAnimation(.snappy) { look = look.pinched(by: amount, from: (room.width / 2, room.height / 2), to: (room.width / 2, room.height / 2)) }; keepLook()
+    }
     /// Where a new card goes: into the middle of what is seen.
     var middle: SpacePoint { let point = look.board(room.width / 2, room.height / 2); return SpacePoint(point.x - 130, point.y - 80) }
 
@@ -64,20 +70,30 @@ import WorkspaceCore
     @discardableResult func send(_ words: String? = nil, _ work: @escaping () async throws -> Void) async -> Bool {
         isBusy = true
         defer { isBusy = false }
-        do { try await work(); await refresh(); if let words { person.tell(words) }; return true } catch { person.tell(error.localizedDescription, isProblem: true); await refresh(); return false }
+        do { try await work(); await refresh(); if let words { person.tell(words) }; return true } catch {
+            person.tell(error.localizedDescription, isProblem: true); await refresh(); return false
+        }
     }
 
     func drag(_ card: Int, to place: SpacePoint) { moved[card] = place }
     func drop(_ card: SpaceCard, from: SpacePoint) {
         guard let to = moved[card.id], to != from else { return }
-        Task { if await send(nil, { [id, person] in try await person.workspace.changeCard(card.id, ["x": .int(to.x), "y": .int(to.y)], in: id) }) { note(.move(card: card.id, from: from, to: to)) } else { moved[card.id] = nil } }
+        Task {
+            if await send(nil, { [id, person] in try await person.workspace.changeCard(card.id, ["x": .int(to.x), "y": .int(to.y)], in: id) }) {
+                note(.move(card: card.id, from: from, to: to))
+            } else {
+                moved[card.id] = nil
+            }
+        }
     }
 
     func arrange() {
         let places = SpaceMap.arranged(cards.map { ($0.id, height($0.id)) }, wires: wires), before = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.place) })
         let changed = places.filter { before[$0.key] != $0.value }.sorted { $0.key < $1.key }
         guard !changed.isEmpty else { return fit() }
-        withAnimation(.smooth(duration: 0.45)) { moved.merge(changed.map { ($0.key, $0.value) }) { $1 }; look = SpaceMap.fit(cards.map { ($0.place, height($0.id)) }, in: room) }
+        withAnimation(.smooth(duration: 0.45)) {
+            moved.merge(changed.map { ($0.key, $0.value) }) { $1 }; look = SpaceMap.fit(cards.map { ($0.place, height($0.id)) }, in: room)
+        }
         keepLook()
         Task { await send { [id, person] in for one in changed { try await person.workspace.changeCard(one.key, ["x": .int(one.value.x), "y": .int(one.value.y)], in: id) } } }
     }
@@ -124,22 +140,29 @@ import WorkspaceCore
     func cut(_ wire: SpaceBoard.Wire) {
         switch wire.id {
         case .task(let card): if let card = board?.card(card) { setTask(nil, of: card) }
-        case .line(let line): Task { if await send(nil, { [id, person] in try await person.workspace.disconnect(line, in: id) }) { note(.line(from: wire.from, to: wire.to, made: false)) } }
+        case .line(let line):
+            Task { if await send(nil, { [id, person] in try await person.workspace.disconnect(line, in: id) }) { note(.line(from: wire.from, to: wire.to, made: false)) } }
         }
     }
     private func glow(_ wire: SpaceBoard.Wire.Kind) {
         glowing = wire
-        Task { try? await Task.sleep(for: .seconds(1.1)); if glowing == wire { withAnimation(.easeOut(duration: 0.4)) { glowing = nil } } }
+        Task {
+            try? await Task.sleep(for: .seconds(1.1)); if glowing == wire { withAnimation(.easeOut(duration: 0.4)) { glowing = nil } }
+        }
     }
 
     /// The line nearest to a finger, when it is close enough.
     func wire(at point: CGPoint) -> SpaceBoard.Wire? {
         let here = look.board(point.x, point.y), places = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.place) })
-        let near = wires.compactMap { wire in places[wire.from].flatMap { from in places[wire.to].map { (wire, SpaceMap.Curve(from: from, to: $0).distance(here.x, here.y)) } } }.min { $0.1 < $1.1 }
+        let near = wires.compactMap { wire in places[wire.from].flatMap { from in places[wire.to].map { (wire, SpaceMap.Curve(from: from, to: $0).distance(here.x, here.y)) } } }
+            .min { $0.1 < $1.1 }
         return near.flatMap { $0.1 * look.zoom < 16 ? $0.0 : nil }
     }
     /// The card under a finger, with some room around it.
     func card(at x: Double, _ y: Double, not: Int) -> Int? {
-        cards.last { $0.id != not && x > Double($0.place.x) - 52 && x < Double($0.place.x) + SpaceMap.cardWidth + 52 && y > Double($0.place.y) - 30 && y < Double($0.place.y) + height($0.id) + 30 }?.id
+        cards.last {
+            $0.id != not && x > Double($0.place.x) - 52 && x < Double($0.place.x) + SpaceMap.cardWidth + 52 && y > Double($0.place.y) - 30
+                && y < Double($0.place.y) + height($0.id) + 30
+        }?.id
     }
 }

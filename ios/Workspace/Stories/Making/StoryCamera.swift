@@ -3,9 +3,22 @@ import SwiftUI
 
 /// The camera of a story: a tap takes a photo, holding films. Turning to the other side does not end the film.
 @Observable final class StoryCamera {
-    enum Light: CaseIterable { case off, auto, on
-        var icon: String { switch self { case .off: "bolt.slash.fill"; case .auto: "bolt.badge.automatic.fill"; case .on: "bolt.fill" } }
-        var title: String { switch self { case .off: "Flash off"; case .auto: "Flash when it is dark"; case .on: "Flash on" } }
+    enum Light: CaseIterable {
+        case off, auto, on
+        var icon: String {
+            switch self {
+            case .off: "bolt.slash.fill";
+            case .auto: "bolt.badge.automatic.fill";
+            case .on: "bolt.fill"
+            }
+        }
+        var title: String {
+            switch self {
+            case .off: "Flash off";
+            case .auto: "Flash when it is dark";
+            case .on: "Flash on"
+            }
+        }
     }
     let work = CameraWork()
     private(set) var isReady = false
@@ -62,7 +75,9 @@ import SwiftUI
 }
 
 /// Everything that touches the camera, on one queue of its own.
-nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureAudioDataOutputSampleBufferDelegate {
+nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhotoCaptureDelegate, AVCaptureVideoDataOutputSampleBufferDelegate,
+    AVCaptureAudioDataOutputSampleBufferDelegate
+{
     let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "com.violakrd.workspace.camera", qos: .userInitiated)
     private let photos = AVCapturePhotoOutput(), pictures = AVCaptureVideoDataOutput(), sounds = AVCaptureAudioDataOutput()
@@ -98,18 +113,26 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
         }
     }
     func close() { queue.async { if self.session.isRunning { self.session.stopRunning() } } }
-    func look(front: Bool) async -> Bool { await on { own in own.session.beginConfiguration(); defer { own.session.commitConfiguration() }; return own.use(front: front) } }
+    func look(front: Bool) async -> Bool {
+        await on { own in
+            own.session.beginConfiguration(); defer { own.session.commitConfiguration() }; return own.use(front: front)
+        }
+    }
 
     private func use(front: Bool) -> Bool {
         let kinds: [AVCaptureDevice.DeviceType] = front ? [.builtInWideAngleCamera] : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
         let found = AVCaptureDevice.DiscoverySession(deviceTypes: kinds, mediaType: .video, position: front ? .front : .back).devices
-        guard let device = kinds.lazy.compactMap({ kind in found.first { $0.deviceType == kind } }).first, let input = try? AVCaptureDeviceInput(device: device) else { return false }
+        guard let device = kinds.lazy.compactMap({ kind in found.first { $0.deviceType == kind } }).first, let input = try? AVCaptureDeviceInput(device: device) else {
+            return false
+        }
         let before = eye
         if let before { session.removeInput(before) }
         guard session.canAddInput(input) else { if let before { session.addInput(before) }; return false }
         session.addInput(input)
         eye = input
-        one = [.builtInTripleCamera, .builtInDualWideCamera].contains(device.deviceType) ? device.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat($0.doubleValue) } ?? 1 : 1
+        one =
+            [.builtInTripleCamera, .builtInDualWideCamera].contains(device.deviceType)
+            ? device.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat($0.doubleValue) } ?? 1 : 1
         if (try? device.lockForConfiguration()) != nil { device.videoZoomFactor = min(one, device.maxAvailableVideoZoomFactor); device.unlockForConfiguration() }
         // What is kept looks like what was on the screen: upright, and mirrored for the front camera.
         for connection in [photos.connection(with: .video), pictures.connection(with: .video)].compactMap(\.self) {
@@ -132,8 +155,12 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
         queue.async {
             guard let device = self.eye?.device, (try? device.lockForConfiguration()) != nil else { return }
             defer { device.unlockForConfiguration() }
-            if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) { device.focusPointOfInterest = place; device.focusMode = .continuousAutoFocus }
-            if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) { device.exposurePointOfInterest = place; device.exposureMode = .continuousAutoExposure }
+            if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusPointOfInterest = place; device.focusMode = .continuousAutoFocus
+            }
+            if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposurePointOfInterest = place; device.exposureMode = .continuousAutoExposure
+            }
         }
     }
     func torch(_ isOn: Bool) {
@@ -157,7 +184,9 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
     }
     func photoOutput(_: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
         let data = photo.fileDataRepresentation()
-        queue.async { self.taken?.resume(returning: data); self.taken = nil }
+        queue.async {
+            self.taken?.resume(returning: data); self.taken = nil
+        }
     }
 
     // MARK: Filming
@@ -166,11 +195,17 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
         await on { own in
             let place = URL.temporaryDirectory.appending(path: "story-\(UUID().uuidString).mp4")
             guard own.session.isRunning, own.writer == nil, let writer = try? AVAssetWriter(outputURL: place, fileType: .mp4) else { return false }
-            let film = AVAssetWriterInput(mediaType: .video, outputSettings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920, AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill, AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000]])
+            let film = AVAssetWriterInput(
+                mediaType: .video,
+                outputSettings: [
+                    AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 1080, AVVideoHeightKey: 1920, AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill,
+                    AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 8_000_000]
+                ])
             film.expectsMediaDataInRealTime = true
             writer.add(film)
             if own.session.outputs.contains(own.sounds) {
-                let voice = AVAssetWriterInput(mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000])
+                let voice = AVAssetWriterInput(
+                    mediaType: .audio, outputSettings: [AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: 44_100, AVEncoderBitRateKey: 96_000])
                 voice.expectsMediaDataInRealTime = true
                 if writer.canAdd(voice) { writer.add(voice); own.voice = voice }
             }

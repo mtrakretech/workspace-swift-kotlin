@@ -8,14 +8,18 @@ struct SpaceTests {
 
     @Test func aBoard() throws {
         let board = try board
-        #expect(board.shown.map(\.id) == [21, 22, 23, 24] && board.shown[3].place == SpacePoint(x: 740, y: 65) && board.cards[2].name == "List" && board.cards[2].colour == "#c2c2c2")
+        #expect(
+            board.shown.map(\.id) == [21, 22, 23, 24] && board.shown[3].place == SpacePoint(x: 740, y: 65) && board.cards[2].name == "List" && board.cards[2].colour == "#c2c2c2")
         #expect(board.wires.map(\.id) == [.task(card: 21), .line(31), .line(32)] && board.wires[0].to == 24 && board.wires[1].colour == "#c2c2c2")
-        #expect(board.cards[1].assets.map(\.isPicture) == [true, false] && board.tasks[0].day == Day("2027-01-04") && board.tasks[0].typeName == "Reel" && board.clients[0].picture == "/clients-calendar/storage/logos/cedar.png")
+        #expect(
+            board.cards[1].assets.map(\.isPicture) == [true, false] && board.tasks[0].day == Day("2027-01-04") && board.tasks[0].typeName == "Reel"
+                && board.clients[0].picture == "/clients-calendar/storage/logos/cedar.png")
         #expect(try Fixtures.read("ios-spaces", as: Page<SpacesPage>.self).props.spaces[0].changed != nil)
     }
 
     @Test func whatIsUnderTheFingersStaysThere() {
-        let look = SpaceMap.Look(x: 30, y: -20, zoom: 0.8), before = look.board(100, 200), next = look.pinched(by: 1.5, from: (100, 200), to: (120, 180)), after = next.board(120, 180)
+        let look = SpaceMap.Look(x: 30, y: -20, zoom: 0.8), before = look.board(100, 200), next = look.pinched(by: 1.5, from: (100, 200), to: (120, 180)),
+            after = next.board(120, 180)
         #expect(abs(before.x - after.x) < 0.001 && abs(before.y - after.y) < 0.001 && next.zoom == 0.8 * 1.5 && look.pinched(by: 99, from: (0, 0), to: (0, 0)).zoom == 2)
     }
 
@@ -28,7 +32,8 @@ struct SpaceTests {
         }
         #expect(SpaceMap.fit([], in: room).zoom == 1)
         let places = SpaceMap.arranged((1 ... 5).map { ($0, 200) }, wires: [.init(id: .line(1), from: 4, to: 5, colour: "")])
-        #expect(places[4] == SpacePoint(x: 100, y: 80) && places[5] == SpacePoint(x: 500, y: 80) && places[1] == SpacePoint(x: 900, y: 80) && places[2] == SpacePoint(x: 100, y: 380))
+        #expect(
+            places[4] == SpacePoint(x: 100, y: 80) && places[5] == SpacePoint(x: 500, y: 80) && places[1] == SpacePoint(x: 900, y: 80) && places[2] == SpacePoint(x: 100, y: 380))
     }
 
     @Test func aLineIsFoundByAFinger() {

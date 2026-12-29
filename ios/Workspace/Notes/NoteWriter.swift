@@ -5,7 +5,8 @@ import WorkspaceCore
 /// Between the note's lines and what a text view shows. A list's sign stands in the text itself, so the cursor, copying
 /// and undoing work as in every other text.
 enum NoteLook {
-    static let bold = NSAttributedString.Key("note.bold"), italic = NSAttributedString.Key("note.italic"), underlined = NSAttributedString.Key("note.underlined"), heading = NSAttributedString.Key("note.heading")
+    static let bold = NSAttributedString.Key("note.bold"), italic = NSAttributedString.Key("note.italic"), underlined = NSAttributedString.Key("note.underlined"),
+        heading = NSAttributedString.Key("note.heading")
     static let bullet = "•\t", open = "☐\t", done = "☑\t"
     static let ink = UIColor(white: 0.96, alpha: 1), cream = UIColor(red: 0.957, green: 0.91, blue: 0.745, alpha: 1)
 
@@ -42,9 +43,12 @@ enum NoteLook {
     }
 
     /// What the marks look like.
-    static func attributes(isBold: Bool = false, isItalic: Bool = false, isUnderlined: Bool = false, isHeading: Bool = false, isFinished: Bool = false, paragraph: NSParagraphStyle) -> [NSAttributedString.Key: Any] {
+    static func attributes(
+        isBold: Bool = false, isItalic: Bool = false, isUnderlined: Bool = false, isHeading: Bool = false, isFinished: Bool = false, paragraph: NSParagraphStyle
+    ) -> [NSAttributedString.Key: Any] {
         var all: [NSAttributedString.Key: Any] = [
-            .font: isHeading ? UIFont.viola(22, .semibold, .title2) : UIFont.viola(17, isBold ? .bold : .regular, .body), .foregroundColor: isFinished ? ink.withAlphaComponent(0.45) : ink, .paragraphStyle: paragraph,
+            .font: isHeading ? UIFont.viola(22, .semibold, .title2) : UIFont.viola(17, isBold ? .bold : .regular, .body),
+            .foregroundColor: isFinished ? ink.withAlphaComponent(0.45) : ink, .paragraphStyle: paragraph
         ]
         if isBold { all[bold] = true }
         if isItalic { (all[italic], all[.obliqueness]) = (true, 0.18) }
@@ -75,7 +79,13 @@ enum NoteLook {
             if case .check = line.kind { look[.font] = UIFont.systemFont(ofSize: 21) }
             text.append(NSAttributedString(string: sign, attributes: look))
         }
-        for run in line.runs { text.append(NSAttributedString(string: run.text, attributes: attributes(isBold: run.isBold, isItalic: run.isItalic, isUnderlined: run.isUnderlined, isHeading: line.kind == .heading, isFinished: isFinished, paragraph: place))) }
+        for run in line.runs {
+            text.append(
+                NSAttributedString(
+                    string: run.text,
+                    attributes: attributes(
+                        isBold: run.isBold, isItalic: run.isItalic, isUnderlined: run.isUnderlined, isHeading: line.kind == .heading, isFinished: isFinished, paragraph: place)))
+        }
         return text
     }
 
@@ -92,7 +102,11 @@ enum NoteLook {
             var runs: [NoteLine.Run] = []
             text.enumerateAttributes(in: NSRange(location: start + sign, length: range.length - sign)) { marks, part, _ in
                 let run = NoteLine.Run(whole.substring(with: part), bold: marks[bold] != nil, italic: marks[italic] != nil, underlined: marks[underlined] != nil)
-                if let last = runs.last, last.isBold == run.isBold, last.isItalic == run.isItalic, last.isUnderlined == run.isUnderlined { runs[runs.count - 1].text += run.text } else { runs.append(run) }
+                if let last = runs.last, last.isBold == run.isBold, last.isItalic == run.isItalic, last.isUnderlined == run.isUnderlined {
+                    runs[runs.count - 1].text += run.text
+                } else {
+                    runs.append(run)
+                }
             }
             lines.append(NoteLine(kind, runs, depth: kind == .plain || kind == .heading ? 0 : Int(indent / 24)))
             if next.location == NSNotFound { return lines }
@@ -244,10 +258,14 @@ struct NoteWriter: UIViewRepresentable {
             guard let view else { return }
             let chosen = view.selectedRange, isOn = view.typingAttributes[key] != nil
             func with(_ marks: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] {
-                NoteLook.attributes(isBold: key == NoteLook.bold ? !isOn : marks[NoteLook.bold] != nil, isItalic: key == NoteLook.italic ? !isOn : marks[NoteLook.italic] != nil, isUnderlined: key == NoteLook.underlined ? !isOn : marks[NoteLook.underlined] != nil,
-                                    isHeading: marks[NoteLook.heading] != nil, paragraph: marks[.paragraphStyle] as? NSParagraphStyle ?? NoteLook.paragraph(.plain))
+                NoteLook.attributes(
+                    isBold: key == NoteLook.bold ? !isOn : marks[NoteLook.bold] != nil, isItalic: key == NoteLook.italic ? !isOn : marks[NoteLook.italic] != nil,
+                    isUnderlined: key == NoteLook.underlined ? !isOn : marks[NoteLook.underlined] != nil,
+                    isHeading: marks[NoteLook.heading] != nil, paragraph: marks[.paragraphStyle] as? NSParagraphStyle ?? NoteLook.paragraph(.plain))
             }
-            if chosen.length == 0 { view.typingAttributes = with(view.typingAttributes) } else {
+            if chosen.length == 0 {
+                view.typingAttributes = with(view.typingAttributes)
+            } else {
                 let new = NSMutableAttributedString(attributedString: view.attributedText.attributedSubstring(from: chosen))
                 new.enumerateAttributes(in: NSRange(location: 0, length: new.length)) { marks, part, _ in new.setAttributes(with(marks), range: part) }
                 replace(chosen, new, cursor: NSMaxRange(chosen))
@@ -259,10 +277,11 @@ struct NoteWriter: UIViewRepresentable {
         func turn(into kind: NoteLine.Kind) {
             guard let view else { return }
             let now = self.kind(at: view.selectedRange.location)
-            let isSame = switch (now.kind, kind) {
-            case (.check, .check): true
-            default: now.kind == kind
-            }
+            let isSame =
+                switch (now.kind, kind) {
+                case (.check, .check): true
+                default: now.kind == kind
+                }
             let old = NoteLook.lines(view.attributedText.attributedSubstring(from: now.range)).first
             rewrite(now.range, NoteLine(isSame ? .plain : kind, old?.runs ?? [], depth: old?.depth ?? 0))
         }
@@ -283,7 +302,9 @@ struct NoteWriter: UIViewRepresentable {
         }
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
-            guard let view, let range = check(at: tap.location(in: view)), var line = NoteLook.lines(view.attributedText.attributedSubstring(from: range)).first, case .check(let isDone) = line.kind else { return }
+            guard let view, let range = check(at: tap.location(in: view)), var line = NoteLook.lines(view.attributedText.attributedSubstring(from: range)).first,
+                case .check(let isDone) = line.kind
+            else { return }
             line.kind = .check(!isDone)
             let cursor = view.selectedRange.location
             replace(range, NoteLook.text([line]), cursor: cursor)

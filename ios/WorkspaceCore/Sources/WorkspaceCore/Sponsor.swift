@@ -53,13 +53,16 @@ public struct Campaign: Decodable, Sendable, Identifiable {
     public var instagram: String?
     public var adAccount: String?
     enum CodingKeys: String, CodingKey {
-        case id, name, status, spend, impressions, clicks, results, resultType = "result_type", costPerResult = "cost_per_result", start, end, client, budget, issues, reach, linkClicks = "link_clicks", messages, engagement = "post_engagement", objective, business, page, instagram, adAccount = "ad_account_id"
+        case id, name, status, spend, impressions, clicks, results, resultType = "result_type", costPerResult = "cost_per_result", start, end, client, budget, issues, reach,
+            linkClicks = "link_clicks", messages, engagement = "post_engagement", objective, business, page, instagram, adAccount = "ad_account_id"
     }
 
     public var state: State? { State(rawValue: status) }
     public var starts: Date? { ErbilTime.moment(start) }
     public var ends: Date? { ErbilTime.moment(end) }
-    public var problem: String { issues.map { [$0.summary, $0.message].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ") }.filter { !$0.isEmpty }.joined(separator: " · ") }
+    public var problem: String {
+        issues.map { [$0.summary, $0.message].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ") }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     /// How much of its time has passed, while it runs.
     public func part(_ now: Date) -> Double? {
@@ -84,13 +87,16 @@ public struct CampaignPage: Decodable, Sendable {
     public struct Client: Sendable, Hashable, Identifiable { public var name: String; public var logo: String?; public var id: String { name } }
     public var clients: [Client] {
         var known: [String: Client] = [:]
-        for one in campaigns { if let client = one.client, !client.name.isEmpty, known[client.name]?.logo == nil { known[client.name] = Client(name: client.name, logo: client.logo) } }
+        for one in campaigns {
+            if let client = one.client, !client.name.isEmpty, known[client.name]?.logo == nil { known[client.name] = Client(name: client.name, logo: client.logo) }
+        }
         return known.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 }
 
 public enum CampaignOrder: String, CaseIterable, Sendable, Identifiable {
-    case newest = "Newest", ending = "Ending soon", spend = "Most spend", results = "Most results", cheap = "Lowest cost", costly = "Highest cost", seen = "Most seen", name = "Name A–Z"
+    case newest = "Newest", ending = "Ending soon", spend = "Most spend", results = "Most results", cheap = "Lowest cost", costly = "Highest cost", seen = "Most seen", name =
+        "Name A–Z"
     public var id: String { rawValue }
 
     /// Campaigns without a value always go last.
@@ -129,7 +135,11 @@ public struct CampaignSums: Sendable, Equatable {
         for one in all {
             (spend, impressions, clicks) = (spend + (one.spend ?? 0), impressions + (one.impressions ?? 0), clicks + (one.clicks ?? 0))
             guard let type = one.resultType, let count = one.results else { continue }
-            if let place = kinds.firstIndex(where: { $0.type == type }) { (kinds[place].count, kinds[place].spend) = (kinds[place].count + count, kinds[place].spend + (one.spend ?? 0)) } else { kinds.append(Kind(type: type, count: count, spend: one.spend ?? 0)) }
+            if let place = kinds.firstIndex(where: { $0.type == type }) {
+                (kinds[place].count, kinds[place].spend) = (kinds[place].count + count, kinds[place].spend + (one.spend ?? 0))
+            } else {
+                kinds.append(Kind(type: type, count: count, spend: one.spend ?? 0))
+            }
         }
         kinds = kinds.filter { $0.count > 0 }.sorted { $0.spend > $1.spend }
     }
@@ -173,7 +183,9 @@ public struct SponsorSettings: Decodable, Sendable {
     enum CodingKeys: String, CodingKey { case address = "base_url", hasKey = "key_set" }
 }
 public struct SponsorCheck: Decodable, Sendable {
-    public struct Step: Decodable, Sendable, Identifiable { @Fallback<Blank> public var step: String; @Fallback<No> public var passed: Bool; public var error: String?; public var count: Int?; public var id: String { step } }
+    public struct Step: Decodable, Sendable, Identifiable {
+        @Fallback<Blank> public var step: String; @Fallback<No> public var passed: Bool; public var error: String?; public var count: Int?; public var id: String { step }
+    }
     @Fallback<No> public var connected: Bool
     @Fallback<Empty<Step>> public var results: [Step]
 }
@@ -187,17 +199,26 @@ public struct SponsorClient: Decodable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey { case id, name, email, clientName = "client_name", logo = "logo_url", avatar = "avatar_url" }
 }
 public struct SponsorPages: Decodable, Sendable {
-    public struct Page: Decodable, Sendable, Identifiable { @Fallback<Blank> public var id: String; @Fallback<Blank> public var name: String; public var instagram: String?; enum CodingKeys: String, CodingKey { case id = "page_id", name = "page", instagram } }
+    public struct Page: Decodable, Sendable, Identifiable {
+        @Fallback<Blank> public var id: String; @Fallback<Blank> public var name: String; public var instagram: String?;
+        enum CodingKeys: String, CodingKey { case id = "page_id", name = "page", instagram }
+    }
     @Fallback<Empty<Page>> public var pages: [Page]
     @Fallback<Empty<String>> public var selected: [String]
 }
 
 public extension Workspace {
-    func campaigns(from: Day, to: Day, fresh: Bool) async throws -> CampaignPage { try await http.get("workspace/meta-ads/campaigns", query: ["since": "\(from)", "until": "\(to)", "fresh": fresh ? "1" : nil]) }
-    func campaign(_ id: String, from: Day, to: Day, fresh: Bool) async throws -> CampaignReport { try await http.get("workspace/meta-ads/report", query: ["campaign_id": id, "since": "\(from)", "until": "\(to)", "fresh": fresh ? "1" : nil]) }
+    func campaigns(from: Day, to: Day, fresh: Bool) async throws -> CampaignPage {
+        try await http.get("workspace/meta-ads/campaigns", query: ["since": "\(from)", "until": "\(to)", "fresh": fresh ? "1" : nil])
+    }
+    func campaign(_ id: String, from: Day, to: Day, fresh: Bool) async throws -> CampaignReport {
+        try await http.get("workspace/meta-ads/report", query: ["campaign_id": id, "since": "\(from)", "until": "\(to)", "fresh": fresh ? "1" : nil])
+    }
     func sponsorSettings() async throws -> SponsorSettings { try await http.get("workspace/meta-ads/settings") }
     /// Without a new key the saved one stays.
-    func saveSponsorSettings(address: String, key: String) async throws { try await http.post("workspace/meta-ads/settings", ["base_url": .string(address), "api_key": .string(key)]) }
+    func saveSponsorSettings(address: String, key: String) async throws {
+        try await http.post("workspace/meta-ads/settings", ["base_url": .string(address), "api_key": .string(key)])
+    }
     func checkSponsor() async throws -> SponsorCheck { try JSONDecoder().decode(SponsorCheck.self, from: try await http.post("workspace/meta-ads/test")) }
     private struct Clients: Decodable, Sendable { @Fallback<Empty<SponsorClient>> var users: [SponsorClient] }
     func sponsorClients() async throws -> [SponsorClient] { try await http.get("workspace/meta-ads/clients", as: Clients.self).users }

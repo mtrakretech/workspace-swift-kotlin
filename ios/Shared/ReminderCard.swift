@@ -15,7 +15,9 @@ struct CardReminder {
         isLate = state.late || isStale || state.due <= Date.now.timeIntervalSince1970
         logo = Data(base64Encoded: fixed.logo).flatMap(UIImage.init(data:))
         link = URL(string: "viola://reminder/\(fixed.reminder)")
-        let colors = (fixed.colors ?? "").split(separator: ",").compactMap { Int($0, radix: 16) }.map { Color(red: Double($0 >> 16 & 255) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255) }
+        let colors = (fixed.colors ?? "").split(separator: ",").compactMap { Int($0, radix: 16) }.map {
+            Color(red: Double($0 >> 16 & 255) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255)
+        }
         if colors.count == 4 { (from, to, ink, accent) = (colors[0], colors[1], colors[2], colors[3]) }
     }
 
@@ -25,7 +27,10 @@ struct CardReminder {
     /// On the black island. The card itself stands on the client's colours and uses their own text colour.
     var color: Color { isLate ? Self.alarm : accent }
     var people: String {
-        [state.by.isEmpty ? nil : "From \(state.by)", state.others > 0 ? "+\(state.others) \(state.others == 1 ? "person" : "people")" : nil, (state.more ?? 0) > 0 ? "+\(state.more ?? 0) more today" : nil].compactMap(\.self).joined(separator: ", ")
+        [
+            state.by.isEmpty ? nil : "From \(state.by)", state.others > 0 ? "+\(state.others) \(state.others == 1 ? "person" : "people")" : nil,
+            (state.more ?? 0) > 0 ? "+\(state.more ?? 0) more today" : nil
+        ].compactMap(\.self).joined(separator: ", ")
     }
 }
 
@@ -64,7 +69,11 @@ struct CardTime: View {
     var reminder: CardReminder
     var color: Color?
     var body: some View {
-        Label { Text(reminder.due, style: .time) } icon: { Image(systemName: reminder.isLate ? "exclamationmark.circle.fill" : "alarm.fill") }.labelStyle(.titleAndIcon).foregroundStyle(color ?? reminder.color)
+        Label {
+            Text(reminder.due, style: .time)
+        } icon: {
+            Image(systemName: reminder.isLate ? "exclamationmark.circle.fill" : "alarm.fill")
+        }.labelStyle(.titleAndIcon).foregroundStyle(color ?? reminder.color)
     }
 }
 
@@ -84,7 +93,10 @@ struct ReminderCard: View {
                 VStack(alignment: .trailing, spacing: 3) {
                     CardCountdown(reminder: reminder, color: reminder.ink).font(.system(size: 27, weight: .bold, design: .rounded))
                     // Red would disappear on a red client. The text colour turned around can always be read.
-                    if reminder.isLate { Text("overdue").font(.caption2.weight(.bold)).foregroundStyle(reminder.from).padding(.horizontal, 8).padding(.vertical, 2).background(reminder.ink, in: .capsule) }
+                    if reminder.isLate {
+                        Text("overdue").font(.caption2.weight(.bold)).foregroundStyle(reminder.from).padding(.horizontal, 8).padding(.vertical, 2).background(
+                            reminder.ink, in: .capsule)
+                    }
                 }
                 .frame(width: 104, alignment: .trailing)
             }

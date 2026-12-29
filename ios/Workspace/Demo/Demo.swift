@@ -40,16 +40,27 @@ enum Demo {
 
     private static func open(_ screen: String, _ navigator: Navigator, _ app: AppModel) {
         let areas: [String: Area] = [
-            "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
-            "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
-            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio, "users": .users, "roles": .roles, "announcements": .announcements, "story-settings": .storySettings, "seo": .seo, "telegram": .telegram, "calendar-settings": .calendarSettings, "storage": .storage,
+            "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets,
+            "reports": .reports, "late-work": .lateWork,
+            "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support,
+            "feedback": .feedback, "services": .services,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor,
+            "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio, "users": .users, "roles": .roles,
+            "announcements": .announcements, "story-settings": .storySettings, "seo": .seo, "telegram": .telegram, "calendar-settings": .calendarSettings, "storage": .storage
         ]
         let places: [String: (AppTab, [Place])] = [
-            "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
-            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
-            "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []), "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
-            "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]), "assistant-use": (.assistant, [.assistantAdmin, .assistantPart(.use)]),
-            "daily": (.profile, [.dailyMessages]), "mail": (.profile, [.mailSettings]), "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]), "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
+            "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]),
+            "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
+            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]),
+            "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]),
+            "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []),
+            "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
+            "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]),
+            "assistant-use": (.assistant, [.assistantAdmin, .assistantPart(.use)]),
+            "daily": (.profile, [.dailyMessages]), "mail": (.profile, [.mailSettings]), "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]),
+            "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
+            "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")])
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
@@ -63,11 +74,17 @@ enum Demo {
         if case .signedIn(let person) = app.state { person.poster.start = nil }
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         cards.isShown = screen == "reminder-card"
-        if let area = areas[screen] { navigator.open(area) }
-        else if let (tab, stack) = places[screen] { (navigator.stacks[tab], navigator.tab) = (stack, tab) }
-        else if screen == "day" { app.waitingLink = .calendarDay("2026-12-01") }
-        else if screen == "client" { app.waitingLink = .clientAssets(1) }
-        else if screen == "production-client" { app.waitingLink = .productionClient(1, month: "2026-12") }
+        if let area = areas[screen] {
+            navigator.open(area)
+        } else if let (tab, stack) = places[screen] {
+            (navigator.stacks[tab], navigator.tab) = (stack, tab)
+        } else if screen == "day" {
+            app.waitingLink = .calendarDay("2026-12-01")
+        } else if screen == "client" {
+            app.waitingLink = .clientAssets(1)
+        } else if screen == "production-client" {
+            app.waitingLink = .productionClient(1, month: "2026-12")
+        }
     }
 }
 
@@ -147,8 +164,12 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("notifications/delivery-health"): return text(#"{"devices":{"apple":9,"android":6,"web":4},"queued":0,"failed":1,"recent":[]}"#)
         case _ where path.hasSuffix("stories/people"): return text(#"{"users":[{"id":3,"name":"Karo Test","avatar":null}]}"#)
         case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
-        case _ where path.hasSuffix("workspace/seo"): return text(##"{"title":"Viola Workspace","description":"One place for the whole team.","theme_color":"#080808","robots":"noindex"}"##)
-        case _ where path.hasSuffix("workspace/storage"): return text(#"{"rows":[{"label":"Private Calendar files","bytes":2400000000,"guidance":"Keep: workspace uploads and private files."},{"label":"Logs","bytes":84000000,"guidance":"Check retention before rotating."}],"measuredAt":"2026-12-28T11:20:00Z"}"#)
+        case _ where path.hasSuffix("workspace/seo"):
+            return text(##"{"title":"Viola Workspace","description":"One place for the whole team.","theme_color":"#080808","robots":"noindex"}"##)
+        case _ where path.hasSuffix("workspace/storage"):
+            return text(
+                #"{"rows":[{"label":"Private Calendar files","bytes":2400000000,"guidance":"Keep: workspace uploads and private files."},{"label":"Logs","bytes":84000000,"guidance":"Check retention before rotating."}],"measuredAt":"2026-12-28T11:20:00Z"}"#
+            )
         case _ where path.hasSuffix("workspace/fonts"): return text(#"{"files":[{"id":"1","name":"Cedar Sans Bold.ttf"}]}"#)
         case _ where path.hasSuffix("branding-presentation/api.php"):
             let query = request.url?.query() ?? ""
@@ -188,8 +209,12 @@ private nonisolated struct DemoTransport: Transport {
 
 struct DemoCards: View {
     private func card(_ name: String, _ note: String, _ minutes: Double, _ by: String, _ others: Int, _ more: Int?, _ colors: String?) -> some View {
-        ReminderCard(reminder: CardReminder(.init(ticket: "0.demo", reminder: "r1", logo: "", colors: colors), .init(name: name, note: note, due: Date.now.timeIntervalSince1970 + minutes * 60, by: by, others: others, late: minutes <= 0, more: more)))
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+        ReminderCard(
+            reminder: CardReminder(
+                .init(ticket: "0.demo", reminder: "r1", logo: "", colors: colors),
+                .init(name: name, note: note, due: Date.now.timeIntervalSince1970 + minutes * 60, by: by, others: others, late: minutes <= 0, more: more))
+        )
+        .clipShape(.rect(cornerRadius: 24, style: .continuous))
     }
     var body: some View {
         VStack(spacing: 14) {

@@ -19,7 +19,9 @@ final class WinterMusic {
         guard state == .starting else { return }
         do {
             let format = AVAudioFormat(standardFormatWithSampleRate: Self.rate, channels: 1)!
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.count)), let room = buffer.floatChannelData?[0] else { throw CancellationError() }
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.count)), let room = buffer.floatChannelData?[0] else {
+                throw CancellationError()
+            }
             buffer.frameLength = buffer.frameCapacity
             for (index, value) in sound.enumerated() { room[index] = value }
             let made = AVAudioEngine(), player = AVAudioPlayerNode()

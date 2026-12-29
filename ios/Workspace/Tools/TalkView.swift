@@ -26,15 +26,28 @@ struct TalkView: View {
                 ForEach(Array(timeline.enumerated()), id: \.element.id) { index, entry in
                     let day = Day(at: entry.at)
                     if index == 0 || Day(at: timeline[index - 1].at) != day {
-                        Text(ActivityLogView.name(of: day)).font(.small).foregroundStyle(Look.quiet).padding(.horizontal, 12).padding(.vertical, 5).background(Look.inset, in: .capsule).padding(.top, 8)
+                        Text(ActivityLogView.name(of: day)).font(.small).foregroundStyle(Look.quiet).padding(.horizontal, 12).padding(.vertical, 5).background(
+                            Look.inset, in: .capsule
+                        ).padding(.top, 8)
                     }
                     switch entry {
                     case .message(let one): bubble(one)
-                    case .request(let one): RequestCard(one: one, avatar: members.first { $0.id == one.userId }?.avatar, canDecide: isReviewer && one.userId != person.account.id, open: { opened = one }) { await decide(one, $0) }
+                    case .request(let one):
+                        RequestCard(
+                            one: one, avatar: members.first { $0.id == one.userId }?.avatar, canDecide: isReviewer && one.userId != person.account.id, open: { opened = one }
+                        ) { await decide(one, $0) }
                     }
                 }
-                if isReady, timeline.isEmpty { Quiet(icon: "bubble.left.and.bubble.right", title: "Nothing here yet", words: "Write to the team, or ask for time off.").padding(.top, 80) }
-                if !isReady { if let problem { Quiet(icon: "wifi.slash", title: "The conversation could not be loaded", words: problem) { Task { await load() } } } else { ProgressView().controlSize(.large).frame(minHeight: 300) } }
+                if isReady, timeline.isEmpty {
+                    Quiet(icon: "bubble.left.and.bubble.right", title: "Nothing here yet", words: "Write to the team, or ask for time off.").padding(.top, 80)
+                }
+                if !isReady {
+                    if let problem {
+                        Quiet(icon: "wifi.slash", title: "The conversation could not be loaded", words: problem) { Task { await load() } }
+                    } else {
+                        ProgressView().controlSize(.large).frame(minHeight: 300)
+                    }
+                }
             }
             .padding(.horizontal, 14).padding(.vertical, 10).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }
@@ -54,7 +67,9 @@ struct TalkView: View {
     private var composer: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(alignment: .bottom, spacing: 8) {
-                Button("New request", systemImage: "calendar.badge.plus") { isAsking = true }.labelStyle(.iconOnly).font(.system(size: 19)).foregroundStyle(Look.cream).frame(width: 50, height: 50).contentShape(.circle).buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
+                Button("New request", systemImage: "calendar.badge.plus") { isAsking = true }.labelStyle(.iconOnly).font(.system(size: 19)).foregroundStyle(Look.cream).frame(
+                    width: 50, height: 50
+                ).contentShape(.circle).buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
                 WriteField(prompt: "Write to the team…", text: $text, isBusy: isSending) { Task { await send() } }
             }
         }
@@ -68,10 +83,12 @@ struct TalkView: View {
             VStack(alignment: .leading, spacing: 3) {
                 if !isMine { Words(one.name).font(.small).foregroundStyle(Look.cream) }
                 Words(one.body).font(.text).textSelection(.enabled)
-                Text(Clock.time(one.created)).font(.system(size: 10)).foregroundStyle(isMine ? Look.onCream.opacity(0.6) : Look.faint).frame(maxWidth: .infinity, alignment: .trailing)
+                Text(Clock.time(one.created)).font(.system(size: 10)).foregroundStyle(isMine ? Look.onCream.opacity(0.6) : Look.faint).frame(
+                    maxWidth: .infinity, alignment: .trailing)
             }
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(isMine ? Look.onCream : .white).padding(.horizontal, 14).padding(.vertical, 10).background(isMine ? Look.cream : Look.raised, in: .rect(cornerRadius: 20))
+            .foregroundStyle(isMine ? Look.onCream : .white).padding(.horizontal, 14).padding(.vertical, 10).background(
+                isMine ? Look.cream : Look.raised, in: .rect(cornerRadius: 20))
             if !isMine { Spacer(minLength: 40) }
         }
     }
@@ -147,7 +164,8 @@ struct WriteField: View {
             TextField(prompt, text: $text, axis: .vertical).lineLimit(1 ... 5).font(.text).padding(.leading, 18).padding(.vertical, 14)
             Button(action: send) {
                 ZStack { if isBusy { ProgressView().tint(Look.onCream) } else { Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)) } }
-                    .foregroundStyle(isEmpty ? Look.quiet : Look.onCream).frame(width: 38, height: 38).background(isEmpty ? AnyShapeStyle(Look.inset) : AnyShapeStyle(Look.cream), in: .circle)
+                    .foregroundStyle(isEmpty ? Look.quiet : Look.onCream).frame(width: 38, height: 38).background(
+                        isEmpty ? AnyShapeStyle(Look.inset) : AnyShapeStyle(Look.cream), in: .circle)
             }
             .buttonStyle(.press).disabled(isEmpty || isBusy).padding(6).accessibilityLabel("Send")
         }
@@ -172,7 +190,10 @@ private struct RequestCard: View {
                         Words(one.name).font(.small).foregroundStyle(Look.cream)
                         Paragraph(one.kind.title).font(.strong)
                         Label(when, systemImage: one.kind == .timeOff ? "calendar" : "clock").labelStyle(TightLabel()).font(.note).foregroundStyle(Look.quiet)
-                        if one.hasPhoto { SitePicture(path: Workspace.proofPath(one.id), side: 260).frame(maxWidth: .infinity).frame(height: 170).background(Look.inset).clipShape(.rect(cornerRadius: 14)) }
+                        if one.hasPhoto {
+                            SitePicture(path: Workspace.proofPath(one.id), side: 260).frame(maxWidth: .infinity).frame(height: 170).background(Look.inset).clipShape(
+                                .rect(cornerRadius: 14))
+                        }
                     }
                     .contentShape(.rect)
                 }
@@ -197,7 +218,8 @@ private struct RequestCard: View {
                     if one.status == .pending { small("Decline", "xmark", Look.late, false) }
                 }
             } else {
-                Label(one.status == .recording ? "The punch is being recorded" : "Waits for the manager", systemImage: "hourglass").labelStyle(TightLabel()).font(.small).foregroundStyle(Look.cream)
+                Label(one.status == .recording ? "The punch is being recorded" : "Waits for the manager", systemImage: "hourglass").labelStyle(TightLabel()).font(.small)
+                    .foregroundStyle(Look.cream)
             }
         case .conflict:
             VStack(alignment: .leading, spacing: 8) {
@@ -209,7 +231,9 @@ private struct RequestCard: View {
                 if let who = one.approval {
                     Portrait(address: who.avatar, name: who.name, size: 24)
                     Text("Accepted by \(who.name)\(who.time.map { ", \(Clock.shortDay($0)) \(Clock.time($0))" } ?? "")").lineLimit(2)
-                } else { Label("Accepted", systemImage: "checkmark").labelStyle(TightLabel()) }
+                } else {
+                    Label("Accepted", systemImage: "checkmark").labelStyle(TightLabel())
+                }
             }
             .font(.small).foregroundStyle(Look.done)
         case .declined: Label("Declined", systemImage: "xmark").labelStyle(TightLabel()).font(.small).foregroundStyle(Look.late)
@@ -217,8 +241,13 @@ private struct RequestCard: View {
     }
 
     private func small(_ title: String, _ icon: String, _ tint: Color, _ approve: Bool) -> some View {
-        Button { Task { isBusy = true; await decide(approve); isBusy = false } } label: {
-            Label(title, systemImage: icon).labelStyle(TightLabel()).font(.strong).foregroundStyle(tint).frame(maxWidth: .infinity, minHeight: 40).background(tint.opacity(0.13), in: .capsule)
+        Button {
+            Task {
+                isBusy = true; await decide(approve); isBusy = false
+            }
+        } label: {
+            Label(title, systemImage: icon).labelStyle(TightLabel()).font(.strong).foregroundStyle(tint).frame(maxWidth: .infinity, minHeight: 40).background(
+                tint.opacity(0.13), in: .capsule)
         }
         .buttonStyle(.press).disabled(isBusy)
     }
@@ -246,7 +275,11 @@ private struct RequestSheet: View {
                                 Paragraph(message.body).font(.text).textSelection(.enabled)
                             }
                         }
-                    } else if let problem { Message(text: problem, isProblem: true) } else { ProgressView().frame(maxWidth: .infinity, minHeight: 80) }
+                    } else if let problem {
+                        Message(text: problem, isProblem: true)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                    }
                 }
                 .padding(18)
             }
@@ -291,9 +324,15 @@ private struct AskSheet: View {
             VStack(spacing: 8) {
                 ForEach(TimeRequest.Kind.offered, id: \.self) { one in
                     let isOn = kind == one
-                    Button { withAnimation(.snappy(duration: 0.25)) { kind = one } } label: {
-                        HStack { Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Look.cream : Look.faint); Paragraph(one.title).font(.strong) }
-                            .padding(.horizontal, 16).frame(minHeight: 50).background(isOn ? Look.cream.opacity(0.12) : Look.inset, in: .rect(cornerRadius: 16)).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(isOn ? Look.cream.opacity(0.5) : .clear) }
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { kind = one }
+                    } label: {
+                        HStack {
+                            Image(systemName: isOn ? "checkmark.circle.fill" : "circle").foregroundStyle(isOn ? Look.cream : Look.faint); Paragraph(one.title).font(.strong)
+                        }
+                        .padding(.horizontal, 16).frame(minHeight: 50).background(isOn ? Look.cream.opacity(0.12) : Look.inset, in: .rect(cornerRadius: 16)).overlay {
+                            RoundedRectangle(cornerRadius: 16).strokeBorder(isOn ? Look.cream.opacity(0.5) : .clear)
+                        }
                     }
                     .buttonStyle(.press).foregroundStyle(.white).accessibilityAddTraits(isOn ? .isSelected : [])
                 }
@@ -304,11 +343,18 @@ private struct AskSheet: View {
                     day("Last day", $last, from: first)
                 }
             } else {
-                Button { if UIImagePickerController.isSourceTypeAvailable(.camera) { isTaking = true } else { problem = "This phone has no camera." } } label: {
+                Button {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) { isTaking = true } else { problem = "This phone has no camera." }
+                } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 18).fill(Look.inset)
-                        if let photo { Image(uiImage: photo).resizable().scaledToFill() } else {
-                            VStack(spacing: 8) { Image(systemName: "camera").font(.system(size: 26)).foregroundStyle(Look.cream); Text("Take a photo as proof").font(.note).foregroundStyle(Look.quiet) }
+                        if let photo {
+                            Image(uiImage: photo).resizable().scaledToFill()
+                        } else {
+                            VStack(spacing: 8) {
+                                Image(systemName: "camera").font(.system(size: 26)).foregroundStyle(Look.cream);
+                                Text("Take a photo as proof").font(.note).foregroundStyle(Look.quiet)
+                            }
                         }
                     }
                     .frame(height: 180).clipShape(.rect(cornerRadius: 18))
@@ -316,14 +362,26 @@ private struct AskSheet: View {
                 .buttonStyle(.press)
             }
             Field(label: "Note") { TextField("Say why", text: $note, axis: .vertical).lineLimit(1 ... 4).padding(.vertical, 14) }
-            MainButton(title: "Send request", icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.needsPhoto && photo == nil))
+            MainButton(title: "Send request", icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(
+                note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.needsPhoto && photo == nil))
         }
-        .fullScreenCover(isPresented: $isTaking) { CameraView { picture in isTaking = false; if let picture { photo = picture } }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $isTaking) {
+            CameraView { picture in
+                isTaking = false; if let picture { photo = picture }
+            }.ignoresSafeArea()
+        }
     }
 
     private func day(_ name: String, _ value: Binding<Day>, from: Day? = nil) -> some View {
         Field(label: name) {
-            DatePicker(name, selection: Binding { value.wrappedValue.start } set: { value.wrappedValue = Day(at: $0) }, in: (from ?? Day(at: .now)).start..., displayedComponents: .date).labelsHidden().environment(\.timeZone, ErbilTime.zone).frame(maxWidth: .infinity, alignment: .leading)
+            DatePicker(
+                name,
+                selection: Binding {
+                    value.wrappedValue.start
+                } set: {
+                    value.wrappedValue = Day(at: $0)
+                }, in: (from ?? Day(at: .now)).start..., displayedComponents: .date
+            ).labelsHidden().environment(\.timeZone, ErbilTime.zone).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

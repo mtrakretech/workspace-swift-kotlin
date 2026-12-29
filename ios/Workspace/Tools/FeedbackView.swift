@@ -7,7 +7,9 @@ struct FeedbackView: View {
     @State private var isWriting = false
 
     var body: some View {
-        Loaded(areas: ["updates"]) { try await person.workspace.feedback() } content: { wall, remote in
+        Loaded(areas: ["updates"]) {
+            try await person.workspace.feedback()
+        } content: { wall, remote in
             let average = wall.items.isEmpty ? 0 : Double(wall.items.map(\.rating).reduce(0, +)) / Double(wall.items.count)
             Panel(padding: 22, snow: 1) {
                 VStack(spacing: 10) {
@@ -23,7 +25,9 @@ struct FeedbackView: View {
                 Panel(padding: 16, radius: 18) {
                     HStack(spacing: 12) {
                         Portrait(address: one.authorImage, name: one.authorName, size: 42)
-                        VStack(alignment: .leading, spacing: 4) { Words(one.authorName).font(.strong); Stars(rating: one.rating, size: 12) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Words(one.authorName).font(.strong); Stars(rating: one.rating, size: 12)
+                        }
                         Spacer()
                         if let at = one.created { Text(Clock.shortDay(at)).font(.small).foregroundStyle(Look.faint) }
                     }
@@ -44,7 +48,9 @@ struct Stars: View {
     var rating: Int
     var size: CGFloat
     var body: some View {
-        HStack(spacing: size / 6) { ForEach(1 ... 5, id: \.self) { Image(systemName: $0 <= rating ? "star.fill" : "star").foregroundStyle($0 <= rating ? Look.cream : Look.faint) } }.font(.system(size: size)).accessibilityElement().accessibilityLabel("\(rating) of 5 stars")
+        HStack(spacing: size / 6) {
+            ForEach(1 ... 5, id: \.self) { Image(systemName: $0 <= rating ? "star.fill" : "star").foregroundStyle($0 <= rating ? Look.cream : Look.faint) }
+        }.font(.system(size: size)).accessibilityElement().accessibilityLabel("\(rating) of 5 stars")
     }
 }
 
@@ -67,8 +73,12 @@ private struct FeedbackForm: View {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     ForEach(1 ... 5, id: \.self) { star in
-                        Button { withAnimation(.snappy(duration: 0.3, extraBounce: 0.3)) { rating = star } } label: {
-                            Image(systemName: star <= rating ? "star.fill" : "star").font(.system(size: 34)).foregroundStyle(star <= rating ? Look.cream : Look.faint).scaleEffect(star == rating ? 1.18 : 1).frame(width: 48, height: 48)
+                        Button {
+                            withAnimation(.snappy(duration: 0.3, extraBounce: 0.3)) { rating = star }
+                        } label: {
+                            Image(systemName: star <= rating ? "star.fill" : "star").font(.system(size: 34)).foregroundStyle(star <= rating ? Look.cream : Look.faint).scaleEffect(
+                                star == rating ? 1.18 : 1
+                            ).frame(width: 48, height: 48)
                         }
                         .buttonStyle(.plain).accessibilityLabel("\(star) stars").accessibilityAddTraits(star == rating ? .isSelected : [])
                     }
@@ -78,10 +88,14 @@ private struct FeedbackForm: View {
             .frame(maxWidth: .infinity).sensoryFeedback(.selection, trigger: rating)
             Field(label: "Your words") { TextField("What do you think?", text: $text, axis: .vertical).lineLimit(3 ... 8).padding(.vertical, 14) }
             if isNew { Toggle("Everybody may read it", isOn: $isPublic).font(.text).tint(Look.done) }
-            MainButton(title: "Send", icon: "paperplane", isBusy: isBusy) { Task { await work("Thank you!") { try await person.workspace.sendFeedback(rating, text.trimmingCharacters(in: .whitespacesAndNewlines), isPublic: isPublic) } } }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            MainButton(title: "Send", icon: "paperplane", isBusy: isBusy) {
+                Task { await work("Thank you!") { try await person.workspace.sendFeedback(rating, text.trimmingCharacters(in: .whitespacesAndNewlines), isPublic: isPublic) } }
+            }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             if !isNew {
                 Button("Take my feedback back", role: .destructive) { isAsking = true }.font(.strong).foregroundStyle(Look.late).frame(maxWidth: .infinity)
-                    .confirmationDialog("Delete your feedback?", isPresented: $isAsking, titleVisibility: .visible) { Button("Delete it", role: .destructive) { Task { await work("Your feedback is deleted.") { try await person.workspace.deleteFeedback() } } } }
+                    .confirmationDialog("Delete your feedback?", isPresented: $isAsking, titleVisibility: .visible) {
+                        Button("Delete it", role: .destructive) { Task { await work("Your feedback is deleted.") { try await person.workspace.deleteFeedback() } } }
+                    }
             }
         }
         .onAppear { if let own { (rating, text) = (min(5, max(1, own.rating)), own.message) } }

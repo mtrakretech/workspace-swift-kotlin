@@ -73,7 +73,8 @@ public struct ProductionBoard: Decodable, Sendable {
         @Fallback<Zero> public var postedCount: Int
         @Fallback<Empty<Recording>> private var recordings: [Recording]
         enum CodingKeys: String, CodingKey {
-            case id, name, isActive = "is_active", logoUrl = "logo_url", primaryColor = "primary_color", packageCount = "reel_target", rowCount = "row_count", extraCount = "extra_count"
+            case id, name, isActive = "is_active", logoUrl = "logo_url", primaryColor = "primary_color", packageCount = "reel_target", rowCount = "row_count", extraCount =
+                "extra_count"
             case savedCount = "saved_count", postedCount = "posted_count", recordings
         }
         public var editedCount: Int { recordings.count { $0.editing && !$0.archived && !$0.cancelled } }
@@ -233,7 +234,7 @@ public struct RowDraft: Sendable, Equatable, Video {
     func body(month: String) -> [String: JSON] {
         [
             "month": .string(month), "recording_name": .string(recordingName), "recorded_at": day.map { .string($0.description) } ?? .null,
-            "editing": .bool(editing), "posted": .bool(posted), "cancelled": .bool(cancelled), "notes": .string(notes), "version": .int(version),
+            "editing": .bool(editing), "posted": .bool(posted), "cancelled": .bool(cancelled), "notes": .string(notes), "version": .int(version)
         ]
     }
 
@@ -268,7 +269,9 @@ public extension Workspace {
         do {
             try await write(draft)
         } catch let WorkspaceError.invalid(message, fields) {
-            guard fields["version"] != nil, let theirs = try await read().rows.first(where: { $0.position == position }) else { throw WorkspaceError.invalid(message, fields: fields) }
+            guard fields["version"] != nil, let theirs = try await read().rows.first(where: { $0.position == position }) else {
+                throw WorkspaceError.invalid(message, fields: fields)
+            }
             try await write(draft.rebased(from: from, onto: RowDraft(theirs)))
         }
         return try await read()

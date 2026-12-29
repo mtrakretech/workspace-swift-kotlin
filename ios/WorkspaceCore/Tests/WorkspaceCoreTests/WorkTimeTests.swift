@@ -30,7 +30,11 @@ struct WorkTimeTests {
         #expect(one.problem == "Write a short reason.")
         one.reason = " Forgot "
         #expect(one.problem == nil)
-        #expect(one.body == ["employee_id": .string("9"), "kind": .string("times"), "start": .string("2026-12-28"), "end": .string("2026-12-28"), "friday": .bool(false), "reason": .string("Forgot"), "check_in": .string("10:00"), "check_out": .string("18:00")])
+        #expect(
+            one.body == [
+                "employee_id": .string("9"), "kind": .string("times"), "start": .string("2026-12-28"), "end": .string("2026-12-28"), "friday": .bool(false),
+                "reason": .string("Forgot"), "check_in": .string("10:00"), "check_out": .string("18:00")
+            ])
         one.kind = .intervals
         one.end = day.adding(days: 3)
         #expect(one.body["end"] == .string("2026-12-28") && one.body["check_in"] == nil)
