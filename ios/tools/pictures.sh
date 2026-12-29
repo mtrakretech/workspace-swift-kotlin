@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pictures of every screen in the simulator, drawn from the invented answers in contract/fixtures.
-#   ios/tools/pictures.sh <Viola.app> <folder for the pictures> [start|team|tools|admin]
+#   ios/tools/pictures.sh <Viola.app> <folder for the pictures> [start|team|tools|admin|tablet]
 set -euo pipefail
 app=$1
 mkdir -p "$2"
@@ -12,8 +12,12 @@ say() { echo "$(date +%T) $*"; }
 within() { local seconds=$1; shift; perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; }
 
 # The smallest promise of this app is an iPhone 12 Pro Max, so the pictures are of that one where Xcode still has it.
-phone=$(xcrun simctl create viola-phone "iPhone 12 Pro Max" 2>/dev/null) ||
-  phone=$(xcrun simctl create viola-phone "$(xcrun simctl list devicetypes | sed -n 's/^\(iPhone .* Pro Max\) (.*/\1/p' | tail -1)")
+newest() { xcrun simctl list devicetypes | sed -n "s/^\($1\) (.*/\1/p" | tail -1; }
+if [ "${3:-}" = tablet ]; then
+  phone=$(xcrun simctl create viola-phone "$(newest 'iPad Pro 11-inch.*')")
+else
+  phone=$(xcrun simctl create viola-phone "iPhone 12 Pro Max" 2>/dev/null) || phone=$(xcrun simctl create viola-phone "$(newest 'iPhone .* Pro Max')")
+fi
 trap 'xcrun simctl delete "$phone"; rm -rf "$turn"' EXIT
 say "Starting the phone"
 within 600 xcrun simctl bootstatus "$phone" -b | tail -2
@@ -70,4 +74,5 @@ esac
 case ${3:-all} in team | all) tour admin "home story-editor calendar day production production-client reports late-work clients client profile work-time talk clock personal alerts my-reminders story-archive screen-time" ;; esac
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac
+case ${3:-all} in tablet) tour admin "home calendar production reports tools notes board assistant-talk" -tablet ;; esac
 if xcrun simctl spawn "$phone" launchctl list | grep -q com.violakrd.workspace; then echo "The app is still running after the last picture."; else echo "The app closed itself." >&2; exit 1; fi

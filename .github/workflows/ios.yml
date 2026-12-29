@@ -29,6 +29,7 @@ jobs:
           xcodebuild -version
           xcodebuild build -project ios/Viola.xcodeproj -scheme Viola -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             2>&1 | tee build.log | grep -E "error:|warning:|\*\* BUILD" | sort -u
       - name: Say what went wrong
         if: failure()
@@ -58,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [start, team, tools, admin]
+        group: [start, team, tools, admin, tablet]
     steps:
       - uses: actions/checkout@v7
         with:
