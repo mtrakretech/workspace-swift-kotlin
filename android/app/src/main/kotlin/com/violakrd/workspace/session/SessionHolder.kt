@@ -49,6 +49,7 @@ class SessionHolder(private val graph: AppGraph) {
         check()
         lookForUpdate()
         scope.launch { graph.fonts.fetchMissing() }
+        scope.launch { graph.alerts.learnSound() }
     }
 
     fun check() {
@@ -75,7 +76,7 @@ class SessionHolder(private val graph: AppGraph) {
     fun signOut() {
         scope.launch {
             try {
-                graph.workspace.signOut(null)
+                graph.workspace.signOut(graph.alerts.leave())
             } catch (_: WorkspaceError) {
                 // The session ends by itself on the server when nobody uses it.
             }

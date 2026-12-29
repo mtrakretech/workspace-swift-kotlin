@@ -37,7 +37,7 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> U
     val scope = rememberCoroutineScope()
     val now by rememberNow(30_000)
     var pulling by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { model.refresh(); person.approvals.refresh() }
+    LaunchedEffect(Unit) { person.graph.shade.clear(); model.refresh(); person.approvals.refresh() }
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Notifications", onBack = onBack) {

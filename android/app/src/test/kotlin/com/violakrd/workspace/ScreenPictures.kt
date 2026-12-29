@@ -53,6 +53,8 @@ import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
+import com.violakrd.workspace.alerts.AlertState
+import com.violakrd.workspace.ui.profile.AlertsContent
 import com.violakrd.workspace.ui.spaces.*
 import com.violakrd.workspace.ui.sponsor.*
 import com.violakrd.workspace.ui.tools.*
@@ -418,6 +420,33 @@ class ScreenPictures {
     @Test fun cardText() = picture("b9-text-form") { FormBody("Opening line", "Save", null, false, {}, {}) { TextFields(com.violakrd.workspace.ui.notes.RichCursor(BoardText.read(space.cards[0].words + "\n" + space.cards[1].words))) } }
     @Test fun cardFiles() = picture("b9-files-form") { FormBody("Add files or links", "Add", null, true, {}, {}) { ReferenceFields(emptyList(), {}, "https://example.com", {}, "Sending file 1 of 3…") } }
     @Test fun cardTask() = picture("b9-task-form") { FormBody("New task", "Create", null, false, {}, {}) { TaskFields(BoardTask(1, 7, 2, today), space) {} } }
+
+    private fun alerts(name: String, state: AlertState, problem: String? = null) = picture(name, Tab.Profile) { AlertsContent(state, false, problem, {}, {}, {}, {}, {}) }
+    @Test fun alertsOn() = alerts("c10-alerts-on", AlertState.On)
+    @Test @Config(fontScale = 1.5f) fun alertsBlocked() = alerts("c10-alerts-blocked", AlertState.Blocked)
+    @Test fun alertsProblem() = alerts("c10-alerts-problem", AlertState.Off, "You're offline.")
+    @Test fun alertsUnavailable() = alerts("c10-alerts-none", AlertState.Unavailable)
+
+    /** The reminder card as the phone unfolds it, on the phone's own light ground. */
+    private fun reminders(name: String, vararg cards: ReminderCard) = picture(name) {
+        val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val note = androidx.compose.runtime.remember {
+            com.violakrd.workspace.alerts.ReminderShade(context).take(System.currentTimeMillis(), cards.toList())
+            context.getSystemService(android.app.NotificationManager::class.java).activeNotifications.single().notification
+        }
+        androidx.compose.foundation.layout.Column(Modifier.background(androidx.compose.ui.graphics.Color(0xFFF8F9FD)).padding(16.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
+            @Suppress("DEPRECATION")
+            for (view in listOf(note.bigContentView, note.contentView)) androidx.compose.ui.viewinterop.AndroidView({ view.apply(it, android.widget.FrameLayout(it)) }, Modifier.fillMaxWidth())
+        }
+    }
+    private fun reminder(id: String, name: String, note: String, minutes: Long, colors: String, more: Int = 0) =
+        ReminderCard(id, name, note, System.currentTimeMillis() / 1000 + minutes * 60 - 7, more, colors)
+    @Test fun reminderCard() = reminders(
+        "c11-card", reminder("r1", "Green Test Cafe & Restaurant", "Send the menu video and the three photos of the new dessert to the owner before the evening", 90, "0f5c3a,0a3a25,ffffff,8fe0b8", more = 1),
+        reminder("r2", "Blue Test Gym", "ڤیدیۆی نوێ بنێرە بۆ کڕیار", 156, "123a8c,2a6be0,ffffff,8fb0e0"), reminder("t3", "White Test Shop", "Confirm the design for the new opening day offer", 223, "efeae0,d8cfbd,1a1a1a,8a7a5a"),
+        reminder("t4", "Test", "", 300, ""),
+    )
+    @Test fun reminderCardLate() = reminders("c11-card-late", reminder("r1", "Green Test Cafe", "Send the menu video and the three photos of the new dessert to the owner before the evening", -1, "0f5c3a,0a3a25,ffffff,8fe0b8"))
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

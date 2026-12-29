@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -42,6 +43,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     compileOptions {
@@ -74,6 +76,25 @@ kotlin {
     }
 }
 
+// Push needs the Firebase file, which is not in this repository. Without it, or without this app's name in it, the app
+// works and gets no alerts. These are the four values the app needs, under the names Firebase looks for.
+val firebase = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
+
+androidComponents.onVariants { variant ->
+    val name = variant.applicationId.get()
+    val client = (firebase?.get("client") as? List<*>).orEmpty().map { it as Map<*, *> }.firstOrNull { client ->
+        val info = client["client_info"] as Map<*, *>
+        (info["android_client_info"] as? Map<*, *>)?.get("package_name") == name
+    } ?: return@onVariants
+    val project = firebase!!["project_info"] as Map<*, *>
+    mapOf(
+        "google_app_id" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"],
+        "gcm_defaultSenderId" to project["project_number"],
+        "google_api_key" to ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"],
+        "project_id" to project["project_id"],
+    ).forEach { (key, value) -> variant.resValues.put(variant.makeResValueKey("string", key), com.android.build.api.variant.ResValue(value.toString())) }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(libs.kotlinx.coroutines.android)
@@ -104,8 +125,10 @@ dependencies {
     implementation(libs.media3.okhttp)
     implementation(libs.media3.compose)
     implementation(libs.document.scanner)
+    implementation(libs.firebase.messaging)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

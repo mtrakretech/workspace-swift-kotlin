@@ -304,4 +304,25 @@ class WorkspaceHttpTest {
         cookies.adopt("session=new", Long.MAX_VALUE / 2, replace = true)
         assertEquals("new", cookies.loadForRequest(site).first { it.name == "session" }.value)
     }
+
+    @Test fun `a phone is registered with its keys and asked about by its address`() = runBlocking {
+        answer("""{"token":"t1"}"""); answer("""{"subscribed":false}"""); answer("""{"ok":true}"""); answer("""{"subscribed":true}"""); answer("""{"id":null,"file":"m4.wav","version":0}""")
+        val workspace = Workspace(http)
+        val phone = PhoneAddress(PhoneAddress.endpoint("made:up"), "a", "b")
+        assertEquals(false, workspace.getsAlerts(phone.endpoint))
+        workspace.startAlerts(phone)
+        assertTrue(workspace.getsAlerts(phone.endpoint))
+        assertEquals(false, workspace.alertSound().isCustom)
+        server.takeRequest(); server.takeRequest()
+        val sent = server.takeRequest()
+        assertEquals("/clients-calendar/workspace/notifications/push/subscribe", sent.target)
+        assertEquals("""{"endpoint":"https://fcm.violakrd.app/made%3Aup","keys":{"p256dh":"a","auth":"b"},"replace_device":true}""", sent.body?.utf8())
+    }
+
+    @Test fun `a sound comes from our own site only`() {
+        val workspace = Workspace(http)
+        assertEquals("/workspace/notification-sounds/file/4.wav", workspace.soundAddress(AlertSound(4, server.url("/workspace/notification-sounds/file/4.wav").toString()))?.encodedPath)
+        assertNull(workspace.soundAddress(AlertSound(4, "https://elsewhere.example.com/4.wav")))
+        assertNull(workspace.soundAddress(AlertSound(4, null)))
+    }
 }
