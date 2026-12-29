@@ -147,10 +147,8 @@ private struct Glow: View {
 
     var body: some View {
         GeometryReader { place in
-            Circle().fill(RadialGradient(colors: [Look.cream.opacity(0.18), .clear], center: .center, startRadius: 0, endRadius: place.size.width * 0.8))
+            Circle().fill(RadialGradient(colors: [Look.cream.opacity(0.1), .clear], center: .center, startRadius: 0, endRadius: place.size.width * 0.8))
                 .frame(width: place.size.width * 1.6).position(x: place.size.width * (moves ? 0.85 : 0.15), y: place.size.height * (moves ? 0.28 : 0.06))
-            Circle().fill(RadialGradient(colors: [Look.reel.opacity(0.13), .clear], center: .center, startRadius: 0, endRadius: place.size.width * 0.7))
-                .frame(width: place.size.width * 1.4).position(x: place.size.width * (moves ? 0.1 : 0.9), y: place.size.height * (moves ? 0.7 : 0.88))
         }
         .ignoresSafeArea().accessibilityHidden(true)
         .onAppear { if !still { withAnimation(.easeInOut(duration: 13).repeatForever(autoreverses: true)) { moves = true } } }

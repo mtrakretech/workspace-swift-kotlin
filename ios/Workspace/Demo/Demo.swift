@@ -24,13 +24,16 @@ enum Demo {
 
     static func tour(_ navigator: Navigator, _ app: AppModel) async {
         guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
+        // The phone still opens the app while the first screen is ready already.
+        var least = 9.0
         for screen in screens.split(separator: " ").map(String.init) {
             navigator.stacks = [:]
             navigator.tab = .home
             open(screen, navigator, app)
             let opened = Date.now
             // Everything has arrived, and the movement that came with it is over.
-            while Date.now.timeIntervalSince(opened) < 3 || Date.now.timeIntervalSince(lastAnswer.withLock { $0 }) < 2.5 { try? await Task.sleep(for: .milliseconds(200)) }
+            while Date.now.timeIntervalSince(opened) < least || Date.now.timeIntervalSince(lastAnswer.withLock { $0 }) < 2.5 { try? await Task.sleep(for: .milliseconds(200)) }
+            least = 3
             let mark = turn.appending(path: screen)
             try? Data().write(to: mark)
             while FileManager.default.fileExists(atPath: mark.path()) { try? await Task.sleep(for: .milliseconds(100)) }

@@ -61,7 +61,8 @@ private struct Drift: View {
                 }
                 group
             }
-            .fixedSize().offset(x: moves == (row == 0) ? -width : 0)
+            // One group, so a face that arrives while the row moves lands in its own circle.
+            .fixedSize().geometryGroup().offset(x: moves == (row == 0) ? -width : 0)
         }
         .onChange(of: width) {
             guard !still, width > 0, !moves else { return }
@@ -122,7 +123,8 @@ private struct Face: View {
 
     var body: some View {
         Circle().fill(Self.colours[person % Self.colours.count]).frame(width: 56, height: 56)
-            .overlay { if look < looks.count { Image(uiImage: looks[look]).resizable().scaledToFit().frame(width: 43, height: 43) } }
+            .overlay { Image(uiImage: look < looks.count ? looks[look] : UIImage()).resizable().scaledToFit().frame(width: 43, height: 43) }
+            .geometryGroup()
             .task(id: looks.count) {
                 guard !still, looks.count == 3 else { return }
                 while !Task.isCancelled {
