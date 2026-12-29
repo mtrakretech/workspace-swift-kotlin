@@ -233,6 +233,19 @@ public struct StoryWords: Sendable, Equatable {
     }
 }
 
+/// What somebody writes below a story.
+public enum StoryReply {
+    public static let most = 1000
+    public static func isWorthSending(_ words: String) -> Bool { !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Whether the only thing that happened is one new line: the send key. Pasted lines stay words.
+    public static func isSendKey(_ before: String, _ now: String) -> Bool {
+        guard now.count == before.count + 1 else { return false }
+        let same = zip(before, now).prefix { $0 == $1 }.count, rest = now.dropFirst(same)
+        return rest.first?.isNewline == true && rest.dropFirst() == before.dropFirst(same)
+    }
+}
+
 /// Who watched one of your stories, and what they wrote.
 public struct StoryActivity: Decodable, Sendable {
     public struct Viewer: Decodable, Sendable, Identifiable {

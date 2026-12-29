@@ -34,6 +34,13 @@ enum Demo {
         }
     }
 
+    /// The invented photos and the film of `contract/fixtures/stories`, named as the ones that came ahead: "303-media.mp4".
+    nonisolated static func story(_ name: String) -> URL? {
+        let settings = ProcessInfo.processInfo.environment
+        guard settings["VIOLA_DEMO"] != nil, let folder = settings["VIOLA_FIXTURES"].map({ URL(filePath: $0).appending(path: "stories") }) else { return nil }
+        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).first { $0.deletingPathExtension().lastPathComponent == name }
+    }
+
     static func tour(_ navigator: Navigator, _ app: AppModel) async {
         guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
         // The phone still opens the app while the first screen is ready already.
@@ -140,6 +147,7 @@ private nonisolated struct DemoTransport: Transport {
         }
         switch path {
         case _ where path.hasSuffix("workspace/session"): return text(session)
+        case _ where path.hasSuffix("workspace/csrf"): return text(#"{"token":"demo"}"#)
         case _ where path.hasSuffix("/dashboard"): return try page("dashboard")
         case _ where path.hasSuffix("/calendar"): return try page("calendar")
         case _ where path.hasSuffix("/clients"): return try page("clients")

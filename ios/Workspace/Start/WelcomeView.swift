@@ -100,7 +100,7 @@ private struct Saying: View {
         }
     }
 
-    private struct Corner: Shape {
+    private nonisolated struct Corner: Shape {
         func path(in place: CGRect) -> Path {
             Path { path in
                 path.move(to: place.origin)

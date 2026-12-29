@@ -360,7 +360,7 @@ struct Ring<Center: View>: View {
 }
 
 /// The Viola AI face, drawn from the website's own shape.
-struct ViolaFace: Shape {
+nonisolated struct ViolaFace: Shape {
     var insetAmount: CGFloat = 0
 
     func path(in rect: CGRect) -> Path {

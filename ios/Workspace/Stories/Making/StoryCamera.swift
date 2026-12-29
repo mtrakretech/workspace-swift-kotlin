@@ -220,7 +220,11 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
     func photo(light: AVCaptureDevice.FlashMode) async -> Data? {
         await withCheckedContinuation { answer in
             queue.async {
-                guard self.taken == nil, self.session.isRunning, self.photos.connection(with: .video) != nil else { return answer.resume(returning: nil) }
+                // While the camera is taken away, by a call or by another app, its connection is there but not active. Asking for a
+                // photo then ends the app, so the person is told instead.
+                guard self.taken == nil, self.session.isRunning, let sight = self.photos.connection(with: .video), sight.isActive, sight.isEnabled else {
+                    return answer.resume(returning: nil)
+                }
                 self.taken = answer
                 let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
                 // The shutter answers at once. A story is small enough for it.
@@ -234,6 +238,12 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
         let data = photo.fileDataRepresentation()
         queue.async {
             self.taken?.resume(returning: data); self.taken = nil
+        }
+    }
+    /// The last word on a photo. One that failed early never gets to the function above, and the button would wait for ever.
+    func photoOutput(_: AVCapturePhotoOutput, didFinishCaptureFor _: AVCaptureResolvedPhotoSettings, error: (any Error)?) {
+        queue.async {
+            self.taken?.resume(returning: nil); self.taken = nil
         }
     }
 

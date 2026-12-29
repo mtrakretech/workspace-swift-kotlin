@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import UIKit
 import WorkspaceCore
 
@@ -7,35 +8,16 @@ enum StoryFilm {
     static func burn(_ file: URL, view: StoryView, over: UIImage) async throws -> URL {
         let film = AVURLAsset(url: file), screen = CGSize(width: 1080, height: 1920)
         guard let track = try await film.loadTracks(withMediaType: .video).first, let top = over.cgImage else { throw Trouble("This video cannot be opened here.") }
-        let (size, turn) = try await track.load(.naturalSize, .preferredTransform), length = try await film.load(.duration)
+        let (size, turn) = try await track.load(.naturalSize, .preferredTransform)
         let upright = CGRect(origin: .zero, size: size).applying(turn)
         guard upright.width > 0, upright.height > 0 else { throw Trouble("This video cannot be opened here.") }
 
         let across = screen.width / upright.width, down = screen.height / upright.height
         let share = (StoryView.isFilling(upright.width / upright.height) ? max(across, down) : min(across, down)) * view.zoom
-        let place = turn.concatenating(CGAffineTransform(translationX: -upright.minX, y: -upright.minY)).concatenating(CGAffineTransform(scaleX: share, y: share)).concatenating(
-            CGAffineTransform(
-                translationX: screen.width * (0.5 + view.x) - upright.width * share / 2, y: screen.height * (0.5 + view.y) - upright.height * share / 2))
-
-        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track)
-        layer.setTransform(place, at: .zero)
-        let part = AVMutableVideoCompositionInstruction()
-        part.timeRange = CMTimeRange(start: .zero, duration: length)
-        part.layerInstructions = [layer]
-        part.backgroundColor = CGColor(red: 0.067, green: 0.067, blue: 0.067, alpha: 1)
-
-        let whole = CGRect(origin: .zero, size: screen), sheet = CALayer(), below = CALayer(), above = CALayer()
-        for one in [sheet, below, above] { one.frame = whole }
-        above.contents = top
-        above.contentsGravity = .resize
-        sheet.addSublayer(below)
-        sheet.addSublayer(above)
-
-        let plan = AVMutableVideoComposition()
-        (plan.renderSize, plan.frameDuration, plan.instructions) = (screen, CMTime(value: 1, timescale: 30), [part])
-        // Films of newer phones are brighter than a sticker can be, so both are brought to the usual colours.
-        (plan.colorPrimaries, plan.colorTransferFunction, plan.colorYCbCrMatrix) = (AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2)
-        plan.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: below, in: sheet)
+        let long = CGSize(width: upright.width * share, height: upright.height * share)
+        let place = CGRect(
+            x: screen.width * (0.5 + view.x) - long.width / 2, y: screen.height * (0.5 + view.y) - long.height / 2, width: long.width, height: long.height)
+        let plan = try await plan(file, place: place, screen: screen, over: CIImage(cgImage: top))
 
         guard let work = AVAssetExportSession(asset: film, presetName: AVAssetExportPresetHighestQuality) else { throw Trouble("The video could not be made.") }
         work.videoComposition = plan
@@ -43,5 +25,25 @@ enum StoryFilm {
         let made = URL.temporaryDirectory.appending(path: "story-\(UUID().uuidString).mp4")
         try await work.export(to: made, as: .mp4)
         return made
+    }
+
+    /// Core Image puts every picture together. The layers of Core Animation did it before, and in the simulator of iOS 27 they
+    /// ended the app while the film was being made. The pictures come on a thread of their own, so nothing here belongs to the main one.
+    nonisolated private static func plan(_ file: URL, place: CGRect, screen: CGSize, over: CIImage) async throws -> AVVideoComposition {
+        let whole = CGRect(origin: .zero, size: screen), ground = CIImage(color: CIColor(red: 0.067, green: 0.067, blue: 0.067)).cropped(to: whole)
+        let sheet = over.transformed(by: CGAffineTransform(scaleX: screen.width / over.extent.width, y: screen.height / over.extent.height))
+        let plan = try await AVMutableVideoComposition.videoComposition(with: AVURLAsset(url: file)) { @Sendable request in
+            // It stands upright already. Core Image counts from the bottom, the editor from the top.
+            let picture = request.sourceImage, size = picture.extent
+            guard size.width > 0, size.height > 0 else { return request.finish(with: sheet.composited(over: ground).cropped(to: whole), context: nil) }
+            let laid = picture.transformed(
+                by: CGAffineTransform(translationX: -size.minX, y: -size.minY).concatenating(CGAffineTransform(scaleX: place.width / size.width, y: place.height / size.height))
+                    .concatenating(CGAffineTransform(translationX: place.minX, y: screen.height - place.maxY)))
+            request.finish(with: sheet.composited(over: laid.composited(over: ground)).cropped(to: whole), context: nil)
+        }
+        (plan.renderSize, plan.frameDuration) = (screen, CMTime(value: 1, timescale: 30))
+        // Films of newer phones are brighter than a sticker can be, so both are brought to the usual colours.
+        (plan.colorPrimaries, plan.colorTransferFunction, plan.colorYCbCrMatrix) = (AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2)
+        return plan
     }
 }

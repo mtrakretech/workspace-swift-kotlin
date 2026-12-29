@@ -15,6 +15,9 @@ nonisolated enum StoriesAhead {
     /// The file of a story, when it came ahead.
     static func file(_ path: String) -> URL? {
         guard let name = name(path) else { return nil }
+        #if DEBUG
+        if let invented = Demo.story(name) { return invented }
+        #endif
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).first { $0.deletingPathExtension().lastPathComponent == name }
     }
 

@@ -482,7 +482,7 @@ struct StoryEditor: View {
             let from = viewBefore ?? model.draft.view
             viewBefore = from
             var next = from
-            if let pinch = both.first {
+            if let pinch = both.first, pinch.magnification.isFinite {
                 next.zoom = from.zoom * pinch.magnification
                 let (x, y) = (pinch.startAnchor.x - 0.5, pinch.startAnchor.y - 0.5)
                 (next.x, next.y) = (x - (x - from.x) * next.zoom / from.zoom, y - (y - from.y) * next.zoom / from.zoom)
@@ -603,6 +603,8 @@ struct Movable<Content: View>: View {
     }
     private var sizing: some Gesture {
         MagnifyGesture(minimumScaleDelta: 0.01).onChanged { pinch in
+            // Two fingers on one spot have no size and no angle, and a number that is none would end the app.
+            guard pinch.magnification.isFinite else { return }
             let from = size ?? spot.size
             size = from
             var next = spot
@@ -612,6 +614,7 @@ struct Movable<Content: View>: View {
     }
     private var turning: some Gesture {
         RotateGesture(minimumAngleDelta: .degrees(3)).onChanged { twist in
+            guard twist.rotation.degrees.isFinite else { return }
             let from = turn ?? spot.turn
             turn = from
             var next = spot

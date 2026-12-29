@@ -87,6 +87,7 @@ enum StoryFind {
 
     static func video(_ file: URL, can: StoryFeed.Can) async throws -> URL {
         let film = AVURLAsset(url: file), seconds = try await film.load(.duration).seconds
+        guard seconds.isFinite else { throw Trouble("This video cannot be opened here.") }
         if seconds > can.mostSeconds + 0.9 { throw Trouble("This video is \(Int(seconds.rounded())) seconds. The limit is \(Int(can.mostSeconds)).") }
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0, most = can.mostMegabytes << 20
         guard size > most else { return file }

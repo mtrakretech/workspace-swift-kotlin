@@ -72,7 +72,10 @@ private struct StoryStage: View {
             if side == nil || isCalm { side = id } else { withAnimation(.snappy(duration: 0.45)) { side = id } }
         }
         .onChange(of: player.isFinished) { if player.isFinished { dismiss() } }
-        .onChange(of: isWriting) { player.hold(.typing, isWriting) }
+        // Unsent words hold the story too. Otherwise it runs on, and they stand below the story of somebody else.
+        .onChange(of: isWriting || !text.isEmpty) { _, isOpen in player.hold(.typing, isOpen) }
+        // The hearts of one story would rise once more over the next person's.
+        .onChange(of: player.now?.id) { (text, cheer) = ("", nil) }
         .onChange(of: isPicking) { player.hold(.picking, isPicking) }
         .onChange(of: sheet?.id) { player.hold(.sheet, sheet != nil) }
         .onChange(of: phase) { player.hold(.away, phase != .active) }
@@ -102,6 +105,8 @@ private struct StoryStage: View {
             }
             .scrollTargetLayout()
         }
+        // The page that opened the stories keeps room free below its list, and hands that on. Here it was a dark strip.
+        .contentMargins(.vertical, 0, for: .scrollContent)
         .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $side).scrollDisabled(isWriting || isPulled)
     }
 
@@ -146,7 +151,7 @@ private struct StoryStage: View {
                 player.hold(.finger, $0)
             }
             .overlay(alignment: .top) {
-                top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && sheet == nil && !isPicking ? 0 : 1).animation(
+                top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && text.isEmpty && sheet == nil && !isPicking ? 0 : 1).animation(
                     .smooth(duration: 0.2).delay(player.isPaused ? 0.22 : 0), value: player.isPaused)
             }
             .overlay { if let cheer, isShown { CheerView(cheer: cheer).id(cheer.id) } }
@@ -323,19 +328,27 @@ private struct StoryStage: View {
             TextField("Comment on story…", text: $text, axis: .vertical).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(
                 .vertical, 12
             )
-            .onChange(of: text) { if text.count > 1000 { text = String(text.prefix(1000)) } }
-            Button("Send", systemImage: "arrow.up.circle.fill") {
-                let words = text
-                isSending = true
-                Task {
-                    if await player.reply(words) { (text, isWriting) = ("", false) }
-                    isSending = false
-                }
+            .onChange(of: text) { before, now in
+                // The send key of the keyboard makes a new line in a field that grows.
+                if StoryReply.isSendKey(before, now) { text = before; return send() }
+                if now.count > StoryReply.most { text = String(now.prefix(StoryReply.most)) }
             }
+            .onSubmit(send)
+            Button("Send", systemImage: "arrow.up.circle.fill", action: send)
             .labelStyle(.iconOnly).font(.system(size: 30)).foregroundStyle(Look.cream).padding(.horizontal, 8).disabled(
-                isSending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                isSending || !StoryReply.isWorthSending(text))
         }
         .glassEffect(isOpen ? .regular : .identity, in: .rect(cornerRadius: 25))
+    }
+
+    private func send() {
+        let words = text, story = player.now?.id
+        guard !isSending, StoryReply.isWorthSending(words) else { return }
+        isSending = true
+        Task {
+            if await player.reply(words), player.now?.id == story { (text, isWriting) = ("", false) }
+            isSending = false
+        }
     }
 
     private var emojis: some View {

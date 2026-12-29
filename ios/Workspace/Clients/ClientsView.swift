@@ -106,7 +106,7 @@ struct FolderCard<Content: View>: View {
     }
 }
 
-private struct FolderBack: Shape {
+private nonisolated struct FolderBack: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let top: CGFloat = 18

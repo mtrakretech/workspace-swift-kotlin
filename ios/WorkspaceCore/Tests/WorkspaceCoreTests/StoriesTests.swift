@@ -45,6 +45,18 @@ struct StoriesTests {
         #expect(StoryWords().packed.count == 20)
     }
 
+    @Test func theSendKeyIsOneNewLineAndNothingElse() {
+        #expect(StoryReply.isSendKey("Nice", "Nice\n"))
+        #expect(StoryReply.isSendKey("Nice", "Ni\nce"))
+        #expect(StoryReply.isSendKey("زۆر جوانە", "زۆر جوانە\n"))
+        #expect(StoryReply.isSendKey("Tea\n", "Tea\n\n"))
+        #expect(!StoryReply.isSendKey("Nice", "Nice!"))
+        #expect(!StoryReply.isSendKey("", "Tea\nor coffee"))
+        #expect(!StoryReply.isSendKey("Nice", "Nic\n"))
+        #expect(!StoryReply.isSendKey("Nice\n", "Nice"))
+        #expect(!StoryReply.isWorthSending(" \n ") && StoryReply.isWorthSending("🔥"))
+    }
+
     @Test func whoWatchedIsRead() throws {
         let activity = try Fixtures.read("story-activity", as: StoryActivity.self)
         #expect(activity.viewers.map(\.emoji) == ["❤️", nil])
