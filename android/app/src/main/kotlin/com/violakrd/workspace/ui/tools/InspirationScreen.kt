@@ -252,10 +252,10 @@ private fun CategoryForm(person: SignedIn, category: InspirationBoard.Category?,
 }
 
 @Composable
-private fun IdeaForm(person: SignedIn, category: InspirationBoard.Category, onClose: () -> Unit) {
-    var photos by remember { mutableStateOf(emptyList<Chosen>()) }
-    var link by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+internal fun IdeaForm(person: SignedIn, category: InspirationBoard.Category, startPhotos: List<Chosen> = emptyList(), startLink: String = "", startNote: String = "", onClose: () -> Unit) {
+    var photos by remember { mutableStateOf(startPhotos.take(20)) }
+    var link by rememberSaveable { mutableStateOf(startLink.take(2048)) }
+    var note by rememberSaveable { mutableStateOf(startNote.take(2000)) }
     var step by remember { mutableStateOf<String?>(null) }
     // Photos that are already on the server when the last step failed.
     val sent = remember { mutableMapOf<Uri, String>() }

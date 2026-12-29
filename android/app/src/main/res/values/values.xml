@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Viola</string>
+    <string name="widget_name">Today</string>
+    <string name="widget_words">Your tasks and reminders of today</string>
     <color name="night">#0B0B0B</color>
 
     <style name="Theme.Viola" parent="android:Theme.Material.NoActionBar">

@@ -95,6 +95,7 @@ fun BoardScreen(person: SignedIn, id: Int, name: String, card: Int?, onBack: () 
         val ours = person.workspace.http.resolve(address)?.host == person.workspace.http.site.host
         if (ours) person.graph.links.open(address) else runCatching { links.openUri(address) }.onFailure { person.tell("The link could not be opened.", isProblem = true) }
     }
+    val save = rememberSaver(person)
     fun openFile(address: String, title: String) { person.workspace.http.resolve(address)?.let { person.openFile(it, title) } }
 
     val tools = BoardTools(
@@ -159,7 +160,7 @@ fun BoardScreen(person: SignedIn, id: Int, name: String, card: Int?, onBack: () 
             val first = shown.firstOrNull { it.id == now.asset }
             fun address(asset: ClientAsset) = person.workspace.http.address("spaces/assets/${asset.id}")
             if (first == null) close() else FileViewer(
-                shown, first, FileActions(picture = { asset, _ -> address(asset).toString() }, onSave = { person.openFile(address(it), it.name) }), person.graph.downloads, ::address, { person.openFile(address(it), it.name) }, close,
+                shown, first, FileActions(picture = { asset, _ -> address(asset).toString() }, onSave = { save(address(it), it.name) }), person.graph.downloads, ::address, { person.openFile(address(it), it.name) }, close,
             )
         }
         Over.Library -> ModalBottomSheet(close, containerColor = Viola.raised) { LibraryList(page.library) { model.insert(it, middle()); close() } }

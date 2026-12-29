@@ -1,11 +1,17 @@
 package com.violakrd.workspace.data
 
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -33,19 +39,56 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
         }
     }
 
-    /** Puts it where the person chose. Null when it worked, or what to tell them. */
-    suspend fun save(address: HttpUrl, place: Uri): String? = try {
-        fetch(address) { context.contentResolver.openOutputStream(place) ?: throw IOException("closed") }
-        null
-    } catch (_: IOException) {
-        "This file could not be saved."
+    /** Into the phone's own `Downloads/Viola`, where it stays. The name it got there, or null when it did not work. */
+    suspend fun keep(address: HttpUrl, name: String): String? = if (Build.VERSION.SDK_INT >= 29) keepInStore(address, clean(name)) else keepAsFile(address, clean(name))
+
+    @RequiresApi(29)
+    private suspend fun keepInStore(address: HttpUrl, name: String): String? {
+        val store = context.contentResolver
+        val place = store.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, typeOf(name))
+            put(MediaStore.MediaColumns.RELATIVE_PATH, PLACE)
+            // Nobody sees half a file.
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }) ?: return null
+        return try {
+            fetch(address) { store.openOutputStream(place) ?: throw IOException("closed") }
+            store.update(place, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            // The phone adds a number when the name is taken.
+            store.query(place, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: name
+        } catch (_: IOException) {
+            store.delete(place, null, null)
+            null
+        } catch (stopped: CancellationException) {
+            store.delete(place, null, null)
+            throw stopped
+        }
     }
+
+    @Suppress("DEPRECATION")
+    private suspend fun keepAsFile(address: HttpUrl, name: String): String? {
+        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).resolve("Viola")
+        val end = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        val file = generateSequence(0) { it + 1 }.map { folder.resolve(if (it == 0) name else "${name.removeSuffix(end)} ($it)$end") }.first { !it.exists() }
+        return try {
+            fetch(address) { folder.mkdirs(); file.outputStream() }
+            MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
+            file.name
+        } catch (_: IOException) {
+            file.delete()
+            null
+        }
+    }
+
+    private fun typeOf(name: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+
+    /** The name comes from the server, so nothing in it may lead to another folder. */
+    private fun clean(name: String) = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").trim('.', ' ').ifEmpty { "file" }.takeLast(120)
 
     /** A copy inside the app's own cache, for a viewer. Null when it could not be loaded. */
     suspend fun copy(address: HttpUrl, name: String): File? {
-        // The name comes from the server, so nothing in it may lead to another folder.
-        val safe = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").trim('.', ' ').ifEmpty { "file" }.takeLast(120)
-        val file = File(folder, "${System.nanoTime()}/$safe")
+        val file = File(folder, "${System.nanoTime()}/${clean(name)}")
         return try {
             fetch(address) {
                 file.parentFile!!.mkdirs()
@@ -61,8 +104,7 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
     /** Null when it worked, or what to tell the person. */
     suspend fun open(address: HttpUrl, name: String): String? {
         val file = copy(address, name) ?: return "This file could not be opened."
-        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
-        val show = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), type)
+        val show = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), typeOf(file.name))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(show)
@@ -74,5 +116,9 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
 
     fun clear() {
         folder.deleteRecursively()
+    }
+
+    companion object {
+        const val PLACE = "Download/Viola"
     }
 }

@@ -65,6 +65,7 @@ import com.violakrd.workspace.ui.reports.ReportsScreen
 import com.violakrd.workspace.ui.profile.AlertsOffer
 import com.violakrd.workspace.ui.profile.AlertsScreen
 import com.violakrd.workspace.ui.profile.ProfileScreen
+import com.violakrd.workspace.ui.share.ShareScreen
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -118,6 +119,13 @@ fun Shell(person: SignedIn) {
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
     AlertsOffer(person)
+    val shared by person.graph.shared.collectAsStateWithLifecycle()
+    shared?.let { given ->
+        ShareScreen(
+            person, given, onFiles = { client, section -> navigator.open(Area.ClientAssets); navigator.open(Place.ClientFolders(client)); navigator.open(Place.ClientFiles(client, section)) },
+            onNote = { navigator.open(Area.Notes); navigator.open(Place.OneNote(it)) },
+        ) { person.graph.shared.value = null }
+    }
 
     val top = navigator.top
     val bars = WindowInsets.safeDrawing.asPaddingValues()

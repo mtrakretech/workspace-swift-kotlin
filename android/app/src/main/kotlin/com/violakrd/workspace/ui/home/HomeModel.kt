@@ -14,6 +14,7 @@ import com.violakrd.workspace.core.WorkspaceTask
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
+import com.violakrd.workspace.widget.TodayWidget
 
 class RemindersAsked(val reminder: String?)
 
@@ -22,7 +23,7 @@ class HomeModel(private val person: SignedIn) {
     private val pages = person.graph.pages
     private val workspace = person.workspace
 
-    val page = Remote(person, Remote.Saved(pages, "home", DashboardPage.serializer())) { workspace.dashboard() }
+    val page = Remote(person, Remote.Saved(pages, "home", DashboardPage.serializer())) { workspace.dashboard().also { TodayWidget.draw(person.graph.context, it) } }
     val attendance = Remote(person, Remote.Saved(pages, "attendance", Attendance.serializer())) {
         workspace.attendanceToday().also { attendanceAt = System.currentTimeMillis() }
     }

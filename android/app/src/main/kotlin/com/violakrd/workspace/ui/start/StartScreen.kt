@@ -1,6 +1,5 @@
 package com.violakrd.workspace.ui.start
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -48,10 +47,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.violakrd.workspace.R
 import com.violakrd.workspace.core.PersonCard
 import com.violakrd.workspace.core.Session
+import com.violakrd.workspace.data.AppUpdate
 import com.violakrd.workspace.session.SessionHolder
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
@@ -265,18 +265,37 @@ private fun Person(person: PersonCard?, role: String) {
 
 /** This build is too old for the server. The file comes from our own site; the phone installs it over this one. */
 @Composable
-fun UpdateScreen(file: String) {
-    val context = LocalContext.current
-    val address = LocalFileAddress.current(file)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+fun UpdateScreen(update: AppUpdate, file: String) {
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(update, file) {
+        if (update.isAllowedNow()) scope.launch { update.start(file) }
+        onPauseOrDispose {}
+    }
+    UpdateContent(update.step) { scope.launch { update.start(file) } }
+}
+
+@Composable
+fun UpdateContent(step: AppUpdate.Step, onStart: () -> Unit) {
+    val percent = (step as? AppUpdate.Step.Loading)?.percent
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Icon(ViolaFace, null, Modifier.size(84.dp), Viola.cream)
         Spacer(Modifier.height(28.dp))
-        Text("Update Viola", style = MaterialTheme.typography.headlineLarge)
-        Spacer(Modifier.height(10.dp))
-        Text("A newer version is ready. This one can no longer be used.", style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, textAlign = TextAlign.Center)
+        Text("Update Viola", style = MaterialTheme.typography.headlineLarge, color = Viola.cream)
+        Text("New version of the app is ready.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, textAlign = TextAlign.Center)
+        Words("ڤیۆلا نوێ بکەرەوە", Modifier.padding(top = 28.dp), style = MaterialTheme.typography.headlineSmall, color = Viola.cream, align = TextAlign.Center)
+        Words("وەشانێکی نوێی ئەپەکە ئامادەیە.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, align = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
-        MainButton("Download the update", Modifier.widthIn(max = 440.dp).fillMaxWidth(), enabled = address != null, icon = Icons.Download) {
-            if (address != null) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, address.toUri())) }
+        if (percent != null) LinearProgressIndicator({ percent / 100f }, Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(bottom = 14.dp), Viola.cream, Viola.line)
+        MainButton(
+            if (percent != null) "Downloading $percent%" else if (step == AppUpdate.Step.Failed) "Try again" else "Update Now",
+            Modifier.widthIn(max = 380.dp).fillMaxWidth(), enabled = percent == null, icon = Icons.Download, onClick = onStart,
+        )
+        val words = when (step) {
+            AppUpdate.Step.Allow -> "Allow Viola to install apps in the settings that opened, then come back here."
+            AppUpdate.Step.Failed -> "The update could not be loaded. Look at your connection."
+            AppUpdate.Step.Installing -> "Your phone asks whether to install it. Say yes."
+            else -> null
         }
+        if (words != null) Text(words, Modifier.padding(top = 16.dp).widthIn(max = 380.dp), style = MaterialTheme.typography.bodyMedium, color = if (step == AppUpdate.Step.Failed) Viola.late else Viola.quiet, textAlign = TextAlign.Center)
     }
 }

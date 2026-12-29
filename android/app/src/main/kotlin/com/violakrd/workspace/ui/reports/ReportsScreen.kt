@@ -1,7 +1,5 @@
 package com.violakrd.workspace.ui.reports
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl
 import java.time.YearMonth
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -53,14 +50,7 @@ fun ReportsScreen(person: SignedIn, onLate: () -> Unit, onBack: () -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     LaunchedEffect(model) { model.page.refresh() }
     val context = LocalContext.current
-    var saving by remember { mutableStateOf<HttpUrl?>(null) }
-    val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { chosen ->
-        val address = saving
-        if (chosen != null && address != null) person.scope.launch {
-            val problem = person.graph.downloads.save(address, chosen)
-            person.tell(problem ?: "The table is saved.", isProblem = problem != null)
-        }
-    }
+    val save = rememberSaver(person)
     val scope = rememberCoroutineScope()
     fun print(isPackages: Boolean) {
         val page = model.page.value ?: return
@@ -78,7 +68,7 @@ fun ReportsScreen(person: SignedIn, onLate: () -> Unit, onBack: () -> Unit) {
         onRange = { model.choose(range = it) }, onDays = { choosing = true }, onClient = { model.choose(clientId = it) }, onLate = onLate, onRetry = { model.page.refresh() },
         paper = { if (model.page.value != null) PaperRow(
             onData = { print(isPackages = false) }, onPackages = { print(isPackages = true) },
-            onTable = if (person.access.canExportProduction) ({ val month = YearMonth.from(model.range.from); saving = person.workspace.http.productionTable(month, model.clientId); place.launch("Production Team - $month.csv") }) else null,
+            onTable = if (person.access.canExportProduction) ({ val month = YearMonth.from(model.range.from); save(person.workspace.http.productionTable(month, model.clientId), "Production Team - $month.csv") }) else null,
         ) },
     )
     if (choosing) DaysSheet(model.range, { model.choose(range = it) }) { choosing = false }

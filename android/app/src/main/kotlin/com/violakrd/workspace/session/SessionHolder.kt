@@ -10,6 +10,7 @@ import com.violakrd.workspace.core.Account
 import com.violakrd.workspace.core.Session
 import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.data.AppGraph
+import com.violakrd.workspace.widget.TodayWidget
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.days
@@ -47,7 +48,6 @@ class SessionHolder(private val graph: AppGraph) {
         val known = if (graph.cookies.isEmpty) null else graph.pages.read("account", Account.serializer())
         if (known != null) enter(known)
         check()
-        lookForUpdate()
         scope.launch { graph.fonts.fetchMissing() }
         scope.launch { graph.alerts.learnSound() }
     }
@@ -130,6 +130,8 @@ class SessionHolder(private val graph: AppGraph) {
         state = SessionState.SignedOut(notice)
         graph.cookies.clear()
         graph.pages.clear()
+        graph.shared.value = null
+        TodayWidget.draw(graph.context, null)
         graph.downloads.clear()
         graph.pictures.memoryCache?.clear()
         graph.pictures.diskCache?.clear()

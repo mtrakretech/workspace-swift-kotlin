@@ -18,6 +18,7 @@ import com.violakrd.workspace.alerts.PhoneAlerts
 import com.violakrd.workspace.alerts.ReminderShade
 import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.session.SessionHolder
+import com.violakrd.workspace.ui.share.Shared
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -39,6 +40,9 @@ class AppGraph(val context: Context) {
     val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context))
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
+    val update = AppUpdate(context, downloads.streams, site)
+    /** What another app gave to Viola. It waits for the person to be signed in and to say where it goes. */
+    val shared = MutableStateFlow<Shared?>(null)
 
     val pictures: ImageLoader = ImageLoader.Builder(context)
         .components {
