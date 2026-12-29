@@ -164,7 +164,7 @@ private struct ToneTiles: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name).font(.small).foregroundStyle(Color(hex: 0xE4E4E7)).lineLimit(2, reservesSpace: tiles.count == 3)
             Spacer(minLength: 0)
-            Text("\(count)").font(.viola(28, .bold, .title)).foregroundStyle(Color(hex: colors.number)).contentTransition(.numericText())
+            Text("\(count)").font(.viola(28, .bold, .title1)).foregroundStyle(Color(hex: colors.number)).contentTransition(.numericText())
         }
         .padding(12).frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .background(LinearGradient(colors: [Color(hex: colors.from), Color(hex: colors.to)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 14))

@@ -30,7 +30,8 @@ enum ReportPaper {
                     for await (id, picture) in group { pictures[id] = picture }
                 }
                 if Task.isCancelled { return nil }
-                step((Double(index) + Double(min(start + 6, posts.count)) / Double(posts.count)) / Double(clients.count))
+                let share = Double(min(start + 6, posts.count)) / Double(posts.count)
+                step((Double(index) + share) / Double(clients.count))
             }
             var logo = await Pictures.shared.picture(logos[client.calendarId], side: 300)
             if logo == nil, ReportStudio.Channel.instagram.owns(client[.instagram]) {

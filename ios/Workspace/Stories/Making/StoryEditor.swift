@@ -5,7 +5,7 @@ import WorkspaceCore
 
 /// One story while it is being made.
 @Observable final class StoryEditorModel {
-    struct Placed: Identifiable { var id = UUID(), sticker: StoryExtras.Sticker }
+    struct Placed: Identifiable { let id = UUID(); var sticker: StoryExtras.Sticker }
     enum Tray: String, Identifiable { case stickers, sound; var id: String { rawValue } }
 
     let person: SignedIn
