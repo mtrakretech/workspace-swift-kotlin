@@ -17,6 +17,14 @@ import com.violakrd.workspace.ui.home.HomeModel
 import com.violakrd.workspace.ui.inbox.InboxModel
 import com.violakrd.workspace.ui.production.ProductionModel
 import com.violakrd.workspace.ui.reports.ReportsModel
+import com.violakrd.workspace.ui.notes.NotesModel
+import com.violakrd.workspace.ui.spaces.SpacesModel
+import com.violakrd.workspace.ui.sponsor.SponsorModel
+import com.violakrd.workspace.ui.time.TalkModel
+import com.violakrd.workspace.ui.time.WorkTimeModel
+import com.violakrd.workspace.ui.tools.InspirationModel
+import com.violakrd.workspace.ui.tools.PasswordsModel
+import com.violakrd.workspace.ui.tools.SupportModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -48,6 +56,19 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val clients = ClientsModel(this)
     val reports = ReportsModel(this)
     val inbox = InboxModel(this)
+    val workTime = WorkTimeModel(this)
+    val talk = TalkModel(this)
+    val notes = NotesModel(this)
+    val inspiration = InspirationModel(this)
+    val passwords = PasswordsModel(this)
+    val support = SupportModel(this)
+    val sponsor = SponsorModel(this)
+    val spaces = SpacesModel(this)
+    val feedback = Remote(this) { workspace.feedback() }
+    /** People who wait for a yes. Only a super admin may ask for them. */
+    val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
+    /** A client whose account has no business yet: the server refuses Home and the calendar until an administrator links one. */
+    val waitsForBusiness: Boolean get() = access.isClient && home.page.refused
     val updates = Remote(this, Remote.Saved(graph.pages, "updates", SectionUpdates.serializer())) { workspace.sectionUpdates() }
     val toolOrder = Remote(this, Remote.Saved(graph.pages, "tool-order", ListSerializer(String.serializer()))) { workspace.toolOrder() }
 
@@ -60,14 +81,18 @@ class SignedIn(val graph: AppGraph, account: Account) {
                     home.page.refresh()
                     calendar.refresh()
                 }
-                if ("attendance" in areas) home.refreshAttendance()
+                if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
                 if ("inbox" in areas) inbox.refresh()
                 if ("production" in areas) production.refresh()
                 if (areas.any { it in setOf("clients", "updates") }) clients.refresh()
                 if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
                 if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
+                if ("inspiration" in areas && inspiration.board.value != null) inspiration.board.refresh()
+                if ("spaces" in areas && spaces.list.value != null) spaces.list.refresh()
+                if (areas.any { it in setOf("spaces", "space-content") }) spaces.refreshOpen()
+                if ("support" in areas) support.refresh()
                 if ("settings" in areas) toolOrder.refresh()
-                if ("people" in areas) graph.session.checkNow()
+                if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
                 if ("app" in areas) graph.session.lookForUpdate()
             }
         }
@@ -78,6 +103,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 home.refresh()
                 inbox.refresh()
                 updates.refresh()
+                approvals.refresh()
             }
         }
     }
@@ -87,7 +113,19 @@ class SignedIn(val graph: AppGraph, account: Account) {
         inbox.refresh()
         updates.refresh()
         toolOrder.refresh()
+        approvals.refresh()
         if (access.canOpen(Area.Calendar)) calendar.refresh()
+    }
+
+    /** The person looks at a section, so its number of new things goes away. */
+    fun seen(section: String) {
+        val known = updates.value ?: return
+        val through = known.through[section] ?: return
+        if ((known.counts[section] ?: 0) == 0) return
+        scope.launch {
+            attempt { workspace.markSeen(section, through) }
+            updates.refresh()
+        }
     }
 
     fun tell(text: String, isProblem: Boolean = false) {
@@ -108,5 +146,9 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     fun expired() = graph.session.expired()
 
-    fun close() = scope.cancel()
+    fun close() {
+        graph.music.stop()
+        passwords.lock()
+        scope.cancel()
+    }
 }

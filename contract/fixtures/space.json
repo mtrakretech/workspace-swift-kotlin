@@ -1,13 +1,214 @@
-{"component":"Spaces/Show","props":{"client":{"id":4,"name":"January ideas"},"canEdit":true,"canCreateTask":true,
-"clients":[{"id":12,"name":"Cedar Cafe","main_logo_path":"logos/cedar.png"},{"id":14,"name":"Zagros Gym","main_logo_path":null}],
-"employees":[{"id":7,"name":"Rona Test","avatar":null,"avatar_url":null},{"id":8,"name":"Dilan Test","avatar":null}],
-"workTypes":[{"id":1,"name":"Reel"},{"id":2,"name":"Design"}],
-"library":[{"id":3,"title":"Opening line","kind":"text"}],
-"nodes":[
-{"id":21,"task_id":501,"kind":"text","content":"Open on the *steam* of the first cup.\nThen the **new menu**, page by page.","file_name":null,"x":100,"y":80,"wire_color":"#F0B90B","title":"Hook","assets":[]},
-{"id":22,"task_id":null,"kind":"reference","content":null,"file_name":null,"x":100,"y":330,"wire_color":"#60A5FA","title":"Look and light","assets":[{"id":5,"kind":"file","name":"light.jpg","url":"/clients-calendar/spaces/assets/5"},{"id":6,"kind":"link","name":"https://example.com/film","url":"https://example.com/film"}]},
-{"id":23,"task_id":null,"kind":"list","content":"Cups\nMenu\nTwo people","file_name":null,"x":-280,"y":200,"wire_color":null,"title":null,"assets":[]},
-{"id":24,"task_id":501,"kind":"task","content":null,"file_name":null,"x":740,"y":100,"wire_color":null,"title":null,"assets":[]},
-{"id":25,"task_id":999,"kind":"task","content":null,"file_name":null,"x":740,"y":100,"wire_color":null,"title":null,"assets":[]}],
-"connections":[{"id":31,"source_id":23,"target_id":21},{"id":32,"source_id":23,"target_id":22}],
-"tasks":[{"id":501,"client_id":12,"user_id":7,"work_type_id":1,"scheduled_date":"2027-01-04","prepare_date":null,"production_date":null,"cgi_date":null,"client":{"id":12,"name":"Cedar Cafe","main_logo_path":null},"user":{"id":7,"name":"Rona Test","avatar_url":null},"work_type":{"id":1,"name":"Reel"}}]}}
+{
+  "component": "Spaces/Show",
+  "version": "abc123",
+  "props": {
+    "client": {
+      "id": 5,
+      "name": "Winter campaign"
+    },
+    "clients": [
+      {
+        "id": 1,
+        "name": "Test Cafe",
+        "main_logo_path": null,
+        "main_logo_url": null
+      },
+      {
+        "id": 2,
+        "name": "Test Shop",
+        "main_logo_path": null,
+        "main_logo_url": null
+      }
+    ],
+    "nodes": [
+      {
+        "id": 31,
+        "task_id": null,
+        "kind": "text",
+        "content": "Start with **warm light** and a *slow* zoom.\nThen the cup.",
+        "file_name": null,
+        "x": 40,
+        "y": 80,
+        "wire_color": "#f4e8be",
+        "title": "Opening line",
+        "assets": []
+      },
+      {
+        "id": 32,
+        "task_id": null,
+        "kind": "note",
+        "content": "گەرمی زستان لە هەر کوپێکدا **نوێ**",
+        "file_name": null,
+        "x": 40,
+        "y": 330,
+        "wire_color": "#a78bfa",
+        "title": null,
+        "assets": []
+      },
+      {
+        "id": 33,
+        "task_id": 201,
+        "kind": "reference",
+        "content": null,
+        "file_name": null,
+        "x": 420,
+        "y": 60,
+        "wire_color": "#70d4c9",
+        "title": "Mood",
+        "assets": [
+          {
+            "id": 61,
+            "kind": "file",
+            "name": "window.jpg",
+            "url": "/clients-calendar/spaces/assets/61"
+          },
+          {
+            "id": 62,
+            "kind": "file",
+            "name": "steam.mp4",
+            "url": "/clients-calendar/spaces/assets/62"
+          },
+          {
+            "id": 63,
+            "kind": "link",
+            "name": "https://example.com/look",
+            "url": "https://example.com/look"
+          }
+        ]
+      },
+      {
+        "id": 34,
+        "task_id": null,
+        "kind": "link",
+        "content": "https://example.com/music",
+        "file_name": null,
+        "x": 420,
+        "y": 480,
+        "wire_color": "#a78bfa",
+        "title": null,
+        "assets": []
+      },
+      {
+        "id": 35,
+        "task_id": null,
+        "kind": "file",
+        "content": null,
+        "file_name": "script.pdf",
+        "x": 40,
+        "y": 560,
+        "wire_color": "#a78bfa",
+        "title": null,
+        "assets": []
+      },
+      {
+        "id": 36,
+        "task_id": 201,
+        "kind": "task",
+        "content": null,
+        "file_name": null,
+        "x": 740,
+        "y": 100,
+        "wire_color": "#a78bfa",
+        "title": null,
+        "assets": []
+      }
+    ],
+    "connections": [
+      {
+        "id": 11,
+        "source_id": 31,
+        "target_id": 33
+      },
+      {
+        "id": 12,
+        "source_id": 32,
+        "target_id": 34
+      }
+    ],
+    "library": [
+      {
+        "id": 3,
+        "title": "Reel outline",
+        "kind": "text"
+      }
+    ],
+    "tasks": [
+      {
+        "id": 202,
+        "user_id": 8,
+        "client_id": 2,
+        "work_type_id": 1,
+        "scheduled_date": "2027-01-03",
+        "prepare_date": null,
+        "production_date": null,
+        "status": "pending",
+        "user": {
+          "id": 8,
+          "name": "Lana Test",
+          "avatar": null,
+          "avatar_url": null
+        },
+        "work_type": {
+          "id": 1,
+          "name": "Post"
+        },
+        "client": {
+          "id": 2,
+          "name": "Test Shop",
+          "main_logo_path": null
+        }
+      },
+      {
+        "id": 201,
+        "user_id": 7,
+        "client_id": 1,
+        "work_type_id": 2,
+        "scheduled_date": "2026-12-30",
+        "prepare_date": null,
+        "production_date": null,
+        "status": "pending",
+        "user": {
+          "id": 7,
+          "name": "Rona Test",
+          "avatar": null,
+          "avatar_url": null
+        },
+        "work_type": {
+          "id": 2,
+          "name": "Reel"
+        },
+        "client": {
+          "id": 1,
+          "name": "Test Cafe",
+          "main_logo_path": null
+        }
+      }
+    ],
+    "employees": [
+      {
+        "id": 7,
+        "name": "Rona Test",
+        "avatar": null,
+        "avatar_url": null
+      },
+      {
+        "id": 8,
+        "name": "Lana Test",
+        "avatar": null,
+        "avatar_url": null
+      }
+    ],
+    "workTypes": [
+      {
+        "id": 1,
+        "name": "Post"
+      },
+      {
+        "id": 2,
+        "name": "Reel"
+      }
+    ],
+    "canEdit": true,
+    "canCreateTask": true
+  }
+}

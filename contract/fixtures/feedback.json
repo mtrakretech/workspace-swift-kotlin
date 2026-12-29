@@ -1,4 +1,1 @@
-{"items": [
-  {"rating": 5, "message": "The new menu photos are lovely.", "created_at": "2026-12-20T12:00:00+03:00", "author_name": "Cedar Cafe", "author_type": "client", "author_image": null},
-  {"rating": 4, "message": "زۆر سوپاس بۆ خێرایی", "created_at": "2026-12-14T09:00:00+03:00", "author_name": "Rona Test", "author_type": "user", "author_image": null}
-], "own_rating": {"rating": 4, "message": "Good"}, "has_submitted": true}
+{"items":[{"rating":5,"message":"زۆر باشە","created_at":"2026-12-20T09:00:00+03:00","author_name":"Test Cafe","author_type":"client","author_image":null},{"rating":4,"message":"Clear and quick.","created_at":"2026-12-26T09:00:00+03:00","author_name":"Lana Test","author_type":"user","author_image":null}],"own_rating":{"rating":4,"message":"Clear and quick."},"has_submitted":true}

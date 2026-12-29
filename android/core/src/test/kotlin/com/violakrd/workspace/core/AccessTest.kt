@@ -63,4 +63,11 @@ class AccessTest {
         assertEquals(listOf("Work Timer", "Inspiration", "Notes", "tool:password-manager"), moved.take(4))
         assertEquals(Tool.entries.size, moved.size)
     }
+
+    @Test fun `tasks on a space are changed by those the server lets`() {
+        assertTrue(Access(account(AccountType.Employee, "manager", permissions = listOf("edit-tasks"))).canEditBoardTasks)
+        assertFalse(manager.canEditBoardTasks)
+        assertFalse(Access(account(AccountType.Employee, "designer", permissions = listOf("edit-tasks"))).canEditBoardTasks)
+        assertFalse(Access(account(AccountType.Production, "production-team", permissions = listOf("edit-tasks"))).canEditBoardTasks)
+    }
 }

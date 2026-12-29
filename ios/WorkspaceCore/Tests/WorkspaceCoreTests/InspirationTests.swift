@@ -4,7 +4,7 @@ import Testing
 
 struct InspirationTests {
     private struct Page: Decodable { var board: InspirationBoard }
-    private var board: InspirationBoard { get throws { try Fixtures.read("inspiration", as: Page.self).board } }
+    private var board: InspirationBoard { get throws { try Fixtures.read("ios-inspiration", as: Page.self).board } }
 
     @Test func theBoardIsRead() throws {
         let board = try board

@@ -12,14 +12,14 @@ struct WorkTimeTests {
     }
 
     @Test func requestsAndMessagesAreOneConversation() throws {
-        let requests = try Fixtures.read("attendance-requests", as: TimeRequests.self), chat = try Fixtures.read("attendance-chat", as: StaffChat.self)
+        let requests = try Fixtures.read("ios-attendance-requests", as: TimeRequests.self), chat = try Fixtures.read("ios-attendance-chat", as: StaffChat.self)
         #expect(requests.reviewer && requests.pages == 2)
         #expect(requests.list[0].isOpen && requests.list[1].approval?.name == "Karo Test")
         #expect(TalkEntry.timeline(chat.messages, requests.list).map(\.id) == ["r5a0c1c3e-3f38-4a57-9d9e-2f6a0f0d1a12", "m11", "m12", "r5a0c1c3e-3f38-4a57-9d9e-2f6a0f0d1a11"])
     }
 
     @Test func theClocksBookIsRead() throws {
-        let book = try Fixtures.read("attendance-manage", as: ClockBook.self)
+        let book = try Fixtures.read("ios-attendance-manage", as: ClockBook.self)
         #expect(ClockBook.Record.time(book.records[0].arrival) == "10:03")
         #expect(book.corrections[0].canBeEdited && book.sync?.queued == false)
     }

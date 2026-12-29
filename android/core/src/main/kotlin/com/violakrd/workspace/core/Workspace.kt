@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -60,7 +61,16 @@ public data class Finding(
     val subtitle: String = "",
     val url: String = "",
     val category: String = "",
-)
+) {
+    /** The server's link to a task leaves its day out, though the line under the title begins with it. */
+    val link: String get() = parseWorkspaceDay(subtitle.take(10))?.takeIf { "calendar?task=" in url }?.let { "$url&date=$it" } ?: url
+}
+
+@Serializable
+public data class Applicant(val id: Int, val name: String = "", val email: String = "", @SerialName("avatar_url") val avatarUrl: String? = null)
+
+@Serializable
+private data class Applicants(val users: List<Applicant> = emptyList())
 
 @Serializable
 private data class Findings(val items: List<Finding> = emptyList())
@@ -108,6 +118,217 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public suspend fun dashboard(): DashboardPage = http.page("dashboard", DashboardPage.serializer())
     public suspend fun attendanceToday(): Attendance = http.get("workspace/attendance/today", Attendance.serializer())
+    public suspend fun teamDay(): TeamDay = http.get("workspace/attendance/team-today", TeamDay.serializer())
+    public suspend fun managedDay(day: LocalDate): ManagedDay = http.get("workspace/attendance/manage", ManagedDay.serializer(), mapOf("date" to "$day"))
+    public suspend fun save(draft: CorrectionDraft) { http.post("workspace/attendance/manage/correction", draft.body()) }
+    public suspend fun save(edit: CorrectionEdit) { http.post("workspace/attendance/manage/correction", edit.body()) }
+
+    public suspend fun cancel(correction: ManagedDay.Correction, reason: String) {
+        http.post("workspace/attendance/manage/correction", JsonObject(mapOf("action" to JsonPrimitive("cancel"), "id" to JsonPrimitive(correction.id), "reason" to JsonPrimitive(reason.trim()))))
+    }
+
+    public suspend fun save(leave: LeaveDraft) { http.post("workspace/attendance/manage/status", leave.body()) }
+
+    /** Records of the clock from a table. Returns how many were new. */
+    public suspend fun importScans(file: Upload): Int {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", file.name, file.body()).build()
+        return ((http.write("POST", "workspace/attendance/manage/import", form) as? JsonObject)?.get("added") as? JsonPrimitive)?.intOrNull ?: 0
+    }
+
+    public suspend fun syncClock() { http.post("workspace/attendance/manage/sync") }
+
+    public suspend fun requests(page: Int = 1): RequestPage = http.get("workspace/attendance/requests", RequestPage.serializer(), mapOf("page" to "$page"))
+    public suspend fun thread(request: String): RequestThread = http.get("workspace/attendance/requests/$request/messages", RequestThread.serializer())
+    public suspend fun staffChat(before: Int? = null): StaffChat = http.get("workspace/attendance/requests/chat", StaffChat.serializer(), mapOf("before" to before?.toString()))
+    public suspend fun send(request: RequestDraft) { http.write("POST", "workspace/attendance/requests", request.body()) }
+
+    /** The clock itself answers an approval, so it can also end in a conflict. */
+    public suspend fun decide(request: AttendanceRequest, isYes: Boolean): RequestStatus {
+        val answer = http.post("workspace/attendance/requests/${request.id}/decision", texts("decision" to if (isYes) "approved" else "declined"))
+        return WorkspaceJson.decodeFromJsonElement(RequestStatus.serializer(), (answer as? JsonObject)?.get("status") ?: throw WorkspaceError.Unreadable())
+    }
+
+    public suspend fun notes(): Notes = http.get("workspace/notes", Notes.serializer())
+
+    /** The server keeps all notes as one list, so the newest list is read right before a change goes into it. */
+    public suspend fun save(note: Note, base: Note?): Notes.Merged {
+        note.problem?.let { throw WorkspaceError.Invalid(it, emptyMap()) }
+        val merged = notes().with(note, base)
+        if (merged.notes.notes.size > Note.MOST) throw WorkspaceError.Invalid("You have ${Note.MOST} notes. Delete one first.", emptyMap())
+        write(merged.notes)
+        return merged
+    }
+
+    public suspend fun delete(note: Note): Notes = Notes(notes().notes.filter { it.id != note.id }).also { write(it) }
+
+    private suspend fun write(notes: Notes) { http.post("workspace/notes", WorkspaceJson.encodeToJsonElement(Notes.serializer(), notes) as JsonObject) }
+
+    public suspend fun attach(file: Upload): NoteFile {
+        if (file.size !in 1..(10L shl 20)) throw WorkspaceError.Invalid("Choose a file of 10 MB at most.", emptyMap())
+        return WorkspaceJson.decodeFromJsonElement(NoteFile.serializer(), http.write("POST", "workspace/note-attachments", noteForm(file)))
+    }
+
+    // Inspiration
+
+    public suspend fun inspiration(): InspirationBoard = http.get("workspace/inspiration", BoardAnswer.serializer(), team).board ?: InspirationBoard()
+
+    /**
+     * Changes the board as it is on the server at this moment. When somebody else is faster the server refuses with 409
+     * and nothing is written, so the same change goes into their newer board.
+     */
+    public suspend fun change(what: (InspirationBoard) -> InspirationBoard): InspirationBoard {
+        repeat(3) { turn ->
+            val now = inspiration()
+            val next = what(now)
+            if (next == now) return now
+            if (next.items.size > 2000) throw WorkspaceError.Invalid("The board is full with 2,000 ideas.", emptyMap())
+            try {
+                val answer = http.write("POST", "workspace/inspiration", WorkspaceJson.encodeToString(InspirationBoard.serializer(), next).toRequestBody("application/json".toMediaType()), team)
+                return WorkspaceJson.decodeFromJsonElement(BoardAnswer.serializer(), answer).board ?: next
+            } catch (problem: WorkspaceError.Server) {
+                if (problem.status != 409 || turn == 2) throw problem
+            }
+        }
+        throw WorkspaceError.Unreadable()
+    }
+
+    /** Returns the picture's address on the server. */
+    public suspend fun addPicture(file: Upload): String {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("image", file.name, file.body()).build()
+        return ((http.write("POST", "workspace/inspiration/images", form, team) as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull ?: throw WorkspaceError.Unreadable()
+    }
+
+    /** The cover of a post on Instagram and such. Null when the page keeps it to itself. */
+    public suspend fun linkCover(link: String): String? {
+        val body = texts("url" to link).toString().toRequestBody("application/json".toMediaType())
+        return ((http.write("POST", "workspace/inspiration/preview", body, team) as? JsonObject)?.get("image") as? JsonPrimitive)?.contentOrNull
+    }
+
+    /** Only the team and an administrator get this tool, and they share one board. */
+    private val team = mapOf("team" to "1")
+
+    // Password Manager
+
+    public suspend fun logins(): List<SavedLogin> = http.get("workspace/passwords", SavedLogins.serializer()).items
+    public suspend fun save(login: SavedLogin) { http.post("workspace/passwords", login.body()) }
+    public suspend fun delete(login: SavedLogin) { http.post("workspace/passwords", JsonObject(mapOf("id" to JsonPrimitive(login.id), "delete" to JsonPrimitive(true)))) }
+
+    // Support
+
+    public suspend fun support(): SupportHome = http.get("workspace/support", SupportHome.serializer())
+    public suspend fun supportTalk(id: String): SupportTalk = http.get("workspace/support/$id", SupportTalk.serializer())
+    public suspend fun supportDirectory(): SupportDirectory = http.get("workspace/support/directory", SupportDirectory.serializer())
+
+    /** A client writes about a [topic]; a manager writes to [to] with the topic `direct`. Returns the conversation. */
+    public suspend fun startSupport(topic: String, language: SupportLanguage, words: String, to: Recipients = Recipients()): String {
+        val answer = http.post("workspace/support", JsonObject(texts("topic" to topic, "language" to language.code, "body" to words.trim()) + to.parts()))
+        return ((answer as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull ?: throw WorkspaceError.Unreadable()
+    }
+
+    /** Null leaves it to the topic who gets the conversation. */
+    public suspend fun acceptSupport(id: String, to: Recipients?) { http.post("workspace/support/$id/approve", JsonObject(to?.parts().orEmpty())) }
+    public suspend fun replySupport(id: String, words: String) { http.post("workspace/support/$id/reply", texts("body" to words.trim())) }
+
+    // Feedback
+
+    public suspend fun feedback(): FeedbackPage = http.get("workspace/feedback", FeedbackPage.serializer())
+
+    public suspend fun sendFeedback(rating: Int, words: String) {
+        http.post("workspace/feedback", JsonObject(mapOf("rating" to JsonPrimitive(rating), "message" to JsonPrimitive(words.trim()), "share_publicly" to JsonPrimitive(true))))
+    }
+
+    public suspend fun deleteFeedback() { http.post("workspace/feedback/delete") }
+
+    // Live Sponsor
+
+    /** [isFresh] asks Meta now. Otherwise an answer can be ten minutes old. */
+    public suspend fun campaigns(from: LocalDate, until: LocalDate, isFresh: Boolean = false): Campaigns =
+        http.get("workspace/meta-ads/campaigns", Campaigns.serializer(), mapOf("since" to "$from", "until" to "$until", "fresh" to "1".takeIf { isFresh }))
+    public suspend fun campaign(id: String, from: LocalDate, until: LocalDate, isFresh: Boolean = false): CampaignReport =
+        http.get("workspace/meta-ads/report", CampaignReport.serializer(), mapOf("campaign_id" to id, "since" to "$from", "until" to "$until", "fresh" to "1".takeIf { isFresh }))
+    public suspend fun sponsorSettings(): SponsorSettings = http.get("workspace/meta-ads/settings", SponsorSettings.serializer())
+    /** An empty [key] keeps the one the server has. */
+    public suspend fun saveSponsor(address: String, key: String) { http.post("workspace/meta-ads/settings", texts("base_url" to address.trim(), "api_key" to key)) }
+    public suspend fun testSponsor(): SponsorTest = WorkspaceJson.decodeFromJsonElement(SponsorTest.serializer(), http.post("workspace/meta-ads/test"))
+    public suspend fun sponsorClients(): List<SponsorClient> = http.get("workspace/meta-ads/clients", SponsorClients.serializer()).users
+    public suspend fun sponsorPages(client: Int): SponsorPages = http.get("workspace/meta-ads/users/$client", SponsorPages.serializer())
+    public suspend fun saveSponsorPages(client: Int, pages: Set<String>) { http.post("workspace/meta-ads/users/$client", JsonObject(mapOf("page_ids" to JsonArray(pages.map(::JsonPrimitive))))) }
+
+    // Spaces
+
+    public suspend fun spaces(): SpacesPage = http.page("spaces", SpacesPage.serializer())
+
+    /** The server only says where the new board is by sending the reader there, so the list tells its number. */
+    public suspend fun addSpace(name: String): Space {
+        http.post("spaces", texts("name" to name.trim()))
+        return spaces().spaces.filter { it.name == name.trim() }.maxByOrNull { it.id } ?: throw WorkspaceError.Unreadable()
+    }
+
+    public suspend fun rename(space: Space, name: String) { http.put("spaces/${space.id}", texts("name" to name.trim())) }
+    public suspend fun delete(space: Space) { http.delete("spaces/${space.id}") }
+
+    public suspend fun board(space: Int): BoardPage = http.page("spaces/$space", BoardPage.serializer()).trimmed()
+
+    /** Only the cards and lines, without the lists of tasks and people that come with a whole board. */
+    public suspend fun boardCards(space: Int): BoardCards = http.page("spaces/$space", BoardCards.serializer(), component = "Spaces/Show", only = listOf("nodes", "connections"))
+
+    /** Puts a card on a board and returns the board's cards with it. */
+    public suspend fun addCard(space: Int, kind: String, spot: Spot, content: String? = null): BoardCards {
+        http.post("spaces/$space/nodes", JsonObject(place(spot) + mapOf("kind" to JsonPrimitive(kind), "content" to JsonPrimitive(content))))
+        return boardCards(space)
+    }
+
+    private fun place(spot: Spot) = mapOf("x" to JsonPrimitive(spot.x), "y" to JsonPrimitive(spot.y))
+
+    /** The server takes no change to a link's card without its address, not even a new place. */
+    private suspend fun change(space: Int, card: BoardCard, values: Map<String, JsonPrimitive>) {
+        http.put("spaces/$space/nodes/${card.id}", JsonObject(if (card.kind == CardKind.Link) values + ("content" to JsonPrimitive(card.content)) else values))
+    }
+
+    public suspend fun move(space: Int, card: BoardCard, to: Spot): Unit = change(space, card, place(to))
+    public suspend fun name(space: Int, card: BoardCard, title: String): Unit = change(space, card, mapOf("title" to JsonPrimitive(title.trim().ifEmpty { null })))
+    public suspend fun paint(space: Int, card: BoardCard, color: String): Unit = change(space, card, mapOf("wire_color" to JsonPrimitive(color)))
+
+    /**
+     * Does a step, or takes one back, only when the board is still as the step expects it. The server answers "saved" also
+     * when it refused, so the board itself is asked afterwards. Returns the board's cards.
+     */
+    public suspend fun replay(space: Int, step: BoardStep): BoardCards {
+        send(space, step)
+        val now = boardCards(space)
+        if (!now.shows(step)) throw WorkspaceError.Invalid("Someone changed this in the meantime.", emptyMap())
+        return now
+    }
+
+    private suspend fun send(space: Int, step: BoardStep) {
+        when (step) {
+            is BoardStep.Move -> http.put("spaces/$space/nodes/${step.card}/history-position", JsonObject(place(step.to) + mapOf("expected_x" to JsonPrimitive(step.from.x), "expected_y" to JsonPrimitive(step.from.y))))
+            is BoardStep.Write -> http.put("spaces/$space/nodes/${step.card}/history-content", texts("expected" to step.before, "content" to step.after))
+            is BoardStep.Line -> http.put("spaces/$space/connections/history", JsonObject(mapOf("source_id" to JsonPrimitive(step.source), "target_id" to JsonPrimitive(step.target), "present" to JsonPrimitive(step.present))))
+            is BoardStep.TaskLine -> http.put("spaces/$space/nodes/${step.card}/history-task", JsonObject(mapOf("expected" to JsonPrimitive(step.before), "task_id" to JsonPrimitive(step.after))))
+            is BoardStep.Several -> step.steps.forEach { send(space, it) }
+            is BoardStep.MoveTask -> Unit
+        }
+    }
+
+    public suspend fun duplicate(space: Int, card: BoardCard) { http.post("spaces/$space/nodes/${card.id}/duplicate") }
+    public suspend fun keep(space: Int, card: BoardCard, title: String) { http.post("spaces/$space/nodes/${card.id}/library", texts("title" to title.trim())) }
+    public suspend fun insert(space: Int, piece: BoardPage.Saved, spot: Spot) { http.post("spaces/$space/library/${piece.id}", JsonObject(place(spot))) }
+    public suspend fun delete(space: Int, card: BoardCard) { http.delete("spaces/$space/nodes/${card.id}") }
+
+    public suspend fun attach(space: Int, card: Int, file: Upload) {
+        http.write("POST", "spaces/$space/nodes/$card/assets", MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("files[]", file.name.take(255), file.body()).build())
+    }
+    public suspend fun attach(space: Int, card: Int, link: String) { http.post("spaces/$space/nodes/$card/assets", texts("link" to link.trim())) }
+
+    public suspend fun connect(space: Int, source: Int, target: Int): BoardLine =
+        WorkspaceJson.decodeFromJsonElement(BoardLine.serializer(), http.post("spaces/$space/connections", JsonObject(mapOf("source_id" to JsonPrimitive(source), "target_id" to JsonPrimitive(target)))))
+    public suspend fun cut(space: Int, line: BoardLine) { http.delete("spaces/$space/connections/${line.id}") }
+
+    private fun BoardTask.body() = mapOf("client_id" to JsonPrimitive(clientId), "user_id" to JsonPrimitive(personId), "work_type_id" to JsonPrimitive(workTypeId), "date" to JsonPrimitive("$day"))
+    public suspend fun addTask(space: Int, task: BoardTask) { http.post("spaces/$space/tasks", JsonObject(task.body() + ("phase" to JsonPrimitive("post")))) }
+    public suspend fun saveTask(space: Int, card: BoardCard, task: BoardTask) { http.put("spaces/$space/tasks/${card.id}", JsonObject(task.body())) }
+
     public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
 
     public suspend fun calendar(month: YearMonth, clientId: Int? = null, personId: Int? = null): CalendarPage = http.page(
@@ -140,6 +361,18 @@ public class Workspace(public val http: WorkspaceHttp) {
     public suspend fun add(plan: WorkPlan) {
         http.write("POST", "tasks/batch", plan.body())
     }
+
+    public suspend fun add(schedule: ScheduleImport) {
+        http.post("calendar/import-schedule", schedule.body())
+    }
+
+    /** Removes exactly the tasks that one import made. */
+    public suspend fun remove(past: PastImport) {
+        http.delete("calendar/import-schedule/${past.id}")
+    }
+
+    /** People who made an account and wait for an administrator. */
+    public suspend fun approvals(): List<Applicant> = http.get("workspace/approval-requests", Applicants.serializer()).users
 
     public suspend fun save(edit: WorkEdit) {
         http.write("POST", "tasks/${edit.task.id}", edit.body())
@@ -361,3 +594,5 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public fun file(link: String?): HttpUrl? = http.resolve(link)
 }
+
+@kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)

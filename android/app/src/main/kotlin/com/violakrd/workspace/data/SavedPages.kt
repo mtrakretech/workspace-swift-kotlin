@@ -1,6 +1,9 @@
 package com.violakrd.workspace.data
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.violakrd.workspace.core.City
 import com.violakrd.workspace.core.WorkspaceJson
@@ -39,9 +42,27 @@ class Settings(context: Context) {
         get() = City.entries.firstOrNull { it.name == store.getString("city", null) } ?: City.Erbil
         set(value) = store.edit { putString("city", value.name) }
 
+    private var snow by mutableStateOf(store.getBoolean("snow", true))
     var hasSnow: Boolean
-        get() = store.getBoolean("snow", true)
-        set(value) = store.edit { putBoolean("snow", value) }
+        get() = snow
+        set(value) {
+            snow = value
+            store.edit { putBoolean("snow", value) }
+        }
+
+    private var grid by mutableStateOf(store.getBoolean("board-grid", true))
+    /** The points behind the cards of a Space. */
+    var hasGrid: Boolean
+        get() = grid
+        set(value) {
+            grid = value
+            store.edit { putBoolean("board-grid", value) }
+        }
+
+    /** When the moving introduction was last seen. It comes at most once a day. */
+    var introSeenAt: Long
+        get() = store.getLong("intro-seen-at", 0)
+        set(value) = store.edit { putLong("intro-seen-at", value) }
 
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)

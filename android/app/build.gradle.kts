@@ -27,7 +27,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // Sits beside the app people use now, so it can be tried without touching it and without its key.
         create("preview") {
@@ -97,7 +97,13 @@ dependencies {
     implementation(libs.coil.okhttp)
     implementation(libs.coil.svg)
     implementation(libs.haze)
+    // Reads the words of the team schedule. Its other half, for signed and locked files, stays out.
+    implementation(libs.pdfbox) { exclude(group = "org.bouncycastle") }
     implementation(libs.haze.blur)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.okhttp)
+    implementation(libs.media3.compose)
+    implementation(libs.document.scanner)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

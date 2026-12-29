@@ -1,0 +1,4 @@
+{"threads": [
+  {"id": "7f1b0c3e-0000-4a57-9d9e-2f6a0f0d1a21", "created_by": 12, "topic": "post", "language": "ckb", "approved": 1, "created_at": "2026-12-27 12:00:00", "updated_at": "2026-12-28 13:30:00"},
+  {"id": "7f1b0c3e-0000-4a57-9d9e-2f6a0f0d1a22", "created_by": 13, "topic": "sponsor", "language": "en", "approved": 0, "created_at": "2026-12-28 10:00:00", "updated_at": "2026-12-28 10:00:00"}
+], "manager": true, "phone": "+964 750 000 0000", "email": "hello@example.com"}

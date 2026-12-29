@@ -5,7 +5,9 @@
     tools/make-icons.py package/icon-nodes.json > android/app/src/main/kotlin/com/violakrd/workspace/ui/theme/Icons.kt
 """
 import json
+import pathlib
 import sys
+import xml.etree.ElementTree as xml
 
 ICONS = {
     # name in the app: name in Lucide
@@ -26,6 +28,15 @@ ICONS = {
     "Page": "file-text", "AddPerson": "user-plus", "Mail": "mail", "Download": "download", "Upload": "upload", "Undo": "undo-2",
     "Globe": "globe", "Filter": "list-filter", "Warning": "circle-exclamation-point", "Done": "circle-check", "More": "ellipsis",
     "Snowflake": "snowflake", "Heart": "heart", "Person": "user", "Calendar": "calendar-days",
+    "SignIn": "log-in", "Inbox": "inbox", "Video": "video", "Up": "arrow-up", "CloudOff": "cloud-off", "Printer": "printer", "Music": "music",
+    "Bold": "bold", "Italic": "italic", "Heading": "heading", "Bullets": "list", "Numbers": "list-ordered", "Checks": "list-checks",
+    "Table": "table-2", "Marker": "highlighter", "Eraser": "eraser", "Minus": "minus", "Arrow": "arrow-up-right", "Square": "square",
+    "Circle": "circle", "Scan": "scan-line", "Compose": "square-pen", "Play": "play", "Pause": "pause",
+    "Washer": "washing-machine", "Boxes": "boxes", "Gift": "gift", "Fork": "utensils", "Dumbbell": "dumbbell", "Coffee": "coffee", "Glass": "glass-water",
+    "Flower": "flower-2", "Armchair": "armchair", "Building": "building-2", "Car": "car", "Gem": "gem", "Chip": "cpu", "Pulse": "heart-pulse", "Shirt": "shirt",
+    "School": "graduation-cap", "Plane": "plane", "Bed": "bed-double", "Bank": "landmark", "Paw": "paw-print", "Game": "gamepad-2", "Package": "package",
+    "Wrench": "wrench", "Bag": "shopping-bag", "Bulb": "lightbulb", "Code": "code-xml", "Store": "store", "Phone": "phone", "Copy": "copy", "Order": "arrow-down-wide-narrow",
+    "Scissors": "scissors", "Hand": "hand", "Redo": "redo-2", "Fit": "maximize", "Grid": "grid-3x3", "Library": "library", "Arrange": "layout-dashboard", "Cards": "layout-grid", "Sticky": "sticky-note",
 }
 
 
@@ -59,6 +70,11 @@ def path(kind, a):
 
 
 nodes = json.load(open(sys.argv[1]))
+# The list leaves out a few icons whose drawings are in the package.
+for lucide in ICONS.values():
+    drawing = pathlib.Path(sys.argv[1]).parent / "icons" / f"{lucide}.svg"
+    if lucide not in nodes and drawing.exists():
+        nodes[lucide] = [(shape.tag.split("}")[-1], shape.attrib) for shape in xml.parse(drawing).getroot()]
 missing = [lucide for lucide in ICONS.values() if lucide not in nodes]
 if missing:
     raise SystemExit(f"Not in this Lucide version: {', '.join(missing)}")

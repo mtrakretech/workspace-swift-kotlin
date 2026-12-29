@@ -9,6 +9,18 @@ import okhttp3.MultipartBody
 public enum class ClientSection(public val title: String) {
     Brief("Brief"), Logos("Logos"), Fonts("Fonts"), BrandAssets("Brand Assets"), VideoOutro("Video Outro"), Notes("Notes"), Links("Links");
 
+    /** What belongs in it, as it stands under the name on the website. */
+    public val words: String
+        get() = when (this) {
+            Brief -> "Strategy & Directives"
+            Logos -> "Vectors & Marks"
+            Fonts -> "Typography & Glyphs"
+            BrandAssets -> "Colors & Guidelines"
+            VideoOutro -> "Video end cards"
+            Notes -> "Client notes"
+            Links -> "Saved URLs"
+        }
+
     /** Written here, instead of files. */
     public val holdsEntries: Boolean get() = this == Notes || this == Links
 
@@ -145,5 +157,9 @@ public fun WorkspaceHttp.assetFile(client: Int, asset: ClientAsset): HttpUrl = a
 /** For looking at it inside the app. A [small] picture is made by the server; a film becomes one that every phone can play. */
 public fun WorkspaceHttp.assetMedia(client: Int, asset: ClientAsset, small: Boolean = false): HttpUrl =
     address("clients/$client/assets/${asset.id}/media", mapOf("preview" to "1".takeIf { small }))
+
+/** The filmed videos of a month as a CSV file. */
+public fun WorkspaceHttp.productionTable(month: java.time.YearMonth, client: Int?): HttpUrl =
+    address("reports/production-team/export", mapOf("month" to "$month", "client_id" to client?.toString().orEmpty(), "status" to "all"))
 
 public fun WorkspaceHttp.originalLogo(client: Int): HttpUrl = address("clients/$client/assets/original-logo")

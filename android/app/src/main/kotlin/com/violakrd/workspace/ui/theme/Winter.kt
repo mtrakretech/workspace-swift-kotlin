@@ -41,6 +41,13 @@ import kotlin.random.Random
 /** The website's winter look: a blue night, snow on the cards and a small house. In December and the first week of January. */
 val LocalWinter = staticCompositionLocalOf { false }
 
+/** False when the person switched off the phone's animations. */
+@Composable
+fun rememberMoves(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+}
+
 fun isSnowSeason(day: LocalDate): Boolean = day.monthValue == 12 || day.monthValue == 1 && day.dayOfMonth <= 7
 
 object Winter {

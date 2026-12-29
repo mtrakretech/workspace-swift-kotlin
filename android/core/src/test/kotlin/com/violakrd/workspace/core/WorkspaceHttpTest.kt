@@ -61,6 +61,77 @@ class WorkspaceHttpTest {
         assertEquals(4, server.requestCount)
     }
 
+    @Test fun `a note goes into the list the server has at that moment`() = runBlocking {
+        http.useToken("t1")
+        val base = Note("11111111-1111-4111-8111-111111111111", "Trip", "x", "2026-12-28T10:00:00.000Z")
+        answer("""{"notes":[{"id":"22222222-2222-4222-8222-222222222222","title":"From the website","body":"y","updatedAt":"2026-12-28T10:05:00.000Z"},{"id":"11111111-1111-4111-8111-111111111111","title":"Trip","body":"x","updatedAt":"2026-12-28T10:00:00.000Z"}]}""")
+        answer("""{"ok":true}""")
+        Workspace(http).save(base.copy(body = "mine"), base)
+        assertEquals("GET", server.takeRequest().method)
+        val sent = server.takeRequest()
+        assertEquals("POST", sent.method)
+        assertEquals(listOf("y", "mine"), WorkspaceJson.decodeFromString(Notes.serializer(), sent.body!!.utf8()).notes.map { it.body })
+        // Without the newest list nothing is written, or another note would be lost.
+        answer("", 500)
+        fails<WorkspaceError> { Workspace(http).save(base, null) }
+        assertEquals(3, server.requestCount)
+        // Too long for the server: it would refuse every note with it.
+        fails<WorkspaceError.Invalid> { Workspace(http).save(base.copy(body = "x".repeat(100_001)), base) }
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test fun `a change of the team's board goes into the newest board`() = runBlocking {
+        http.useToken("t1")
+        fun board(revision: Int, vararg names: String) = """{"board":{"revision":$revision,"items":[],"categories":[${names.joinToString { "{\"id\":\"custom-$it\",\"name\":\"$it\"}" }}]}}"""
+        answer(board(4, "a"))
+        answer("""{"message":"The team board changed. Reload Inspiration before saving again."}""", 409)
+        answer(board(5, "a", "b"))
+        answer(board(6, "a", "b", "c"))
+        val saved = Workspace(http).change { it.with(InspirationBoard.Category("custom-c", "c")) }
+        assertEquals(listOf("a", "b", "c"), saved.categories.map { it.name })
+        repeat(3) { assertEquals("/clients-calendar/workspace/inspiration?team=1", server.takeRequest().target) }
+        val sent = WorkspaceJson.decodeFromString(InspirationBoard.serializer(), server.takeRequest().body!!.utf8())
+        assertEquals(5, sent.revision)
+        assertEquals(listOf("a", "b", "c"), sent.categories.map { it.name })
+        // Without the newest board nothing is written.
+        answer("", 500)
+        fails<WorkspaceError> { Workspace(http).change { it.withoutIdea("x") } }
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test fun `writing on a board's card never covers somebody else's words`() = runBlocking {
+        http.useToken("t1")
+        val workspace = Workspace(http)
+        val step = BoardStep.Write(31, "old", "new")
+        // The server sends the reader back in the same way whether it saved or refused.
+        answer("", 302, "Location" to "http://localhost/clients-calendar/spaces/5")
+        answer(html("space"))
+        val refused = fails<WorkspaceError.Invalid> { workspace.replay(5, step) }
+        assertEquals("Someone changed this in the meantime.", refused.message)
+        val sent = server.takeRequest()
+        assertEquals("PUT /clients-calendar/spaces/5/nodes/31/history-content", "${sent.method} ${sent.target}")
+        assertEquals("""{"expected":"old","content":"new"}""", sent.body!!.utf8())
+        server.takeRequest()
+        answer("", 302, "Location" to "http://localhost/clients-calendar/spaces/5")
+        answer(Fixtures.text("space"))
+        assertEquals(6, workspace.replay(5, BoardStep.Line(31, 33, true)).cards.size)
+        server.takeRequest()
+        // The long lists of tasks and people are not asked for again.
+        assertEquals("nodes,connections", server.takeRequest().headers["X-Inertia-Partial-Data"])
+    }
+
+    @Test fun `a link's card moves together with its address`() = runBlocking {
+        http.useToken("t1")
+        repeat(3) { answer("""{"ok":true}""") }
+        val link = BoardCard(34, "link", content = "https://example.com/music")
+        Workspace(http).move(5, link, Spot(7, 8))
+        Workspace(http).move(5, BoardCard(31, "text", content = "words"), Spot(7, 8))
+        Workspace(http).name(5, BoardCard(31), "  ")
+        assertEquals(
+            listOf("""{"x":7,"y":8,"content":"https://example.com/music"}""", """{"x":7,"y":8}""", """{"title":null}"""), List(3) { server.takeRequest().body!!.utf8() },
+        )
+    }
+
     @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
         answer(html("production-month"))
         http.useToken("t1")

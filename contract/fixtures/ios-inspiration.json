@@ -1,0 +1,7 @@
+{"board": {"revision": 4,
+  "categories": [{"id": "custom-coffee", "name": "Coffee shops"}, {"id": "custom-realestate", "name": "Real estate"}, {"id": "custom-packaging", "name": "Packaging"}, {"id": "custom-logos", "name": "Logos"}, {"id": "custom-beauty", "name": "Beauty salon"}, {"id": "custom-kurdish", "name": "تایپۆگرافی"}],
+  "items": [
+    {"id": "insp_1", "title": "Terrace light", "category": "Coffee shops", "clientId": "custom-coffee", "industryType": "custom-coffee", "note": "Warm light from one side", "sourceUrl": null, "images": ["/clients-calendar/workspace/inspiration/images/team-abc123.jpg"], "isPinned": false, "linkPreview": false, "viewerLiked": false, "likeCount": 0, "createdAt": "2026-12-20T10:00:00.000Z", "updatedAt": "2026-12-20T10:00:00.000Z", "author": {"id": "7", "name": "Rona Test", "avatar": null}, "tags": ["kept"]},
+    {"id": "insp_2", "title": "Web Resource", "category": "Coffee shops", "clientId": "custom-coffee", "industryType": "custom-coffee", "note": "", "sourceUrl": "https://www.instagram.com/p/example/", "images": [], "isPinned": false, "linkPreview": true, "viewerLiked": false, "likeCount": 0, "createdAt": "2026-12-27T10:00:00.000Z", "author": {"id": "8", "name": "Karo Test"}},
+    {"id": "insp_3", "title": "Old link", "category": "Real estate", "clientId": "custom-realestate", "note": "www.example.com/towers", "imageUrl": "https://example.com/tower.jpg", "createdAt": "2026-11-02T10:00:00.000Z"}
+  ]}}

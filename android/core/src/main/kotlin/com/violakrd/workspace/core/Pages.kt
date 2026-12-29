@@ -88,7 +88,31 @@ public data class CalendarPage(
     val assignmentRoles: List<RoleRef> = emptyList(),
     val canCreateTasks: Boolean = false,
     val canFilterOverview: Boolean = false,
+    val previewClient: ClientRef? = null,
+    val calendarClientSummary: ClientMonth? = null,
+    val recentScheduleImports: List<PastImport> = emptyList(),
 ) {
+    /** The boxes under the month, in the website's order. One client has their own, counted by the server. */
+    public fun figures(isClient: Boolean): List<CalendarFigure> {
+        val designs = setOf("post", "over-post", "design")
+        val reels = setOf("reel", "over-reel")
+        calendarClientSummary?.let { one ->
+            return listOf(
+                CalendarFigure("Designs", one.posts ?: 0, designs), CalendarFigure("Reels", one.reels ?: 0, reels), CalendarFigure("Stories", one.stories ?: 0),
+                CalendarFigure("Posts done", one.postsDone ?: 0), CalendarFigure("XAM", one.xams ?: 0), CalendarFigure("Reels editing", one.editing ?: 0),
+                CalendarFigure("Reels posted", one.posted ?: 0),
+            )
+        }
+        val all = summary()
+        return listOfNotNull(
+            CalendarFigure("Clients scheduled", all.clients).takeIf { !isClient },
+            CalendarFigure("Total scheduled", all.total), CalendarFigure("Designs", all.designs, designs), CalendarFigure("Reels", all.reels, reels),
+            CalendarFigure("Stories", all.stories).takeIf { !isClient },
+            CalendarFigure("Extra Design", all.extraDesigns, setOf("over-post")), CalendarFigure("Extra Reel", all.extraReels, setOf("over-reel")),
+            CalendarFigure("Completed", all.completed), CalendarFigure("Pending", all.pending),
+        )
+    }
+
     public fun entriesOn(day: LocalDate): List<CalendarEntry> = entries[day.toString()].orEmpty()
     public fun tasksOn(day: LocalDate): CalendarDay = days[day.toString()] ?: CalendarDay()
 
@@ -114,6 +138,19 @@ public data class CalendarPage(
         )
     }
 }
+
+/** One box under the month. With [slugs] a touch leaves only that kind of work on the days. */
+public data class CalendarFigure(val title: String, val count: Int, val slugs: Set<String> = emptySet())
+
+/** What was planned and done for one client in a month. */
+@Serializable
+public data class ClientMonth(
+    val posts: Int? = null, val reels: Int? = null, val stories: Int? = null, val xams: Int? = null,
+    val posted: Int? = null, val editing: Int? = null, @SerialName("posts_done") val postsDone: Int? = null,
+)
+
+/** How many logos stand side by side on a day, so that all of them fit into a square. */
+public fun logoColumns(count: Int): Int = generateSequence(1) { it + 1 }.first { it * it >= count }
 
 public data class CalendarSummary(
     val clients: Int, val total: Int, val designs: Int, val reels: Int, val stories: Int,

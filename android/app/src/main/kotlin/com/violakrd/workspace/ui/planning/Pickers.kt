@@ -6,10 +6,13 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -112,7 +115,7 @@ fun ChoiceRow(title: String, options: List<Option>, chosen: Set<Int>, most: Int 
 }
 
 @Composable
-private fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, most: Int, onChoose: (Set<Int>) -> Unit, onClose: () -> Unit) {
+internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, most: Int, onChoose: (Set<Int>) -> Unit, onClose: () -> Unit) {
     var search by remember { mutableStateOf("") }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = options.size > 6)
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = state) {
@@ -149,9 +152,12 @@ private fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>, 
 /** A few short choices side by side. */
 @Composable
 fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
+    // The chosen one can be further along the row than the screen is wide.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { place.bringIntoView() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
         for ((value, name) in options) FilterChip(
-            value == chosen, { onChoose(value) }, { Text(name) }, shape = CircleShape,
+            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.bringIntoViewRequester(place) else Modifier, shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
         )
     }
@@ -232,7 +238,37 @@ fun WeekdayRow(chosen: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
 @Immutable
 data class Chosen(val address: Uri, val upload: Upload)
 
-private fun Context.upload(address: Uri): Upload? = runCatching {
+/** The files of a whole folder, each with its place inside it, such as `Logos/print/black.pdf`. */
+suspend fun Context.filesInside(tree: Uri): List<Pair<Chosen, String>> = withContext(Dispatchers.IO) {
+    val found = mutableListOf<Pair<Chosen, String>>()
+    fun walk(id: String, path: String, depth: Int) {
+        val inside = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
+        contentResolver.query(inside, columns, null, null, null)?.use { row ->
+            while (row.moveToNext()) {
+                val child = row.getString(0)
+                val name = row.getString(1) ?: continue
+                if (name.startsWith(".")) continue
+                if (row.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) { if (depth < 12) walk(child, "$path/$name", depth + 1) }
+                else {
+                    val address = DocumentsContract.buildDocumentUriUsingTree(tree, child)
+                    upload(address, asItIs = true)?.let { found += Chosen(address, it) to "$path/$name" }
+                }
+            }
+        }
+    }
+    val root = DocumentsContract.getTreeDocumentId(tree)
+    var name = "Folder"
+    contentResolver.query(DocumentsContract.buildDocumentUriUsingTree(tree, root), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0)?.let { found -> name = found } }
+    walk(root, name, 0)
+    found
+}
+
+/** One chosen file without any change to it. */
+internal fun Context.asItIs(address: Uri): Upload? = upload(address, asItIs = true)
+
+/** A file of a brand goes to the server exactly [asItIs]. For a task, a picture that the server cannot read becomes a JPEG. */
+private fun Context.upload(address: Uri, asItIs: Boolean = false): Upload? = runCatching {
     var name = "file"
     var size = -1L
     contentResolver.query(address, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { row ->
@@ -244,7 +280,7 @@ private fun Context.upload(address: Uri): Upload? = runCatching {
     // Some places do not say how large a file is, and the server wants to know before it comes.
     if (size < 0) size = contentResolver.openInputStream(address)!!.use { stream -> generateSequence { stream.read(ByteArray(64 * 1024)).takeIf { it >= 0 } }.sumOf { it.toLong() } }
     val type = contentResolver.getType(address) ?: "application/octet-stream"
-    if (type.startsWith("image/") && (type !in readable || size > 10L shl 20)) return smaller(address, name)
+    if (!asItIs && type.startsWith("image/") && (type !in readable || size > 10L shl 20)) return smaller(address, name)
     val resolver = contentResolver
     Upload(name, type, size) { resolver.openInputStream(address) ?: throw java.io.FileNotFoundException(name) }
 }.getOrNull()
@@ -253,8 +289,7 @@ private fun Context.upload(address: Uri): Upload? = runCatching {
 private val readable = setOf("image/jpeg", "image/png", "image/webp", "image/gif")
 
 /** Any other picture, and a very large one, becomes a JPEG of at most 3000 points. */
-private fun Context.smaller(address: Uri, name: String): Upload? {
-    val most = 3000
+internal fun Context.smaller(address: Uri, name: String, most: Int = 3000, quality: Int = 88): Upload? {
     val picture = if (Build.VERSION.SDK_INT >= 28) ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, address)) { decoder, info, _ ->
         val scale = minOf(1f, most / maxOf(info.size.width, info.size.height).toFloat())
         decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
@@ -263,14 +298,19 @@ private fun Context.smaller(address: Uri, name: String): Upload? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         val options = BitmapFactory.Options().apply { inSampleSize = (maxOf(bounds.outWidth, bounds.outHeight) / most).coerceAtLeast(1).takeHighestOneBit() }
-        contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, options) }
+        val turn = contentResolver.openInputStream(address)?.use { stream ->
+            when (android.media.ExifInterface(stream).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 0)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+        } ?: 0f
+        contentResolver.openInputStream(address)?.use { BitmapFactory.decodeStream(it, null, options) }?.let {
+            if (turn == 0f) it else Bitmap.createBitmap(it, 0, 0, it.width, it.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+        }
     }
-    val bytes = ByteArrayOutputStream().also { picture?.compress(Bitmap.CompressFormat.JPEG, 88, it) ?: return null }.toByteArray()
+    val bytes = ByteArrayOutputStream().also { picture?.compress(Bitmap.CompressFormat.JPEG, quality, it) ?: return null }.toByteArray()
     return Upload(name.substringBeforeLast('.') + ".jpg", "image/jpeg", bytes.size.toLong()) { bytes.inputStream() }
 }
 
 @Composable
-fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: Boolean = false, onChange: (List<Chosen>) -> Unit) {
+fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: Boolean = false, asTheyAre: Boolean = false, onChange: (List<Chosen>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<String?>(null) }
@@ -278,7 +318,7 @@ fun UploadRows(files: List<Chosen>, most: Int = WorkLimits.FILES, picturesOnly: 
     fun add(addresses: List<Uri>) {
         if (addresses.isEmpty()) return
         scope.launch {
-            val opened = withContext(Dispatchers.IO) { addresses.take(most - latest.size).map { it to context.upload(it) } }
+            val opened = withContext(Dispatchers.IO) { addresses.take(most - latest.size).map { it to context.upload(it, asTheyAre) } }
             problem = if (opened.any { it.second == null }) "One of them could not be opened." else null
             onChange(latest + opened.mapNotNull { (address, upload) -> upload?.let { Chosen(address, it) } })
         }

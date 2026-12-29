@@ -33,7 +33,26 @@ sealed interface Place : NavKey {
     @Serializable data object Search : Place
     @Serializable data object Production : Place
     @Serializable data object Reports : Place
+    @Serializable data object Spaces : Place
+    /** A whiteboard, with one card in the middle when a link names it. */
+    @Serializable data class Board(val id: Int, val name: String = "", val card: Int? = null) : Place
     @Serializable data object LateWork : Place
+    @Serializable data object Notes : Place
+    @Serializable data class OneNote(val id: String) : Place
+    @Serializable data object Inspiration : Place
+    @Serializable data class Ideas(val category: String) : Place
+    @Serializable data object Passwords : Place
+    @Serializable data object Support : Place
+    @Serializable data class SupportTalk(val id: String) : Place
+    @Serializable data object Feedback : Place
+    @Serializable data object Services : Place
+    @Serializable data object Packages : Place
+    @Serializable data object Sponsor : Place
+    @Serializable data class Campaign(val id: String) : Place
+    @Serializable data object SponsorSettings : Place
+    @Serializable data object WorkTimer : Place
+    @Serializable data object ManageAttendance : Place
+    @Serializable data object TalkWithManager : Place
     @Serializable data object Clients : Place
     @Serializable data class ClientFolders(val clientId: Int, val name: String = "") : Place
     @Serializable data class ClientFiles(val clientId: Int, val section: ClientSection) : Place
@@ -57,6 +76,27 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         private set
     val top: NavKey get() = stacks.getValue(tab).last()
 
+    /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
+    val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {
+        Place.Production, is Place.ClientProduction -> Area.Production
+        Place.Reports, Place.LateWork -> Area.Reports
+        Place.Spaces, is Place.Board -> Area.Spaces
+        else -> Area.Calendar
+    }
+
+    /** Opens a part of the calendar tab from the dock's menu. The one that is already open stays where the person left it. */
+    fun openSection(area: Area) {
+        val isOpen = section == area
+        tab = Tab.Calendar
+        if (isOpen) return
+        val stack = stacks.getValue(Tab.Calendar)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (area != Area.Calendar) stack.add(area.place().second)
+    }
+
+    /** Leaves the calendar tab on the calendar, for a link to one of its days. */
+    fun openCalendar() = openSection(Area.Calendar)
+
     /** A second press on the open tab goes back to its first screen. True when it was already there. */
     fun select(tab: Tab): Boolean {
         val stack = stacks.getValue(tab)
@@ -70,6 +110,13 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         tab = on
         val stack = stacks.getValue(on)
         if (stack.last() != place) stack.add(place)
+    }
+
+    /** Home's first screen. */
+    fun home() {
+        val stack = stacks.getValue(Tab.Home)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        tab = Tab.Home
     }
 
     fun back() {
@@ -103,24 +150,25 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Inbox -> Tab.Home to Place.Inbox
     Area.Search -> Tab.Home to Place.Search
     Area.Production -> Tab.Calendar to Place.Production
-    Area.Spaces -> Tab.Calendar to Place.Later("Spaces")
+    Area.Spaces -> Tab.Calendar to Place.Spaces
     Area.Reports -> Tab.Calendar to Place.Reports
     Area.LateWork -> Tab.Calendar to Place.LateWork
     Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
     Area.ClientAssets -> Tab.Tools to Place.Clients
-    Area.Inspiration -> Tab.Tools to Place.Later("Inspiration")
-    Area.Passwords -> Tab.Tools to Place.Later("Password Manager")
-    Area.Feedback -> Tab.Tools to Place.Later("Feedback")
-    Area.AttendanceRequests -> Tab.Tools to Place.Later("Talk with Manager")
+    Area.Inspiration -> Tab.Tools to Place.Inspiration
+    Area.Passwords -> Tab.Tools to Place.Passwords
+    Area.Feedback -> Tab.Tools to Place.Feedback
+    Area.AttendanceRequests -> Tab.Tools to Place.TalkWithManager
     Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
-    Area.WorkTimer, Area.TeamAttendance -> Tab.Tools to Place.Later("Work Timer")
-    Area.Notes -> Tab.Tools to Place.Later("Notes")
-    Area.Services -> Tab.Tools to Place.Later("Viola Services")
-    Area.Packages -> Tab.Tools to Place.Later("Viola Packages")
-    Area.Support -> Tab.Tools to Place.Later("Support")
+    Area.WorkTimer -> Tab.Tools to Place.WorkTimer
+    Area.TeamAttendance -> Tab.Tools to Place.ManageAttendance
+    Area.Notes -> Tab.Tools to Place.Notes
+    Area.Services -> Tab.Tools to Place.Services
+    Area.Packages -> Tab.Tools to Place.Packages
+    Area.Support -> Tab.Tools to Place.Support
     Area.MonthlyReport -> Tab.Tools to Place.Later("Monthly Report")
     Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
-    Area.LiveSponsor -> Tab.Tools to Place.Later("Live Sponsor")
+    Area.LiveSponsor -> Tab.Tools to Place.Sponsor
     Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
     Area.FontStudio -> Tab.Tools to Place.Later("Font")
     Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
@@ -142,7 +190,7 @@ fun Navigator.open(area: Area) {
 }
 
 /** Follows an alert or a link. False when this account may not open it. */
-fun Navigator.follow(destination: Destination, access: Access, openDay: (String?) -> Unit): Boolean {
+fun Navigator.follow(destination: Destination, access: Access, openDay: (String?, Int?) -> Unit, showReminders: (String?) -> Unit): Boolean {
     fun go(area: Area, place: Place? = null): Boolean {
         if (!access.canOpen(area)) return false
         if (place == null) open(area) else open(place, area.place().first)
@@ -150,12 +198,22 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
     }
     return when (destination) {
         is Destination.Open -> go(destination.area)
-        is Destination.CalendarDay -> go(Area.Calendar).also { if (it) openDay(destination.date) }
-        is Destination.Reminders -> go(Area.Home)
+        is Destination.CalendarDay -> access.canOpen(Area.Calendar).also { if (it) { openCalendar(); openDay(destination.date, destination.task) } }
+        is Destination.Reminders -> {
+            // Home lies under everything else on its own tab, so whatever covers it goes away first.
+            home()
+            showReminders(destination.reminder)
+            true
+        }
         is Destination.ProductionClient -> go(Area.Production, Place.ClientProduction(destination.clientId, destination.month))
-        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId))
+        is Destination.ClientAssets -> go(Area.ClientAssets, Place.ClientFolders(destination.clientId)).also { opened ->
+            val section = ClientSection.of(destination.section)
+            if (opened && section != null) open(Place.ClientFiles(destination.clientId, section))
+        }
+        is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
+        is Destination.Conversation -> go(Area.Assistant)
         is Destination.Story -> go(Area.Home, Place.Later("Story"))
-        is Destination.SupportThread -> go(Area.Support, Place.Later("Support"))
+        is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users, Place.Later("Users"))
         Destination.Unknown -> go(Area.Inbox)
     }

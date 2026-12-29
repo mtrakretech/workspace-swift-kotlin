@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.violakrd.workspace.core.Applicant
 import com.violakrd.workspace.core.Finding
 import com.violakrd.workspace.core.InboxItem
 import com.violakrd.workspace.core.WorkspaceError
@@ -31,12 +32,12 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 @Composable
-fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onBack: () -> Unit) {
+fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> Unit, onBack: () -> Unit) {
     val model = person.inbox
     val scope = rememberCoroutineScope()
     val now by rememberNow(30_000)
     var pulling by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { model.refresh() }
+    LaunchedEffect(Unit) { model.refresh(); person.approvals.refresh() }
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Notifications", onBack = onBack) {
@@ -45,7 +46,7 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onBack: () -> Uni
         PullToRefreshBox(pulling, { scope.launch { pulling = true; model.pull(); pulling = false } }) {
             if (!model.loaded) {
                 if (model.error == null) Waiting() else Quiet(Icons.Offline, "Could not load your notifications", model.error, retry = { model.refresh() })
-            } else InboxContent(model.items, now) { item ->
+            } else InboxContent(model.items, now, person.approvals.value.orEmpty(), onReview) { item ->
                 model.read(item)
                 if (!item.actionUrl.isNullOrBlank()) openLink(item.actionUrl)
             }
@@ -53,12 +54,12 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onBack: () -> Uni
     }
 }
 
-private enum class Kind(val title: String) { All("All"), News("News"), Reminders("Reminders") }
+private enum class Kind(val title: String) { News("Notifications"), Reminders("Reminders") }
 
 @Composable
-fun InboxContent(items: List<InboxItem>, now: Instant, onOpen: (InboxItem) -> Unit) {
-    var kind by remember { mutableStateOf(Kind.All) }
-    val shown = items.filter { kind == Kind.All || it.isReminder == (kind == Kind.Reminders) }
+fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> = emptyList(), onReview: () -> Unit = {}, onOpen: (InboxItem) -> Unit) {
+    var kind by remember { mutableStateOf(Kind.News) }
+    val shown = items.filter { it.isReminder == (kind == Kind.Reminders) }
     val room = LocalRoom.current
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 12.dp),
@@ -67,12 +68,24 @@ fun InboxContent(items: List<InboxItem>, now: Instant, onOpen: (InboxItem) -> Un
         item("kinds") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (one in Kind.entries) FilterChip(
-                    one == kind, { kind = one }, { Text(one.title) }, shape = CircleShape,
+                    one == kind, { kind = one }, { Text(one.title + (items.count { it.isUnread && it.isReminder == (one == Kind.Reminders) }.takeIf { it > 0 }?.let { "  $it" } ?: "")) }, shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
                 )
             }
         }
-        if (shown.isEmpty()) item("empty") { Quiet(Icons.Bell, "Nothing here yet") }
+        if (kind == Kind.News) items(waiting, key = { "a${it.id}" }) { one ->
+            Panel(Modifier.animateItem().fillMaxWidth(), onClick = onReview, padding = PaddingValues(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Portrait(one.avatarUrl, one.name, 42.dp, ring = Viola.cream)
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                        Words(one.name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                        Text("Awaiting approval", style = MaterialTheme.typography.bodyMedium, color = Viola.cream)
+                    }
+                    Icon(Icons.Right, null, Modifier.size(18.dp), Viola.quiet)
+                }
+            }
+        }
+        if (shown.isEmpty() && (waiting.isEmpty() || kind == Kind.Reminders)) item("empty") { if (kind == Kind.Reminders) Quiet(Icons.Alarm, "No reminders here") else Quiet(Icons.Bell, "Nothing here yet") }
         items(shown, key = { it.id }) { item -> InboxRow(item, now, Modifier.animateItem()) { onOpen(item) } }
     }
 }
@@ -144,7 +157,7 @@ fun SearchContent(found: List<Finding>?, problem: String?, openLink: (String?) -
             else -> for ((category, items) in found.groupBy { it.category }) {
                 item("c$category") { SectionTitle(category, Modifier.padding(top = 8.dp), items.size) }
                 items(items, key = { it.id }) { one ->
-                    Panel(Modifier.fillMaxWidth(), onClick = { openLink(one.url) }, padding = PaddingValues(14.dp)) {
+                    Panel(Modifier.fillMaxWidth(), onClick = { openLink(one.link) }, padding = PaddingValues(14.dp)) {
                         Words(one.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
                         if (one.subtitle.isNotBlank()) Words(one.subtitle, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2)
                     }

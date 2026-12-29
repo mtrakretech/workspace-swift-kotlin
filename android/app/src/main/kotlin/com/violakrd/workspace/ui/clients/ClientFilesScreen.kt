@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,11 +24,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.shape.CircleShape
+import com.violakrd.workspace.data.VideoFrame
+import com.violakrd.workspace.ui.planning.SmallButton
+import com.violakrd.workspace.ui.planning.filesInside
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
@@ -68,6 +70,16 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
             person.tell(problem ?: "The file is saved.", isProblem = problem != null)
         }
     }
+    val context = LocalContext.current
+    var isReading by remember { mutableStateOf(false) }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
+        if (chosen != null) scope.launch {
+            isReading = true
+            val files = runCatching { context.filesInside(chosen) }.getOrDefault(emptyList())
+            isReading = false
+            if (files.isEmpty()) person.tell("There are no files in this folder.", isProblem = true) else model.sendFolder(files, section)
+        }
+    }
     fun save(address: HttpUrl, name: String) {
         saving = address
         place.launch(name)
@@ -76,7 +88,7 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
     val page = model.page.value
     val actions = FileActions(
         picture = { asset, small -> http.assetMedia(clientId, asset, small).toString() },
-        onOpen = { asset -> if (asset.kind == MediaKind.Image) watching = asset else person.openFile(if (asset.kind == null) http.assetFile(clientId, asset) else http.assetMedia(clientId, asset), asset.name) },
+        onOpen = { asset -> if (asset.kind != null) watching = asset else person.openFile(http.assetFile(clientId, asset), asset.name) },
         onSave = { save(http.assetFile(clientId, it), it.name) },
         onDelete = if (person.access.isAdmin) ({ deleting = it }) else null,
     )
@@ -85,9 +97,22 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
     ) {
         for (item in model.sending.filter { it.section == section }) SendingRow(item, { model.retry(item) }, { model.sending.remove(item) })
         if (section.holdsEntries) EntryForm(person, clientId, section) { model.page.refresh() }
-        Panel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 14.dp, horizontal = 6.dp)) { UploadRows(emptyList(), most = 30) { files -> model.send(files, section) } }
+        Panel(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 14.dp, horizontal = 6.dp)) {
+            UploadRows(emptyList(), most = 30, asTheyAre = true) { files -> model.send(files, section) }
+            Row(Modifier.padding(start = 8.dp, top = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                SmallButton("A whole folder", Icons.Folder) { folder.launch(null) }
+                if (isReading) Text("Reading the folder…", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
+            }
+        }
     }
-    watching?.let { asset -> page?.let { PictureViewer(it.inside(section).filter { one -> one.kind == MediaKind.Image }, asset, actions) { watching = null } } }
+    watching?.let { asset ->
+        page?.let {
+            FileViewer(
+                it.inside(section).filter { one -> one.kind != null }, asset, actions, person.graph.downloads,
+                address = { one -> http.assetMedia(clientId, one) }, onOutside = { one -> person.openFile(http.assetFile(clientId, one), one.name) },
+            ) { watching = null }
+        }
+    }
     deleting?.let { asset ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -122,7 +147,9 @@ fun ClientFilesContent(
         ) {
             fun whole(key: Any, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { content() }
             if (problem != null) whole("old") { OldNews(problem) }
-            if (all.size > 6) whole("search") { SearchField(search, "Name, or png, pdf") { search = it } }
+            val kind = if (section.holdsEntries) "item" else "file"
+            whole("count") { Text("${section.words} · ${all.size} $kind${if (all.size == 1) "" else "s"}", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet) }
+            if (all.size > 6) whole("search") { SearchField(search, "Search files · png, pdf…") { search = it } }
             val description = page.client.description
             if (section == ClientSection.Brief && !description.isNullOrBlank()) whole("brief") { Panel(Modifier.fillMaxWidth()) { Words(description, style = MaterialTheme.typography.bodyLarge) } }
             if (section == ClientSection.Logos && page.client.logoUrl != null) whole("logo") {
@@ -152,7 +179,11 @@ private fun FileCard(asset: ClientAsset, canDownload: Boolean, actions: FileActi
         Box(Modifier.fillMaxWidth().aspectRatio(1.25f).background(Viola.inset), Alignment.Center) {
             when (asset.kind) {
                 MediaKind.Image -> AsyncImage(if (canDownload) actions.picture(asset, true) else null, null, Modifier.fillMaxSize().padding(10.dp), contentScale = ContentScale.Fit)
-                MediaKind.Video -> Icon(Icons.Clapper, null, Modifier.size(34.dp), Viola.cream)
+                MediaKind.Video -> {
+                    Icon(Icons.Clapper, null, Modifier.size(34.dp), Viola.cream)
+                    if (canDownload) AsyncImage(actions.picture(asset, false)?.let(::VideoFrame), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x99000000)), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(20.dp), Color.White) }
+                }
                 MediaKind.Audio -> Icon(Icons.Activity, null, Modifier.size(34.dp), Viola.cream)
                 else -> Text(asset.ending, style = MaterialTheme.typography.titleLarge, color = Viola.cream)
             }
@@ -187,7 +218,8 @@ private fun EntryCard(asset: ClientAsset, onDelete: ((ClientAsset) -> Unit)?) {
 private fun SendingRow(item: ClientModel.Sending, onRetry: () -> Unit, onRemove: () -> Unit) {
     Panel(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(item.file.upload.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            if (item.file.upload.isImage) AsyncImage(item.file.address, null, Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+            Words(item.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             if (item.problem == null) Text("${(item.part * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
             else {
                 RoundButton(Icons.Refresh, "Send again", size = 36.dp, tint = Viola.cream, onClick = onRetry)
@@ -233,29 +265,8 @@ private fun EntryForm(person: SignedIn, clientId: Int, section: ClientSection, o
     }
 }
 
-/** Pictures on the whole screen: swipe to the next, pinch or press twice to come closer. */
 @Composable
-private fun PictureViewer(pictures: List<ClientAsset>, first: ClientAsset, actions: FileActions, onClose: () -> Unit) {
-    val pager = rememberPagerState(pictures.indexOfFirst { it.id == first.id }.coerceAtLeast(0)) { pictures.size }
-    var closeUp by remember { mutableStateOf(false) }
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !closeUp) { place ->
-                ZoomPicture(actions.picture(pictures[place], false), pictures[place].shownName, isShown = pager.currentPage == place) { closeUp = it }
-            }
-            val asset = pictures.getOrNull(pager.currentPage) ?: return@Box
-            Row(Modifier.fillMaxWidth().align(Alignment.TopCenter).safeDrawingPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                RoundButton(Icons.Close, "Close", size = 44.dp, onClick = onClose)
-                Words(asset.shownName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                RoundButton(Icons.Download, "Save", size = 44.dp) { actions.onSave(asset) }
-                actions.onDelete?.let { delete -> RoundButton(Icons.Trash, "Delete", size = 44.dp) { delete(asset) } }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ZoomPicture(address: String?, words: String, isShown: Boolean, onZoom: (Boolean) -> Unit) {
+internal fun ZoomPicture(address: Any?, words: String, isShown: Boolean, onZoom: (Boolean) -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var move by remember { mutableStateOf(Offset.Zero) }
     fun set(newScale: Float, newMove: Offset, width: Int, height: Int) {

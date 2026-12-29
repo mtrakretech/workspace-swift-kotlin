@@ -47,7 +47,8 @@ class ClientModel(private val person: SignedIn, val id: Int) {
     private var line: Job? = null
 
     @Stable
-    inner class Sending(val section: ClientSection, val file: Chosen) {
+    inner class Sending(val section: ClientSection, val file: Chosen, val path: String? = null) {
+        val name: String get() = path ?: file.upload.name
         var part: Float by mutableStateOf(0f)
             internal set
         var problem: String? by mutableStateOf(null)
@@ -69,6 +70,12 @@ class ClientModel(private val person: SignedIn, val id: Int) {
         next()
     }
 
+    /** A whole folder: every file remembers its place in it. */
+    fun sendFolder(files: List<Pair<Chosen, String>>, section: ClientSection) {
+        sending += files.map { (file, path) -> Sending(section, file, path) }
+        next()
+    }
+
     fun retry(item: Sending) {
         item.problem = null
         item.part = 0f
@@ -83,7 +90,7 @@ class ClientModel(private val person: SignedIn, val id: Int) {
             while (true) {
                 val item = sending.firstOrNull { it.problem == null && !it.isDone } ?: break
                 try {
-                    person.workspace.upload(item.file.upload, id, item.section) { item.part = it }
+                    person.workspace.upload(item.file.upload, id, item.section, item.path) { item.part = it }
                     item.isDone = true
                     saved++
                     page.refresh().join()

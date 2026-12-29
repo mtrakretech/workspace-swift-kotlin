@@ -1,6 +1,8 @@
 package com.violakrd.workspace.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -12,15 +14,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.violakrd.workspace.ui.theme.LocalWinter
+import com.violakrd.workspace.ui.theme.Winter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.planning.EditForm
 import com.violakrd.workspace.ui.planning.ReminderEditor
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -35,7 +44,7 @@ val WorkKind.color: Color get() = when (this) {
 
 val WorkKind.icon get() = when (this) {
     WorkKind.Design -> Icons.Palette
-    WorkKind.Reel -> Icons.Clapper
+    WorkKind.Reel -> Icons.Video
     WorkKind.Other -> Icons.Briefcase
 }
 
@@ -58,24 +67,45 @@ fun KindTag(type: WorkType?, modifier: Modifier = Modifier) {
     }
 }
 
+/** One piece of work in a list, as on the website: the plain logo, the people, and a round mark for its kind. */
 @Composable
 fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.status, onClick: () -> Unit) {
     val isDone = status == TaskStatus.Completed
-    Panel(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(task.client?.mainLogoUrl, task.clientName, 46.dp, ring = parseColor(task.client?.primaryColor)?.copy(alpha = 0.9f) ?: Viola.line)
-            Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
-                Words(
-                    task.clientName, maxLines = 1, color = if (isDone) Viola.quiet else Viola.text,
-                    style = MaterialTheme.typography.titleMedium.copy(textDecoration = if (isDone) TextDecoration.LineThrough else null),
-                )
-                if (showPeople && task.people.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Faces(task.people.map { it.name to it.avatarUrl })
-                    if (task.people.size == 1) Words(task.people.first().name, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
+    val isWinter = LocalWinter.current
+    val shape = RoundedCornerShape(16.dp)
+    val view = LocalView.current
+    val kind = task.workType?.kind ?: WorkKind.Other
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(if (isWinter) Winter.inset else Color(0xFF1D1D1D)).border(1.dp, if (isWinter) Color(0x1ABCD9F0) else Color(0x12FFFFFF), shape)
+            .clickable(role = Role.Button) { view.tick(); onClick() }
+            // Finished work steps back, as the grey rows of the website do.
+            .graphicsLayer { alpha = if (isDone) 0.55f else 1f }.padding(12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Logo(task.client?.mainLogoUrl, task.clientName, 36.dp)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+            Words(task.clientName, maxLines = 2, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+            val days = listOfNotNull(
+                task.prepareDay?.let { "Preparing Day: ${it.format(Clock.shortDay)}" to Viola.quiet },
+                task.productionDay?.let { "Production: ${it.format(Clock.shortDay)}" to Viola.quiet },
+                parseWorkspaceDay(task.cgiRaw)?.let { "CGI Day: ${it.format(Clock.shortDay)}" to Color(0xFFF97316) },
+            )
+            val people = if (showPeople) task.people else emptyList()
+            if (people.isNotEmpty() || days.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (people.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Faces(people.map { it.name to it.avatarUrl }, size = 26.dp)
+                    if (people.size == 1) Words(people.first().name, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB5B5BD), maxLines = 1)
                 }
+                for ((words, color) in days) Text(
+                    words, Modifier.clip(CircleShape).background(color.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = color,
+                )
             }
-            if (isDone) Icon(Icons.Done, "Done", Modifier.size(22.dp), Viola.done)
-            KindTag(task.workType)
+        }
+        if (isDone) Icon(Icons.Done, "Done", Modifier.size(20.dp), Viola.done)
+        val color = if (isDone) Viola.quiet else kind.color
+        Box(Modifier.size(32.dp).clip(CircleShape).background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.25f), CircleShape), Alignment.Center) {
+            Icon(kind.icon, task.workType?.shownName ?: "Task", Modifier.size(18.dp), color)
         }
     }
 }
@@ -93,6 +123,7 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
             onReopen = { phase -> scope.launch { busy = phase; person.home.reopen(task, phase); busy = null } },
             onPublish = { published -> scope.launch { person.home.publish(task, published) } },
             onFile = { address, name -> person.workspace.file(address)?.takeIf { it.host == person.graph.site.host }?.let { person.openFile(it, name) } },
+            onBoard = { node -> onClose(); person.graph.links.open("/clients-calendar/spaces/${node.spaceId}#node-${node.id}") },
             onEdit = { editing = true },
             onDelete = { scope.launch { if (person.home.delete(task)) onClose() } },
         )
@@ -103,7 +134,7 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
 @Composable
 fun TaskDetails(
     task: WorkspaceTask, access: Access, busy: TaskPhase? = null,
-    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {},
+    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {}, onBoard: (SpaceNode) -> Unit = {},
     onFile: (String, String) -> Unit = { _, _ -> }, onEdit: () -> Unit = {}, onDelete: () -> Unit = {},
 ) {
     val links = LocalUriHandler.current
@@ -152,6 +183,7 @@ fun TaskDetails(
                 if (!node.url.isNullOrBlank()) Opener(node.fileName ?: node.url.orEmpty(), node.url.orEmpty(), node.fileName != null, onFile, links)
                 for (asset in node.assets) Opener(asset.name, asset.url, asset.kind == "file", onFile, links)
             }
+            if (access.canOpen(Area.Spaces)) for (node in task.spaceNodes.filter { it.spaceId != null }.distinctBy { it.spaceId }) QuietButton("Open its space", Modifier.fillMaxWidth(), DockIcons.Spaces.outline) { onBoard(node) }
             for (reference in task.references) Opener(reference.name, reference.url, reference.kind == "file", onFile, links)
         }
 

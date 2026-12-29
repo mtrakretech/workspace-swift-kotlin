@@ -20,6 +20,9 @@ import java.util.concurrent.TimeUnit
 class Downloads(private val context: Context, private val client: OkHttpClient) {
     private val folder = File(context.cacheDir, "opened")
 
+    /** For sound and film, which start before the whole file is here. */
+    val streams: OkHttpClient get() = patient
+
     /** A large file on a slow connection takes its time, so only a standstill ends it. */
     private val patient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 
@@ -38,19 +41,26 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
         "This file could not be saved."
     }
 
-    /** Null when it worked, or what to tell the person. */
-    suspend fun open(address: HttpUrl, name: String): String? {
+    /** A copy inside the app's own cache, for a viewer. Null when it could not be loaded. */
+    suspend fun copy(address: HttpUrl, name: String): File? {
         // The name comes from the server, so nothing in it may lead to another folder.
         val safe = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").trim('.', ' ').ifEmpty { "file" }.takeLast(120)
         val file = File(folder, "${System.nanoTime()}/$safe")
-        try {
+        return try {
             fetch(address) {
                 file.parentFile!!.mkdirs()
                 file.outputStream()
             }
+            file
         } catch (_: IOException) {
-            return "This file could not be opened."
+            file.delete()
+            null
         }
+    }
+
+    /** Null when it worked, or what to tell the person. */
+    suspend fun open(address: HttpUrl, name: String): String? {
+        val file = copy(address, name) ?: return "This file could not be opened."
         val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream"
         val show = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

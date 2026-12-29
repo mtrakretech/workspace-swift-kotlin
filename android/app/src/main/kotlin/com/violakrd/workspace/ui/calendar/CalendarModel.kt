@@ -26,6 +26,7 @@ class CalendarModel(private val person: SignedIn) {
         private set
     /** A day that a link or an alert asked for. The screen opens it once the month is there. */
     var dayToOpen: LocalDate? by mutableStateOf(null)
+    var taskToOpen: Int? by mutableStateOf(null)
 
     fun month(month: YearMonth): Remote<CalendarPage> = months.getOrPut(month) {
         val filter = filter
@@ -50,8 +51,9 @@ class CalendarModel(private val person: SignedIn) {
         show(shown)
     }
 
-    fun open(day: LocalDate) {
+    fun open(day: LocalDate, task: Int? = null) {
         dayToOpen = day
+        taskToOpen = task
         show(YearMonth.from(day))
     }
 

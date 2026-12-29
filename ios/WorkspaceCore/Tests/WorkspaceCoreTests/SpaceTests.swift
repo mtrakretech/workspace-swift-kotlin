@@ -4,14 +4,14 @@ import Testing
 
 struct SpaceTests {
     private struct Page<Props: Decodable>: Decodable { var props: Props }
-    private var board: SpaceBoard { get throws { try Fixtures.read("space", as: Page<SpaceBoard>.self).props } }
+    private var board: SpaceBoard { get throws { try Fixtures.read("ios-space", as: Page<SpaceBoard>.self).props } }
 
     @Test func aBoard() throws {
         let board = try board
         #expect(board.shown.map(\.id) == [21, 22, 23, 24] && board.shown[3].place == SpacePoint(x: 740, y: 65) && board.cards[2].name == "List" && board.cards[2].colour == "#c2c2c2")
         #expect(board.wires.map(\.id) == [.task(card: 21), .line(31), .line(32)] && board.wires[0].to == 24 && board.wires[1].colour == "#c2c2c2")
         #expect(board.cards[1].assets.map(\.isPicture) == [true, false] && board.tasks[0].day == Day("2027-01-04") && board.tasks[0].typeName == "Reel" && board.clients[0].picture == "/clients-calendar/storage/logos/cedar.png")
-        #expect(try Fixtures.read("spaces", as: Page<SpacesPage>.self).props.spaces[0].changed != nil)
+        #expect(try Fixtures.read("ios-spaces", as: Page<SpacesPage>.self).props.spaces[0].changed != nil)
     }
 
     @Test func whatIsUnderTheFingersStaysThere() {

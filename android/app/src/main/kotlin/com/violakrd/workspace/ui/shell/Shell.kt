@@ -16,6 +16,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import com.violakrd.workspace.ui.home.RemindersAsked
+import com.violakrd.workspace.ui.theme.LocalWinter
+import com.violakrd.workspace.ui.theme.Snowfall
+import com.violakrd.workspace.ui.theme.WinterHills
+import com.violakrd.workspace.ui.theme.isSnowSeason
+import com.violakrd.workspace.ui.theme.night
+import com.violakrd.workspace.ui.theme.rememberMoves
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -35,12 +46,14 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.violakrd.workspace.core.Area
+import com.violakrd.workspace.core.parseWorkspaceDay
 import com.violakrd.workspace.session.Notice
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.calendar.CalendarScreen
 import com.violakrd.workspace.ui.clients.ClientFilesScreen
 import com.violakrd.workspace.ui.clients.ClientFoldersScreen
 import com.violakrd.workspace.ui.clients.ClientsScreen
+import com.violakrd.workspace.ui.home.BusinessWaiting
 import com.violakrd.workspace.ui.home.HomeScreen
 import com.violakrd.workspace.ui.inbox.InboxScreen
 import com.violakrd.workspace.ui.inbox.SearchScreen
@@ -55,7 +68,15 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaFace
 import com.violakrd.workspace.ui.theme.Words
-import com.violakrd.workspace.ui.tools.ToolsScreen
+import com.violakrd.workspace.ui.notes.NoteScreen
+import com.violakrd.workspace.ui.notes.NotesScreen
+import com.violakrd.workspace.ui.time.ManageAttendanceScreen
+import com.violakrd.workspace.ui.time.TalkScreen
+import com.violakrd.workspace.ui.time.WorkTimerScreen
+import com.violakrd.workspace.ui.spaces.BoardScreen
+import com.violakrd.workspace.ui.spaces.SpacesScreen
+import com.violakrd.workspace.ui.sponsor.*
+import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
@@ -63,8 +84,10 @@ import java.time.LocalDate
 /** The room the floating bars take. Every screen leaves it free at its ends. */
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 
-private val withTopBar = setOf<NavKey>(Place.Home, Place.Tools)
-private val withoutDock = { place: NavKey -> place == Place.Search }
+private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
+/** Where it snows. The calendar and the work screens never wear winter colours. */
+private val withSnow = setOf<NavKey>(Place.Home, Place.Tools, Place.Profile, Place.Assistant)
+private val withoutDock = { place: NavKey -> place == Place.Search || place is Place.Board }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -80,26 +103,42 @@ fun Shell(person: SignedIn) {
             snackbars.showSnackbar(NoticeVisuals(notice))
         }
     }
+    // The winter music rests while the app is away, and ends with the season or the switch.
+    LifecycleStartEffect(person) { person.graph.music.goOn(); onStopOrDispose { person.graph.music.rest() } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
         val destination = person.graph.links.take() ?: return@LaunchedEffect
-        val opened = navigator.follow(destination, person.access) { day -> runCatching { LocalDate.parse(day) }.getOrNull()?.let(person.calendar::open) }
+        val opened = navigator.follow(
+            destination, person.access,
+            openDay = { day, task -> parseWorkspaceDay(day)?.let { person.calendar.open(it, task) } },
+            showReminders = { person.home.asked = RemindersAsked(it) },
+        )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
 
     val top = navigator.top
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val hasTopBar = top in withTopBar
-    val hasDock = !withoutDock(top)
+    val isTyping = WindowInsets.isImeVisible
+    val hasDock = !withoutDock(top) && !isTyping
+    val today = Clock.local(rememberNow(60_000).value).toLocalDate()
+    val isWinter = isSnowSeason(today) && person.graph.settings.hasSnow
+    val snows = isWinter && top in withSnow
+    val moves = rememberMoves()
+    var menu by remember { mutableStateOf(false) }
+    val fold = remember { DockFold() }
+    fold.density = LocalDensity.current
+    LaunchedEffect(top) { fold.at(top) }
 
-    Box(Modifier.fillMaxSize().background(Viola.night)) {
+    Box(Modifier.fillMaxSize().night(snows).nestedScroll(fold)) {
         val entries = navigator.entries { place ->
             NavEntry(place) {
                 val room = PaddingValues(
-                    top = bars.calculateTopPadding() + if (place in withTopBar) 78.dp else 0.dp,
-                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else 96.dp,
+                    top = bars.calculateTopPadding() + if (place in withTopBar) 72.dp else 0.dp,
+                    // In winter the hills stand at the bottom, and the last card ends above them.
+                    bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else if (isWinter && place in withSnow) 190.dp else 96.dp,
                 )
-                CompositionLocalProvider(LocalRoom provides room) { Screen(place as Place, person, navigator) }
+                CompositionLocalProvider(LocalRoom provides room, LocalWinter provides (isWinter && place in withSnow)) { Screen(place as Place, person, navigator) }
             }
         }
         NavDisplay(
@@ -111,24 +150,35 @@ fun Shell(person: SignedIn) {
             onBack = navigator::back,
         )
 
-        if (hasTopBar) {
-            TopBar(
+        if (snows) {
+            WinterHills(Modifier.align(Alignment.BottomCenter))
+            Snowfall(moves)
+        }
+        if (menu) MenuBackdrop { menu = false }
+        CompositionLocalProvider(LocalWinter provides snows) {
+            val surface = { shape: Shape -> Modifier.glass(behind, shape, snows) }
+            if (hasTopBar) TopBar(
                 unread = person.inbox.unread,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 8.dp).glass(behind, CircleShape),
+                reminders = person.home.page.value?.calendarReminders?.size ?: 0,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp),
+                surface = surface,
                 onSearch = { navigator.open(Place.Search) },
                 onInbox = { navigator.open(Place.Inbox) },
+                onReminders = { navigator.home(); person.home.asked = RemindersAsked(null) },
             )
-        }
-        if (hasDock) {
-            Dock(
+            if (hasDock) Dock(
                 selected = navigator.tab,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + 14.dp),
-                surface = { shape -> Modifier.glass(behind, shape) },
-                calendarBadge = person.updates.value?.production?.takeIf { person.access.canOpen(Area.Production) } ?: 0,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + 12.dp),
+                surface = surface,
+                section = navigator.section,
+                parts = calendarSections(person.access::canOpen),
+                badge = person.updates.value?.production?.takeIf { person.access.canOpen(Area.Production) } ?: 0,
+                folded = fold.folded, open = menu, onOpen = { menu = it }, onUnfold = fold::unfold,
+                onSection = { menu = false; navigator.openSection(it) },
                 onSelect = { navigator.select(it) },
             )
         }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock) 92.dp else 16.dp)) { data ->
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
     }
@@ -138,88 +188,46 @@ fun Shell(person: SignedIn) {
 private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     val openArea = { area: Area -> navigator.open(area) }
     val openLink = { link: String? -> person.graph.links.open(link) }
+    // Home and the calendar belong to a business. Profile and Tools stay open while an administrator still has to link one.
+    if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
     when (place) {
-        Place.Home -> HomeScreen(person)
-        Place.Calendar -> CalendarScreen(person, openArea)
+        Place.Home -> HomeScreen(person) { navigator.open(Place.Later("Story")) }
+        Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
-        Place.Profile -> ProfileScreen(person, openArea)
+        Place.Profile -> ProfileScreen(person, openArea) { navigator.open(Place.Later(it)) }
         Place.Assistant -> LaterScreen("Viola AI", null)
-        Place.Inbox -> InboxScreen(person, openLink, navigator::back)
+        Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Search -> SearchScreen(person, openLink, navigator::back)
-        Place.Clients -> ClientsScreen(person, { navigator.open(Place.ClientFolders(it.id, it.name)) }, navigator::back)
+        Place.Clients -> ClientsScreen(
+            person, { navigator.open(Place.ClientFolders(it.id, it.name)) },
+            // The client's own page lies under the part, so going back shows the other parts.
+            { client, section -> navigator.open(Place.ClientFolders(client.id, client.name)); navigator.open(Place.ClientFiles(client.id, section)) }, navigator::back,
+        )
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
+        Place.Notes -> NotesScreen(person, { navigator.open(Place.OneNote(it)) }, navigator::back)
+        is Place.OneNote -> NoteScreen(person, place.id, navigator::back)
+        Place.Inspiration -> InspirationScreen(person, { navigator.open(Place.Ideas(it)) }, navigator::back)
+        is Place.Ideas -> IdeasScreen(person, place.category, navigator::back)
+        Place.Passwords -> PasswordsScreen(person, navigator::back)
+        Place.Support -> SupportScreen(person, { navigator.open(Place.SupportTalk(it)) }, navigator::back)
+        is Place.SupportTalk -> SupportTalkScreen(person, place.id, navigator::back)
+        Place.Feedback -> FeedbackScreen(person, navigator::back)
+        Place.Services -> ServicesScreen(navigator::back)
+        Place.Packages -> PackagesScreen(navigator::back)
+        Place.Sponsor -> SponsorScreen(person, { navigator.open(Place.Campaign(it)) }, { navigator.open(Place.SponsorSettings) }, navigator::back)
+        is Place.Campaign -> CampaignScreen(person, place.id, navigator::back)
+        Place.SponsorSettings -> SponsorSettingsScreen(person, navigator::back)
+        Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, navigator::back)
+        Place.ManageAttendance -> ManageAttendanceScreen(person, navigator::back)
+        Place.TalkWithManager -> TalkScreen(person, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
         is Place.ClientProduction -> ClientProductionScreen(person, place.clientId, place.month, navigator::back)
         Place.Reports -> ReportsScreen(person, { navigator.open(Place.LateWork) }, navigator::back)
+        Place.Spaces -> SpacesScreen(person, { navigator.open(Place.Board(it.id, it.name)) }, navigator::back)
+        is Place.Board -> BoardScreen(person, place.id, place.name, place.card, navigator::back)
         Place.LateWork -> LateWorkScreen(person, navigator::back)
         is Place.Later -> LaterScreen(place.title, navigator::back)
-    }
-}
-
-@Composable
-fun TopBar(unread: Int, modifier: Modifier = Modifier, onSearch: () -> Unit, onInbox: () -> Unit) {
-    val view = LocalView.current
-    Row(modifier.widthIn(max = 520.dp).padding(7.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f, fill = false).widthIn(min = 200.dp).height(46.dp).clip(CircleShape).background(Color(0x14FFFFFF))
-                .clickable(role = Role.Button) { view.tick(); onSearch() }.padding(horizontal = 16.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet)
-            Text("Search", style = MaterialTheme.typography.bodyLarge, color = Viola.quiet)
-        }
-        RoundButton(Icons.Bell, "Notifications", size = 46.dp, badge = unread, onClick = onInbox)
-    }
-}
-
-private val dockItem = 54.dp
-
-/** Home, Calendar, Tools and Profile in one capsule, and Viola AI in a circle of its own. */
-@Composable
-fun Dock(selected: Tab, modifier: Modifier = Modifier, surface: (androidx.compose.ui.graphics.Shape) -> Modifier, calendarBadge: Int = 0, onSelect: (Tab) -> Unit) {
-    val capsule = Tab.entries - Tab.Assistant
-    val place by animateDpAsState(dockItem * capsule.indexOf(selected).coerceAtLeast(0), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "place")
-    val shown by animateFloatAsState(if (selected == Tab.Assistant) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "shown")
-    Row(modifier, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Box(Modifier.then(surface(CircleShape)).padding(6.dp)) {
-            Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(place.roundToPx(), 0) }.size(dockItem).clip(CircleShape).background(Viola.cream.copy(alpha = shown)))
-            Row {
-                for (tab in capsule) {
-                    DockItem(tab, tab == selected, dockItem, if (tab == Tab.Calendar) calendarBadge else 0) { onSelect(tab) }
-                }
-            }
-        }
-        val open = selected == Tab.Assistant
-        Box(Modifier.then(surface(CircleShape)).padding(6.dp)) {
-            Box(Modifier.size(dockItem).clip(CircleShape).background(if (open) Viola.cream else Color.Transparent))
-            DockItem(Tab.Assistant, open, dockItem, 0) { onSelect(Tab.Assistant) }
-        }
-    }
-}
-
-@Composable
-private fun DockItem(tab: Tab, isSelected: Boolean, size: Dp, badge: Int, onClick: () -> Unit) {
-    val view = LocalView.current
-    val icons = when (tab) {
-        Tab.Home -> DockIcons.Home
-        Tab.Calendar -> DockIcons.Calendar
-        Tab.Tools -> DockIcons.Tools
-        Tab.Profile -> DockIcons.Profile
-        Tab.Assistant -> null
-    }
-    Box(
-        Modifier.size(size).clip(CircleShape)
-            .clickable(remember { MutableInteractionSource() }, ripple(color = Viola.cream), role = Role.Tab) { view.tick(); onClick() }
-            .semantics { contentDescription = tab.title; selected = isSelected },
-        Alignment.Center,
-    ) {
-        when {
-            icons == null -> Icon(ViolaFace, null, Modifier.size(26.dp), if (isSelected) Viola.onCream else Viola.cream)
-            isSelected -> Icon(icons.filled, null, Modifier.size(24.dp), Color.Unspecified)
-            else -> Icon(icons.outline, null, Modifier.size(24.dp), Viola.text)
-        }
-        Unread(badge, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 4.dp))
     }
 }
 

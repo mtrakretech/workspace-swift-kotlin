@@ -47,6 +47,8 @@ public data class ClientRef(
     @SerialName("cgi_logo_url") val cgiLogoUrl: String? = null,
     @SerialName("print_primary_color") val primaryColor: String? = null,
     @SerialName("print_accent_color") val accentColor: String? = null,
+    @SerialName("print_reel_color") val reelColor: String? = null,
+    @SerialName("print_text_color") val textColor: String? = null,
 )
 
 /** Designs are yellow and reels are red everywhere in the workspace. */
@@ -94,6 +96,7 @@ public data class PhaseStatuses(
 @Serializable
 public data class SpaceNode(
     val id: Int,
+    @SerialName("space_id") val spaceId: Int? = null,
     val kind: String = "",
     val title: String? = null,
     val content: String? = null,

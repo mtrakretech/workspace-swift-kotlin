@@ -1,0 +1,6 @@
+{"date":"2026-12-28","items":[
+ {"id":7,"name":"Karo Test","avatar":null,"onLeave":false,"seconds":12840,"estimated":true,"arrival":"2026-12-28T10:07:12","departure":null},
+ {"id":8,"name":"Lana Test","avatar":null,"onLeave":false,"seconds":30900,"estimated":false,"arrival":"2026-12-28T09:55:00","departure":"2026-12-28T18:30:00"},
+ {"id":9,"name":"Rona Test","avatar":null,"onLeave":true,"seconds":null,"estimated":false,"arrival":null,"departure":null},
+ {"id":10,"name":"Sara Test","avatar":null,"onLeave":false,"seconds":null,"estimated":false,"arrival":null,"departure":null}
+]}

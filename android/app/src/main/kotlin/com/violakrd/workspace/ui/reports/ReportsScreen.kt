@@ -1,6 +1,20 @@
 package com.violakrd.workspace.ui.reports
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalContext
+import com.violakrd.workspace.core.productionTable
+import com.violakrd.workspace.ui.calendar.logoOf
+import com.violakrd.workspace.ui.planning.SmallButton
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
+import java.time.YearMonth
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -38,9 +52,34 @@ fun ReportsScreen(person: SignedIn, onLate: () -> Unit, onBack: () -> Unit) {
     val model = person.reports
     var choosing by remember { mutableStateOf(false) }
     LaunchedEffect(model) { model.page.refresh() }
+    val context = LocalContext.current
+    var saving by remember { mutableStateOf<HttpUrl?>(null) }
+    val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { chosen ->
+        val address = saving
+        if (chosen != null && address != null) person.scope.launch {
+            val problem = person.graph.downloads.save(address, chosen)
+            person.tell(problem ?: "The table is saved.", isProblem = problem != null)
+        }
+    }
+    val scope = rememberCoroutineScope()
+    fun print(isPackages: Boolean) {
+        val page = model.page.value ?: return
+        scope.launch {
+            // Only the package sheet shows logos. One that does not come leaves its letters.
+            val logos = if (!isPackages) emptyMap() else coroutineScope {
+                page.printedPackages.map { one -> async { logoOf(person, one.logo, size = 120)?.let { one.id to it } } }.awaitAll().filterNotNull().toMap()
+            }
+            val paper = ReportPaper(page, isPackages, person.graph.fonts::typeface, logos)
+            context.printPages(if (isPackages) "Viola Client package ${page.packageMonth}" else "Design and Video Report ${page.packageMonth}", isPortrait = true, paper.pages, paper::draw)
+        }
+    }
     ReportsContent(
         model.range, model.clientId, model.page.value, model.page.error, showsTeam = !person.access.isClient, onBack = onBack,
         onRange = { model.choose(range = it) }, onDays = { choosing = true }, onClient = { model.choose(clientId = it) }, onLate = onLate, onRetry = { model.page.refresh() },
+        paper = { if (model.page.value != null) PaperRow(
+            onData = { print(isPackages = false) }, onPackages = { print(isPackages = true) },
+            onTable = if (person.access.canExportProduction) ({ val month = YearMonth.from(model.range.from); saving = person.workspace.http.productionTable(month, model.clientId); place.launch("Production Team - $month.csv") }) else null,
+        ) },
     )
     if (choosing) DaysSheet(model.range, { model.choose(range = it) }) { choosing = false }
 }
@@ -48,7 +87,7 @@ fun ReportsScreen(person: SignedIn, onLate: () -> Unit, onBack: () -> Unit) {
 @Composable
 fun ReportsContent(
     range: DayRange, clientId: Int?, page: ReportPage?, problem: String?, showsTeam: Boolean, onBack: () -> Unit,
-    onRange: (DayRange) -> Unit, onDays: () -> Unit, onClient: (Int?) -> Unit, onLate: () -> Unit, onRetry: () -> Unit,
+    onRange: (DayRange) -> Unit, onDays: () -> Unit, onClient: (Int?) -> Unit, onLate: () -> Unit, onRetry: () -> Unit, paper: @Composable () -> Unit = {},
 ) {
     val room = LocalRoom.current
     // The list of clients stays while the numbers of the next choice are on their way.
@@ -72,6 +111,7 @@ fun ReportsContent(
                     if (showsTeam && clients.size > 1) Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
                         ChoiceRow("Client", listOf(Option(0, "All clients")) + clients.map { Option(it.id, it.name, it.logoUrl) }, setOf(clientId ?: 0)) { onClient(it.firstOrNull()?.takeIf { id -> id != 0 }) }
                     }
+                    paper()
                 }
             }
             if (page == null) {
@@ -104,6 +144,14 @@ fun ReportsContent(
             }
         }
     }
+}
+
+/** The same two sheets as on the website, and the filmed videos as a table for a computer. */
+@Composable
+fun PaperRow(onData: () -> Unit, onPackages: () -> Unit, onTable: (() -> Unit)?) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+    SmallButton("Print Data", Icons.Printer, onClick = onData)
+    SmallButton("Print Packages", Icons.Printer, onClick = onPackages)
+    if (onTable != null) SmallButton("Production CSV", Icons.Download, onClick = onTable)
 }
 
 @Composable

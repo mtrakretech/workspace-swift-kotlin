@@ -35,8 +35,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun StartScreen(model: SignInModel, notice: String?) {
+fun StartScreen(model: SignInModel, notice: String?, faces: ImageBitmap?) {
     BackHandler(model.step !in setOf(StartStep.Welcome, StartStep.SignIn)) { model.back() }
     Box(Modifier.fillMaxSize()) {
         Glow()
@@ -75,7 +75,7 @@ fun StartScreen(model: SignInModel, notice: String?) {
             },
             label = "step",
         ) { step ->
-            if (step == StartStep.Welcome) Welcome(onOpen = { model.go(StartStep.SignIn) }, onCreate = { model.go(StartStep.SignUp) })
+            if (step == StartStep.Welcome) Intro(returning = false, faces, onContinue = { model.go(StartStep.SignUp) }, onSignIn = { model.go(StartStep.SignIn) })
             else StartForm(step, model, notice)
         }
     }
@@ -91,29 +91,6 @@ private fun Glow() {
         fun light(color: Color, at: Offset, radius: Float) = drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), at, radius), radius, at)
         light(Color(0x29F4E8BE), Offset(size.width * x, size.height * y), size.width * 0.9f)
         light(Color(0x1FFB4B55), Offset(size.width * (1 - x), size.height * (0.9f - y)), size.width * 0.8f)
-    }
-}
-
-@Composable
-fun Welcome(onOpen: () -> Unit, onCreate: () -> Unit) {
-    val float = rememberInfiniteTransition(label = "face")
-    val lift by float.animateFloat(-6f, 6f, infiniteRepeatable(tween(2_600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "lift")
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.graphicsLayer { translationY = lift.dp.toPx() }.size(132.dp).clip(RoundedCornerShape(42.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF26282B), Color(0xFF111214)))).border(1.dp, Viola.line, RoundedCornerShape(42.dp)),
-            Alignment.Center,
-        ) { Icon(ViolaFace, null, Modifier.size(78.dp), Viola.cream) }
-        Spacer(Modifier.height(36.dp))
-        Text("Your whole workspace,\nin your hand", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(12.dp))
-        Text("Tasks, clients, reports and your team, live.", style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, textAlign = TextAlign.Center)
-        Spacer(Modifier.weight(1.3f))
-        Column(Modifier.widthIn(max = 440.dp), Arrangement.spacedBy(12.dp)) {
-            MainButton("Open workspace", Modifier.fillMaxWidth(), onClick = onOpen)
-            QuietButton("Create account", Modifier.fillMaxWidth(), onClick = onCreate)
-        }
     }
 }
 

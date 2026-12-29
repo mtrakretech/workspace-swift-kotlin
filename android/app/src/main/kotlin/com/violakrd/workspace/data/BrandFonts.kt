@@ -1,6 +1,7 @@
 package com.violakrd.workspace.data
 
 import android.content.Context
+import android.graphics.Typeface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +35,12 @@ class BrandFonts(context: Context, private val http: WorkspaceHttp) {
     private fun family(files: List<Pair<String, FontWeight>>): FontFamily {
         val here = files.map { (name, weight) -> folder.resolve("$name.ttf") to weight }
         return if (here.all { it.first.exists() }) FontFamily(here.map { (file, weight) -> Font(file, weight) }) else FontFamily.Default
+    }
+
+    /** For drawing on paper. */
+    fun typeface(isArabic: Boolean, isBold: Boolean): Typeface {
+        val file = folder.resolve((if (isArabic) "ViolaKrd" else "ViolaEng") + (if (isBold) "-Bold" else "-Regular") + ".ttf")
+        return if (file.exists()) Typeface.createFromFile(file) else if (isBold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
     suspend fun fetchMissing() {
