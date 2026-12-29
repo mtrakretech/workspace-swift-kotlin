@@ -18,8 +18,12 @@ import com.violakrd.workspace.ui.inbox.InboxModel
 import com.violakrd.workspace.ui.production.ProductionModel
 import com.violakrd.workspace.ui.reports.ReportsModel
 import com.violakrd.workspace.ui.notes.NotesModel
+import com.violakrd.workspace.ui.sponsor.SponsorModel
 import com.violakrd.workspace.ui.time.TalkModel
 import com.violakrd.workspace.ui.time.WorkTimeModel
+import com.violakrd.workspace.ui.tools.InspirationModel
+import com.violakrd.workspace.ui.tools.PasswordsModel
+import com.violakrd.workspace.ui.tools.SupportModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -54,6 +58,11 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val workTime = WorkTimeModel(this)
     val talk = TalkModel(this)
     val notes = NotesModel(this)
+    val inspiration = InspirationModel(this)
+    val passwords = PasswordsModel(this)
+    val support = SupportModel(this)
+    val sponsor = SponsorModel(this)
+    val feedback = Remote(this) { workspace.feedback() }
     /** People who wait for a yes. Only a super admin may ask for them. */
     val approvals = Remote(this) { if (access.isAdmin) workspace.approvals() else emptyList() }
     /** A client whose account has no business yet: the server refuses Home and the calendar until an administrator links one. */
@@ -76,6 +85,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 if (areas.any { it in setOf("clients", "updates") }) clients.refresh()
                 if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
                 if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
+                if ("inspiration" in areas && inspiration.board.value != null) inspiration.board.refresh()
+                if ("support" in areas) support.refresh()
                 if ("settings" in areas) toolOrder.refresh()
                 if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
                 if ("app" in areas) graph.session.lookForUpdate()
@@ -102,6 +113,17 @@ class SignedIn(val graph: AppGraph, account: Account) {
         if (access.canOpen(Area.Calendar)) calendar.refresh()
     }
 
+    /** The person looks at a section, so its number of new things goes away. */
+    fun seen(section: String) {
+        val known = updates.value ?: return
+        val through = known.through[section] ?: return
+        if ((known.counts[section] ?: 0) == 0) return
+        scope.launch {
+            attempt { workspace.markSeen(section, through) }
+            updates.refresh()
+        }
+    }
+
     fun tell(text: String, isProblem: Boolean = false) {
         notices.tryEmit(Notice(text, isProblem))
     }
@@ -122,6 +144,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     fun close() {
         graph.music.stop()
+        passwords.lock()
         scope.cancel()
     }
 }

@@ -53,7 +53,8 @@ import com.violakrd.workspace.ui.theme.night
 import com.violakrd.workspace.ui.start.ApprovalContent
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaTheme
-import com.violakrd.workspace.ui.tools.ToolsContent
+import com.violakrd.workspace.ui.sponsor.*
+import com.violakrd.workspace.ui.tools.*
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.jsonObject
 import androidx.compose.ui.graphics.asImageBitmap
@@ -359,6 +360,42 @@ class ScreenPictures {
     @Config(qualifiers = tall, fontScale = 1.3f)
     fun profileOfClient() = picture("6-profile-client-large-text", Tab.Profile, topBar = true, content = profile(client))
     @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now, listOf(Applicant(3, "Lana Test", "lana@example.com"))) {} }
+
+    // Step 8
+    @kotlinx.serialization.Serializable private class Logins(val items: List<SavedLogin>)
+    @kotlinx.serialization.Serializable private class Board(val board: InspirationBoard)
+    private val logins get() = read("passwords", Logins.serializer()).items
+    private val board get() = read("inspiration", Board.serializer()).board
+    @Test fun passwordsLocked() = picture("b8-passwords-locked", Tab.Tools) { LockedContent(true, {}, {}, {}) }
+    @Test fun passwords() = picture("b8-passwords", Tab.Tools) { PasswordsContent(logins, null, {}, {}, {}, {}) }
+    @Test fun login() = picture("b8-password", Tab.Tools) { LoginContent(logins[0], {}, { _, _ -> }, {}, {}) }
+    @Test fun loginOfStaff() = picture("b8-password-staff", Tab.Tools) { LoginContent(logins[0], {}, { _, _ -> }, null, null, startsShown = true) }
+    @Test fun inspiration() = picture("b8-inspiration", Tab.Tools) { InspirationContent(board, null, {}, {}, {}, {}) }
+    @Test fun ideas() = picture("b8-ideas", Tab.Tools) { IdeasContent("Coffee shops", board.items, null, {}, {}, {}, {}, {}, {}, {}) }
+    @Test fun ideaForm() = picture("b8-idea-form") { FormBody("Add ideas", "Save", null, true, {}, {}) { IdeaFields(emptyList(), {}, "https://www.instagram.com/p/example", {}, "ڕووناکی گەرم", {}, "Fetching link cover…") } }
+    @Test fun idea() = picture("b8-idea") { IdeaDetails(board.items[0], {}, {}, {}, {}) }
+    @Test fun supportOfClient() = picture("b8-support-client", Tab.Tools) { SupportContent(read("support", SupportHome.serializer()).copy(isManager = false, phone = null), null, true, {}, {}, {}, {}, {}, {}) }
+    @Test fun supportOfManager() = picture("b8-support-manager", Tab.Tools) { SupportContent(read("support", SupportHome.serializer()), null, false, {}, {}, {}, {}, {}, {}) }
+    @Test fun supportTalk() = picture("b8-support-talk", Tab.Tools) { SupportTalkContent(read("support-thread", SupportTalk.serializer()), null, "Karo Test", true, "", {}, false, {}, {}, {}, {}, {}) }
+    @Test fun supportAsk() = picture("b8-support-ask") { FormBody("New conversation", "ناردن", null, false, {}, {}) { SupportQuestion(SupportLanguage.Kurdish, {}, "video") {} } }
+    @Test fun feedback() = picture("b8-feedback", Tab.Tools) { FeedbackContent(read("feedback", FeedbackPage.serializer()), null, {}, {}, {}) }
+    @Test fun feedbackForm() = picture("b8-feedback-form") { FormBody("Edit your rating", "Save rating", null, false, {}, {}) { FeedbackFields(4, {}, "زۆر باشە", {}, {}) } }
+    @Test fun services() = picture("b8-services", Tab.Tools) { ServicesScreen({}, startsWith = 2) }
+    @Test @Config(qualifiers = "w411dp-h1700dp-normal-long-notround-any-420dpi-keyshidden-nonav") fun packages() = picture("b8-packages", Tab.Tools) { PackagesScreen {} }
+    private fun sponsor(name: String, status: String = "running", isAdmin: Boolean = true) = picture(name, Tab.Tools) {
+        SponsorContent(read("sponsor-campaigns", Campaigns.serializer()), null, false, SponsorPeriod.Month, DayRange(LocalDate.of(2026, 12, 1), today), now, {}, { _, _ -> }, {}, if (isAdmin) ({}) else null, {}, startsWith = status)
+    }
+    @Test @Config(qualifiers = "w411dp-h1500dp-normal-long-notround-any-420dpi-keyshidden-nonav") fun sponsorOfAdmin() = sponsor("b8-sponsor", "")
+    @Test @Config(qualifiers = "w360dp-h1500dp-normal-long-notround-any-420dpi-keyshidden-nonav", fontScale = 1.3f) fun sponsorLargeText() = sponsor("b8-sponsor-large-text", "error", isAdmin = false)
+    @Test @Config(qualifiers = "w411dp-h1900dp-normal-long-notround-any-420dpi-keyshidden-nonav") fun campaign() = picture("b8-campaign", Tab.Tools) {
+        CampaignContent(read("sponsor-report", CampaignReport.serializer()), null, false, SponsorPeriod.Month, DayRange(LocalDate.of(2026, 12, 1), today), now, {}, {})
+    }
+    @Test @Config(qualifiers = "w411dp-h1100dp-normal-long-notround-any-420dpi-keyshidden-nonav") fun sponsorSettings() = picture("b8-sponsor-settings", Tab.Tools) {
+        SponsorSettingsContent(
+            SponsorSettings("https://ads.example.com", true), null, "https://ads.example.com", {}, "", {}, false, SponsorTest(false, listOf(SponsorTest.Step("health", true, version = "2.1"), SponsorTest.Step("accounts", false, "API key is wrong. Check Meta Ads API Settings."))),
+            listOf(SponsorClient(9, "Client Test", "client@example.com", business = "Test Cafe"), SponsorClient(10, "Old Test", "old@example.com", false)), null, {}, {}, {}, {}, {},
+        )
+    }
 }
 
 private const val tall = "w411dp-h2100dp-normal-long-notround-any-420dpi-keyshidden-nonav"

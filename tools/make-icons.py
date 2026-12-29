@@ -32,6 +32,10 @@ ICONS = {
     "Bold": "bold", "Italic": "italic", "Heading": "heading", "Bullets": "list", "Numbers": "list-ordered", "Checks": "list-checks",
     "Table": "table-2", "Marker": "highlighter", "Eraser": "eraser", "Minus": "minus", "Arrow": "arrow-up-right", "Square": "square",
     "Circle": "circle", "Scan": "scan-line", "Compose": "square-pen", "Play": "play", "Pause": "pause",
+    "Washer": "washing-machine", "Boxes": "boxes", "Gift": "gift", "Fork": "utensils", "Dumbbell": "dumbbell", "Coffee": "coffee", "Glass": "glass-water",
+    "Flower": "flower-2", "Armchair": "armchair", "Building": "building-2", "Car": "car", "Gem": "gem", "Chip": "cpu", "Pulse": "heart-pulse", "Shirt": "shirt",
+    "School": "graduation-cap", "Plane": "plane", "Bed": "bed-double", "Bank": "landmark", "Paw": "paw-print", "Game": "gamepad-2", "Package": "package",
+    "Wrench": "wrench", "Bag": "shopping-bag", "Bulb": "lightbulb", "Code": "code-xml", "Store": "store", "Phone": "phone", "Copy": "copy", "Order": "arrow-down-wide-narrow",
 }
 
 

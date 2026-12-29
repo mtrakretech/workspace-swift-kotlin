@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -166,6 +167,92 @@ public class Workspace(public val http: WorkspaceHttp) {
         if (file.size !in 1..(10L shl 20)) throw WorkspaceError.Invalid("Choose a file of 10 MB at most.", emptyMap())
         return WorkspaceJson.decodeFromJsonElement(NoteFile.serializer(), http.write("POST", "workspace/note-attachments", noteForm(file)))
     }
+
+    // Inspiration
+
+    public suspend fun inspiration(): InspirationBoard = http.get("workspace/inspiration", BoardAnswer.serializer(), team).board ?: InspirationBoard()
+
+    /**
+     * Changes the board as it is on the server at this moment. When somebody else is faster the server refuses with 409
+     * and nothing is written, so the same change goes into their newer board.
+     */
+    public suspend fun change(what: (InspirationBoard) -> InspirationBoard): InspirationBoard {
+        repeat(3) { turn ->
+            val now = inspiration()
+            val next = what(now)
+            if (next == now) return now
+            if (next.items.size > 2000) throw WorkspaceError.Invalid("The board is full with 2,000 ideas.", emptyMap())
+            try {
+                val answer = http.write("POST", "workspace/inspiration", WorkspaceJson.encodeToString(InspirationBoard.serializer(), next).toRequestBody("application/json".toMediaType()), team)
+                return WorkspaceJson.decodeFromJsonElement(BoardAnswer.serializer(), answer).board ?: next
+            } catch (problem: WorkspaceError.Server) {
+                if (problem.status != 409 || turn == 2) throw problem
+            }
+        }
+        throw WorkspaceError.Unreadable()
+    }
+
+    /** Returns the picture's address on the server. */
+    public suspend fun addPicture(file: Upload): String {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("image", file.name, file.body()).build()
+        return ((http.write("POST", "workspace/inspiration/images", form, team) as? JsonObject)?.get("url") as? JsonPrimitive)?.contentOrNull ?: throw WorkspaceError.Unreadable()
+    }
+
+    /** The cover of a post on Instagram and such. Null when the page keeps it to itself. */
+    public suspend fun linkCover(link: String): String? {
+        val body = texts("url" to link).toString().toRequestBody("application/json".toMediaType())
+        return ((http.write("POST", "workspace/inspiration/preview", body, team) as? JsonObject)?.get("image") as? JsonPrimitive)?.contentOrNull
+    }
+
+    /** Only the team and an administrator get this tool, and they share one board. */
+    private val team = mapOf("team" to "1")
+
+    // Password Manager
+
+    public suspend fun logins(): List<SavedLogin> = http.get("workspace/passwords", SavedLogins.serializer()).items
+    public suspend fun save(login: SavedLogin) { http.post("workspace/passwords", login.body()) }
+    public suspend fun delete(login: SavedLogin) { http.post("workspace/passwords", JsonObject(mapOf("id" to JsonPrimitive(login.id), "delete" to JsonPrimitive(true)))) }
+
+    // Support
+
+    public suspend fun support(): SupportHome = http.get("workspace/support", SupportHome.serializer())
+    public suspend fun supportTalk(id: String): SupportTalk = http.get("workspace/support/$id", SupportTalk.serializer())
+    public suspend fun supportDirectory(): SupportDirectory = http.get("workspace/support/directory", SupportDirectory.serializer())
+
+    /** A client writes about a [topic]; a manager writes to [to] with the topic `direct`. Returns the conversation. */
+    public suspend fun startSupport(topic: String, language: SupportLanguage, words: String, to: Recipients = Recipients()): String {
+        val answer = http.post("workspace/support", JsonObject(texts("topic" to topic, "language" to language.code, "body" to words.trim()) + to.parts()))
+        return ((answer as? JsonObject)?.get("id") as? JsonPrimitive)?.contentOrNull ?: throw WorkspaceError.Unreadable()
+    }
+
+    /** Null leaves it to the topic who gets the conversation. */
+    public suspend fun acceptSupport(id: String, to: Recipients?) { http.post("workspace/support/$id/approve", JsonObject(to?.parts().orEmpty())) }
+    public suspend fun replySupport(id: String, words: String) { http.post("workspace/support/$id/reply", texts("body" to words.trim())) }
+
+    // Feedback
+
+    public suspend fun feedback(): FeedbackPage = http.get("workspace/feedback", FeedbackPage.serializer())
+
+    public suspend fun sendFeedback(rating: Int, words: String) {
+        http.post("workspace/feedback", JsonObject(mapOf("rating" to JsonPrimitive(rating), "message" to JsonPrimitive(words.trim()), "share_publicly" to JsonPrimitive(true))))
+    }
+
+    public suspend fun deleteFeedback() { http.post("workspace/feedback/delete") }
+
+    // Live Sponsor
+
+    /** [isFresh] asks Meta now. Otherwise an answer can be ten minutes old. */
+    public suspend fun campaigns(from: LocalDate, until: LocalDate, isFresh: Boolean = false): Campaigns =
+        http.get("workspace/meta-ads/campaigns", Campaigns.serializer(), mapOf("since" to "$from", "until" to "$until", "fresh" to "1".takeIf { isFresh }))
+    public suspend fun campaign(id: String, from: LocalDate, until: LocalDate, isFresh: Boolean = false): CampaignReport =
+        http.get("workspace/meta-ads/report", CampaignReport.serializer(), mapOf("campaign_id" to id, "since" to "$from", "until" to "$until", "fresh" to "1".takeIf { isFresh }))
+    public suspend fun sponsorSettings(): SponsorSettings = http.get("workspace/meta-ads/settings", SponsorSettings.serializer())
+    /** An empty [key] keeps the one the server has. */
+    public suspend fun saveSponsor(address: String, key: String) { http.post("workspace/meta-ads/settings", texts("base_url" to address.trim(), "api_key" to key)) }
+    public suspend fun testSponsor(): SponsorTest = WorkspaceJson.decodeFromJsonElement(SponsorTest.serializer(), http.post("workspace/meta-ads/test"))
+    public suspend fun sponsorClients(): List<SponsorClient> = http.get("workspace/meta-ads/clients", SponsorClients.serializer()).users
+    public suspend fun sponsorPages(client: Int): SponsorPages = http.get("workspace/meta-ads/users/$client", SponsorPages.serializer())
+    public suspend fun saveSponsorPages(client: Int, pages: Set<String>) { http.post("workspace/meta-ads/users/$client", JsonObject(mapOf("page_ids" to JsonArray(pages.map(::JsonPrimitive))))) }
 
     public suspend fun weather(city: City): Weather = http.get("weather/${city.name}", Weather.serializer())
 
@@ -432,3 +519,5 @@ public class Workspace(public val http: WorkspaceHttp) {
 
     public fun file(link: String?): HttpUrl? = http.resolve(link)
 }
+
+@kotlinx.serialization.Serializable private data class BoardAnswer(val board: InspirationBoard? = null)

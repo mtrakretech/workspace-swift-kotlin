@@ -13,11 +13,10 @@ import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
 import com.violakrd.workspace.ui.planning.DayRange
+import java.time.YearMonth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.YearMonth
 
 /** What waits for an editor or a post, and how far each client is between two days. */
 @Stable
@@ -29,13 +28,7 @@ class ProductionModel(private val person: SignedIn) {
 
     fun open() {
         board.refresh()
-        val updates = person.updates.value ?: return
-        val through = updates.through["production"] ?: return
-        if (updates.production == 0) return
-        person.scope.launch {
-            person.attempt { person.workspace.markSeen("production", through) }
-            person.updates.refresh()
-        }
+        person.seen("production")
     }
 
     fun choose(range: DayRange) {

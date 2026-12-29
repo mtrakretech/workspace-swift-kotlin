@@ -165,8 +165,8 @@ public class WorkspaceHttp(
      * Sends a change. A 419 means the server refused the token before doing anything, so it is sent once more with a
      * fresh one. No other failure is repeated: the change may already have been saved.
      */
-    public suspend fun write(method: String, path: String, body: RequestBody): JsonElement {
-        fun request(csrf: String) = json(path).newBuilder().header("X-CSRF-TOKEN", csrf).method(method, body).build()
+    public suspend fun write(method: String, path: String, body: RequestBody, query: Map<String, String?> = emptyMap()): JsonElement {
+        fun request(csrf: String) = json(path, query).newBuilder().header("X-CSRF-TOKEN", csrf).method(method, body).build()
         var answer = send(request(csrf()))
         if (answer.status == 419) answer = send(request(csrf(refresh = true)))
         // "Back to where you were" is how the calendar says a change was saved.

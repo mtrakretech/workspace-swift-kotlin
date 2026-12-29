@@ -280,4 +280,43 @@ class BehaviourTest {
         assertEquals(1, moments.last())
         assertEquals(listOf(1, 2, 3, 2, 3, 2, 1), moments.fold(emptyList<Int>()) { seen, one -> if (seen.lastOrNull() == one) seen else seen + one })
     }
+
+    @Test fun `a password stays hidden until it is asked for, and staff cannot change it`() {
+        val login = SavedLogin(1, "Test Service", "https://service.example.com", "team@example.com", "not-a-real-one")
+        val copied = mutableListOf<String>()
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.tools.LoginContent(login, {}, { words, _ -> copied += words }, null, null) } }
+        rule.onNodeWithText("not-a-real-one").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Copy password").performClick()
+        assertEquals(listOf("not-a-real-one"), copied)
+        rule.onNodeWithText("not-a-real-one").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Show password").performClick()
+        rule.onNodeWithText("not-a-real-one").assertExists()
+        rule.onNodeWithContentDescription("Edit").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Delete").assertDoesNotExist()
+    }
+
+    @Test fun `a support link opens its conversation, and only the team reaches the passwords`() {
+        val navigator = navigator()
+        assertTrue(navigator.to("/?support=33333333-3333-4333-8333-333333333333", client))
+        assertEquals(Place.SupportTalk("33333333-3333-4333-8333-333333333333"), navigator.top)
+        assertFalse(navigator().to("/?tool=password-manager", client))
+        assertFalse(navigator().to("/?tool=inspiration", client))
+        val open = navigator()
+        assertTrue(open.to("/?tool=password-manager", admin))
+        assertEquals(Place.Passwords, open.top)
+    }
+
+    @Test fun `campaigns are found by status and by words`() {
+        val data = WorkspaceJson.decodeFromString(Campaigns.serializer(), java.io.File(System.getProperty("fixtures"), "sponsor-campaigns.json").readText())
+        val days = com.violakrd.workspace.ui.planning.DayRange(java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 28))
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.sponsor.SponsorContent(data, null, false, SponsorPeriod.Month, days, java.time.Instant.parse("2026-12-28T11:00:00Z"), {}, { _, _ -> }, {}, null, {}) } }
+        rule.onNodeWithText("Winter offer").assertExists()
+        rule.onNodeWithText("Payment failed. Check the card.").assertDoesNotExist()
+        rule.onNodeWithText("Error 1").performClick()
+        rule.onNodeWithText("Payment failed. Check the card.").assertExists()
+        rule.onNodeWithText("Winter offer").assertDoesNotExist()
+        rule.onNodeWithText("Search campaigns").performTextInput("winter")
+        rule.onNodeWithText("Show all 1").performClick()
+        rule.onNodeWithText("Winter offer").assertExists()
+    }
 }

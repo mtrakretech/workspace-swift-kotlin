@@ -11,6 +11,8 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -150,9 +152,12 @@ internal fun ChoiceSheet(title: String, options: List<Option>, chosen: Set<Int>,
 /** A few short choices side by side. */
 @Composable
 fun <T> Chips(options: List<Pair<T, String>>, chosen: T, onChoose: (T) -> Unit) {
+    // The chosen one can be further along the row than the screen is wide.
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { place.bringIntoView() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), Arrangement.spacedBy(8.dp)) {
         for ((value, name) in options) FilterChip(
-            value == chosen, { onChoose(value) }, { Text(name) }, shape = CircleShape,
+            value == chosen, { onChoose(value) }, { Text(name) }, if (value == chosen) Modifier.bringIntoViewRequester(place) else Modifier, shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
         )
     }

@@ -36,6 +36,17 @@ sealed interface Place : NavKey {
     @Serializable data object LateWork : Place
     @Serializable data object Notes : Place
     @Serializable data class OneNote(val id: String) : Place
+    @Serializable data object Inspiration : Place
+    @Serializable data class Ideas(val category: String) : Place
+    @Serializable data object Passwords : Place
+    @Serializable data object Support : Place
+    @Serializable data class SupportTalk(val id: String) : Place
+    @Serializable data object Feedback : Place
+    @Serializable data object Services : Place
+    @Serializable data object Packages : Place
+    @Serializable data object Sponsor : Place
+    @Serializable data class Campaign(val id: String) : Place
+    @Serializable data object SponsorSettings : Place
     @Serializable data object WorkTimer : Place
     @Serializable data object ManageAttendance : Place
     @Serializable data object TalkWithManager : Place
@@ -141,20 +152,20 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.LateWork -> Tab.Calendar to Place.LateWork
     Area.CalendarSettings -> Tab.Profile to Place.Later("Calendar settings")
     Area.ClientAssets -> Tab.Tools to Place.Clients
-    Area.Inspiration -> Tab.Tools to Place.Later("Inspiration")
-    Area.Passwords -> Tab.Tools to Place.Later("Password Manager")
-    Area.Feedback -> Tab.Tools to Place.Later("Feedback")
+    Area.Inspiration -> Tab.Tools to Place.Inspiration
+    Area.Passwords -> Tab.Tools to Place.Passwords
+    Area.Feedback -> Tab.Tools to Place.Feedback
     Area.AttendanceRequests -> Tab.Tools to Place.TalkWithManager
     Area.LogoBrief -> Tab.Tools to Place.Later("Logo Branding Brief")
     Area.WorkTimer -> Tab.Tools to Place.WorkTimer
     Area.TeamAttendance -> Tab.Tools to Place.ManageAttendance
     Area.Notes -> Tab.Tools to Place.Notes
-    Area.Services -> Tab.Tools to Place.Later("Viola Services")
-    Area.Packages -> Tab.Tools to Place.Later("Viola Packages")
-    Area.Support -> Tab.Tools to Place.Later("Support")
+    Area.Services -> Tab.Tools to Place.Services
+    Area.Packages -> Tab.Tools to Place.Packages
+    Area.Support -> Tab.Tools to Place.Support
     Area.MonthlyReport -> Tab.Tools to Place.Later("Monthly Report")
     Area.SocialBrief -> Tab.Tools to Place.Later("Social Media Brief")
-    Area.LiveSponsor -> Tab.Tools to Place.Later("Live Sponsor")
+    Area.LiveSponsor -> Tab.Tools to Place.Sponsor
     Area.BrandingPresentation -> Tab.Tools to Place.Later("Branding Presentation")
     Area.FontStudio -> Tab.Tools to Place.Later("Font")
     Area.BioLink -> Tab.Tools to Place.Later("Bio Link")
@@ -198,7 +209,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         }
         is Destination.Conversation -> go(Area.Assistant)
         is Destination.Story -> go(Area.Home, Place.Later("Story"))
-        is Destination.SupportThread -> go(Area.Support, Place.Later("Support"))
+        is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users, Place.Later("Users"))
         Destination.Unknown -> go(Area.Inbox)
     }

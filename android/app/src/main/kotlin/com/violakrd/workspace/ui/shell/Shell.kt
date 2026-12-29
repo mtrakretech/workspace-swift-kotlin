@@ -73,7 +73,8 @@ import com.violakrd.workspace.ui.notes.NotesScreen
 import com.violakrd.workspace.ui.time.ManageAttendanceScreen
 import com.violakrd.workspace.ui.time.TalkScreen
 import com.violakrd.workspace.ui.time.WorkTimerScreen
-import com.violakrd.workspace.ui.tools.ToolsScreen
+import com.violakrd.workspace.ui.sponsor.*
+import com.violakrd.workspace.ui.tools.*
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
@@ -204,6 +205,17 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)
         Place.Notes -> NotesScreen(person, { navigator.open(Place.OneNote(it)) }, navigator::back)
         is Place.OneNote -> NoteScreen(person, place.id, navigator::back)
+        Place.Inspiration -> InspirationScreen(person, { navigator.open(Place.Ideas(it)) }, navigator::back)
+        is Place.Ideas -> IdeasScreen(person, place.category, navigator::back)
+        Place.Passwords -> PasswordsScreen(person, navigator::back)
+        Place.Support -> SupportScreen(person, { navigator.open(Place.SupportTalk(it)) }, navigator::back)
+        is Place.SupportTalk -> SupportTalkScreen(person, place.id, navigator::back)
+        Place.Feedback -> FeedbackScreen(person, navigator::back)
+        Place.Services -> ServicesScreen(navigator::back)
+        Place.Packages -> PackagesScreen(navigator::back)
+        Place.Sponsor -> SponsorScreen(person, { navigator.open(Place.Campaign(it)) }, { navigator.open(Place.SponsorSettings) }, navigator::back)
+        is Place.Campaign -> CampaignScreen(person, place.id, navigator::back)
+        Place.SponsorSettings -> SponsorSettingsScreen(person, navigator::back)
         Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, navigator::back)
         Place.ManageAttendance -> ManageAttendanceScreen(person, navigator::back)
         Place.TalkWithManager -> TalkScreen(person, navigator::back)

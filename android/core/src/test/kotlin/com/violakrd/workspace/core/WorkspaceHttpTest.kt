@@ -80,6 +80,25 @@ class WorkspaceHttpTest {
         assertEquals(3, server.requestCount)
     }
 
+    @Test fun `a change of the team's board goes into the newest board`() = runBlocking {
+        http.useToken("t1")
+        fun board(revision: Int, vararg names: String) = """{"board":{"revision":$revision,"items":[],"categories":[${names.joinToString { "{\"id\":\"custom-$it\",\"name\":\"$it\"}" }}]}}"""
+        answer(board(4, "a"))
+        answer("""{"message":"The team board changed. Reload Inspiration before saving again."}""", 409)
+        answer(board(5, "a", "b"))
+        answer(board(6, "a", "b", "c"))
+        val saved = Workspace(http).change { it.with(InspirationBoard.Category("custom-c", "c")) }
+        assertEquals(listOf("a", "b", "c"), saved.categories.map { it.name })
+        repeat(3) { assertEquals("/clients-calendar/workspace/inspiration?team=1", server.takeRequest().target) }
+        val sent = WorkspaceJson.decodeFromString(InspirationBoard.serializer(), server.takeRequest().body!!.utf8())
+        assertEquals(5, sent.revision)
+        assertEquals(listOf("a", "b", "c"), sent.categories.map { it.name })
+        // Without the newest board nothing is written.
+        answer("", 500)
+        fails<WorkspaceError> { Workspace(http).change { it.withoutIdea("x") } }
+        assertEquals(5, server.requestCount)
+    }
+
     @Test fun `a row that somebody else saved first keeps both changes`() = runBlocking {
         answer(html("production-month"))
         http.useToken("t1")
