@@ -148,7 +148,7 @@ public protocol FallbackSource: Sendable {
 public enum No: FallbackSource { public static var value: Bool { false } }
 public enum Yes: FallbackSource { public static var value: Bool { true } }
 /// A yes or no that comes straight from the database, where it is a 1 or a 0.
-public struct LooseBool: Decodable, Sendable {
+public struct LooseBool: Decodable, Sendable, Equatable {
     public var isTrue: Bool
     public init(_ isTrue: Bool) { self.isTrue = isTrue }
     public init(from decoder: any Decoder) throws {

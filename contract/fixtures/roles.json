@@ -1,0 +1,9 @@
+{"component":"Roles/Index","version":"v1","url":"/clients-calendar/roles","props":{
+ "roles":[
+  {"id":1,"name":"Super Admin","slug":"super-admin","description":"Can do everything","permissions":[{"id":1,"name":"View tasks","slug":"view-tasks","group":"Tasks"},{"id":2,"name":"Create tasks","slug":"create-tasks","group":"Tasks"},{"id":3,"name":"View reports","slug":"view-reports","group":"Reports"}]},
+  {"id":2,"name":"Employee","slug":"employee","description":null,"permissions":[]},
+  {"id":3,"name":"Designer","slug":"designer","description":"Makes the designs","permissions":[{"id":1,"name":"View tasks","slug":"view-tasks","group":"Tasks"}]},
+  {"id":6,"name":"Manager","slug":"manager","description":"Plans the month with the clients","permissions":[{"id":1,"name":"View tasks","slug":"view-tasks","group":"Tasks"},{"id":2,"name":"Create tasks","slug":"create-tasks","group":"Tasks"}]}
+ ],
+ "permissions":{"Tasks":[{"id":2,"name":"Create tasks","slug":"create-tasks","group":"Tasks"},{"id":1,"name":"View tasks","slug":"view-tasks","group":"Tasks"}],"Reports":[{"id":3,"name":"View reports","slug":"view-reports","group":"Reports"}]}
+}}

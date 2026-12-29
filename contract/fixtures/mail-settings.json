@@ -1,0 +1,1 @@
+{"settings":{"host":"smtp.example.com","port":587,"username":"post@example.com","from":"post@example.com","default_role":5,"notify":"admin@example.com","selected":0,"templates":[{"name":"Default","subject":"Your code","body":"Hello {{name}}, your code is {{code}}."}],"password_set":true},"roles":[{"id":5,"name":"Client"}]}

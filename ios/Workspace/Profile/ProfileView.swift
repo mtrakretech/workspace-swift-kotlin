@@ -33,14 +33,14 @@ struct ProfileView: View {
 
                 if access.isAdmin {
                     title("Workspace administration")
-                    row(.users, "person.2", "Users", "Manage workspace accounts", 2)
+                    row(.users, "person.2", "Users", "Manage workspace accounts", 2, count: person.waiting.value?.count ?? 0)
                     row(.roles, "shield", "Roles", "Manage roles and permissions", 1)
                     row(.activityLog, "list.bullet.clipboard", "Activity log", "Review sign-ins and workspace activity", 0, count: person.updates.value?.counts["activity-log"] ?? 0)
                     row(.storySettings, "circle.dashed", "Stories", "Who can watch, post and manage stories", 1)
                     row(.telegram, "paperplane", "Telegram", "Messages the workspace sends", 2)
                     row(.seo, "globe", "SEO Viola", "Browser tab and link previews", 0)
-                    row(.storage, "internaldrive", "Storage", "What fills the server", 1)
                 }
+                ProfileRow(icon: "internaldrive", title: "Storage", words: access.isAdmin ? "What fills this phone and the server" : "What this phone keeps", place: 1) { navigator.open(.storage) }
                 ProfileRow(icon: "rectangle.portrait.and.arrow.right", title: "Log Out", words: nil, place: 2, tint: Color(hex: 0xFB7185)) { isAsking = true }
                     .confirmationDialog("Log out of Viola? Everything saved on this phone for your account is removed.", isPresented: $isAsking, titleVisibility: .visible) {
                         Button("Log Out", role: .destructive, action: app.signOut)

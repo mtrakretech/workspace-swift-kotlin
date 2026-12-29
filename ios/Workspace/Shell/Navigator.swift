@@ -47,6 +47,17 @@ enum Place: Hashable {
     case sponsorSettings
     case monthlyReport
     case reportClient(id: String)
+    case members
+    case mailSettings
+    case roles
+    case announcements
+    case dailyMessages
+    case reminderText
+    case storySettings
+    case siteWords
+    case storage
+    case telegram
+    case calendarSettings
     case fontStudio
     case branding
     case presentation(id: String)
@@ -211,17 +222,17 @@ extension Area {
         case .brandingPresentation: (.tools, .branding)
         case .fontStudio: (.tools, .fontStudio)
         case .bioLink: (.tools, .bioPages)
-        case .calendarSettings: (.profile, .later(title: "Calendar settings"))
-        case .users: (.profile, .later(title: "Users"))
-        case .roles: (.profile, .later(title: "Roles"))
-        case .telegram: (.profile, .later(title: "Telegram"))
+        case .calendarSettings: (.profile, .calendarSettings)
+        case .users: (.profile, .members)
+        case .roles: (.profile, .roles)
+        case .telegram: (.profile, .telegram)
         case .activityLog: (.profile, .activityLog)
         case .screenTime: (.profile, .screenTime)
         case .storyArchive: (.profile, .storyArchive)
-        case .announcements: (.profile, .later(title: "Announcements"))
-        case .storySettings: (.profile, .later(title: "Stories"))
-        case .seo: (.profile, .later(title: "SEO Viola"))
-        case .storage: (.profile, .later(title: "Storage"))
+        case .announcements: (.profile, .announcements)
+        case .storySettings: (.profile, .storySettings)
+        case .seo: (.profile, .siteWords)
+        case .storage: (.profile, .storage)
         }
     }
 

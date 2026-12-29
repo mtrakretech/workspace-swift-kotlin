@@ -38,12 +38,12 @@ enum Demo {
         let areas: [String: Area] = [
             "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets, "reports": .reports, "late-work": .lateWork,
             "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support, "feedback": .feedback, "services": .services,
-            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio,
+            "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor, "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio, "users": .users, "roles": .roles, "announcements": .announcements, "story-settings": .storySettings, "seo": .seo, "telegram": .telegram, "calendar-settings": .calendarSettings, "storage": .storage,
         ]
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]), "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
             "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]), "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
-            "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]), "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
+            "daily": (.profile, [.dailyMessages]), "mail": (.profile, [.mailSettings]), "presentation": (.tools, [.branding, .presentation(id: "a1b2c3")]), "bio-profile": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-links": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-looks": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]), "bio-numbers": (.tools, [.bioPages, .bioPage(slug: "cedar-cafe")]),
         ]
         let parts: [String: BioEditor.Part] = ["bio-links": .links, "bio-looks": .looks, "bio-numbers": .numbers]
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
@@ -107,6 +107,20 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("monthly-report/api/keys"): return text(#"{"count":2}"#)
         case _ where path.hasSuffix("meta-ads/campaigns"): return try file("campaigns")
         case _ where path.hasSuffix("meta-ads/report"): return try file("campaign")
+        case _ where path.hasSuffix("settings/telegram"): return try page("telegram")
+        case _ where path.hasSuffix("clients-calendar/settings"): return try page("calendar-settings")
+        case _ where path.hasSuffix("/users"): return try page("users")
+        case _ where path.hasSuffix("/roles"): return try page("roles")
+        case _ where path.hasSuffix("approval-requests"): return text(#"{"users":[{"id":10,"name":"Lana Test","email":"lana@example.com"}]}"#)
+        case _ where path.hasSuffix("attendance/employees"): return text(#"{"employees":[{"employee_id":"7","name":"Rona Test"},{"employee_id":"9","name":"Dilan Test"}]}"#)
+        case _ where path.hasSuffix("workspace/mail-settings"): return try file("mail-settings")
+        case _ where path.hasSuffix("notifications/campaigns"): return try file(request.url?.query()?.contains("id=") == true ? "announcement-reach" : "announcements")
+        case _ where path.hasSuffix("notifications/daily-settings"): return try file("daily-messages")
+        case _ where path.hasSuffix("notifications/reminder-settings"): return text(#"{"title":"Reminder","message":"{client} · {note}","sound":"chime","push":true}"#)
+        case _ where path.hasSuffix("notifications/delivery-health"): return text(#"{"devices":{"apple":9,"android":6,"web":4},"queued":0,"failed":1,"recent":[]}"#)
+        case _ where path.hasSuffix("stories/settings"): return try file("story-rules")
+        case _ where path.hasSuffix("workspace/seo"): return text(##"{"title":"Viola Workspace","description":"One place for the whole team.","theme_color":"#080808","robots":"noindex"}"##)
+        case _ where path.hasSuffix("workspace/storage"): return text(#"{"rows":[{"label":"Private Calendar files","bytes":2400000000,"guidance":"Keep: workspace uploads and private files."},{"label":"Logs","bytes":84000000,"guidance":"Check retention before rotating."}],"measuredAt":"2026-12-28T11:20:00Z"}"#)
         case _ where path.hasSuffix("workspace/fonts"): return text(#"{"files":[{"id":"1","name":"Cedar Sans Bold.ttf"}]}"#)
         case _ where path.hasSuffix("branding-presentation/api.php"):
             let query = request.url?.query() ?? ""

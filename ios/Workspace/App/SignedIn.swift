@@ -23,6 +23,8 @@ final class SignedIn {
     let updates: Remote<SectionUpdates>
     let toolOrder: Remote<[String]>
     let inbox: Remote<Inbox>
+    /// People who signed up and wait for an administrator.
+    let waiting: Remote<[WaitingPerson]>
     @ObservationIgnored private(set) var calendar: CalendarModel!
     @ObservationIgnored private(set) var production: ProductionModel!
     @ObservationIgnored private(set) var clients: ClientsModel!
@@ -44,6 +46,7 @@ final class SignedIn {
         updates = Remote(app, kept: workspace.keptSectionUpdates) { try await workspace.sectionUpdates() }
         toolOrder = Remote(app) { try await workspace.toolOrder() }
         inbox = Remote(app) { try await workspace.inbox() }
+        waiting = Remote(app) { try await workspace.waitingPeople() }
         calendar = CalendarModel(app: app, workspace: workspace)
         production = ProductionModel(person: self)
         clients = ClientsModel(person: self)
@@ -123,8 +126,11 @@ final class SignedIn {
         async let updates: Void = updates.refresh()
         async let order: Void = toolOrder.refresh()
         async let month: Void = calendar.refresh()
-        _ = await (home, inbox, updates, order, month)
+        async let people: Void = refreshWaiting()
+        _ = await (home, inbox, updates, order, month, people)
     }
+
+    private func refreshWaiting() async { if access.isAdmin { await waiting.refresh() } }
 
     func refreshHome() async {
         async let page: Void = home.refresh()
@@ -150,6 +156,7 @@ final class SignedIn {
             await calendar.refresh()
         }
         if areas.contains("attendance") { await refreshAttendance() }
+        if areas.contains("people") { await refreshWaiting() }
         if areas.contains("inbox") { await inbox.refresh() }
         if areas.contains("production") { await production.refresh() }
         if !areas.isDisjoint(with: ["clients", "updates"]) { await clients.refresh() }
