@@ -1,0 +1,5 @@
+{"profiles":[
+ {"slug":"default","clientId":null,"title":"Our Studio","avatar":"","links":5,"updatedAt":"2026-12-20T09:15:00.000Z","views":812,"clicks":301,"address":null,"look":{"page":"#ecebe7","panel":"#fafaf7","button":"#ffffff","text":"#22231f","radius":32,"photo":"circle","fit":"cover","links":["Instagram","WhatsApp","Website"]}},
+ {"slug":"cedar-cafe","clientId":"12","title":"Cedar Cafe","avatar":"/uploads/cedar.png","links":4,"updatedAt":"2026-12-27T18:40:00.000Z","views":1240,"clicks":655,"address":{"name":"cedar","ready":true},"look":{"page":"#1f1510","panel":"#3b271c","button":"#4d3527","text":"#fbeee0","radius":24,"photo":"rounded","fit":"contain","links":["Menu","WhatsApp","Find us"]}},
+ {"slug":"blue-hill","clientId":"14","title":"Blue Hill Homes","avatar":"","links":2,"updatedAt":null,"views":0,"clicks":0,"address":{"name":"bluehill","ready":false},"look":{"page":"#a9bccb","panel":"#eef6fc","button":"#ffffff","text":"#17364f","radius":18,"photo":"square","fit":"cover","links":["Call us","Projects"]}}
+]}

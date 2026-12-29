@@ -21,6 +21,7 @@ extension Day: @retroactive Identifiable {
 /// The calendar never has the winter's colours, as on the website.
 struct CalendarView: View {
     @Environment(SignedIn.self) private var person
+    @Environment(Navigator.self) private var navigator
     @State private var day: Day?
     @State private var kind: WorkFilter?
     @State private var choosing: Narrowing?
@@ -54,6 +55,8 @@ struct CalendarView: View {
         .refreshable { await model.refresh() }
         .navigationTitle("Calendar")
         .sheet(item: $day) { DaySheet(day: $0) }
+        // A link or a notification led somewhere else, so nothing of this page stays open over it.
+        .onChange(of: navigator.tab) { if navigator.tab != .calendar { (day, adding, choosing) = (nil, nil, nil) } }
         .sheet(item: $adding) { $0.form(person.calendar.lists) }
         .sheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
         .onChange(of: model.dayToOpen, initial: true) {

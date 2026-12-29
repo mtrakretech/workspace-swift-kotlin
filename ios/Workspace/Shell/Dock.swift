@@ -175,7 +175,7 @@ struct Page: ViewModifier {
             .safeAreaInset(edge: .top, spacing: 0) { if hasTopBar { Color.clear.frame(height: TopBar.height + 14) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.height + 6) }
             .background { PageBack() }
-            .toolbar(hasTopBar ? .hidden : .automatic, for: .navigationBar)
+            .toolbar(hasTopBar ? .hidden : .automatic, for: .navigationBar).toolbarTitleDisplayMode(.inline)
     }
 }
 

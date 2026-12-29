@@ -78,6 +78,7 @@ private nonisolated struct DemoTransport: Transport {
         func text(_ text: String) -> Answer { Answer(status: 200, body: Data(text.utf8)) }
         /// The first read of a page is a web page with the data inside.
         func page(_ name: String) throws -> Answer {
+            if request.value(forHTTPHeaderField: "X-Inertia") != nil { return try file(name) }
             let data = String(decoding: try file(name).body, as: UTF8.self)
             return text("<div id=\"app\" data-page=\"\(data.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;"))\"></div>")
         }
