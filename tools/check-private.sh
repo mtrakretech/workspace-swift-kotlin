@@ -11,7 +11,7 @@ secrets='-----BEGIN [A-Z ]*PRIVATE'' KEY|gh[pousr]_[A-Za-z0-9]{30,}|github''_pat
 emails='[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
 paths='/home/u''[0-9]{6,}|/run''/media/'
 # `this@Name.member` is Kotlin and no address.
-allowed='(^|:)this@[A-Z][A-Za-z]*\.[a-z]+$|@(example\.(com|org)|[A-Za-z0-9.-]*\.example)\b|noreply@|git@github\.com|@[0-9.]+x?\.(png|json)'
+allowed='(^|:)this@[A-Z][A-Za-z]*(\.[A-Za-z]+)+$|@(example\.(com|org)|[A-Za-z0-9.-]*\.example)\b|noreply@|git@github\.com|@[0-9.]+x?\.(png|json)'
 
 failed=0
 report() { echo "Found in $1:"; echo "$2" | sed 's/^/  /'; failed=1; }
