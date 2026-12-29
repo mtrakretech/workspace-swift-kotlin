@@ -334,7 +334,7 @@ private struct CardFace: View {
                 }
                 if card.kind.isWritten {
                     if let text = card.content, !text.isEmpty {
-                        Text(text.boardText).font(.note).foregroundStyle(.white.opacity(0.86)).lineLimit(14).multilineTextAlignment(text.readsFromRight ? .trailing : .leading)
+                        Text(text.boardText).font(.note).foregroundStyle(.white.opacity(0.86)).lineLimit(14).sided(like: text)
                             .frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading)
                     } else {
                         Text("Empty").font(.note).foregroundStyle(Look.faint)

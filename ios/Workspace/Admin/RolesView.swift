@@ -90,7 +90,7 @@ private struct RoleSheet: View {
             }
         ) {
             Section {
-                TextField("Manager", text: $name).named("Name"); TextField("Optional", text: $about, axis: .vertical).lineLimit(1 ... 4).named("What this role is for")
+                TextField("Manager", text: $name).named("Name"); TextField("Optional", text: $about, axis: .vertical).sided(like: about).lineLimit(1 ... 4).named("What this role is for")
             }
             ForEach(groups) { group in
                 Section {

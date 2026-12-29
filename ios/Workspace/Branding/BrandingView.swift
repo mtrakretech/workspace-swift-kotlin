@@ -115,7 +115,7 @@ struct PresentationDetailsSheet: View {
                 TextField("Client or project", text: $client.limited(to: 160)).named("Client or project")
             }
             Section {
-                TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).lineLimit(3 ... 10).named("Notes")
+                TextField("Notes", text: $notes.limited(to: 2000), axis: .vertical).sided(like: notes).lineLimit(3 ... 10).named("Notes")
             } footer: {
                 Text("Only the studio sees the notes.")
             }

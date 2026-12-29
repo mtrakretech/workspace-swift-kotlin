@@ -272,7 +272,7 @@ private struct CorrectionForm: View {
                 }
                 if plan.kind.asksForFriday { Toggle("Friday counts as work", isOn: $plan.worksFriday).tint(Look.done) }
             }
-            Section { TextField("Reason", text: $plan.reason, axis: .vertical).lineLimit(1 ... 4) }
+            Section { TextField("Reason", text: $plan.reason, axis: .vertical).sided(like: plan.reason).lineLimit(1 ... 4) }
         }
     }
 }
@@ -296,7 +296,7 @@ private struct CorrectionEdit: View {
             Section {
                 if kind.hasArrival { TimeRow(name: "Arrival", time: $arrival) }
                 if kind.hasDeparture { TimeRow(name: "Departure", time: $departure) }
-                TextField("Reason", text: $reason, axis: .vertical)
+                TextField("Reason", text: $reason, axis: .vertical).sided(like: reason)
             }
         }
         .onAppear { (arrival, departure) = (one.checkIn.isEmpty ? arrival : String(one.checkIn.prefix(5)), one.checkOut.isEmpty ? departure : String(one.checkOut.prefix(5))) }
@@ -314,7 +314,7 @@ private struct CorrectionCancel: View {
             title: "Cancel for \(name)", button: "Cancel this correction", problem: reason.trimmingCharacters(in: .whitespaces).isEmpty ? "Write a short reason." : nil,
             save: { try await person.workspace.cancel(correction: one.id, reason: reason) }
         ) {
-            Section { TextField("Reason", text: $reason, axis: .vertical) }
+            Section { TextField("Reason", text: $reason, axis: .vertical).sided(like: reason) }
         }
     }
 }
@@ -347,7 +347,7 @@ private struct LeaveForm: View {
                 DayPick(name: "From", day: $first).onChange(of: first) { if last < first { last = first } }
                 DayPick(name: "Through", day: $last)
                 Stepper("\(minutes / 60) h \(minutes % 60) min a day", value: $minutes, in: 15 ... 1440, step: 15)
-                TextField("Note", text: $note, axis: .vertical)
+                TextField("Note", text: $note, axis: .vertical).sided(like: note)
             }
         }
         .onAppear { (first, last) = (day, day) }

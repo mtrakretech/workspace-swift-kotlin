@@ -295,7 +295,7 @@ private struct IdeaForm: View {
             } footer: {
                 if idea == nil { Text("Posts from Instagram, TikTok, Pinterest, Facebook and X bring their cover when the site gives it.") }
             }
-            Section("Note") { TextField("What do you like about it?", text: $note, axis: .vertical).font(.text).lineLimit(2 ... 8) }
+            Section("Note") { TextField("What do you like about it?", text: $note, axis: .vertical).sided(like: note).font(.text).lineLimit(2 ... 8) }
         }
     }
 

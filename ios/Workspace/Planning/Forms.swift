@@ -72,7 +72,7 @@ struct PlanForm: View {
                             if !row.weekdays.isEmpty { Text(row.planned.count == 1 ? "1 task" : "\(row.planned.count) tasks").font(.small).foregroundStyle(Look.cream) }
                         }
                     }
-                    TextField("Note", text: $row.notes, axis: .vertical).font(.text).lineLimit(1 ... 6)
+                    TextField("Note", text: $row.notes, axis: .vertical).sided(like: row.notes).font(.text).lineLimit(1 ... 6)
                     UploadRows(files: $row.files)
                     LinkRows(links: $row.links)
                     if plan.rows.count > 1 {
@@ -117,7 +117,7 @@ struct EditForm: View {
                 if let types = lists?.workTypes, types.contains(where: { $0.id == edit.workTypeId }) { WorkTypePicker(types: types, chosen: $edit.workTypeId) }
                 DaysRows(days: $edit.days)
             }
-            Section("Note") { TextField("Note", text: $edit.notes, axis: .vertical).font(.text).lineLimit(2 ... 10) }
+            Section("Note") { TextField("Note", text: $edit.notes, axis: .vertical).sided(like: edit.notes).font(.text).lineLimit(2 ... 10) }
             if person.access.canEditSpaceNotes {
                 ForEach(edit.task.spaceNodes.filter(\.isText)) { node in
                     Section(node.title.flatMap { $0.isEmpty ? nil : $0 } ?? "Space note") {
@@ -178,7 +178,7 @@ struct ExtraForm: View {
                 .pickerStyle(.segmented)
                 DayRow(title: "Day", day: $extra.day)
             }
-            Section("Note") { TextField("Note", text: $extra.notes, axis: .vertical).font(.text).lineLimit(2 ... 8) }
+            Section("Note") { TextField("Note", text: $extra.notes, axis: .vertical).sided(like: extra.notes).font(.text).lineLimit(2 ... 8) }
             Section("Pictures") { UploadRows(files: $extra.pictures, picturesOnly: true) }
         }
     }
@@ -215,7 +215,7 @@ struct ReminderForm: View {
                 if canAssign { ChoiceRow(title: "Remind", options: options(people), most: 50, chosen: $plan.people) }
             }
             Section {
-                TextField("What is it about?", text: $plan.note, axis: .vertical).font(.text).lineLimit(2 ... 8)
+                TextField("What is it about?", text: $plan.note, axis: .vertical).sided(like: plan.note).font(.text).lineLimit(2 ... 8)
                 DatePicker("When", selection: $plan.at).font(.text).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
             } footer: {
                 Text("Erbil time").font(.small)

@@ -161,7 +161,7 @@ struct WriteField: View {
     var body: some View {
         let isEmpty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         HStack(alignment: .bottom, spacing: 6) {
-            TextField(prompt, text: $text, axis: .vertical).lineLimit(1 ... 5).font(.text).padding(.leading, 18).padding(.vertical, 14)
+            TextField(prompt, text: $text, axis: .vertical).sided(like: text).lineLimit(1 ... 5).font(.text).padding(.leading, 18).padding(.vertical, 14)
             Button(action: send) {
                 ZStack { if isBusy { ProgressView().tint(Look.onCream) } else { Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)) } }
                     .foregroundStyle(isEmpty ? Look.quiet : Look.onCream).frame(width: 38, height: 38).background(
@@ -361,7 +361,7 @@ private struct AskSheet: View {
                 }
                 .buttonStyle(.press)
             }
-            Field(label: "Note") { TextField("Say why", text: $note, axis: .vertical).lineLimit(1 ... 4).padding(.vertical, 14) }
+            Field(label: "Note") { TextField("Say why", text: $note, axis: .vertical).sided(like: note).lineLimit(1 ... 4).padding(.vertical, 14) }
             MainButton(title: "Send request", icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(
                 note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.needsPhoto && photo == nil))
         }

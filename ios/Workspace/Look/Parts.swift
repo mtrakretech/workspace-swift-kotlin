@@ -123,6 +123,14 @@ struct Words: View {
     }
 }
 
+extension View {
+    /// A field or a text that begins on the side its words begin on. "Trailing" does not say that: on iOS 27 it is the end of
+    /// the words themselves, and that is the left side for Kurdish.
+    func sided(like words: String) -> some View {
+        multilineTextAlignment(.leading).environment(\.layoutDirection, words.readsFromRight ? .rightToLeft : .leftToRight)
+    }
+}
+
 /// A whole paragraph of it, as wide as its place.
 struct Paragraph: View {
     var text: String

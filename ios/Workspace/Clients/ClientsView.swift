@@ -220,7 +220,7 @@ struct ClientForm: View {
         } content: {
             Section {
                 TextField("Name", text: $draft.name).font(.text).named("Name")
-                TextField("Description", text: $draft.description, axis: .vertical).font(.text).lineLimit(2 ... 6).named("Description")
+                TextField("Description", text: $draft.description, axis: .vertical).sided(like: draft.description).font(.text).lineLimit(2 ... 6).named("Description")
                 Toggle("Active client", isOn: $draft.isActive).font(.text)
             }
             Section("Planned for each month") {

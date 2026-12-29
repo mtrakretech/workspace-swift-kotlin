@@ -61,9 +61,9 @@ struct AnnouncementsView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("New announcement").font(.title)
                 Picker("Send to", selection: $audience) { ForEach(Audience.allCases) { Text($0.title).tag($0) } }.pickerStyle(.segmented)
-                Field(label: "Title") { TextField("", text: $title.limited(to: 120)).multilineTextAlignment(title.readsFromRight ? .trailing : .leading) }
+                Field(label: "Title") { TextField("", text: $title.limited(to: 120)).sided(like: title) }
                 Field(label: "Message") {
-                    TextField("", text: $message.limited(to: 2000), axis: .vertical).lineLimit(3 ... 12).multilineTextAlignment(message.readsFromRight ? .trailing : .leading)
+                    TextField("", text: $message.limited(to: 2000), axis: .vertical).lineLimit(3 ... 12).sided(like: message)
                         .padding(.vertical, 14)
                 }
                 MainButton(title: "Send", icon: "paperplane.fill", isBusy: isSending) { isAsking = true }.disabled(!isReady || isSending).opacity(isReady ? 1 : 0.5)
@@ -204,8 +204,8 @@ struct DailyMessagesView: View {
                                 }, displayedComponents: .hourAndMinute
                             ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
                             Picker("To", selection: bind.role) { ForEach(DailyMessage.groups, id: \.id) { Text($0.title).tag($0.id) } }
-                            TextField("Title", text: bind.title).multilineTextAlignment(messages[one].title.readsFromRight ? .trailing : .leading).named("Title")
-                            TextField("Message", text: bind.description, axis: .vertical).multilineTextAlignment(messages[one].description.readsFromRight ? .trailing : .leading)
+                            TextField("Title", text: bind.title).sided(like: messages[one].title).named("Title")
+                            TextField("Message", text: bind.description, axis: .vertical).sided(like: messages[one].description)
                                 .lineLimit(2 ... 8).named("Message")
                         }
                     }
@@ -266,8 +266,8 @@ struct ReminderTextView: View {
                     message = $0
                 }
                 Section {
-                    TextField("Title", text: bind.title.limited(to: 120)).multilineTextAlignment(now.title.readsFromRight ? .trailing : .leading).named("Title")
-                    TextField("Message", text: bind.message.limited(to: 1000), axis: .vertical).lineLimit(2 ... 8).named("Message")
+                    TextField("Title", text: bind.title.limited(to: 120)).sided(like: now.title).named("Title")
+                    TextField("Message", text: bind.message.limited(to: 1000), axis: .vertical).sided(like: now.message).lineLimit(2 ... 8).named("Message")
                 } footer: {
                     Text("These become the real words: {client}, {note}, {employee}, {name}, {date}, {time}.")
                 }

@@ -350,7 +350,7 @@ private struct AssistantComposer: View {
                     }
                     .labelStyle(.iconOnly).font(.system(size: 18, weight: .medium)).foregroundStyle(.white).frame(width: 40, height: 40).padding(5).disabled(model.isAnswering)
                     TextField("Ask Viola AI…", text: $model.draft.limited(to: 20_000), axis: .vertical).lineLimit(1 ... 7).font(.text).padding(.vertical, 14).focused($isWriting)
-                        .multilineTextAlignment(model.draft.readsFromRight ? .trailing : .leading)
+                        .sided(like: model.draft)
                     Button {
                         if model.isAnswering { model.stop() } else { isWriting = false; model.send() }
                     } label: {
@@ -429,7 +429,7 @@ private struct EditSheet: View {
             send: { send(text.trimmingCharacters(in: .whitespacesAndNewlines)) }
         ) {
             Section {
-                TextField("", text: $text.limited(to: 20_000), axis: .vertical).lineLimit(4 ... 20)
+                TextField("", text: $text.limited(to: 20_000), axis: .vertical).sided(like: text).lineLimit(4 ... 20)
             } footer: {
                 Text("Viola AI answers again. What came after it stays under the other versions.")
             }

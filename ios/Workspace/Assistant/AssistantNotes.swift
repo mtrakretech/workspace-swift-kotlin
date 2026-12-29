@@ -100,8 +100,7 @@ struct NoteSheet: View {
                 if let problem { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(Look.late) }
                 if now != nil {
                     Section {
-                        TextField("Write what it should remember", text: $text, axis: .vertical).lineLimit(8 ... 60).multilineTextAlignment(
-                            text.readsFromRight ? .trailing : .leading)
+                        TextField("Write what it should remember", text: $text, axis: .vertical).lineLimit(8 ... 60).sided(like: text)
                     }
                 } else if problem == nil {
                     ProgressView().frame(maxWidth: .infinity)
@@ -176,12 +175,12 @@ struct AssistantRulesView: View {
                     rules = $0
                 }
                 Section {
-                    TextField("For example: short answers, in Kurdish", text: bind.behavior.limited(to: 6000), axis: .vertical).lineLimit(4 ... 20)
+                    TextField("For example: short answers, in Kurdish", text: bind.behavior.limited(to: 6000), axis: .vertical).sided(like: now.behavior).lineLimit(4 ... 20)
                 } header: {
                     Text("How it answers")
                 }
                 Section {
-                    TextField("For example: I write the captions for our cafes", text: bind.custom.limited(to: 6000), axis: .vertical).lineLimit(4 ... 20)
+                    TextField("For example: I write the captions for our cafes", text: bind.custom.limited(to: 6000), axis: .vertical).sided(like: now.custom).lineLimit(4 ... 20)
                 } header: {
                     Text("What it should know")
                 } footer: {

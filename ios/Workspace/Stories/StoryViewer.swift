@@ -325,7 +325,7 @@ private struct StoryStage: View {
 
     private func writing(_ isOpen: Bool) -> some View {
         HStack(spacing: 0) {
-            TextField("Comment on story…", text: $text, axis: .vertical).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(
+            TextField("Comment on story…", text: $text, axis: .vertical).sided(like: text).lineLimit(1 ... 4).font(.text).focused($isWriting).submitLabel(.send).padding(.leading, 18).padding(
                 .vertical, 12
             )
             .onChange(of: text) { before, now in
@@ -582,7 +582,7 @@ private struct AnswerSheet: View {
         FittedSheet {
             Words(sticker.text).font(.heading)
             Field(label: "Your answer") {
-                TextField("Type something…", text: $words, axis: .vertical).lineLimit(1 ... 4).focused($isWriting).padding(.vertical, 14).onChange(of: words) {
+                TextField("Type something…", text: $words, axis: .vertical).sided(like: words).lineLimit(1 ... 4).focused($isWriting).padding(.vertical, 14).onChange(of: words) {
                     if words.count > 300 { words = String(words.prefix(300)) }
                 }
             }

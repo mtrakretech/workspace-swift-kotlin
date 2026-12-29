@@ -92,7 +92,7 @@ private struct FeedbackForm: View {
                 Text(["Poor", "Fair", "Good", "Great", "Excellent"][rating - 1]).font(.strong).foregroundStyle(Look.cream).contentTransition(.opacity)
             }
             .frame(maxWidth: .infinity).sensoryFeedback(.selection, trigger: rating)
-            Field(label: "Your words") { TextField("What do you think?", text: $text, axis: .vertical).lineLimit(3 ... 8).padding(.vertical, 14) }
+            Field(label: "Your words") { TextField("What do you think?", text: $text, axis: .vertical).sided(like: text).lineLimit(3 ... 8).padding(.vertical, 14) }
             if isNew { Toggle("Everybody may read it", isOn: $isPublic).font(.text).tint(Look.done) }
             MainButton(title: "Send", icon: "paperplane", isBusy: isBusy) {
                 Task { await work("Thank you!") { try await person.workspace.sendFeedback(rating, text.trimmingCharacters(in: .whitespacesAndNewlines), isPublic: isPublic) } }

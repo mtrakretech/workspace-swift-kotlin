@@ -98,9 +98,7 @@ struct CardSheet: View {
                     Button("Bold", systemImage: "bold") { mark("**") }; Button("Italic", systemImage: "italic") { mark("*") }; Spacer()
                 }.labelStyle(.iconOnly).buttonStyle(.bordered)
             }
-            TextField("Write here", text: $text.limited(to: 10_000), selection: $selection, axis: .vertical).lineLimit(8 ... 40).multilineTextAlignment(
-                text.readsFromRight ? .trailing : .leading
-            ).disabled(!canEdit)
+            TextField("Write here", text: $text.limited(to: 10_000), selection: $selection, axis: .vertical).lineLimit(8 ... 40).sided(like: text).disabled(!canEdit)
         } footer: {
             if canEdit { Text("Two stars make **bold** words and one star *leaning* ones.") }
         }
@@ -280,7 +278,7 @@ struct SpaceWriter: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("What should it write?") { TextField("Describe the text you need", text: $wish, axis: .vertical).lineLimit(3 ... 10) }
+                Section("What should it write?") { TextField("Describe the text you need", text: $wish, axis: .vertical).sided(like: wish).lineLimit(3 ... 10) }
                 Section {
                     Button(running == nil ? text.isEmpty ? "Write it" : "Write it again" : "Stop", systemImage: running == nil ? "sparkles" : "stop.fill") {
                         if let running { running.cancel() } else { write() }
@@ -289,7 +287,7 @@ struct SpaceWriter: View {
                 if let problem { Text(problem).foregroundStyle(Look.late) }
                 if !text.isEmpty {
                     Section("Its text") {
-                        TextField("", text: $text, axis: .vertical).lineLimit(4 ... 30).multilineTextAlignment(text.readsFromRight ? .trailing : .leading).disabled(running != nil)
+                        TextField("", text: $text, axis: .vertical).lineLimit(4 ... 30).sided(like: text).disabled(running != nil)
                     }
                 }
             }

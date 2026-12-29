@@ -110,6 +110,7 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
     /// The film that is being kept, and the next one. Making one takes a moment, so it is always ready before a finger asks.
     private var film: Film?, next: Film?
     private var films = false
+    private var turnsScreen = false
 
     nonisolated private final class Film {
         let writer: AVAssetWriter, pictures: AVAssetWriterInput, sounds: AVAssetWriterInput?
@@ -183,11 +184,34 @@ nonisolated final class CameraWork: NSObject, @unchecked Sendable, AVCapturePhot
             ? device.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat($0.doubleValue) } ?? 1 : 1
         if (try? device.lockForConfiguration()) != nil { device.videoZoomFactor = min(one, device.maxAvailableVideoZoomFactor); device.unlockForConfiguration() }
         // What is kept looks like what was on the screen: upright, and mirrored for the front camera.
-        for connection in [photos.connection(with: .video), pictures.connection(with: .video)].compactMap(\.self) {
-            if connection.isVideoRotationAngleSupported(90) { connection.videoRotationAngle = 90 }
-            if connection.isVideoMirroringSupported { connection.automaticallyAdjustsVideoMirroring = false; connection.isVideoMirrored = front }
+        for connection in [photos.connection(with: .video), pictures.connection(with: .video)].compactMap(\.self) where connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false; connection.isVideoMirrored = front
         }
+        straighten()
         return true
+    }
+
+    /// On the queue: a story is always held upright. The cameras of one phone may lie in it in different ways, so each new one is asked.
+    /// One angle for all leaves the film of some of them on its side.
+    private func straighten() {
+        guard let device = eye?.device else { return }
+        let angle = upright(device)
+        for connection in session.connections where connection.output === photos || connection.output === pictures || (turnsScreen && connection.videoPreviewLayer != nil) {
+            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+        }
+    }
+    private func upright(_ device: AVCaptureDevice) -> CGFloat {
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) {
+            return AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil).videoRotationAngleRelative(toDeviceOrientation: .portrait)
+        }
+        #endif
+        // Before iOS 27 only this tells that a camera stands upright in the phone already. All others lie on their side.
+        return photos.isCameraSensorOrientationCompensationSupported ? 0 : 90
+    }
+    /// The live picture is on the screen now, and has a connection of its own. An iPad turns its whole screen, so it is left alone.
+    func isSeen(onPhone: Bool) {
+        queue.async { self.turnsScreen = onPhone; self.straighten() }
     }
 
     func zoom(to wanted: CGFloat) {
@@ -337,6 +361,7 @@ struct CameraScreen: UIViewRepresentable {
         let screen = Screen()
         screen.sight?.session = camera.work.session
         screen.sight?.videoGravity = .resizeAspectFill
+        camera.work.isSeen(onPhone: UIDevice.current.userInterfaceIdiom == .phone)
         screen.focus = { [camera] in camera.focus(at: $0) }
         return screen
     }

@@ -203,7 +203,7 @@ private struct SupportForm: View {
                 }
                 .environment(\.layoutDirection, language == .english ? .leftToRight : .rightToLeft)
             }
-            Field(label: isManager ? "Message" : language.message) { TextField("", text: $text, axis: .vertical).lineLimit(3 ... 8).padding(.vertical, 14) }
+            Field(label: isManager ? "Message" : language.message) { TextField("", text: $text, axis: .vertical).sided(like: text).lineLimit(3 ... 8).padding(.vertical, 14) }
             MainButton(title: isManager ? "Send" : language.send, icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(
                 text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isManager && roles.isEmpty && users.isEmpty))
         }

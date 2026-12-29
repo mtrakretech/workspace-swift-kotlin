@@ -40,7 +40,7 @@ private struct MarkdownPart: View {
         }
     }
     private func line(_ text: String) -> some View {
-        Text(text.boardText).multilineTextAlignment(text.readsFromRight ? .trailing : .leading).frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading)
+        Text(text.boardText).sided(like: text).frame(maxWidth: .infinity, alignment: text.readsFromRight ? .trailing : .leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

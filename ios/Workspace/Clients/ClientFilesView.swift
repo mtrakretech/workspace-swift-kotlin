@@ -279,7 +279,7 @@ private struct EntryForm: View {
             VStack(alignment: .leading, spacing: 10) {
                 if isLink { field(TextField("https://", text: $content).keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()) }
                 field(TextField(isLink ? "Title, if you want one" : "Title", text: $name))
-                if !isLink { field(TextField("Note", text: $content, axis: .vertical).lineLimit(3 ... 10)) }
+                if !isLink { field(TextField("Note", text: $content, axis: .vertical).sided(like: content).lineLimit(3 ... 10)) }
                 if let problem { Text(problem).font(.small).foregroundStyle(Look.late) }
                 MainButton(title: isLink ? "Add the link" : "Add the note", isBusy: isBusy, action: save).disabled(content.isEmpty || (!isLink && name.isEmpty))
             }
