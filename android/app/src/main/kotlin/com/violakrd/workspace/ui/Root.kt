@@ -39,7 +39,7 @@ import com.violakrd.workspace.ui.start.rememberIntroFaces
 import com.violakrd.workspace.ui.start.ApprovalScreen
 import com.violakrd.workspace.ui.start.SignInModel
 import com.violakrd.workspace.ui.start.StartScreen
-import com.violakrd.workspace.ui.start.UpdateScreen
+import com.violakrd.workspace.ui.start.UpdatePopup
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 
@@ -58,8 +58,6 @@ fun Root(graph: AppGraph) {
                     }
                 }
             }
-            val update = graph.session.updateFile
-            if (update != null) return@Box UpdateScreen(graph.update, update)
             var intro by rememberSaveable { mutableStateOf(false) }
             LifecycleStartEffect(graph) {
                 // At most once a day, and never in the way of an alert that the person just tapped.
@@ -92,6 +90,7 @@ fun Root(graph: AppGraph) {
                 BackHandler { intro = false }
                 Intro(returning = true, faces, onContinue = { intro = false })
             }
+            graph.session.updateFile?.let { UpdatePopup(graph.update, it) }
         }
     }
 }

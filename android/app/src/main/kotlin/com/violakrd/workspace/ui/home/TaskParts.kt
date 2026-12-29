@@ -13,6 +13,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -20,6 +29,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Winter
 import androidx.compose.ui.platform.LocalUriHandler
@@ -68,6 +78,12 @@ fun KindTag(type: WorkType?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Without colour, and dim. */
+private fun Modifier.greyed(): Modifier = drawWithCache {
+    val paint = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }); alpha = 0.45f }
+    onDrawWithContent { drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), paint); drawContent(); it.restore() } }
+}
+
 /** One piece of work in a list, as on the website: the plain logo, the people, and a round mark for its kind. */
 @Composable
 fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.status, onClick: () -> Unit) {
@@ -77,10 +93,10 @@ fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.
     val view = LocalView.current
     val kind = task.workType?.kind ?: WorkKind.Other
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(if (isWinter) Winter.inset else Color(0xFF1D1D1D)).border(1.dp, if (isWinter) Color(0x1ABCD9F0) else Color(0x12FFFFFF), shape)
+        // Finished work steps back whole, as the grey rows of the website do.
+        Modifier.fillMaxWidth().then(if (isDone) Modifier.semantics { stateDescription = "Done" }.greyed() else Modifier).clip(shape).background(if (isWinter) Winter.inset else Color(0xFF1D1D1D)).border(1.dp, if (isWinter) Color(0x1ABCD9F0) else Color(0x12FFFFFF), shape)
             .clickable(role = Role.Button) { view.tick(); onClick() }
-            // Finished work steps back, as the grey rows of the website do.
-            .graphicsLayer { alpha = if (isDone) 0.55f else 1f }.padding(12.dp),
+            .padding(12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Logo(task.client?.mainLogoUrl, task.clientName, 36.dp)
@@ -103,8 +119,7 @@ fun TaskRow(task: WorkspaceTask, showPeople: Boolean, status: TaskStatus = task.
                 )
             }
         }
-        if (isDone) Icon(Icons.Done, "Done", Modifier.size(20.dp), Viola.done)
-        val color = if (isDone) Viola.quiet else kind.color
+        val color = kind.color
         Box(Modifier.size(32.dp).clip(CircleShape).background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.25f), CircleShape), Alignment.Center) {
             Icon(kind.icon, task.workType?.shownName ?: "Task", Modifier.size(18.dp), color)
         }
@@ -120,7 +135,8 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         TaskDetails(
             task, person.access, busy,
-            onFinish = { phase, notes, tellTeam -> scope.launch { busy = phase; if (person.home.finish(task, phase, notes, tellTeam)) onClose(); busy = null } },
+            // The server puts what is sent in place of the old note, so the task's own one goes back unchanged.
+            onFinish = { phase -> scope.launch { busy = phase; if (person.home.finish(task, phase, task.notes?.ifBlank { null }, false)) onClose(); busy = null } },
             onReopen = { phase -> scope.launch { busy = phase; person.home.reopen(task, phase); busy = null } },
             onPublish = { published -> scope.launch { person.home.publish(task, published) } },
             onFile = { address, name -> person.workspace.file(address)?.takeIf { it.host == person.graph.site.host }?.let { person.openFile(it, name) } },
@@ -135,17 +151,14 @@ fun TaskSheet(task: WorkspaceTask, person: SignedIn, onClose: () -> Unit) {
 @Composable
 fun TaskDetails(
     task: WorkspaceTask, access: Access, busy: TaskPhase? = null,
-    onFinish: (TaskPhase, String?, Boolean) -> Unit = { _, _, _ -> }, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {}, onBoard: (SpaceNode) -> Unit = {},
+    onFinish: (TaskPhase) -> Unit = {}, onReopen: (TaskPhase) -> Unit = {}, onPublish: (Boolean) -> Unit = {}, onBoard: (SpaceNode) -> Unit = {},
     onFile: (String, String) -> Unit = { _, _ -> }, onEdit: () -> Unit = {}, onDelete: () -> Unit = {},
 ) {
     val links = LocalUriHandler.current
-    // Finishing sends the note back in place of the old one, so it starts as the task's own.
-    var notes by remember(task.id) { mutableStateOf(task.notes.orEmpty()) }
-    var tellTeam by remember(task.id) { mutableStateOf(false) }
     var asking by remember(task.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(task.client?.mainLogoUrl, task.clientName, 58.dp, ring = parseColor(task.client?.primaryColor) ?: Viola.line)
+            Logo(task.client?.mainLogoUrl, task.clientName, 58.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                 Words(task.clientName, style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                 KindTag(task.workType)
@@ -177,9 +190,8 @@ fun TaskDetails(
                     Words(one.name, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            // While the task can still be finished with a note, the field below shows it.
             val note = task.notes
-            if (!note.isNullOrBlank() && (task.openSteps.isEmpty() || !access.canNoteWhenFinishing)) Said("Note", note)
+            if (!note.isNullOrBlank()) Said("Note", note)
             for (node in task.spaceNodes) {
                 val words = node.content
                 if (node.isText && !words.isNullOrBlank()) Said(node.title?.ifBlank { null } ?: "From the Space", words)
@@ -199,15 +211,10 @@ fun TaskDetails(
 
         val steps = task.openSteps
         if (steps.isNotEmpty()) {
-            if (access.canNoteWhenFinishing) Field("Note", notes, { notes = it.take(2000) }, hint = "Optional", lines = 2)
-            if (TaskPhase.Post in steps) Row(Modifier.toggleable(tellTeam, role = Role.Switch) { tellTeam = it }, verticalAlignment = Alignment.CenterVertically) {
-                Text("Tell the team it is done", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(tellTeam, null, Modifier.minimumInteractiveComponentSize(), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))
-            }
             for (phase in steps) MainButton(
                 when (phase) { TaskPhase.Prepare -> "Preparing is done"; TaskPhase.Production -> "Production is done"; else -> "Mark as done" },
                 Modifier.fillMaxWidth(), enabled = busy == null || busy == phase, busy = busy == phase, icon = Icons.Check,
-            ) { onFinish(phase, notes.ifBlank { null }, tellTeam && phase == TaskPhase.Post) }
+            ) { onFinish(phase) }
         }
 
         val canDelete = access.canDelete(task)
@@ -247,10 +254,10 @@ fun ReminderRow(reminder: Reminder, now: Instant, onClick: () -> Unit) {
     val at = Clock.local(reminder.at)
     Panel(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(reminder.clientLogo, reminder.client ?: "Reminder", 46.dp, ring = parseColor(reminder.clientColor) ?: Viola.line)
+            Logo(reminder.clientLogo, reminder.client ?: "Reminder", 46.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Words(reminder.client ?: "Reminder", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Words(reminder.note, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2)
+                Paragraph(reminder.note, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(at.format(Clock.time), style = MaterialTheme.typography.titleSmall, color = if (late) Viola.late else Viola.cream)
@@ -284,7 +291,7 @@ fun ReminderDetails(reminder: Reminder, now: Instant, busy: Boolean = false, onD
     val at = Clock.local(reminder.at)
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 28.dp).navigationBarsPadding(), Arrangement.spacedBy(18.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(reminder.clientLogo, reminder.client ?: "Reminder", 58.dp, ring = parseColor(reminder.clientColor) ?: Viola.line)
+            Logo(reminder.clientLogo, reminder.client ?: "Reminder", 58.dp)
             Column(Modifier.weight(1f)) {
                 Words(reminder.client ?: "Reminder", style = MaterialTheme.typography.headlineSmall, maxLines = 2)
                 Text("${at.format(Clock.day)}, ${at.format(Clock.time)}", style = MaterialTheme.typography.bodyMedium, color = if (late) Viola.late else Viola.quiet)

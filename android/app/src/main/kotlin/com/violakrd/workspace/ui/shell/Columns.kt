@@ -40,7 +40,7 @@ fun standsBeside(list: NavKey, detail: NavKey): Boolean = when (list) {
     else -> false
 }
 
-private val wholeScreen = setOf<NavKey>(Place.Search, Place.Inbox, Place.Assistant)
+private val wholeScreen = setOf<NavKey>(Place.Inbox, Place.Assistant)
 
 private const val PLACE = "place"
 fun placeOf(place: NavKey): Map<String, Any> = mapOf(PLACE to place)

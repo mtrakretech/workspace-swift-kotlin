@@ -24,16 +24,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import com.violakrd.workspace.core.StoryView
 import okhttp3.OkHttpClient
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Tall pictures fill the screen, wide ones are shown whole. */
+/** Tall pictures fill a phone's screen, their sides trimmed a little. Wide ones, and all of them on a wide screen, are shown whole. */
 internal object StoryFit : ContentScale {
     override fun computeScaleFactor(srcSize: Size, dstSize: Size): ScaleFactor {
         val across = dstSize.width / srcSize.width; val down = dstSize.height / srcSize.height
-        val scale = if (srcSize.width / srcSize.height < .8f) max(across, down) else min(across, down)
+        val scale = if (StoryView.fills(srcSize.width / srcSize.height, dstSize.width / dstSize.height)) max(across, down) else min(across, down)
         return ScaleFactor(scale, scale)
     }
 }

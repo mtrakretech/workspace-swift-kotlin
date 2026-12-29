@@ -68,11 +68,6 @@ class Settings(context: Context) {
         get() = store.getLong("intro-seen-at", 0)
         set(value) = store.edit { putLong("intro-seen-at", value) }
 
-    /** Where the last place on a story was, for the next map. It goes at sign-out. */
-    var storyPlace: Pair<Double, Double>?
-        get() = store.getString("story-place", null)?.split(' ')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
-        set(value) = store.edit { if (value == null) remove("story-place") else putString("story-place", "${value.first} ${value.second}") }
-
     /** The camera for stories opens on the side that was used last. */
     var filmsBack: Boolean
         get() = store.getBoolean("films-back", false)

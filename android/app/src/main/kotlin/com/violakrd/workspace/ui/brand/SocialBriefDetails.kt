@@ -19,6 +19,7 @@ import com.violakrd.workspace.ui.assistant.shareWords
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -118,7 +119,7 @@ fun SocialPageContent(page: SocialBriefPage?, form: SocialForm?, problem: String
                             Words(file.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                         } else {
                             val words = brief.answers.words(ask)
-                            Words(words ?: "Not provided", style = MaterialTheme.typography.bodyLarge, color = if (words == null) Viola.faint else Viola.text)
+                            Paragraph(words ?: "Not provided", style = MaterialTheme.typography.bodyLarge, color = if (words == null) Viola.faint else Viola.text)
                         }
                     }
                 }

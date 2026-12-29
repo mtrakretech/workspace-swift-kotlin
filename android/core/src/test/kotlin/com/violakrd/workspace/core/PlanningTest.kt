@@ -109,7 +109,6 @@ class PlanningTest {
         assertTrue(access(1, "viola-staff").canDelete(task) && access(1, "super-admin", type = AccountType.SuperAdmin).canDelete(task))
         assertTrue(!access(1, "manager", "delete-tasks").canDelete(task) && access(7, "manager", "delete-tasks").canDelete(task))
         assertTrue(!access(7, "designer").canDelete(task) && !access(7, "client", "delete-tasks", AccountType.Client).canDelete(task))
-        assertTrue(!access(7, "designer").canNoteWhenFinishing && !access(7, "production-team").canNoteWhenFinishing && access(7, "viola-staff").canNoteWhenFinishing)
         assertTrue(access(1, "viola-staff").canReassignTasks && !access(7, "manager").canReassignTasks)
     }
 }

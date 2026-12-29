@@ -121,7 +121,7 @@ fun GoldCount(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A client's logo as it is, without a circle around it. */
+/** A client's logo as it is: whole, without a circle, a frame or a colour behind it, as on the website. */
 @Composable
 fun Logo(address: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
     val full = LocalFileAddress.current(address)
@@ -141,7 +141,7 @@ fun Unread(count: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** A person's photo or a client's logo. The first letters stand in until it is there. */
+/** A person's photo in a circle. The first letters stand in until it is there. A client has a [Logo], which is never cut. */
 @Composable
 fun Portrait(address: String?, name: String, size: Dp, modifier: Modifier = Modifier, ring: Color = Viola.line, fill: Color = Color(0xFF26282B)) {
     val full = LocalFileAddress.current(address)

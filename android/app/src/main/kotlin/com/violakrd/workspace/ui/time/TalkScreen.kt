@@ -36,6 +36,7 @@ import com.violakrd.workspace.ui.planning.FormSheet
 import com.violakrd.workspace.ui.planning.smaller
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -157,7 +158,7 @@ private fun RequestCard(
             if (thread == null) Text("Loading…", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
             for (message in thread?.messages.orEmpty()) Inset(Modifier.fillMaxWidth()) {
                 Words(message.name, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
-                Words(message.body, style = MaterialTheme.typography.bodyMedium)
+                Paragraph(message.body, style = MaterialTheme.typography.bodyMedium)
             }
         }
         val gap = Modifier.padding(top = 12.dp)

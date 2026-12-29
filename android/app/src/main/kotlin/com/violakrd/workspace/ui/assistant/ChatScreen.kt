@@ -190,7 +190,7 @@ private fun ClientRow(talk: Talk, clients: List<AiClient>?, onClient: (AiClient)
         }
         Icon(if (talk.isClientFixed) Icons.Lock else Icons.Down, if (talk.isClientFixed) "A new conversation can have another client" else null, Modifier.size(17.dp), Viola.faint)
     }
-    if (opens) ChoiceSheet("Client", all.mapIndexed { place, one -> Option(place, one.name, one.logo) }, setOf(all.indexOfFirst { it.id == talk.client?.id }), 1, { chosen -> all.getOrNull(chosen.first())?.let(onClient) }) { opens = false }
+    if (opens) ChoiceSheet("Client", all.mapIndexed { place, one -> Option(place, one.name, one.logo, isClient = true) }, setOf(all.indexOfFirst { it.id == talk.client?.id }), 1, { chosen -> all.getOrNull(chosen.first())?.let(onClient) }) { opens = false }
 }
 
 @Composable
@@ -372,7 +372,7 @@ private fun Composer(talk: Talk, actions: ChatActions, modifier: Modifier) {
                 }
             }
             BasicTextField(
-                talk.words, actions.onWords, Modifier.weight(1f).semantics { contentDescription = "Message" }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFFF6F2ED)), maxLines = 7,
+                talk.words, actions.onWords, Modifier.weight(1f).semantics { contentDescription = "Message" }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFFF6F2ED)), maxLines = 7, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
                 cursorBrush = SolidColor(Viola.cream), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 decorationBox = { field ->
                     Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 10.dp), Alignment.CenterStart) {

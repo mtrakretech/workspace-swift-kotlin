@@ -36,6 +36,7 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -171,7 +172,7 @@ fun SupportQuestion(language: SupportLanguage, onLanguage: (SupportLanguage) -> 
     Chips(SupportLanguage.entries.map { it to it.title }, language, onLanguage)
     Written(language) {
         Panel(Modifier.fillMaxWidth(), padding = PaddingValues(6.dp)) {
-            Words(language.ask, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
+            Paragraph(language.ask, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.titleMedium)
             SupportLanguage.codes.forEachIndexed { place, code ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (code == topic) Viola.cream.copy(alpha = 0.12f) else Color.Transparent).clickable(role = Role.RadioButton) { onTopic(code) }.heightIn(min = 50.dp).padding(horizontal = 12.dp),
@@ -260,7 +261,7 @@ fun SupportTalkContent(
         val foot = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp)
         if (talk.thread.approved) Row(foot, Arrangement.spacedBy(10.dp), Alignment.Bottom) {
             OutlinedTextField(
-                words, onWords, Modifier.weight(1f), placeholder = { Text("Your reply", color = Viola.faint) }, maxLines = 5, shape = RoundedCornerShape(24.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                words, onWords, Modifier.weight(1f), placeholder = { Text("Your reply", color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(), maxLines = 5, shape = RoundedCornerShape(24.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
             )
             RoundButton(Icons.Send, "Send reply", size = 54.dp, tint = if (words.isBlank() || busy) Viola.faint else Viola.cream) { if (words.isNotBlank() && !busy) onSend() }

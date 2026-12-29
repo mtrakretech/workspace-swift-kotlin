@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.theme
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,12 +13,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
+import com.violakrd.workspace.core.readsFromRight
 
 /**
  * Text that people wrote. A sentence can hold Kurdish and English, and Compose picks one family for all of it, so the
- * Arabic letters get the brand's Kurdish font here.
+ * Arabic letters get the brand's Kurdish font here. A Kurdish sentence is read from the right even when a Latin name begins it.
  */
 @Composable
 fun Words(
@@ -29,11 +35,24 @@ fun Words(
     align: TextAlign? = null,
 ) {
     val arabic = LocalBrand.current.arabic
+    val isRight = remember(text) { text.readsFromRight }
     Text(
         text = remember(text, arabic) { brandText(text, arabic) },
-        modifier = modifier, style = style, color = color, maxLines = maxLines, textAlign = align,
+        modifier = modifier, style = if (isRight) style.copy(textDirection = TextDirection.Rtl) else style, color = color, maxLines = maxLines, textAlign = align,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** A whole paragraph of it. Kurdish and Arabic take the full width, so they stand at the right edge. */
+@Composable
+fun Paragraph(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified, maxLines: Int = Int.MAX_VALUE) =
+    Words(text, if (remember(text) { text.readsFromRight }) modifier.fillMaxWidth() else modifier, style, color, maxLines)
+
+/** The brand's Kurdish letters inside a field that somebody writes in. */
+@Composable
+fun brandLetters(): VisualTransformation {
+    val arabic = LocalBrand.current.arabic
+    return remember(arabic) { VisualTransformation { TransformedText(brandText(it.text, arabic), OffsetMapping.Identity) } }
 }
 
 fun brandText(text: String, arabic: FontFamily): AnnotatedString {

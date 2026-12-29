@@ -267,7 +267,7 @@ private fun LazyListScope.builder(state: StudioState, book: ReportBook, choice: 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chips(listOf(0 to "Multi-client", 1 to "Single client"), if (choice.only == null) 0 else 1) { actions.onChoice(choice.copy(only = if (it == 0) null else single?.id ?: book.shown.firstOrNull()?.id)) }
                 val logos = LocalReportLogo.current
-                val options = book.shown.mapIndexed { place, one -> Option(place, one.title, logos(one)) }
+                val options = book.shown.mapIndexed { place, one -> Option(place, one.title, logos(one), isClient = true) }
                 if (choice.only != null) ChoiceRow("Client", options, setOf(book.shown.indexOf(single))) { picked -> picked.firstOrNull()?.let { actions.onChoice(choice.copy(only = book.shown[it].id)) } }
                 else {
                     val several = choice.several

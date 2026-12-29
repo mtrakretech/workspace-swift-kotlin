@@ -1,5 +1,8 @@
 package com.violakrd.workspace.ui.shell
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.SideEffect
 import com.violakrd.workspace.ui.parts.LocalUnsaved
 import androidx.navigation3.scene.SinglePaneSceneStrategy
@@ -63,7 +66,6 @@ import com.violakrd.workspace.ui.clients.ClientsScreen
 import com.violakrd.workspace.ui.home.BusinessWaiting
 import com.violakrd.workspace.ui.home.HomeScreen
 import com.violakrd.workspace.ui.inbox.InboxScreen
-import com.violakrd.workspace.ui.inbox.SearchScreen
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.production.ClientProductionScreen
 import com.violakrd.workspace.ui.production.ProductionScreen
@@ -100,7 +102,7 @@ val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
 /** Where it snows. The calendar and the work screens never wear winter colours. */
 private val withSnow = setOf<NavKey>(Place.Home, Place.Tools, Place.Profile, Place.Assistant)
-private val withoutDock = { place: NavKey -> place == Place.Search || place is Place.Board }
+private val withoutDock = { place: NavKey -> place is Place.Board }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -145,7 +147,7 @@ fun Shell(person: SignedIn) {
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val hasTopBar = top in withTopBar
     val isTyping = WindowInsets.isImeVisible
-    val hasDock = !withoutDock(top) && !isTyping
+    val hasDock = !withoutDock(top) && !isTyping && !navigator.isSearching
     // Writing is use of the app too, and Android does not count the keyboard as a touch.
     LaunchedEffect(person, isTyping) { while (isTyping) { person.pulse.touch(); delay(60_000) } }
     val today = Clock.local(rememberNow(60_000).value).toLocalDate()
@@ -154,6 +156,7 @@ fun Shell(person: SignedIn) {
     val moves = rememberMoves()
     var menu by remember { mutableStateOf(false) }
     val fold = remember { DockFold() }
+    val search = remember { Animatable(if (navigator.isSearching) 1f else 0f) }
     fold.density = LocalDensity.current
     LaunchedEffect(top) { fold.at(top) }
 
@@ -192,9 +195,10 @@ fun Shell(person: SignedIn) {
             if (hasTopBar) TopBar(
                 unread = person.inbox.unread,
                 reminders = person.home.page.value?.calendarReminders?.size ?: 0,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp),
+                // Its capsule grows into the search. Each piece fades by itself: a layer around them all would cut the numbers off.
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp).graphicsLayer { alpha = 1 - (search.value * 2.5f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha },
                 surface = surface,
-                onSearch = { navigator.open(Place.Search) },
+                onSearch = { menu = false; navigator.isSearching = true },
                 onInbox = { navigator.open(Place.Inbox) },
                 onReminders = { navigator.home(); person.home.asked = RemindersAsked(null) },
             )
@@ -209,6 +213,7 @@ fun Shell(person: SignedIn) {
                 onSection = { menu = false; navigator.openSection(it) },
                 onSelect = { navigator.select(it) },
             )
+            SearchOver(person, navigator.isSearching, search, surface, top = bars.calculateTopPadding() + 12.dp, onClose = { navigator.isSearching = false }) { person.graph.links.open(it) }
         }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
@@ -266,7 +271,6 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
             AiPage.Administration -> AiAdminScreen(person, navigator::back)
         }
         Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
-        Place.Search -> SearchScreen(person, openLink, navigator::back)
         Place.Clients -> ClientsScreen(
             person, { navigator.open(Place.ClientFolders(it.id, it.name)) },
             // The client's own page lies under the part, so going back shows the other parts.

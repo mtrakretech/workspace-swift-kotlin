@@ -152,7 +152,8 @@ internal fun StoryStage(watch: StoryWatch, player: StoryPlayer, news: StoryNews,
     // The page grows a touch past its size and settles, and sinks back the same way.
     val rise = remember { Animatable(if (moves) 0f else 1f) }
     val sunk = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { rise.animateTo(1f, tween(300, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+    // The first picture takes the longest. The page starts to grow when that is done, so no step of the way is lost.
+    LaunchedEffect(Unit) { if (moves) { withFrameNanos {}; withFrameNanos {} }; rise.animateTo(1f, tween(300, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
     LaunchedEffect(watch.isClosing) {
         if (!watch.isClosing) return@LaunchedEffect
         if (moves) rise.animateTo(0f, tween(210, easing = CubicBezierEasing(.4f, 0f, .7f, .4f)))
@@ -346,7 +347,7 @@ private fun BoxScope.StoryCanvas(watch: StoryWatch, owner: StoryPerson, story: S
                 view.tick()
                 if (sticker.type == "link") StoryLimits.webAddress(sticker.url.orEmpty())?.let { openOutside(context, it) } else watch.open(StoryPage.Place, sticker)
             }
-            PlainCaption(story, if (story.extras?.song != null) 130.dp else 90.dp)
+            PlainCaption(story, if (story.extras?.song != null) 134.dp else 90.dp)
         } }
         var isLate by remember(story.id) { mutableStateOf(false) }
         LaunchedEffect(story.id) { delay(1_200); isLate = true }
@@ -479,9 +480,12 @@ private fun BoxScope.StoryTop(count: Int, at: Int, progress: FloatState, watch: 
     Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         StoryLines(count, at, { progress.floatValue })
         val words = watch.saving?.let { if (it.kind == StoryKind.Video) "Making your video…" else "Saving…" } ?: watch.notice
-        if (words.isNotEmpty()) Text(
-            words, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.clip(RoundedCornerShape(20.dp)).background(Color(0xFF27272A)).padding(14.dp, 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Color.White,
-        )
+        Box(Modifier.fillMaxWidth()) {
+            if (words.isNotEmpty()) Text(
+                words, Modifier.align(Alignment.Center).padding(horizontal = 52.dp).semantics { liveRegion = LiveRegionMode.Polite }.clip(RoundedCornerShape(20.dp)).background(Color(0xFF27272A)).padding(14.dp, 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Color.White,
+            )
+            GlassIcon(Icons.Close, "Close", Modifier.align(Alignment.CenterEnd).storyGlass(), size = 18.dp) { watch.close() }
+        }
         LaunchedEffect(watch.notice) { if (watch.notice.isNotEmpty()) { delay(2_800); watch.notice = "" } }
     }
 }
@@ -746,7 +750,10 @@ private fun BoxScope.StorySide(person: StoryPerson, story: Story, at: Int, watch
     Box(Modifier.matchParentSize().background(if (story.kind == StoryKind.Text) storyGround(story.back) else SolidColor(Color.Black))) {
         if (still != null) AsyncImage(remember(still) { storyPicture(context, still, window) }, null, Modifier.fillMaxSize(), contentScale = StoryFit)
         StoryField(Modifier.fillMaxSize()) { StoryLayers(story.caption, story.words, story.extras); PlainCaption(story, 90.dp) }
-        Box(Modifier.statusBarsPadding().padding(20.dp, 14.dp)) { StoryLines(person.stories.size, at, { 0f }) }
+        Column(Modifier.statusBarsPadding().padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.End) {
+            StoryLines(person.stories.size, at, { 0f })
+            GlassIcon(Icons.Close, "", Modifier.storyGlass(), size = 18.dp) {}
+        }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(8.dp)) {
             story.extras?.song?.let { TuneCard(it, onClick = null) }
             Row(verticalAlignment = Alignment.CenterVertically) {

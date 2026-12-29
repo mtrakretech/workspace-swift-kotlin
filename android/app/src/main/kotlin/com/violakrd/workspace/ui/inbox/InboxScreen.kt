@@ -11,15 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.violakrd.workspace.core.Applicant
-import com.violakrd.workspace.core.Finding
+import com.violakrd.workspace.core.ClientLogo
 import com.violakrd.workspace.core.InboxItem
-import com.violakrd.workspace.core.WorkspaceError
+import com.violakrd.workspace.core.logoIn
 import com.violakrd.workspace.core.parseWorkspaceTime
+import com.violakrd.workspace.core.readsFromRight
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
@@ -27,7 +25,6 @@ import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -46,7 +43,7 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> U
         PullToRefreshBox(pulling, { scope.launch { pulling = true; model.pull(); pulling = false } }) {
             if (!model.loaded) {
                 if (model.error == null) Waiting() else Quiet(Icons.Offline, "Could not load your notifications", model.error, retry = { model.refresh() })
-            } else InboxContent(model.items, now, person.approvals.value.orEmpty(), onReview) { item ->
+            } else InboxContent(model.items, now, person.approvals.value.orEmpty(), onReview, person.clientLogos) { item ->
                 model.read(item)
                 if (!item.actionUrl.isNullOrBlank()) openLink(item.actionUrl)
             }
@@ -57,7 +54,7 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> U
 private enum class Kind(val title: String) { News("Notifications"), Reminders("Reminders") }
 
 @Composable
-fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> = emptyList(), onReview: () -> Unit = {}, onOpen: (InboxItem) -> Unit) {
+fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> = emptyList(), onReview: () -> Unit = {}, logos: List<ClientLogo> = emptyList(), onOpen: (InboxItem) -> Unit) {
     var kind by remember { mutableStateOf(Kind.News) }
     val shown = items.filter { it.isReminder == (kind == Kind.Reminders) }
     val room = LocalRoom.current
@@ -86,83 +83,28 @@ fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> 
             }
         }
         if (shown.isEmpty() && (waiting.isEmpty() || kind == Kind.Reminders)) item("empty") { if (kind == Kind.Reminders) Quiet(Icons.Alarm, "No reminders here") else Quiet(Icons.Bell, "Nothing here yet") }
-        items(shown, key = { it.id }) { item -> InboxRow(item, now, Modifier.animateItem()) { onOpen(item) } }
+        items(shown, key = { it.id }) { item ->
+            val logo = remember(item, logos) { item.logoUrl ?: logos.logoIn(listOf(item.title, item.body)) }
+            InboxRow(item, logo, now, Modifier.animateItem()) { onOpen(item) }
+        }
     }
 }
 
 @Composable
-private fun InboxRow(item: InboxItem, now: Instant, modifier: Modifier, onClick: () -> Unit) {
+private fun InboxRow(item: InboxItem, logo: String?, now: Instant, modifier: Modifier, onClick: () -> Unit) {
+    // A Kurdish notification stands on the right as a whole, its time too.
+    val isRight = remember(item) { item.body.ifBlank { item.title }.readsFromRight }
     Panel(modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (item.logoUrl != null) Portrait(item.logoUrl, item.title, 42.dp)
-            else Box(Modifier.size(42.dp).clip(CircleShape).background(Viola.cream.copy(alpha = 0.1f)), Alignment.Center) {
-                Icon(if (item.isReminder) Icons.Alarm else Icons.Bell, null, Modifier.size(20.dp), Viola.cream)
-            }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            // The client that the notification is about, in place of the bell.
+            if (logo != null) Logo(logo, item.title, 42.dp)
+            else Box(Modifier.size(42.dp), Alignment.Center) { Icon(if (item.isReminder) Icons.Alarm else Icons.Bell, null, Modifier.size(22.dp), Viola.cream) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), if (isRight) Alignment.End else Alignment.Start) {
                 Words(item.title, style = MaterialTheme.typography.titleSmall, color = if (item.isUnread) Viola.text else Viola.quiet)
                 if (item.body.isNotBlank()) Words(item.body, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 6)
                 parseWorkspaceTime(item.createdRaw)?.let { Text(Clock.distance(now, it), style = MaterialTheme.typography.labelSmall, color = Viola.faint) }
             }
             if (item.isUnread) Box(Modifier.padding(top = 6.dp).size(9.dp).clip(CircleShape).background(Viola.reel))
-        }
-    }
-}
-
-@Composable
-fun SearchScreen(person: SignedIn, openLink: (String?) -> Unit, onBack: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var found by remember { mutableStateOf<List<Finding>?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    LaunchedEffect(text) {
-        problem = null
-        if (text.trim().length < 2) {
-            found = null
-            return@LaunchedEffect
-        }
-        // Waits for a pause in the typing.
-        delay(300)
-        try {
-            found = person.workspace.search(text)
-        } catch (_: WorkspaceError.SignedOut) {
-            person.expired()
-        } catch (error: WorkspaceError) {
-            problem = error.message
-        }
-    }
-    val room = LocalRoom.current
-    Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding()) {
-        Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.Back, "Back", size = 46.dp, onClick = onBack)
-            OutlinedTextField(
-                text, { text = it.take(100) }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("Clients, tasks, files", color = Viola.faint) },
-                leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) }, singleLine = true, shape = CircleShape,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Search),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
-            )
-        }
-        SearchContent(found, problem, openLink)
-    }
-}
-
-@Composable
-fun SearchContent(found: List<Finding>?, problem: String?, openLink: (String?) -> Unit) {
-    val room = LocalRoom.current
-    LazyColumn(contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, room.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        when {
-            problem != null -> item { Quiet(Icons.Offline, "Search did not work", problem) }
-            found == null -> item { Quiet(Icons.Search, "Find anything", "Type at least two letters.") }
-            found.isEmpty() -> item { Quiet(Icons.Search, "Nothing found") }
-            else -> for ((category, items) in found.groupBy { it.category }) {
-                item("c$category") { SectionTitle(category, Modifier.padding(top = 8.dp), items.size) }
-                items(items, key = { it.id }) { one ->
-                    Panel(Modifier.fillMaxWidth(), onClick = { openLink(one.link) }, padding = PaddingValues(14.dp)) {
-                        Words(one.title, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                        if (one.subtitle.isNotBlank()) Words(one.subtitle, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2)
-                    }
-                }
-            }
         }
     }
 }

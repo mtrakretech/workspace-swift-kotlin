@@ -128,4 +128,17 @@ class StoryMakingTest {
         answers(422)
         assertThrows(WorkspaceError.Invalid::class.java) { runBlocking { workspace.uploadForStory(file(10), "photo", 1) } }
     }
+
+    @Test fun `a phone is filled and a wide screen shows the whole story`() {
+        val phone = 9f / 20; val tablet = 3f / 4
+        assertTrue(StoryView.fills(9f / 16, phone) && StoryView.fills(3f / 4, phone) && StoryView.fills(9f / 16, .6f))
+        assertTrue(!StoryView.fills(9f / 16, tablet) && !StoryView.fills(.8f, phone) && !StoryView.fills(1.5f, phone))
+        // Zoomed twice on a tablet, a story still stands inside the sides of the screen's width.
+        assertTrue(StoryView(1f).bound(9f / 16, tablet) == StoryView(1f) && StoryView(1.2f, 1f).bound(9f / 16, tablet).x == 0f)
+    }
+
+    @Test fun `an own song needs no page`() {
+        val song = WorkspaceJson.decodeFromString(StorySongs.serializer(), """{"tracks":[{"id":4,"title":"Song","artist":"Karo Test","seconds":30,"page":"","license":"Used with permission","image":"https://example.com/a.jpg"}]}""").tracks.single()
+        assertEquals("Used with permission" to "", song.license to song.page)
+    }
 }

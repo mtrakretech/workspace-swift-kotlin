@@ -1,17 +1,16 @@
 package com.violakrd.workspace.ui.stories
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -21,15 +20,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
@@ -41,20 +40,22 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.MainButton
 import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** A photo or words with a song stay 15 seconds, or up to 30 when that is chosen. */
 internal const val TUNE_SECONDS = 15.0
 internal const val TUNE_MOST = 30.0
-private val shelves = listOf("Chill", "Lofi", "Cozy", "Acoustic", "Pop", "Oriental", "Happy", "Dance", "Ambient", "Midnight", "Cinematic", "Hip hop")
+private val shelves = listOf(KURDISH, "Chill", "Lofi", "Cozy", "Acoustic", "Pop", "Oriental", "Happy", "Dance", "Ambient", "Midnight", "Cinematic", "Hip hop")
 private const val SAVED = "Saved"
+private const val KURDISH = "Kurdish"
 
 internal fun clock(seconds: Double): String = "%d:%02d".format(Locale.ROOT, floor(seconds / 60).toInt(), floor(seconds % 60).toInt())
 
@@ -129,58 +130,87 @@ private fun SongNames(title: String, artist: String, modifier: Modifier, isOn: B
     Words(artist, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Viola.quiet, maxLines = 1)
 }
 
-/** The song's wave with the part that plays in a frame. Only the frame moves; at the side it takes the wave along. */
+/**
+ * The part that plays stands in a frame in the middle, always equally wide, and the song's wave is pulled along under it.
+ * Below it lies the whole song, where a tap jumps to any part.
+ */
 @Composable
 private fun Trimmer(seconds: Double, start: Double, plays: Double, wave: List<Int>?, onChange: (Double) -> Unit) {
-    val second = with(LocalDensity.current) { 9.dp.toPx() }
-    val edge = with(LocalDensity.current) { 26.dp.toPx() }
-    val scroll = rememberScrollState()
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    var room by remember { mutableIntStateOf(0) }
     var moving by remember { mutableStateOf<Double?>(null) }
-    var pull by remember { mutableIntStateOf(0) }
-    val shown = moving ?: start
     val now by rememberUpdatedState(start); val change by rememberUpdatedState(onChange)
-    fun limit(value: Double) = Math.round(value.coerceIn(0.0, (seconds - plays).coerceAtLeast(0.0)) * 10) / 10.0
-    // What was chosen stands in the middle.
-    LaunchedEffect(start, plays, room) { if (moving == null && room > 0) scroll.animateScrollTo(((start + plays / 2) * second - room / 2).toInt().coerceAtLeast(0)) }
-    LaunchedEffect(pull) { while (pull != 0) { delay(16); val went = scroll.scrollBy(pull * second * .5f); moving = moving?.let { limit(it + went / second) } } }
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    val most = (seconds - plays).coerceAtLeast(0.0)
+    fun limit(value: Double) = Math.round(value.coerceIn(0.0, most) * 10) / 10.0
+    var rolling by remember { mutableStateOf<Job?>(null) }
+    fun rest() { moving?.let { change(limit(it)) }; moving = null }
+    // "Done" can come while the wave still rolls.
+    DisposableEffect(Unit) { onDispose { rest() } }
+    val shown = moving ?: start
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text("Part that plays", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
-            Text("${clock(shown)} – ${clock(shown + plays)} (${plays.roundToInt()}s)", style = MaterialTheme.typography.bodyMedium)
+            Text("Slide to choose the part", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+            Text("${clock(shown)} – ${clock(shown + plays)}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = Viola.cream)
         }
-        Box(Modifier.fillMaxWidth().onSizeChanged { room = it.width }.horizontalScroll(scroll)) {
-            Box(Modifier.size((seconds * 9).dp, 64.dp)) {
-                Canvas(Modifier.fillMaxWidth().height(46.dp)) {
-                    fun bars(color: Color) { for (index in 0 until (seconds * 2).toInt()) { val x = (index + .5f) * second / 2; val half = maxOf(1.5f, (wave?.getOrNull(index) ?: 0) * .17f).dp.toPx(); drawLine(color, Offset(x, center.y - half), Offset(x, center.y + half), 2.dp.toPx(), StrokeCap.Round) } }
-                    bars(Color(0x59FFFFFF))
-                    clipRect((shown * second).toFloat(), 0f, ((shown + plays) * second).toFloat(), size.height) { bars(Color.White) }
-                }
-                Box(
-                    Modifier.offset { androidx.compose.ui.unit.IntOffset((shown * second).toInt(), 0) }.size((plays * 9).dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x24F4E8BE)).border(2.dp, Viola.cream, RoundedCornerShape(10.dp))
-                        .pointerInput(plays, seconds) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { view.tick(); moving = now; scope.launch { scroll.stopScroll() } },
-                                onDragEnd = { pull = 0; moving?.let { change(it) }; moving = null }, onDragCancel = { pull = 0; moving = null },
-                            ) { finger, by ->
-                                finger.consume()
-                                val next = limit((moving ?: now) + by / second); moving = next
-                                val left = next * second - scroll.value; val right = left + plays * second
-                                pull = if (by < 0 && left < edge) -1 else if (by > 0 && right > room - edge) 1 else if (left >= edge && right <= room - edge) 0 else pull
-                            }
-                        }.semantics {
-                            contentDescription = "Part that plays"; stateDescription = "${clock(shown)} to ${clock(shown + plays)}"
-                            progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..(seconds - plays).coerceAtLeast(.1).toFloat())
-                            setProgress { change(limit(it.toDouble())); true }
-                        },
-                ) { for (side in listOf(Alignment.CenterStart, Alignment.CenterEnd)) Box(Modifier.align(side).size(13.dp, 46.dp).background(Viola.cream), Alignment.Center) { Box(Modifier.size(2.dp, 16.dp).background(OnCream)) } }
-                for (at in 0..(seconds / 10).toInt()) Text(clock(at * 10.0), Modifier.offset((at * 90).dp, 49.dp), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = Viola.quiet)
+        Canvas(
+            Modifier.fillMaxWidth().height(76.dp).pane(RoundedCornerShape(20.dp)).pointerInput(plays, seconds) {
+                val second = size.width * FRAME / plays.coerceAtLeast(1.0)
+                val speed = VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { rolling?.cancel(); speed.resetTracking(); view.tick(); moving = moving ?: now },
+                    onDragEnd = {
+                        // The wave rolls out, as a list does.
+                        val pace = -speed.calculateVelocity().x / second
+                        rolling = scope.launch { try { AnimationState(0f, pace.toFloat()).let { roll -> var last = 0f; roll.animateDecay(exponentialDecay(1.6f, .05f)) { moving = ((moving ?: now) + value - last).coerceIn(0.0, most); last = value } } } finally { if (isActive) rest() } }
+                    }, onDragCancel = { rest() },
+                ) { finger, by -> finger.consume(); speed.addPosition(finger.uptimeMillis, finger.position); moving = ((moving ?: now) - by / second).coerceIn(0.0, most) }
+            }.semantics {
+                contentDescription = "Part that plays"; stateDescription = "${clock(shown)} to ${clock(shown + plays)}"
+                progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..most.coerceAtLeast(.1).toFloat())
+                setProgress { change(limit(it.toDouble())); true }
+            },
+        ) {
+            val frame = size.width * FRAME; val left = (size.width - frame) / 2; val second = frame / plays.coerceAtLeast(1.0).toFloat()
+            // As many bars as there is room for; a long part shows every second or third of them.
+            val step = maxOf(.5, 5.dp.toPx() / second.toDouble())
+            val from = maxOf(0, floor((shown - left / second) / step).toInt()); val to = minOf((seconds / step).toInt(), floor((shown + (left + frame) / second + left / second) / step).toInt())
+            for (index in from until to) {
+                val at = (index + .5) * step; val x = left + ((at - shown) * second).toFloat()
+                val half = maxOf(2f, (wave?.getOrNull((at * 2).toInt()) ?: 0) * .26f).coerceAtMost(28f).dp.toPx()
+                drawLine(if (at >= shown && at <= shown + plays) Viola.cream else Color(0x4DFFFFFF), Offset(x, center.y - half), Offset(x, center.y + half), 3.dp.toPx(), StrokeCap.Round)
             }
+            drawRoundRect(Color(0x1FF4E8BE), Offset(left, 0f), Size(frame, size.height), CornerRadius(16.dp.toPx()))
+            drawRoundRect(Viola.cream, Offset(left, 1.dp.toPx()), Size(frame, size.height - 2.dp.toPx()), CornerRadius(16.dp.toPx()), style = Stroke(2.5.dp.toPx()))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("0:00", style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
+            Canvas(
+                Modifier.weight(1f).height(44.dp).clearAndSetSemantics {}.pointerInput(plays, seconds) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(); down.consume(); rolling?.cancel()
+                        fun at(x: Float) { moving = (x / size.width * seconds - plays / 2).coerceIn(0.0, most) }
+                        at(down.position.x); view.tick()
+                        drag(down.id) { it.consume(); at(it.position.x) }
+                        rest()
+                    }
+                },
+            ) {
+                val bars = (size.width / 4.dp.toPx()).toInt().coerceAtLeast(1)
+                for (index in 0 until bars) {
+                    val at = (index + .5) / bars * seconds; val x = (index + .5f) / bars * size.width
+                    val half = maxOf(1.5f, (wave?.getOrNull((at * 2).toInt()) ?: 0) * .1f).coerceAtMost(11f).dp.toPx()
+                    drawLine(if (at >= shown && at <= shown + plays) Viola.cream else Color(0x40FFFFFF), Offset(x, center.y - half), Offset(x, center.y + half), 2.dp.toPx(), StrokeCap.Round)
+                }
+                val left = (shown / seconds).toFloat() * size.width; val wide = maxOf(8.dp.toPx(), (plays / seconds).toFloat() * size.width)
+                drawRoundRect(Viola.cream, Offset(left, 6.dp.toPx()), Size(wide, size.height - 12.dp.toPx()), CornerRadius(7.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+            }
+            Text(clock(seconds), style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
         }
     }
 }
+
+/** The part of the width that the frame takes. */
+private const val FRAME = .62f
 
 /** What is asked for: one of the shelves, the saved songs, or a search. */
 @Composable
@@ -240,58 +270,35 @@ internal fun ColumnScope.MusicContent(
     Problem(error)
     if (isLimited) Hint("The song service has reached its search limit for now. These songs come from your own library.")
     if (songs == null) { if (error == null) Hint("Looking for songs…"); return }
-    if (songs.isEmpty()) { Hint(if (shelf == SAVED) "Tap the bookmark on a song to keep it here." else "No songs found. Try another word."); return }
-    val pager = rememberPagerState { songs.size }
-    LaunchedEffect(current, songs) { val index = songs.indexOfFirst { it.id == current }; if (index >= 0) pager.animateScrollToPage(index) }
-    HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 10.dp), pageSpacing = 10.dp) { index ->
-        val song = songs[index]
-        SongPlayer(song, song.id == current, song.id == current && isPlaying, at, { onListen(song) }, onSeek) { onPick(song) }
-    }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+    if (songs.isEmpty()) { Hint(when (shelf) { SAVED -> "Tap the bookmark on a song to keep it here."; KURDISH -> "Kurdish songs appear here when an admin adds them in Story settings on the website."; else -> "No songs found. Try another word." }); return }
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(songs, key = { it.id }) { song ->
             val isOn = song.id == current
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 72.dp).then(if (isOn) Modifier.pane(RoundedCornerShape(16.dp)) else Modifier).clickable(role = Role.Button, onClickLabel = if (isOn && isPlaying) "Pause" else "Listen") { onListen(song) }.padding(8.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Box(contentAlignment = Alignment.Center) { SongCover(null, 52.dp, image = song.image); Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0xE61C1C20)), Alignment.Center) { Icon(if (isOn && isPlaying) Icons.Pause else Icons.Play, null, Modifier.size(17.dp), Color.White) } }
-                Column(Modifier.weight(1f)) {
-                    SongNames(song.title, "${song.artist} • ${clock(song.seconds)}", Modifier, isOn)
-                    if (isOn) SongWave(song.id, (at / song.seconds).toFloat())
-                }
-                GlassIcon(Icons.Bookmark, if (song.saved) "Remove ${song.title} from saved" else "Save ${song.title}", size = 20.dp, tint = if (song.saved) Viola.cream else Color(0xA6FFFFFF)) { onKeep(song) }
-                Box(Modifier.size(44.dp).clickable(role = Role.Button) { view.tick(); onPick(song) }.semantics { contentDescription = "Use ${song.title}" }, Alignment.Center) { Box(Modifier.size(32.dp).pane(CircleShape), Alignment.Center) { Icon(Icons.Plus, null, Modifier.size(18.dp), Color.White) } }
-            }
+            SongRow(song, isOn, isOn && isPlaying, at, Modifier.animateItem(), { onListen(song) }, onSeek, { onKeep(song) }) { view.tick(); onPick(song) }
         }
     }
 }
 
+/** A tap listens, and the song that is on opens up: its place can be moved there. "Use" puts it on the story. */
 @Composable
-private fun SongPlayer(song: StorySong, isOn: Boolean, isPlaying: Boolean, at: Float, onListen: () -> Unit, onSeek: (Float) -> Unit, onPick: () -> Unit) = Column(Modifier.fillMaxWidth().pane(RoundedCornerShape(26.dp)).padding(14.dp), Arrangement.spacedBy(6.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        SongCover(null, 72.dp, image = song.image)
-        SongNames(song.title, song.artist, Modifier.weight(1f))
-        GlassButton("Use", onClick = onPick)
+private fun SongRow(song: StorySong, isOn: Boolean, isPlaying: Boolean, at: Float, modifier: Modifier, onListen: () -> Unit, onSeek: (Float) -> Unit, onKeep: () -> Unit, onPick: () -> Unit) = Column(
+    modifier.fillMaxWidth().then(if (isOn) Modifier.pane(RoundedCornerShape(22.dp)) else Modifier.clip(RoundedCornerShape(22.dp))).animateContentSize(),
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.Button, onClickLabel = if (isPlaying) "Pause" else "Listen", onClick = onListen).padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            SongCover(null, 54.dp, image = song.image)
+            Box(Modifier.size(32.dp).clip(CircleShape).then(if (isOn) Modifier.background(Cream) else Modifier.background(Color(0xCC1C1C20))), Alignment.Center) { Icon(if (isPlaying) Icons.Pause else Icons.Play, null, Modifier.size(16.dp), if (isOn) OnCream else Color.White) }
+        }
+        SongNames(song.title, "${song.artist} • ${clock(song.seconds)}", Modifier.weight(1f), isOn)
+        GlassIcon(Icons.Bookmark, if (song.saved) "Remove ${song.title} from saved" else "Save ${song.title}", size = 20.dp, tint = if (song.saved) Viola.cream else Color(0xA6FFFFFF), onClick = onKeep)
+        if (isOn) GlassButton("Use", Modifier.semantics { contentDescription = "Use ${song.title}" }, onClick = onPick)
+        else Box(Modifier.height(38.dp).pane(CircleShape).clickable(role = Role.Button, onClick = onPick).semantics { contentDescription = "Use ${song.title}" }.padding(horizontal = 16.dp), Alignment.Center) { Text("Use", style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Toggle(if (isPlaying) Icons.Pause else Icons.Play, "${if (isPlaying) "Pause" else "Listen to"} ${song.title}", onListen)
-        if (isOn) Level(at, 0f..song.seconds.toFloat().coerceAtLeast(1f), "Place in the song", Modifier.weight(1f), onChange = onSeek)
-        else Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(Color(0x26FFFFFF)))
-        Text(clock(if (isOn) at.toDouble() else song.seconds), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-@Composable
-private fun Toggle(icon: ImageVector, words: String, onClick: () -> Unit) = Box(Modifier.size(44.dp).clip(CircleShape).background(Cream).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = words }, Alignment.Center) { Icon(icon, null, Modifier.size(18.dp), OnCream) }
-
-/** A shape of its own for every song, made from its number. It shows how far the song has played, not how loud it is. */
-@Composable
-private fun SongWave(id: Int, share: Float) = Canvas(Modifier.fillMaxWidth().padding(top = 3.dp).height(12.dp)) {
-    val bars = 56; val step = size.width / bars
-    for (at in 0 until bars) {
-        val swell = abs(sin(at * (.07 + id % 5 * .02) + id)) * .8 + .2
-        val high = ((2 + 22 * swell * (.3 + .7 * abs(sin(id * 1.7 + at * 2.31)))) / 26 * size.height).toFloat()
-        val x = (at + .5f) * step
-        drawLine(if (at / bars.toFloat() < share) Viola.cream else Color(0x40FFFFFF), Offset(x, center.y - high / 2), Offset(x, center.y + high / 2), step / 2)
+    if (isOn) Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(clock(at.toDouble()), style = MaterialTheme.typography.labelMedium, color = Viola.cream)
+        Box(Modifier.weight(1f)) { Level(at, 0f..song.seconds.toFloat().coerceAtLeast(1f), "Place in the song", Modifier.fillMaxWidth(), onChange = onSeek) }
+        Text(clock(song.seconds), style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
     }
 }

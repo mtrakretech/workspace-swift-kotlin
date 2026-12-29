@@ -112,7 +112,7 @@ class StoriesModel(private val person: SignedIn) {
     /** An answer from our own library only is asked for again. */
     internal fun isFresh(words: String?): Boolean = words != null && lists[words]?.let { !it.list.limited && System.currentTimeMillis() - it.at < 600_000 } == true
     @Throws(IOException::class)
-    internal suspend fun load(words: String?): StorySongs = person.workspace.storySongs(words).also { lists[words ?: SAVED] = Kept(it, System.currentTimeMillis()) }
+    internal suspend fun load(words: String?): StorySongs = person.workspace.storySongs(words).let { it.copy(tracks = it.tracks.distinctBy(StorySong::id)) }.also { lists[words ?: SAVED] = Kept(it, System.currentTimeMillis()) }
     suspend fun songs(words: String?): List<StorySong>? = quietly { load(words) }?.tracks
 
     /** Null when it worked, or what to tell. */

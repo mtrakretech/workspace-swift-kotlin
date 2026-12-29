@@ -32,6 +32,7 @@ import com.violakrd.workspace.ui.planning.Chips
 import com.violakrd.workspace.ui.planning.Option
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -123,7 +124,7 @@ fun LateWorkContent(
                         Chips(listOf(true to "Late ${page.tasks.count { it.isLate }}", false to "All open ${page.tasks.size}"), lateOnly) { lateOnly = it }
                         Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
                             ChoiceRow("Person", listOf(Option(0, "Everyone")) + page.people.map { Option(it.id, it.name, it.image) }, setOf(person)) { person = it.firstOrNull() ?: 0 }
-                            ChoiceRow("Client", listOf(Option(0, "All clients")) + page.clients.map { Option(it.id, it.name, it.image) }, setOf(client)) { client = it.firstOrNull() ?: 0 }
+                            ChoiceRow("Client", listOf(Option(0, "All clients")) + page.clients.map { Option(it.id, it.name, it.image, isClient = true) }, setOf(client)) { client = it.firstOrNull() ?: 0 }
                         }
                     }
                 }
@@ -175,10 +176,10 @@ private fun TaskRow(task: LateWorkPage.Item, isChosen: Boolean, onClick: () -> U
     Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(end = 14.dp, top = 10.dp, bottom = 10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Checkbox(isChosen, null, Modifier.padding(start = 12.dp, end = 2.dp), colors = boxColors())
-            Portrait(task.client?.image, task.name, 38.dp)
+            Logo(task.client?.image, task.name, 38.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Words(task.name, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                if (task.notes.isNotBlank()) Words(task.notes, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
+                if (task.notes.isNotBlank()) Paragraph(task.notes, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     task.type?.let { type ->
                         Box(Modifier.size(7.dp).clip(CircleShape).background(task.color?.takeIf { Regex("#[0-9a-fA-F]{6}").matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) } ?: Viola.quiet))

@@ -26,6 +26,7 @@ import com.violakrd.workspace.core.*
 import com.violakrd.workspace.ui.admin.*
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -63,8 +64,8 @@ internal fun LazyListScope.questions(state: SocialState, actions: SocialActions,
     }
     part("page ${page.id}") {
         Panel(Modifier.fillMaxWidth()) {
-            Words(page.title, style = MaterialTheme.typography.headlineSmall)
-            Words(page.words, Modifier.padding(top = 4.dp, bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+            Paragraph(page.title, style = MaterialTheme.typography.headlineSmall)
+            Paragraph(page.words, Modifier.padding(top = 4.dp, bottom = 16.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) { for (ask in page.asks) if (ask.kind != AskKind.Files || state.files != null) key(ask.key) { Question(ask, state, actions) } }
         }
     }

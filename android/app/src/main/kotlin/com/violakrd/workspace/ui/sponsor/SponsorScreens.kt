@@ -140,7 +140,7 @@ fun SponsorContent(
             if (problem != null) item("old") { OldNews(problem) }
             item("search") {
                 OutlinedTextField(
-                    search, { search = it.take(100) }, wide, placeholder = { Text("Search campaigns", color = Viola.faint) }, leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) },
+                    search, { search = it.take(100) }, wide, placeholder = { Text("Search campaigns", color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(), leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) },
                     trailingIcon = if (search.isEmpty()) null else ({ IconButton({ search = "" }) { Icon(Icons.Close, "Clear search", Modifier.size(18.dp), Viola.quiet) } }), singleLine = true, shape = CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
                 )
@@ -173,7 +173,7 @@ fun SponsorContent(
         }
     }
     if (choosesDays) DaysSheet(range, { onPeriod(SponsorPeriod.Custom, it) }) { choosesDays = false }
-    if (choosesClient) ChoiceSheet("Client", listOf(Option(-1, "All clients")) + clients.mapIndexed { place, one -> Option(place, one.name, one.logo) }, setOf(clients.indexOfFirst { it.name == chosen }), 1, { client = clients.getOrNull(it.first())?.name }) { choosesClient = false }
+    if (choosesClient) ChoiceSheet("Client", listOf(Option(-1, "All clients")) + clients.mapIndexed { place, one -> Option(place, one.name, one.logo, isClient = true) }, setOf(clients.indexOfFirst { it.name == chosen }), 1, { client = clients.getOrNull(it.first())?.name }) { choosesClient = false }
 }
 
 private fun words(period: SponsorPeriod, range: DayRange) = when (period) { SponsorPeriod.Custom -> range.words; SponsorPeriod.Maximum -> "in total"; else -> period.title.lowercase() }

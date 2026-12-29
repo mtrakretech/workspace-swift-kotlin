@@ -38,6 +38,9 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.AddForm
 import com.violakrd.workspace.ui.planning.Adding
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.planning.ChoiceSheet
+import com.violakrd.workspace.ui.planning.Option
+import com.violakrd.workspace.ui.planning.asOptions
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -130,7 +133,7 @@ private fun DayButtons(lists: CalendarPage?, access: Access, onAdd: (extra: Bool
     }
 }
 
-internal enum class Picking(val title: String) { Clients("Clients"), Employees("Employees") }
+internal enum class Picking(val title: String) { Clients("Clients"), Team("Team") }
 
 private val control = RoundedCornerShape(12.dp)
 private val controlFill = Brush.linearGradient(listOf(Color(0xFF232323), Color(0xFF141414)))
@@ -174,7 +177,7 @@ internal fun CalendarHeader(
             val client = (lists.clientPreviewClients.ifEmpty { lists.clients }).firstOrNull { it.id == filter.clientId }
             val person = lists.employees.firstOrNull { it.id == filter.personId }
             PickerField(Picking.Clients, client?.name, client?.mainLogoUrl, Modifier.weight(1f), onClear) { onPick(Picking.Clients) }
-            PickerField(Picking.Employees, person?.name, person?.avatarUrl, Modifier.weight(1f), onClear) { onPick(Picking.Employees) }
+            PickerField(Picking.Team, person?.name, person?.avatarUrl, Modifier.weight(1f), onClear) { onPick(Picking.Team) }
         }
         if (onPrint != null || onImport != null) Row(Modifier.padding(top = if (lists?.canFilterOverview == true && !isClient) 0.dp else 6.dp), Arrangement.spacedBy(8.dp)) {
             if (onPrint != null) Control("Print this month", Modifier.weight(1f), onClick = onPrint) { Icon(Icons.Printer, null, Modifier.size(17.dp), Viola.cream); Text("Print", style = MaterialTheme.typography.labelLarge, color = Viola.cream) }
@@ -356,34 +359,15 @@ fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.ti
     }
 }
 
-/** The clients or the people of the calendar, with a search. Only one of the two can be chosen at a time. */
+/** The clients or the people of the calendar. Only one of the two can be chosen at a time, and one tap shows it. */
 @Composable
 private fun PickerSheet(which: Picking, page: CalendarPage, filter: CalendarModel.Filter, onChoose: (CalendarModel.Filter) -> Unit, onClose: () -> Unit) {
+    val isClients = which == Picking.Clients
     // The list of a filtered month can be shorter, so the first full one stays while the sheet is open.
-    val all = remember {
-        if (which == Picking.Clients) page.clientPreviewClients.ifEmpty { page.clients }.map { Triple(it.id, it.name, it.mainLogoUrl) } else page.employees.map { Triple(it.id, it.name, it.avatarUrl) }
-    }
-    var search by remember { mutableStateOf("") }
-    val now = if (which == Picking.Clients) filter.clientId else filter.personId
-    fun choose(id: Int?) { onChoose(if (which == Picking.Clients) CalendarModel.Filter(clientId = id) else CalendarModel.Filter(personId = id)); onClose() }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item { Text(which.title, Modifier.padding(4.dp), style = MaterialTheme.typography.titleLarge) }
-            if (all.size > 8) item { Field("Search", search, { search = it }, Modifier.fillMaxWidth().padding(bottom = 6.dp)) }
-            item { Choice(if (which == Picking.Clients) "All clients" else "All employees", null, now == null) { choose(null) } }
-            items(all.filter { it.second.contains(search.trim(), ignoreCase = true) }, key = { it.first ?: 0 }) { (id, name, picture) -> Choice(name, picture, id == now) { choose(id) } }
-        }
-    }
+    val all = remember { listOf(Option(ALL, if (isClients) "All clients" else "All team", isClient = isClients)) + if (isClients) page.clientPreviewClients.ifEmpty { page.clients }.asOptions() else page.employees.asOptions() }
+    ChoiceSheet(which.title, all, setOf((if (isClients) filter.clientId else filter.personId) ?: ALL), 1, { chosen ->
+        val id = chosen.first().takeIf { it != ALL }
+        onChoose(if (isClients) CalendarModel.Filter(clientId = id) else CalendarModel.Filter(personId = id))
+    }, onClose)
 }
-
-@Composable
-private fun Choice(name: String, picture: String?, isChosen: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (isChosen) Viola.cream.copy(alpha = 0.12f) else Color.Transparent).clickable(onClick = onClick).padding(8.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-    ) {
-        Portrait(picture, name, 38.dp)
-        Words(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-        if (isChosen) Icon(Icons.Check, "Chosen", Modifier.size(20.dp), Viola.cream)
-    }
-}
+private const val ALL = -1

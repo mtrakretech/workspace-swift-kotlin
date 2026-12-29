@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,13 +43,14 @@ import com.violakrd.workspace.ui.parts.success
 import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 
 internal enum class StoryTool(val title: String, val icon: ImageVector?) {
-    Text("Text", null), Stickers("Stickers", Icons.Smile), Audio("Audio", Icons.Music), Effects("Effects", Icons.Sparkles), Draw("Draw", Icons.Pencil), Save("Save", Icons.Download)
+    Text("Text", null), Stickers("Stickers", Icons.Smile), Audio("Audio", Icons.Music), Effects("Effects", null), Draw("Draw", Icons.Pencil), Save("Save", Icons.Download)
 }
 
 /** The camera, and what comes after it: words, stickers, music, colours and drawing on a photo, a film or a coloured ground. */
@@ -70,7 +72,8 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
     val rise = remember(making) { Animatable(if (moves) 0f else 1f) }
     var goesUp by remember(making) { mutableStateOf(false) }
     var isLeaving by remember(making) { mutableStateOf(false) }
-    LaunchedEffect(making) { rise.animateTo(1f, tween(260, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+    // The first picture takes the longest. The page starts to move when that is done, so no step of the way is lost.
+    LaunchedEffect(making) { if (moves) { withFrameNanos {}; withFrameNanos {} }; rise.animateTo(1f, tween(260, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
     fun leave(up: Boolean = false, then: () -> Unit) {
         if (isLeaving) return
         isLeaving = true; goesUp = up
@@ -84,13 +87,14 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
     var isSilent by remember(making) { mutableStateOf(false) }
     var hasTools by remember(making) { mutableStateOf(false) }
     var tray by remember(making) { mutableStateOf(false) }
-    var edit by remember(making) { mutableStateOf<Placed?>(null) }
     var several by remember(making) { mutableStateOf<List<Uri>?>(null) }
     var isReading by remember(making) { mutableStateOf(false) }
     var isSaving by remember(making) { mutableStateOf(false) }
     var isSending by remember(making) { mutableStateOf(false) }
     var isTinting by remember(making) { mutableStateOf(false) }
     var note by remember(making) { mutableStateOf("") }
+    /** How much of a film is written again, in percent. */
+    var made by remember(making) { mutableStateOf<Int?>(null) }
     var people by remember { mutableStateOf<List<StoryMember>?>(null) }
 
     fun reads(work: suspend () -> Unit) {
@@ -104,7 +108,9 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
         if (files.size == 1) reads { studio.take(files[0], can, making) } else { making.error = ""; several = files.take(MOST) }
     }
     val pick = rememberLauncherForActivityResult(PickMultipleVisualMedia(MOST)) { choose(it) }
-    fun back() { if (making.kind != null && !onlyWords) { making.clear(); isTyping = false; isLooking = false; note = "" } else leave { model.drop() } }
+    var sending by remember(making) { mutableStateOf<Job?>(null) }
+    // Going back while the story is made ready ends that first: nothing is sent that was left.
+    fun back() { sending?.cancel(); sending = null; isSending = false; if (isLeaving) return; if (making.kind != null && !onlyWords) { making.clear(); isTyping = false; isLooking = false; note = "" } else leave { model.drop() } }
     BackHandler {
         when {
             hasTools -> hasTools = false
@@ -154,37 +160,53 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
     val exporter = remember { StoryExporter() }
     StoryExportHost(exporter)
     val keep = rememberKeeper(person)
+    /** The film with [top] and one's own stickers in it, for sending or keeping. */
+    suspend fun burn(film: File, top: android.graphics.Bitmap?): File {
+        made = 0
+        return burnFilm(context, film, studio.room("mp4"), making.ratio, making.view.crop(making.ratio, hands.ratio), filmSheet(making.pictures, top, hands.ratio)) { made = it }
+    }
     fun save() {
-        if (isSaving) return
+        if (isSaving || isSending) return
         isSaving = true; making.error = ""; note = ""
         keep {
             try {
                 val file = making.file
-                val saved = if (isFilm) file?.let { person.graph.downloads.keep("story.mp4", it) } else {
-                    val top = if (making.isEmpty) null else exporter.draw { StoryLayers(making.caption, making.packed, making.extras) }
+                val top = if (!making.hasLayers) null else exporter.draw { StoryLayers(making.caption, making.packed, making.extras) }
+                val saved = if (isFilm) file?.let { film ->
+                    if (top == null && making.pictures.isEmpty() && making.view.zoom <= 1f) return@let person.graph.downloads.keep("story.mp4", film)
+                    val made = burn(film, top)
+                    try { person.graph.downloads.keep("story.mp4", made) } finally { made.delete() }
+                } else {
                     val photo = if (making.kind == StoryKind.Photo) studio.seen(making, hands.ratio) else null
-                    person.graph.downloads.keep("story.jpg", whole(photo, StoryWords.backs[making.words.back].split(','), top).written(android.graphics.Bitmap.CompressFormat.JPEG, 93))
+                    val ground = StoryWords.backs[making.words.back].split(',')
+                    // One's own stickers lie on the photo itself, under everything else.
+                    val under = if (making.pictures.isEmpty()) photo else burned(photo, ground, making.pictures, hands.ratio)
+                    person.graph.downloads.keep("story.jpg", whole(under, ground, top).written(android.graphics.Bitmap.CompressFormat.JPEG, 93))
                 }
                 if (saved == null) making.error = "This story could not be saved."
-                else note = if (isFilm && (!making.isEmpty || making.tune != null || making.view.zoom > 1)) "Saved as it was filmed. After posting you can save it with your changes." else "Saved"
-            } catch (stopped: CancellationException) { throw stopped } catch (problem: IOException) { making.error = problem.message.orEmpty() } finally { isSaving = false }
+                else note = if (isFilm && making.tune != null) "Saved without the song. After posting you can save it with the song." else "Saved"
+            } catch (stopped: CancellationException) { throw stopped } catch (problem: Exception) { making.error = told(problem) } catch (_: OutOfMemoryError) { making.error = NO_ROOM } finally { isSaving = false; made = null }
         }
     }
+    val ownIsAllowed = can.photo || isFilm
     val isNobody = NewStory.audience(can).isNobody || can.hours.isEmpty()
     fun share() {
         if (isNobody) { making.error = NO_AUDIENCE; return }
-        if (isSending) return
-        view.tick(); isSending = true
-        scope.launch {
+        if (isSending || isSaving) return
+        view.tick(); isSending = true; making.error = ""; note = ""
+        sending = scope.launch {
             try {
-                making.toSend = when (making.kind) {
-                    StoryKind.Photo -> if (making.look == 0 && making.view.zoom <= 1f) making.file else studio.write(studio.seen(making, hands.ratio))
-                    StoryKind.Video -> making.file
-                    else -> null
+                val own = making.pictures
+                val file = when (making.kind) {
+                    StoryKind.Photo -> if (own.isNotEmpty()) studio.write(burned(studio.seen(making, hands.ratio), emptyList(), own, hands.ratio)) else if (making.look == 0 && making.view.zoom <= 1f) making.file else studio.write(studio.seen(making, hands.ratio))
+                    StoryKind.Video -> if (own.isEmpty()) making.file else making.file?.let { burn(it, null) }?.also { if (it.length() > can.videoMegabytes * 1024L * 1024) { it.delete(); throw IOException("With your stickers this video is larger than ${can.videoMegabytes} MB. Please use a shorter one.") } }
+                    else -> if (own.isEmpty()) null else studio.write(burned(null, StoryWords.backs[making.words.back].split(','), own, hands.ratio))
                 }
-                making.ready = making.story(can, if (isFilm) making.view.crop(making.ratio, hands.ratio) else null)
+                making.sends(file)
+                // A film that was made again is already cut to the screen.
+                making.ready = making.story(can, if (isFilm && own.isEmpty()) making.view.crop(making.ratio, hands.ratio) else null)
                 leave(up = true) { making.photo = null; model.post(listOf(making)) }
-            } catch (problem: IOException) { making.error = problem.message.orEmpty(); isSending = false }
+            } catch (stopped: CancellationException) { throw stopped } catch (problem: Exception) { making.error = told(problem); isSending = false } catch (_: OutOfMemoryError) { making.error = NO_ROOM; isSending = false } finally { made = null }
         }
     }
     fun shareAll(files: List<Uri>) = reads {
@@ -202,21 +224,18 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
         if (tool == StoryTool.Effects) { isLooking = wasOpen || !isLooking; return }
         if (tool == StoryTool.Save) { save(); return }
         isLooking = false
-        when (tool) { StoryTool.Text -> isTyping = true; StoryTool.Stickers -> { edit = null; tray = true }; StoryTool.Audio -> isTuning = true; else -> isDrawing = true }
+        when (tool) { StoryTool.Text -> isTyping = true; StoryTool.Stickers -> tray = true; StoryTool.Audio -> isTuning = true; else -> isDrawing = true }
     }
     fun tap(key: Int?) {
         val one = making.stickers.firstOrNull { it.key == key }
         when {
-            one != null -> when (one.sticker.type) {
-                "poll", "question", "countdown", "place", "link" -> { view.tick(); edit = one; tray = true }
-                "emoji", "badge" -> { view.tick(); one.sticker = one.sticker.copy(move = (listOf<String?>(null) + StoryLimits.moves).let { it[(it.indexOf(one.sticker.move) + 1) % it.size] }) }
-            }
+            one != null -> if (one.look.type == "badge") { view.tick(); one.sticker = one.sticker.copy(move = (listOf<String?>(null) + StoryLimits.moves).let { it[(it.indexOf(one.look.move) + 1) % it.size] }) }
             isLooking -> isLooking = false
             else -> isTyping = true
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = rise.value.coerceIn(0f, 1f))).graphicsLayer {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = rise.value.coerceIn(0f, 1f)) }.graphicsLayer {
         val now = rise.value
         val size = if (goesUp) .2f + .8f * now else .8f + .2f * now
         scaleX = size; scaleY = size; alpha = (now * 1.6f).coerceAtMost(1f); if (goesUp) translationY = -this.size.height * .34f * (1 - now)
@@ -236,21 +255,24 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
             EditorPicture(making, hands, film, isTyping, isDrawing, ::tap)
             val isBare = !isTyping && !isDrawing
             if (isBare) EditorBars(
-                making, hands, isLooking, isBusy = isSending || isTinting || isReading, isSaving, message = making.error.ifEmpty { note }, isProblem = making.error.isNotEmpty(),
+                making, hands, isLooking, isBusy = isSending || isTinting || isReading, isSaving, message = made?.let { "Putting everything on your video… $it%" } ?: making.error.ifEmpty { note }, isProblem = making.error.isNotEmpty(),
                 onBack = ::back, onShare = ::share, onTool = ::use, onMore = { hasTools = true }, onBackground = { making.words = making.words.copy(back = it) }, onLook = ::tint,
             )
-            if (isTyping) WordsEditor(making, people.orEmpty()) { if (making.caption.isBlank()) making.caption = ""; isTyping = false }
+            if (isTyping) WordsEditor(making, hands, people.orEmpty()) { if (making.caption.isBlank()) making.caption = ""; isTyping = false }
             if (isDrawing) DrawingPad(making.lines, { making.lines = it }) { isDrawing = false }
             ToolTray(hasTools, making, isLooking, isSaving, ::use) { hasTools = false }
             CompositionLocalProvider(LocalStoryMoves provides true) {
                 SoundSheet(isTuning, making, length, isSilent, { isSilent = it }, person, onRestart = { if (isFilm) film.seek(0) }) { isTuning = false }
-                StickerTray(tray, person, people, edit?.sticker, making.stickers.size >= StoryLimits.STICKERS, onAdd = { sticker -> val one = edit; if (one != null) one.sticker = sticker else making.add(sticker); tray = false }) { tray = false }
+                StickerTray(tray, if (ownIsAllowed) person.graph.ownStickers else null, making.stickers.size >= StoryLimits.STICKERS, onOwn = { making.add(StoryExtras.Sticker(StoryLimits.OWN, "Your sticker", x = 50f, y = 38f, size = StoryLimits.firstSize(StoryLimits.OWN)), it); tray = false }, onAdd = { making.add(it); tray = false }) { tray = false }
             }
         }
     }
 }
 
 private const val MOST = 10
+private const val NO_ROOM = "Your phone has no room for this picture now. Close other apps and try again."
+/** Our own words as they are; anything else that went wrong in the phone in one sentence. */
+private fun told(problem: Exception): String = (problem as? IOException)?.message ?: "This did not work on your phone. Please try again."
 private const val NO_AUDIENCE = "No default audience is set in Stories settings."
 
 /** The chosen part of the song: beside the film, or over and over with a photo or words. */
@@ -322,7 +344,17 @@ private fun StoryMaking.isUsing(tool: StoryTool, isLooking: Boolean) = tool == S
 private fun StoryMaking.has(tool: StoryTool) = tool != StoryTool.Effects || kind != StoryKind.Video
 
 @Composable
-private fun ToolPicture(tool: StoryTool, tint: Color) { if (tool.icon != null) Icon(tool.icon, null, Modifier.size(24.dp), tint) else Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.Medium), color = tint) }
+private fun ToolPicture(tool: StoryTool, tint: Color) { if (tool == StoryTool.Effects) EffectsPicture() else if (tool.icon != null) Icon(tool.icon, null, Modifier.size(24.dp), tint) else Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.Medium), color = tint) }
+
+/** Three colours that mix where they meet, as light does. */
+@Composable
+private fun EffectsPicture() = androidx.compose.foundation.Canvas(Modifier.size(26.dp).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+    val round = size.width * .3f; val far = size.width * .19f
+    for ((index, color) in listOf(Color(0xFFFF4D6D), Color(0xFF2FD07A), Color(0xFF4C8DFF)).withIndex()) {
+        val turn = (index * 120 - 90) * kotlin.math.PI.toFloat() / 180
+        drawCircle(color, round, androidx.compose.ui.geometry.Offset(center.x + far * kotlin.math.cos(turn), center.y + far * .15f + far * kotlin.math.sin(turn)), blendMode = BlendMode.Screen)
+    }
+}
 
 /** The most used tools, and a button for all of them. */
 @Composable

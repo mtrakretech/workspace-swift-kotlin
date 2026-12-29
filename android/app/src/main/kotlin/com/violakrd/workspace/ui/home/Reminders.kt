@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.LocalWinter
 import com.violakrd.workspace.ui.theme.Viola
@@ -256,7 +257,7 @@ private fun SwipeReminder(
                 Words(dayPart(at.hour), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = red, maxLines = 1)
             }
             Row(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x0CFFFFFF)).padding(3.dp)) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 38.dp) }
+                Logo(reminder.clientLogo, reminder.client ?: "Reminder", 44.dp)
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FlowRow(Modifier.weight(1f), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(3.dp)) {
@@ -267,7 +268,7 @@ private fun SwipeReminder(
                             Faces(reminder.everyone.map { it.name to it.avatar }, size = 26.dp, most = 2)
                         }
                     }
-                    Words(reminder.note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp))
+                    Paragraph(reminder.note, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp))
                 }
             }
         }
@@ -309,10 +310,9 @@ private fun ReminderClock(reminders: List<Reminder>, modifier: Modifier) {
         }
         for ((reminder, angle, part) in places) {
             Box(
-                Modifier.offset(side * (cos(angle) * part).toFloat(), side * (sin(angle) * part).toFloat()).size(32.dp).clip(CircleShape).background(Color(0xFF20251F))
-                    .border(2.dp, parseColor(reminder.clientColor) ?: Color(0xFF777D86), CircleShape),
+                Modifier.offset(side * (cos(angle) * part).toFloat(), side * (sin(angle) * part).toFloat()).size(32.dp),
                 Alignment.Center,
-            ) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 22.dp) }
+            ) { Logo(reminder.clientLogo, reminder.client ?: "Reminder", 30.dp) }
         }
     }
 }

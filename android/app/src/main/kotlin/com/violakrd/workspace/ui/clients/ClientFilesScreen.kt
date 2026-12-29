@@ -41,6 +41,7 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.UploadRows
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -120,7 +121,7 @@ fun ClientFilesContent(
     val room = LocalRoom.current
     var search by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().imePadding().padding(top = room.calculateTopPadding())) {
-        Header(section.title, onBack = onBack) { if (page != null) Portrait(page.client.logoUrl, page.client.name, 42.dp) }
+        Header(section.title, onBack = onBack) { if (page != null) Logo(page.client.logoUrl, page.client.name, 42.dp) }
         if (page == null) {
             if (problem != null) Quiet(Icons.Offline, "These files could not be loaded", problem, retry = onRetry) else Waiting()
             return@Column
@@ -138,11 +139,11 @@ fun ClientFilesContent(
             whole("count") { Text("${section.words} · ${all.size} $kind${if (all.size == 1) "" else "s"}", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet) }
             if (all.size > 6) whole("search") { SearchField(search, "Search files · png, pdf…") { search = it } }
             val description = page.client.description
-            if (section == ClientSection.Brief && !description.isNullOrBlank()) whole("brief") { Panel(Modifier.fillMaxWidth()) { Words(description, style = MaterialTheme.typography.bodyLarge) } }
+            if (section == ClientSection.Brief && !description.isNullOrBlank()) whole("brief") { Panel(Modifier.fillMaxWidth()) { Paragraph(description, style = MaterialTheme.typography.bodyLarge) } }
             if (section == ClientSection.Logos && page.client.logoUrl != null) whole("logo") {
                 Panel(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Portrait(page.client.logoUrl, page.client.name, 64.dp)
+                        Logo(page.client.logoUrl, page.client.name, 64.dp)
                         Text("Main logo", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         if (page.canDownload && onLogo != null) RoundButton(Icons.Download, "Save the main logo", size = 42.dp, onClick = onLogo)
                     }
@@ -191,9 +192,9 @@ private fun EntryCard(asset: ClientAsset, onDelete: ((ClientAsset) -> Unit)?) {
     Panel(Modifier.fillMaxWidth(), onClick = address?.let { { runCatching { links.openUri(it) }; Unit } }, padding = PaddingValues(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Words(asset.name, style = MaterialTheme.typography.titleMedium)
+                Paragraph(asset.name, style = MaterialTheme.typography.titleMedium)
                 if (address != null) Text(address, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
-                else asset.content?.let { Words(it, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
+                else asset.content?.let { Paragraph(it, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
             }
             if (address != null) Icon(Icons.Outside, null, Modifier.size(18.dp), Viola.cream)
             if (onDelete != null) IconButton(onClick = { onDelete(asset) }) { Icon(Icons.Trash, "Delete ${asset.name}", Modifier.size(19.dp), Viola.quiet) }

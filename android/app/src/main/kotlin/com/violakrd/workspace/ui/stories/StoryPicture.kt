@@ -25,11 +25,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 internal const val STORY_WIDTH = 1080
 internal const val STORY_HEIGHT = 1920
+
+private const val NOT_DRAWN = "The story could not be drawn. Please try again."
 
 /** Turns what lies on a story into a picture of 1080 by 1920, on any phone the same. */
 @Stable
@@ -40,7 +43,8 @@ internal class StoryExporter {
     suspend fun draw(content: @Composable StoryFieldScope.() -> Unit): Bitmap {
         val next = Order(content)
         order = next
-        return try { next.result.await().asAndroidBitmap() } finally { if (order === next) order = null }
+        // A page that was left does not draw any more.
+        return try { (withTimeoutOrNull(8_000) { next.result.await() } ?: throw IOException(NOT_DRAWN)).asAndroidBitmap() } finally { if (order === next) order = null }
     }
 
     /** Null when nothing lies on it. */
@@ -99,8 +103,7 @@ internal suspend fun whole(photo: Bitmap?, back: List<String>, top: Bitmap?): Bi
             val wide = (photo.width * scale).toInt(); val high = (photo.height * scale).toInt()
             drawImage(photo.asImageBitmap(), dstOffset = IntOffset((STORY_WIDTH - wide) / 2, (STORY_HEIGHT - high) / 2), dstSize = IntSize(wide, high), filterQuality = FilterQuality.High)
         }
-        // A picture of the graphics card cannot be drawn by hand.
-        if (top != null) drawImage((if (top.config == Bitmap.Config.ARGB_8888) top else top.copy(Bitmap.Config.ARGB_8888, false)).asImageBitmap())
+        if (top != null) drawImage(soft(top).asImageBitmap())
     }
     made.asAndroidBitmap()
 }
@@ -113,7 +116,12 @@ internal fun StoryExportHost(exporter: StoryExporter) {
         val layer = rememberGraphicsLayer()
         var isDrawn by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            snapshotFlow { isDrawn }.collect { if (it) { withFrameNanos {}; order.result.complete(layer.toImageBitmap()) } }
+            snapshotFlow { isDrawn }.collect { if (it) {
+                withFrameNanos {}
+                // Without room for the picture the story stays as it is, and only this one try ends.
+                try { order.result.complete(layer.toImageBitmap()) } catch (stopped: CancellationException) { throw stopped }
+                catch (_: RuntimeException) { order.result.completeExceptionally(IOException(NOT_DRAWN)) } catch (_: OutOfMemoryError) { order.result.completeExceptionally(IOException(NOT_DRAWN)) }
+            } }
         }
         Box(Modifier.layout { item, _ -> val placed = item.measure(Constraints.fixed(STORY_WIDTH, STORY_HEIGHT)); layout(0, 0) { placed.place(0, 0) } }.drawWithContent {
             // Recorded, and never drawn on the screen itself.

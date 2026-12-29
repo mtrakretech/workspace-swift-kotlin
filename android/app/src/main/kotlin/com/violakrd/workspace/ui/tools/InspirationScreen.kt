@@ -35,6 +35,7 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -206,7 +207,7 @@ fun IdeasContent(
 private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onMore: () -> Unit) = Panel(Modifier.fillMaxWidth(), onClick = onOpen, onLongClick = onMore, padding = PaddingValues(8.dp)) {
     Box(Modifier.fillMaxWidth().aspectRatio(0.86f).clip(RoundedCornerShape(16.dp)).background(Viola.inset), Alignment.Center) {
         if (idea.picture != null) Thumb(idea.picture, idea.words.ifBlank { "Idea" }, Modifier.fillMaxSize())
-        else if (idea.words.isNotEmpty()) Words(idea.words, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 7)
+        else if (idea.words.isNotEmpty()) Paragraph(idea.words, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 7)
         else Icon(Icons.Link, null, Modifier.size(32.dp), Viola.faint)
         RoundButton(Icons.More, "More about this idea", Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(Color(0x99000000)), 36.dp, Color.White, onClick = onMore)
         idea.linkWords?.let { words ->
@@ -216,7 +217,7 @@ private fun IdeaCard(idea: Idea, onOpen: () -> Unit, onMore: () -> Unit) = Panel
             }
         }
     }
-    if (idea.picture != null && idea.words.isNotEmpty()) Words(idea.words, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+    if (idea.picture != null && idea.words.isNotEmpty()) Paragraph(idea.words, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
 }
 
 private val ideaDay = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
@@ -231,7 +232,7 @@ fun IdeaDetails(idea: Idea, onPicture: () -> Unit, onLink: () -> Unit, onEdit: (
             if (idea.moment.epochSecond > 0) Text(Clock.local(idea.moment).format(ideaDay), style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
         }
     }
-    if (idea.words.isNotEmpty()) Inset(Modifier.fillMaxWidth()) { Words(idea.words, style = MaterialTheme.typography.bodyLarge) }
+    if (idea.words.isNotEmpty()) Inset(Modifier.fillMaxWidth()) { Paragraph(idea.words, style = MaterialTheme.typography.bodyLarge) }
     if (idea.picture != null) QuietButton("Show the picture", Modifier.fillMaxWidth(), Icons.Picture, onClick = onPicture)
     idea.linkWords?.let { QuietButton("Open $it", Modifier.fillMaxWidth(), Icons.Outside, onClick = onLink) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

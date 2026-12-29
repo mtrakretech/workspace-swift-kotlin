@@ -22,6 +22,7 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -168,7 +169,7 @@ private fun CorrectionCard(one: ManagedDay.Correction, name: String, onEdit: (Ma
     Text("${one.title} · ${one.start}" + if (one.end != one.start) " to ${one.end}" else "", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
     val times = listOfNotNull(one.checkIn?.ifBlank { null }, one.checkOut?.ifBlank { null }).joinToString(" – ")
     if (times.isNotEmpty()) Text(times, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, color = Viola.cream)
-    one.reason?.ifBlank { null }?.let { Words(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium) }
+    one.reason?.ifBlank { null }?.let { Paragraph(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium) }
     if (one.cancelledAt != null) Text("Cancelled", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = Viola.late)
     else Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         if (one.canEdit) SmallButton("Edit", Icons.Pencil) { onEdit(one) }

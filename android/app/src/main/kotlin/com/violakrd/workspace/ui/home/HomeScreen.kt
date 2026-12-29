@@ -236,10 +236,9 @@ private class DayOfWork(val title: String, val tasks: List<WorkspaceTask>, val e
 @Composable
 private fun DayCard(day: DayOfWork, index: Int, state: HomeState, onOpen: (WorkspaceTask) -> Unit, modifier: Modifier = Modifier) {
     val isToday = index == 1
-    val isWinter = LocalWinter.current
     // A client reads the list as the team planned it. Everyone else finds their own work first.
     val tasks = remember(day.tasks, state.account) { if (state.access.isClient) day.tasks else day.tasks.inOrderFor(state.account) }
-    Panel(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), snow = index, line = if (isToday && !isWinter) Color(0x4DD4A017) else null) {
+    Panel(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), snow = index) {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(day.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = if (isToday) Color(0xFFD4A017) else Viola.text)
             GoldCount(tasks.size)
