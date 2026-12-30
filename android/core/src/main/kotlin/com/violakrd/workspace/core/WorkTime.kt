@@ -249,10 +249,10 @@ public sealed interface TalkEntry {
 public fun talk(messages: Collection<StaffChat.Message>, requests: Collection<AttendanceRequest>): List<TalkEntry> =
     (messages.map(TalkEntry::Said) + requests.map(TalkEntry::Asked)).sortedBy { it.moment }
 
-public data class RequestDraft(val kind: RequestKind = RequestKind.TimeOff, val lastDay: LocalDate, val words: String = "", val photo: Upload? = null) {
-    /** [today] is the first day: the server takes the day on which it was sent. */
+public data class RequestDraft(val kind: RequestKind = RequestKind.TimeOff, val firstDay: LocalDate, val lastDay: LocalDate = firstDay, val words: String = "", val photo: Upload? = null) {
     public fun problem(today: LocalDate): String? = when {
-        kind == RequestKind.TimeOff && lastDay < today -> "The last day is over already."
+        kind == RequestKind.TimeOff && firstDay < today -> "The first day is over already."
+        kind == RequestKind.TimeOff && lastDay < firstDay -> "The last day is before the first day."
         words.isBlank() -> "Write a note."
         words.trim().length > 2000 -> "The note can have 2000 letters."
         kind.needsPhoto && photo == null -> "Take a photo as proof."
@@ -261,7 +261,8 @@ public data class RequestDraft(val kind: RequestKind = RequestKind.TimeOff, val 
 
     internal fun body(): MultipartBody = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
         addFormDataPart("kind", when (kind) { RequestKind.TimeOff -> "time_off"; RequestKind.CheckIn -> "check_in"; RequestKind.CheckOut -> "check_out"; RequestKind.Hours -> "hours" })
-        if (kind == RequestKind.TimeOff) addFormDataPart("end_date", "$lastDay")
+        // A punch belongs to the moment the server gets it, so it takes no day from the phone.
+        if (kind == RequestKind.TimeOff) { addFormDataPart("start_date", "$firstDay"); addFormDataPart("end_date", "$lastDay") }
         addFormDataPart("body", words.trim())
         if (kind.needsPhoto) photo?.let { addFormDataPart("proof", "attendance-proof.jpg", it.body()) }
     }.build()

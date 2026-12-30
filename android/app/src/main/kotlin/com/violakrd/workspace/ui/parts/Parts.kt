@@ -254,6 +254,7 @@ object Clock {
     val time: DateTimeFormatter = form("h:mm a")
     val day: DateTimeFormatter = form("EEEE, d MMMM")
     val shortDay: DateTimeFormatter = form("d MMM")
+    val dayOfYear: DateTimeFormatter = form("d MMM yyyy")
     val weekday: DateTimeFormatter = form("EEE")
     val month: DateTimeFormatter = form("MMMM yyyy")
 

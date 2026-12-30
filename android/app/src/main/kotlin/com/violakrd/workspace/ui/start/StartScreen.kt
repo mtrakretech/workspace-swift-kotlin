@@ -56,6 +56,7 @@ import com.violakrd.workspace.data.AppUpdate
 import com.violakrd.workspace.session.SessionHolder
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.violakrd.workspace.ui.brand.ViolaMark
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -109,7 +110,7 @@ fun StartForm(step: StartStep, model: SignInModel, notice: String?) {
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(24.dp), Arrangement.spacedBy(18.dp)) {
             if (step != StartStep.SignIn) RoundButton(Icons.Back, "Back", size = 44.dp) { model.back() } else Spacer(Modifier.height(44.dp))
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-                Icon(ViolaFace, null, Modifier.size(44.dp), Viola.cream)
+                ViolaMark(Modifier.size(58.dp, 47.dp), Viola.cream)
                 Text("VIOLA WORKSPACE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.em), color = Viola.cream)
             }
             val (title, words) = when (step) {

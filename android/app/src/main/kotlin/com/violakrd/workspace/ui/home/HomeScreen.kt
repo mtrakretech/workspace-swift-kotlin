@@ -68,10 +68,11 @@ class HomeActions(
     val chooseCity: (City) -> Unit = {},
     val reminders: ReminderActions = ReminderActions(),
     val remindersShown: () -> Unit = {},
+    val pastReminders: () -> Unit = {},
 )
 
 @Composable
-fun HomeScreen(person: SignedIn) {
+fun HomeScreen(person: SignedIn, onPastReminders: () -> Unit) {
     val model = person.home
     val scope = rememberCoroutineScope()
     val now by rememberNow(15_000)
@@ -99,6 +100,7 @@ fun HomeScreen(person: SignedIn) {
                 finish = { person.scope.launch { model.finish(it) } }, edit = { editing = it }, delete = { person.scope.launch { model.delete(it) } },
             ),
             remindersShown = { model.asked = null },
+            pastReminders = onPastReminders,
         ),
     )
 
@@ -159,7 +161,7 @@ fun HomeContent(state: HomeState, actions: HomeActions) {
                     }
                 } else days.forEachIndexed { index, day -> item(day.title) { DayCard(day, index, state, actions.openTask) } }
                 if (page.calendarReminders.isNotEmpty()) item("reminders") {
-                    RemindersCard(page.calendarReminders, state.now, state.account.id, actions.reminders, page.calendarReminders.named(asked?.reminder), actions.remindersShown)
+                    RemindersCard(page.calendarReminders, state.now, state.account.id, actions.reminders, page.calendarReminders.named(asked?.reminder), actions.remindersShown, actions.pastReminders)
                 }
             }
         }
@@ -210,22 +212,10 @@ private fun Tile(name: String, count: Int, accent: Color?, fill: Brush?, modifie
         fill = accent?.let { SolidColor(it.copy(alpha = 0.08f)) } ?: fill,
         line = accent?.copy(alpha = 0.25f) ?: Color(0x5553735E),
     ) {
-        Text("${counted(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = accent ?: Color(0xFFC6E6CE))
+        Text("${counting(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = accent ?: Color(0xFFC6E6CE))
         Spacer(Modifier.height(5.dp))
         Text(name.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold), color = Viola.quiet)
     }
-}
-
-/** A number that runs up to its value once, and from the old to the new one when it changes. */
-@Composable
-private fun counted(value: Int): Int {
-    var known by rememberSaveable { mutableIntStateOf(0) }
-    val shown = remember { Animatable(known.toFloat()) }
-    LaunchedEffect(value) {
-        known = value
-        shown.animateTo(value.toFloat(), tween(600))
-    }
-    return shown.value.toInt()
 }
 
 private class DayOfWork(val title: String, val tasks: List<WorkspaceTask>, val empty: String)

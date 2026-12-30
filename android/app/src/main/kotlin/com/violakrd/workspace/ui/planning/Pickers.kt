@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -51,6 +54,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
@@ -196,16 +202,42 @@ fun SwitchRow(title: String, on: Boolean, onChange: (Boolean) -> Unit) = Row(
 }
 
 @Composable
-fun DayRow(title: String, day: LocalDate, onChange: (LocalDate) -> Unit) {
+fun DayRow(title: String, day: LocalDate, from: LocalDate? = null, onChange: (LocalDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
     FormRow(title, onClick = { open = true }) { Text(day.format(Clock.day), style = MaterialTheme.typography.titleSmall, color = Viola.cream) }
-    if (open) DayDialog(day, onChange) { open = false }
+    if (open) DayDialog(day, onChange, from = from) { open = false }
+}
+
+/** A day in a box of its own, beside the fields for words and looking like them. No day before [from] can be chosen. */
+@Composable
+fun DayField(title: String, day: LocalDate, modifier: Modifier = Modifier, from: LocalDate? = null, onChange: (LocalDate) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    val words = day.format(Clock.dayOfYear)
+    Column(modifier, Arrangement.spacedBy(8.dp)) {
+        Text(title, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = Viola.quiet)
+        Row(
+            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF141517)).border(1.dp, Viola.line, shape).clickable(role = Role.Button) { open = true }
+                .heightIn(min = 56.dp).padding(horizontal = 14.dp).semantics(mergeDescendants = true) { contentDescription = title },
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Calendar, null, Modifier.size(18.dp), Viola.cream)
+            Text(words, style = MaterialTheme.typography.bodyLarge.copy(fontSize = tight(15, 1.2f)), maxLines = 1)
+        }
+    }
+    if (open) DayDialog(day, onChange, from = from) { open = false }
 }
 
 @Composable
-fun DayDialog(day: LocalDate, onChoose: (LocalDate) -> Unit, onRemove: (() -> Unit)? = null, onClose: () -> Unit) {
+fun DayDialog(day: LocalDate, onChoose: (LocalDate) -> Unit, onRemove: (() -> Unit)? = null, from: LocalDate? = null, onClose: () -> Unit) {
     // The picker counts in UTC days, whatever the phone's zone is.
-    val state = rememberDatePickerState(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val first = from?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    val state = rememberDatePickerState(day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), selectableDates = if (first == null) DatePickerDefaults.AllDates else remember(first) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= first
+            override fun isSelectableYear(year: Int) = year >= from.year
+        }
+    })
     DatePickerDialog(
         onDismissRequest = onClose,
         confirmButton = {

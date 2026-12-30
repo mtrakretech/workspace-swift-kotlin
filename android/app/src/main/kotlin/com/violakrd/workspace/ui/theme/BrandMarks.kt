@@ -8,6 +8,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+/** The website's own ring with a stone. */
+val WeddingRing: ImageVector by drawn("WeddingRing", 1.75f, "M9 3h6l2 3-5 5-5-5 2-3Z", "M8 10a7 7 0 1 0 8 0")
+val ArrowOut: ImageVector by drawn("ArrowOut", 1.75f, "M7 7h10v10", "M7 17 17 7")
+
+/** The website's line icons for the parts of a client. */
+object FolderIcons {
+    val Clipboard by drawn("Clipboard", 1.8f, "M9 4H5v17h14V4h-4", "M9 2h6v4H9Z", "M8 11h8", "M8 15h6")
+    val Image by drawn("Image", 1.8f, "M3 4h18v16H3Z", "m7 14 3-3 3 3 2-2 4 4", "M8 8h.01")
+    val Text by drawn("Text", 1.8f, "M4 4h16v16H4Z", "M8 8h8", "M12 8v8", "M10 16h4")
+    val Layers by drawn("Layers", 1.8f, "M12 3 2 8l10 5 10-5Z", "m2 12 10 5 10-5", "m2 16 10 5 10-5")
+    val Film by drawn("Film", 1.8f, "M3 3h18v18H3Z", "M7 3v18", "M17 3v18", "M3 8h4", "M3 16h4", "M17 8h4", "M17 16h4", "M7 12h10")
+    val Note by drawn("Note", 1.8f, "M4 3h16v13l-5 5H4Z", "M15 21v-5h5")
+}
+
+private fun drawn(name: String, line: Float, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+        for (one in shapes) addPath(addPathNodes(one), stroke = SolidColor(Color.Black), strokeLineWidth = line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+    }.build()
+}
+
 /** The dock's own shapes: an outline, and a filled one with cut-outs for what is open. */
 object DockIcons {
     val Home = pair("Home") { filled ->

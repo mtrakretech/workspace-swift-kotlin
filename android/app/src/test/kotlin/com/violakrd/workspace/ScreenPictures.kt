@@ -121,6 +121,14 @@ class ScreenPictures : Pictures() {
     @Test fun dockMenu() = picture("0-dock-menu", Tab.Calendar, topBar = true, menu = true, section = Area.Production) {}
     @Test fun dockFolded() = picture("0-dock-folded", Tab.Tools, folded = true) {}
 
+    /** Every sky at rest and in the middle of its movement, by day and by night. */
+    @Test fun skies() = picture("2-skies") {
+        androidx.compose.foundation.layout.Column {
+            for ((day, at) in listOf(true to null, true to 1f, true to 2.05f, false to 1f)) androidx.compose.foundation.layout.FlowRow {
+                for (sky in com.violakrd.workspace.core.Sky.entries) com.violakrd.workspace.ui.home.SkyIcon(sky, 76.dp, day, androidx.compose.runtime.mutableStateOf(at), 1.6f)
+            }
+        }
+    }
     @Test fun homeOffline() = picture("2-home-offline", Tab.Home, topBar = true) { HomeContent(home(admin).copy(page = null, attendance = null, weather = null, problem = "You're offline."), HomeActions()) }
 
     @Test
@@ -164,6 +172,20 @@ class ScreenPictures : Pictures() {
             "2026-12-%02d".format(day) to List(count) { some[it % some.size].copy(key = "$day-$it", taskId = day * 100 + it) }
         })
     }
+    /** Published, finished and open work beside each other, designs and reels. */
+    @Test fun dayStates() = picture("4-day-states") { DayContent(LocalDate.of(2026, 12, 1), statesOfWork(), Access(admin), now, {}, {}) }
+    private fun statesOfWork(): CalendarPage {
+        val page = props("calendar", CalendarPage.serializer())
+        val one = page.days.values.flatMap { it.post }.first()
+        val open = one.copy(publishedRaw = null, phases = PhaseStatuses(), status = TaskStatus.Pending)
+        val reel = WorkType(2, "Reel", "reel")
+        val people = listOf(Member(3, "Karo Test"), Member(4, "Lana Test"), Member(5, "Sara Test"))
+        return page.copy(days = mapOf("2026-12-01" to CalendarDay(post = listOf(
+            open.copy(id = 1), one.copy(id = 2), one.copy(id = 3, publishedRaw = null), open.copy(id = 4, workType = reel, assignees = people),
+            one.copy(id = 5, publishedRaw = null, workType = reel, assignees = people), open.copy(id = 6, canEdit = false, canComplete = emptyList()),
+        ))))
+    }
+    @Test fun finishing() = picture("4-day-finish") { com.violakrd.workspace.ui.calendar.FinishContent(statesOfWork().days.values.first().post.first(), "", {}, false, {}, false) {} }
     @Test fun day() = picture("4-day") {
         val page = props("calendar", CalendarPage.serializer())
         DayContent(page.days.keys.minOf { LocalDate.parse(it) }, page, Access(admin), now, {}, {})
@@ -197,9 +219,7 @@ class ScreenPictures : Pictures() {
     }
     @Test fun clientOpen() = picture("5-client-open", Tab.Tools) {
         val page = props("clients", ClientsPage.serializer())
-        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(), androidx.compose.ui.Alignment.Center) {
-            com.violakrd.workspace.ui.clients.OpenFolderContent(page.clients.first(), page.filled(page.clients.first()), {}) {}
-        }
+        ClientsContent(page, null, Access(admin), emptyMap(), {}, {}, {}, {}, {}, {}, opened = page.clients.first().id)
     }
     @Test fun colorChoice() = picture("5-color", Tab.Tools) { com.violakrd.workspace.ui.parts.ColorDialog("Main dark color", androidx.compose.ui.graphics.Color(0xFF1F6F54), {}) {} }
     @Test fun playerControls() = picture("5-player", Tab.Tools) {
@@ -262,7 +282,10 @@ class ScreenPictures : Pictures() {
         com.violakrd.workspace.ui.time.TalkContent(talk(chat.messages, asked), chat.members.orEmpty(), me, reviews, asked.first().id, plain("attendance-thread", RequestThread.serializer()), false, true, null, {}, { null }, {}, {}, { _, _ -> }, {}, {}, {})
     }
     @Test fun requestForm() = picture("6-request", Tab.Tools) {
-        FormBody("New attendance request", "Send request", null, false, {}, {}) { com.violakrd.workspace.ui.time.RequestFields(RequestKind.CheckIn, {}, LocalDate.of(2026, 12, 28), {}, "I am at the client's shop.", {}, null) {} }
+        FormBody("New attendance request", "Send request", null, false, {}, {}) { com.violakrd.workspace.ui.time.RequestFields(RequestKind.CheckIn, {}, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28), { _, _ -> }, "I am at the client's shop.", {}, null) {} }
+    }
+    @Test fun requestDays() = picture("7-request-days") {
+        FormBody("New attendance request", "Send request", null, false, {}, {}) { com.violakrd.workspace.ui.time.RequestFields(RequestKind.TimeOff, {}, LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2), { _, _ -> }, "", {}, null) {} }
     }
     @Test fun clientFolders() = picture("5-client-folders", Tab.Tools) { ClientFoldersContent(props("client", ClientPage.serializer()), null) {} }
     @Test fun clientLogos() = picture("5-client-logos", Tab.Tools) {
@@ -274,15 +297,26 @@ class ScreenPictures : Pictures() {
         ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
     }
 
+    /** The light on the lines in the middle of its way, a row without a name that was pressed, and one that was not saved. */
+    @Test fun productionRows() = picture("4-production-rows", Tab.Calendar) {
+        val rows = props("production-month", ProductionMonth.serializer()).rows
+        val named = rows.first { it.recordingName.isNotBlank() }
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(14.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            val clock = androidx.compose.runtime.mutableStateOf<Float?>(0.9f)
+            RowCard(named, RowDraft(named).copy(posted = false, cancelled = false, editing = true), true, "Saved", {}, clock = clock)
+            RowCard(named, RowDraft(named).copy(posted = false, cancelled = false, recordingName = "ڤیدیۆی نوێ بۆ کافێ"), true, "Not saved yet.", {}, {}, clock)
+            RowCard(named, RowDraft(named).copy(posted = false, cancelled = true), true, "Saved", {}, isMarked = true)
+        }
+    }
     @Test fun productionOfClient() = picture("4-production-client", Tab.Calendar) {
-        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row ->
+        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row, _ ->
             RowCard(row, RowDraft(row), row.canEdit, if (row.version > 0) "Saved" else "Empty", {})
         }
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h3000dp-normal-long-notround-any-420dpi-keyshidden-nonav")
-    fun reports() = picture("4-reports", Tab.Calendar) {
+    @Config(qualifiers = "w411dp-h4300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
+    fun reports() = picture("4-reports", Tab.Calendar, wait = 3_000) {
         ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {}, paper = { com.violakrd.workspace.ui.reports.PaperRow({}, {}, {}) })
     }
     @Test fun lateWork() = picture("4-late-work", Tab.Calendar) {
@@ -316,11 +350,13 @@ class ScreenPictures : Pictures() {
     @kotlinx.serialization.Serializable private class Logins(val items: List<SavedLogin>)
     @kotlinx.serialization.Serializable private class Board(val board: InspirationBoard)
     private val logins get() = read("passwords", Logins.serializer()).items
+    private val services get() = LoginGroup.groups(read("ios-passwords-many", Logins.serializer()).items)
     private val board get() = read("inspiration", Board.serializer()).board
     @Test fun passwordsLocked() = picture("b8-passwords-locked", Tab.Tools) { LockedContent(true, {}, {}, {}) }
-    @Test fun passwords() = picture("b8-passwords", Tab.Tools) { PasswordsContent(logins, null, {}, {}, {}, {}) }
-    @Test fun login() = picture("b8-password", Tab.Tools) { LoginContent(logins[0], {}, { _, _ -> }, {}, {}) }
-    @Test fun loginOfStaff() = picture("b8-password-staff", Tab.Tools) { LoginContent(logins[0], {}, { _, _ -> }, null, null, startsShown = true) }
+    @Test fun passwords() = picture("b8-passwords", Tab.Tools) { PasswordsContent(services, null, {}, {}, {}) {} }
+    @Test fun passwordSearch() = picture("b8-passwords-search", Tab.Tools) { PasswordsContent(services, null, {}, {}, null, startSearch = "reels@") {} }
+    @Test fun login() = picture("b8-password", Tab.Tools) { LoginContent(services[0], services[0].logins[1], {}, {}, { _, _ -> }, {}, {}, {}) }
+    @Test fun loginOfStaff() = picture("b8-password-staff", Tab.Tools) { LoginGroup.groups(logins).first().let { LoginContent(it, it.logins[0], {}, {}, { _, _ -> }, null, null, null, startsShown = true) } }
     @Test fun inspiration() = picture("b8-inspiration", Tab.Tools) { InspirationContent(board, null, {}, {}, {}, {}) }
     @Test fun ideas() = picture("b8-ideas", Tab.Tools) { IdeasContent("Coffee shops", board.items, null, {}, {}, {}, {}, {}, {}, {}) }
     @Test fun ideaForm() = picture("b8-idea-form") { FormBody("Add ideas", "Save", null, true, {}, {}) { IdeaFields(emptyList(), {}, "https://www.instagram.com/p/example", {}, "ڕووناکی گەرم", {}, "Fetching link cover…") } }

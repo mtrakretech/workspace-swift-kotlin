@@ -15,6 +15,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +67,8 @@ fun CalendarScreen(person: SignedIn) {
     var adding by remember { mutableStateOf<Adding?>(null) }
     var task by remember { mutableStateOf<WorkspaceTask?>(null) }
     var reminder by remember { mutableStateOf<Reminder?>(null) }
+    var finishing by remember { mutableStateOf<WorkspaceTask?>(null) }
+    var publishing by remember { mutableStateOf<Int?>(null) }
     var importing by remember { mutableStateOf(false) }
     var printing by remember { mutableStateOf<YearMonth?>(null) }
     fun monthAt(place: Int): YearMonth = base.plusMonths((place - middle).toLong())
@@ -107,7 +110,10 @@ fun CalendarScreen(person: SignedIn) {
 
     day?.let { chosen ->
         ModalBottomSheet(onDismissRequest = { day = null }, containerColor = Color(0xFF131416)) {
-            DayContent(chosen, model.month(YearMonth.from(chosen)).value, person.access, now, onTask = { task = it }, onReminder = { reminder = it }) {
+            DayContent(chosen, model.month(YearMonth.from(chosen)).value, person.access, now, onTask = { task = it }, onReminder = { reminder = it }, publishing = publishing,
+                // One at a time, so a second press never sends it twice.
+                onPublish = { one -> if (publishing == null) { publishing = one.id; scope.launch { try { person.home.publish(one, !one.isPublished) } finally { publishing = null } } } }, onFinish = { finishing = it },
+            ) {
                 DayButtons(lists, person.access) { adding = if (it) Adding.Extra(chosen) else Adding.Remind(chosen) }
             }
         }
@@ -117,6 +123,7 @@ fun CalendarScreen(person: SignedIn) {
         val fresh = page?.days?.values?.asSequence()?.flatMap { it.post + it.prepare + it.production }?.firstOrNull { it.id == open.id }
         TaskSheet(fresh ?: open, person, onClose = { task = null })
     }
+    finishing?.let { FinishSheet(it, person) { finishing = null } }
     reminder?.let { ReminderSheet(it, person, onClose = { reminder = null }) }
     if (importing && lists != null) ImportForm(lists, month, person) { importing = false }
     printing?.let { wanted -> model.month(wanted).value?.let { PrintMonth(it, person) { printing = null } } }
@@ -204,9 +211,9 @@ fun MonthContent(
     month: YearMonth, today: LocalDate, page: CalendarPage?, problem: String?, isClient: Boolean, onRetry: () -> Unit, onDay: (LocalDate) -> Unit, header: @Composable () -> Unit = {},
 ) {
     val room = LocalRoom.current
-    var chosen by remember { mutableStateOf<String?>(null) }
+    var focus by rememberSaveable { mutableStateOf<CalendarFocus?>(null) }
     val figures = remember(page, isClient) { page?.figures(isClient).orEmpty() }
-    val slugs = figures.firstOrNull { it.title == chosen }?.slugs.orEmpty()
+    val posts = remember(page, focus) { page?.posts(focus).orEmpty() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = room.calculateTopPadding() + 8.dp, bottom = room.calculateBottomPadding() + 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
@@ -239,7 +246,7 @@ fun MonthContent(
                             if (number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f))
                             else {
                                 val date = month.atDay(number)
-                                val entries = page?.entriesOn(date).orEmpty().filter { it.phase == TaskPhase.Post && (slugs.isEmpty() || it.workType?.slug in slugs) }
+                                val entries = posts[date].orEmpty()
                                 DayCell(date, date == today, entries, page?.calendarReminders.orEmpty().count { it.day == date }, Modifier.weight(1f)) { onDay(date) }
                             }
                         }
@@ -254,7 +261,7 @@ fun MonthContent(
                         if (client != null && !isClient) Logo(client.mainLogoUrl, client.name, 36.dp) else if (person != null) Portrait(person.avatarUrl, person.name, 36.dp)
                         Words(if (isClient) "Your calendar" else client?.name ?: person?.name ?: "All clients", style = MaterialTheme.typography.titleLarge)
                     }
-                    Figures(figures, chosen) { chosen = if (chosen == it) null else it }
+                    Figures(figures, focus) { focus = it }
                 }
                 problem != null -> Quiet(Icons.Offline, "This month could not be loaded", problem, retry = onRetry)
                 else -> Waiting()
@@ -267,7 +274,7 @@ fun MonthContent(
 private fun DayCell(date: LocalDate, isToday: Boolean, entries: List<CalendarEntry>, reminders: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     val isFriday = date.dayOfWeek == DayOfWeek.FRIDAY
-    val words = "${date.format(Clock.day)}, ${entries.size} tasks" + if (reminders > 0) ", $reminders reminders" else ""
+    val words = "${date.format(Clock.day)}, ${entries.size} tasks, ${entries.count { it.status == TaskStatus.Completed }} done" + if (reminders > 0) ", $reminders reminders" else ""
     Column(
         modifier.height(60.dp).clip(shape).background(if (isFriday) Color(0xFF211114) else Color(0xFF171717))
             .border(1.dp, if (isToday) Viola.cream else if (isFriday) Color(0xFF442E31) else Color(0xFF292929), shape)
@@ -289,7 +296,7 @@ private fun DayCell(date: LocalDate, isToday: Boolean, entries: List<CalendarEnt
             Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                 for (row in entries.chunked(columns)) Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                     for (entry in row) BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) {
-                        Logo(entry.logoUrl ?: entry.client?.mainLogoUrl, entry.client?.name.orEmpty(), minOf(maxWidth, maxHeight))
+                        Logo(entry.logoUrl ?: entry.client?.mainLogoUrl, entry.client?.name.orEmpty(), minOf(maxWidth, maxHeight), if (entry.status == TaskStatus.Completed) Modifier.outlined() else Modifier)
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -303,38 +310,7 @@ private fun DayCell(date: LocalDate, isToday: Boolean, entries: List<CalendarEnt
 private fun fixed(size: Int) = with(androidx.compose.ui.platform.LocalDensity.current) { size.dp.toSp() }
 
 @Composable
-private fun Figures(figures: List<CalendarFigure>, chosen: String?, onChoose: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    val shape = RoundedCornerShape(12.dp)
-    for (row in figures.chunked(2)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-        for (one in row) {
-            val color = when (one.title) { "Designs" -> Viola.design; "Reels" -> Viola.reel; else -> null }
-            val fill = when (one.title) {
-                "Completed", "Posts done" -> Brush.horizontalGradient(listOf(Color(0xFF234231), Color(0xFF151D18)))
-                "Pending", "XAM" -> Brush.horizontalGradient(listOf(Color(0xFF43262A), Color(0xFF201619)))
-                else -> SolidColor(color?.copy(alpha = 0.08f) ?: Color(0x08FFFFFF))
-            }
-            val line = when (one.title) { "Completed", "Posts done" -> Color(0x3372B88A); "Pending", "XAM" -> Color(0x33CC7A80); else -> color?.copy(alpha = 0.25f) ?: Color(0x10FFFFFF) }
-            val icon = when (one.title) {
-                "Clients scheduled" -> Icons.Person; "Total scheduled" -> Icons.Calendar; "Designs", "Extra Design" -> Icons.Palette; "Stories" -> Icons.Sparkles
-                "Completed", "Posts done", "Reels posted" -> Icons.Check; "Pending" -> Icons.Clock; "Reels editing" -> Icons.Clapper; else -> Icons.Video
-            }
-            val isOn = chosen == one.title
-            Row(
-                Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).clip(shape).background(fill).border(if (isOn) 2.dp else 1.dp, if (isOn) color ?: Viola.cream else line, shape)
-                    .then(if (one.slugs.isEmpty()) Modifier else Modifier.toggleable(isOn, role = Role.Switch) { onChoose(one.title) }).semantics(mergeDescendants = true) {}.padding(horizontal = 11.dp, vertical = 9.dp),
-                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-            ) {
-                Icon(icon, null, Modifier.size(15.dp), color ?: Viola.quiet)
-                Text(one.title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = color ?: Viola.quiet)
-                Text("${one.count}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = color ?: Viola.text)
-            }
-        }
-        if (row.size == 1) Spacer(Modifier.weight(1f))
-    }
-}
-
-@Composable
-fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.time.Instant, onTask: (WorkspaceTask) -> Unit, onReminder: (Reminder) -> Unit, actions: @Composable () -> Unit = {}) {
+fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.time.Instant, onTask: (WorkspaceTask) -> Unit, onReminder: (Reminder) -> Unit, publishing: Int? = null, onPublish: (WorkspaceTask) -> Unit = {}, onFinish: (WorkspaceTask) -> Unit = {}, actions: @Composable () -> Unit = {}) {
     val tasks = page?.tasksOn(day) ?: CalendarDay()
     val reminders = page?.calendarReminders.orEmpty().filter { it.day == day }.sortedBy { it.at }
     val work = remember(tasks, access.account) { if (access.isClient) tasks.post else tasks.post.inOrderFor(access.account) }
@@ -355,7 +331,7 @@ fun DayContent(day: LocalDate, page: CalendarPage?, access: Access, now: java.ti
         }
         item("work") { SectionTitle("Tasks Day", Modifier.padding(top = 6.dp), work.size) }
         if (work.isEmpty()) item("none") { Quiet(Icons.Calendar, "No tasks scheduled.") }
-        items(work, key = { it.id }) { task -> TaskRow(task, access.seesTeamDetails, task.status(TaskPhase.Post)) { onTask(task) } }
+        items(work, key = { it.id }) { task -> WorkCard(task, access.seesTeamDetails, publishing == task.id, Modifier.animateItem(), { onPublish(task) }, { onFinish(task) }) { onTask(task) } }
     }
 }
 

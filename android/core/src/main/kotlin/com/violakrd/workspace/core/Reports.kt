@@ -84,6 +84,8 @@ public data class ReportPage(
     public data class Amount(
         val name: String = "", val count: Int = 0, val design: Int = 0, @SerialName("video") val reel: Int = 0, val color: String? = null,
         @SerialName("avatar_url") val avatar: String? = null,
+        /** A client's own color. */
+        @SerialName("primary_color") val brand: String? = null,
     )
 
     @Serializable

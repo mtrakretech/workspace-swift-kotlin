@@ -102,7 +102,7 @@ fun ManageAttendanceContent(
         ) {
             if (part != ManagePart.Sync) item("which") {
                 Panel(Modifier.fillMaxWidth().widthIn(max = 720.dp), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
-                    DayRow("Day", day, onDay)
+                    DayRow("Day", day, onChange = onDay)
                     EmployeeRow(page, employee, "Everyone") { employee = it }
                 }
             }
@@ -230,7 +230,7 @@ fun CorrectionFields(page: ManagedDay, draft: CorrectionDraft, onChange: (Correc
         FormRow("Correction", onClick = { open = true }) { Text(kind.title, Modifier.widthIn(max = 200.dp), style = MaterialTheme.typography.titleSmall, color = Viola.cream) }
         if (open) ChoiceSheet("Correction", CorrectionKind.entries.map { Option(it.ordinal, it.title) }, setOf(kind.ordinal), 1, { onChange(draft.copy(kind = CorrectionKind.entries[it.first()])) }) { open = false }
         DayRow(if (kind.isOneDay) "Day" else "First day", draft.start) { onChange(draft.copy(start = it, end = maxOf(it, draft.end))) }
-        if (!kind.isOneDay) DayRow("Last day", draft.end) { onChange(draft.copy(end = it)) }
+        if (!kind.isOneDay) DayRow("Last day", draft.end, from = draft.start) { onChange(draft.copy(end = it)) }
         if (kind.asksFriday) SwitchRow("Approve Friday work", draft.friday) { onChange(draft.copy(friday = it)) }
     }
     Panel(Modifier.fillMaxWidth()) {
@@ -288,7 +288,7 @@ private fun LeaveForm(page: ManagedDay, day: LocalDate, person: SignedIn, onClos
             FormRow("Type", onClick = { open = true }) { Text(draft.type, style = MaterialTheme.typography.titleSmall, color = Viola.cream) }
             if (open) ChoiceSheet("Type", LeaveDraft.types.mapIndexed { place, name -> Option(place, name) }, setOf(LeaveDraft.types.indexOf(draft.type)), 1, { draft = draft.copy(type = LeaveDraft.types[it.first()]) }) { open = false }
             DayRow("First day", draft.start) { draft = draft.copy(start = it, end = maxOf(it, draft.end)) }
-            DayRow("Last day", draft.end) { draft = draft.copy(end = it) }
+            DayRow("Last day", draft.end, from = draft.start) { draft = draft.copy(end = it) }
         }
         Panel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -199,7 +199,7 @@ fun TaskDetails(
             for (reference in task.references) Opener(reference.name, reference.url, reference.kind == "file", onFile, links)
         }
 
-        if (task.workType?.kind == WorkKind.Design && task.status(TaskPhase.Post) == TaskStatus.Completed && task.canEdit) Inset(Modifier.fillMaxWidth()) {
+        if (task.canPublish) Inset(Modifier.fillMaxWidth()) {
             Row(Modifier.toggleable(task.isPublished, role = Role.Switch, onValueChange = onPublish), verticalAlignment = Alignment.CenterVertically) {
                 Text("Published", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(task.isPublished, null, Modifier.minimumInteractiveComponentSize(), colors = SwitchDefaults.colors(checkedTrackColor = Viola.cream, checkedThumbColor = Viola.onCream))

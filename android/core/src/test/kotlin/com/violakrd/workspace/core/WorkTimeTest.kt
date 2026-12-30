@@ -84,13 +84,18 @@ class WorkTimeTest {
 
     @Test fun `a punch needs a photo and leave needs a day that is still to come`() {
         val photo = Upload("a.jpg", "image/jpeg", 3) { byteArrayOf(1, 2, 3).inputStream() }
-        val draft = RequestDraft(lastDay = day, words = "Outside")
+        val draft = RequestDraft(firstDay = day, words = "Outside")
         assertNull(draft.problem(day))
-        assertEquals("The last day is over already.", draft.problem(day.plusDays(1)))
+        assertEquals("The first day is over already.", draft.problem(day.plusDays(1)))
+        assertEquals("The last day is before the first day.", draft.copy(lastDay = day.minusDays(1)).problem(day))
         assertEquals("Take a photo as proof.", draft.copy(kind = RequestKind.CheckIn).problem(day))
         fun sent(draft: RequestDraft) = okio.Buffer().also { draft.body().writeTo(it) }.readUtf8()
-        // The server refuses a photo with leave, and a last day with a punch.
-        sent(draft.copy(photo = photo)).let { assertTrue("end_date" in it); assertFalse("proof" in it) }
-        sent(draft.copy(kind = RequestKind.CheckOut, photo = photo)).let { assertTrue("check_out" in it); assertTrue("attendance-proof.jpg" in it); assertFalse("end_date" in it) }
+        // The server refuses a photo with leave, and a punch belongs to now.
+        sent(draft.copy(firstDay = day.plusDays(3), lastDay = day.plusDays(5), photo = photo)).let {
+            assertTrue(it.substringAfter("start_date").substringBefore("--").contains("${day.plusDays(3)}"))
+            assertTrue(it.substringAfter("end_date").substringBefore("--").contains("${day.plusDays(5)}"))
+            assertFalse("proof" in it)
+        }
+        sent(draft.copy(kind = RequestKind.CheckOut, photo = photo)).let { assertTrue("check_out" in it); assertTrue("attendance-proof.jpg" in it); assertFalse("end_date" in it || "start_date" in it) }
     }
 }

@@ -8,6 +8,7 @@ import com.violakrd.workspace.core.ProductionBoard
 import com.violakrd.workspace.core.ProductionMonth
 import com.violakrd.workspace.core.ProductionRow
 import com.violakrd.workspace.core.RowDraft
+import com.violakrd.workspace.core.WaitingVideo
 import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
@@ -25,6 +26,8 @@ class ProductionModel(private val person: SignedIn) {
         private set
     val board = Remote(person, Remote.Saved(person.graph.pages, ProductionBoard.serializer()) { "production-${range.from}-${range.to}" }) { person.workspace.production(range.from, range.to) }
     private var client: ClientProduction? = null
+    /** The waiting video somebody pressed. Its client's page goes to its row once. */
+    var aim: WaitingVideo? = null
 
     fun open() {
         board.refresh()

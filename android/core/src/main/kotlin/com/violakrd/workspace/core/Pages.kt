@@ -94,22 +94,20 @@ public data class CalendarPage(
 ) {
     /** The boxes under the month, in the website's order. One client has their own, counted by the server. */
     public fun figures(isClient: Boolean): List<CalendarFigure> {
-        val designs = setOf("post", "over-post", "design")
-        val reels = setOf("reel", "over-reel")
         calendarClientSummary?.let { one ->
             return listOf(
-                CalendarFigure("Designs", one.posts ?: 0, designs), CalendarFigure("Reels", one.reels ?: 0, reels), CalendarFigure("Stories", one.stories ?: 0),
+                CalendarFigure("Designs", one.posts ?: 0, CalendarFocus.Designs), CalendarFigure("Reels", one.reels ?: 0, CalendarFocus.Reels), CalendarFigure("Stories", one.stories ?: 0, CalendarFocus.Stories),
                 CalendarFigure("Posts done", one.postsDone ?: 0), CalendarFigure("XAM", one.xams ?: 0), CalendarFigure("Reels editing", one.editing ?: 0),
                 CalendarFigure("Reels posted", one.posted ?: 0),
             )
         }
         val all = summary()
         return listOfNotNull(
-            CalendarFigure("Clients scheduled", all.clients).takeIf { !isClient },
-            CalendarFigure("Total scheduled", all.total), CalendarFigure("Designs", all.designs, designs), CalendarFigure("Reels", all.reels, reels),
-            CalendarFigure("Stories", all.stories).takeIf { !isClient },
-            CalendarFigure("Extra Design", all.extraDesigns, setOf("over-post")), CalendarFigure("Extra Reel", all.extraReels, setOf("over-reel")),
-            CalendarFigure("Completed", all.completed), CalendarFigure("Pending", all.pending),
+            CalendarFigure("Clients scheduled", all.clients, CalendarFocus.Clients).takeIf { !isClient },
+            CalendarFigure("Total scheduled", all.total, CalendarFocus.Total), CalendarFigure("Designs", all.designs, CalendarFocus.Designs), CalendarFigure("Reels", all.reels, CalendarFocus.Reels),
+            CalendarFigure("Stories", all.stories, CalendarFocus.Stories).takeIf { !isClient },
+            CalendarFigure("Extra Design", all.extraDesigns, CalendarFocus.ExtraDesigns), CalendarFigure("Extra Reel", all.extraReels, CalendarFocus.ExtraReels),
+            CalendarFigure("Completed", all.completed, CalendarFocus.Completed), CalendarFigure("Pending", all.pending, CalendarFocus.Pending),
         )
     }
 
@@ -139,8 +137,8 @@ public data class CalendarPage(
     }
 }
 
-/** One box under the month. With [slugs] a touch leaves only that kind of work on the days. */
-public data class CalendarFigure(val title: String, val count: Int, val slugs: Set<String> = emptySet())
+/** One box under the month. With a [focus] a touch leaves only the work it counts on the days. */
+public data class CalendarFigure(val title: String, val count: Int, val focus: CalendarFocus? = null)
 
 /** What was planned and done for one client in a month. */
 @Serializable

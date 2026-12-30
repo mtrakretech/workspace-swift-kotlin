@@ -2,6 +2,7 @@ package com.violakrd.workspace.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,11 +62,9 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, o
             Person(account, onPhoto)
             Group(null, listOfNotNull(
                 Line(Icons.Person, "Personal Information", "Your name and contact details") { openPage(Place.Personal) },
-                Line(Icons.Alarm, "Reminders", "History, status and who set them") { openPage(Place.PastReminders) },
                 row(Area.StoryArchive, Icons.Archive, "Stories archive", "Your old stories, only you can see them"),
             ))
             Title("Account preferences")
-            Card(Icons.Globe, "Language", "English")
             Group(null, listOf(
                 Line(Icons.Lock, "Security", "Account password") { openPage(Place.Security) },
                 Line(Icons.Bell, "Notifications", "Device alerts & permissions") { openPage(Place.Alerts) },
@@ -100,10 +99,8 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, o
 
 @Composable
 private fun Person(account: Account, onPhoto: () -> Unit) {
-    Box {
-        Portrait(account.avatarUrl, account.name, 128.dp, ring = Viola.cream)
-        RoundButton(Icons.Pencil, "Change profile photo", Modifier.align(Alignment.BottomEnd).offset(6.dp, 4.dp).background(Color(0xFF222426), CircleShape), 44.dp, Viola.cream, onClick = onPhoto)
-    }
+    // The photo itself is the button, without a sign on it.
+    Portrait(account.avatarUrl, account.name, 128.dp, Modifier.clip(CircleShape).clickable(onClickLabel = "Change profile photo", role = Role.Button, onClick = onPhoto), ring = Viola.cream)
     Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Words(account.name, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold), color = Viola.cream, maxLines = 2, align = TextAlign.Center)
         Words(account.jobTitle?.ifBlank { null } ?: account.email, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 1)

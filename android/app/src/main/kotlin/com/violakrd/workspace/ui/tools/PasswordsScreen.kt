@@ -15,19 +15,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
@@ -36,13 +44,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import coil3.compose.AsyncImage
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
+import com.violakrd.workspace.ui.clients.SearchField
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
@@ -53,7 +59,6 @@ import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The team's shared accounts. They exist in memory only, and only while the lock is open. */
 @Stable
@@ -62,6 +67,7 @@ class PasswordsModel(private val person: SignedIn) {
         private set
     var list by mutableStateOf<Remote<List<SavedLogin>>?>(null)
         private set
+    val icons = SiteIcons(person.scope)
     private val away = AwayLock(GRACE)
 
     fun unlock() {
@@ -73,6 +79,7 @@ class PasswordsModel(private val person: SignedIn) {
     fun lock() {
         isOpen = false
         list = null
+        icons.forget()
     }
 
     /** Somebody who copies a name and a password goes back and forth, so the lock waits a minute. */
@@ -128,17 +135,28 @@ fun PasswordsScreen(person: SignedIn, onBack: () -> Unit) {
     var edited by remember { mutableStateOf<SavedLogin?>(null) }
     var gone by remember { mutableStateOf<SavedLogin?>(null) }
     val isAdmin = person.access.isAdmin
-    val login = list.value?.firstOrNull { it.id == shown }
-    if (login == null) PasswordsContent(list.value, list.error, onBack, { shown = it.id }, if (isAdmin) ({ edited = SavedLogin() }) else null) { list.refresh() }
-    else {
-        BackHandler { shown = null }
-        LoginContent(login, { shown = null }, { words, name -> context.copySecret(words); person.tell("$name copied.") }, if (isAdmin) ({ edited = login }) else null, if (isAdmin) ({ gone = login }) else null)
+    val all = list.value
+    val groups = remember(all) { all?.let(LoginGroup::groups) }
+    val service = groups?.firstOrNull { group -> group.logins.any { it.id == shown } }
+    val login = service?.logins?.firstOrNull { it.id == shown }
+    CompositionLocalProvider(LocalSiteIcons provides model.icons) {
+        if (service == null || login == null) PasswordsContent(groups, list.error, onBack, { shown = it.id }, if (isAdmin) ({ edited = SavedLogin() }) else null) { list.refresh() }
+        else {
+            BackHandler { shown = null }
+            LoginContent(
+                service, login, { shown = null }, { shown = it.id }, { words, name -> context.copySecret(words); person.tell("$name copied.") },
+                if (isAdmin) ({ edited = login }) else null, if (isAdmin) ({ gone = login }) else null, if (isAdmin) ({ edited = service.another }) else null,
+            )
+        }
     }
     edited?.let { start -> LoginForm(start, person) { edited = null } }
     gone?.let { one ->
-        Question("Delete “${one.name}”?", { Text("This saved account will be permanently deleted. This cannot be undone.") }, yes = "Delete", isDanger = true, onNo = { gone = null }) {
+        val isOneOfMany = (service?.logins?.size ?: 0) > 1 && !one.email.isNullOrBlank()
+        Question("Delete “${if (isOneOfMany) one.email else one.name}”?", { Text("This saved account will be permanently deleted. This cannot be undone.") }, yes = "Delete", isDanger = true, onNo = { gone = null }) {
             gone = null
-            scope.launch { if (person.attempt { person.workspace.delete(one) }) { shown = null; person.tell("The account is deleted."); model.list?.refresh() } }
+            // The service stays open while it has another account.
+            val next = service?.logins?.let { own -> own.indexOf(one).let { own.getOrNull(it + 1) ?: own.getOrNull(it - 1) } }?.id
+            scope.launch { if (person.attempt { person.workspace.delete(one) }) { if (shown == one.id) shown = next; person.tell("The account is deleted."); model.list?.refresh() } }
         }
     }
 }
@@ -172,75 +190,113 @@ fun LockedContent(hasLock: Boolean, onBack: () -> Unit, onUnlock: () -> Unit, on
 }
 
 @Composable
-fun PasswordsContent(logins: List<SavedLogin>?, problem: String?, onBack: () -> Unit, onOpen: (SavedLogin) -> Unit, onAdd: (() -> Unit)?, onRetry: () -> Unit) {
+fun PasswordsContent(groups: List<LoginGroup>?, problem: String?, onBack: () -> Unit, onOpen: (SavedLogin) -> Unit, onAdd: (() -> Unit)?, startSearch: String = "", onRetry: () -> Unit) {
     val room = LocalRoom.current
+    var search by remember { mutableStateOf(startSearch) }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        Header("Password Manager", onBack = onBack) { if (onAdd != null && logins != null) RoundButton(Icons.Plus, "Add account", size = 44.dp, tint = Viola.cream, onClick = onAdd) }
-        if (logins == null) {
+        Header("Password Manager", onBack = onBack) { if (onAdd != null && groups != null) RoundButton(Icons.Plus, "Add account", size = 44.dp, tint = Viola.cream, onClick = onAdd) }
+        if (groups == null) {
             if (problem != null) Quiet(Icons.Offline, "The accounts could not be loaded", problem, retry = onRetry) else Waiting()
             return@Column
         }
+        val found = groups.map { it to it.found(search) }.filter { it.second.isNotEmpty() }
         LazyColumn(
             Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (problem != null) item { OldNews(problem) }
-            if (logins.isEmpty()) item { Quiet(Icons.Key, "No saved accounts yet.") }
-            else item { SectionTitle("Shared team accounts", Modifier.widthIn(max = 640.dp).fillMaxWidth(), logins.size) }
-            items(logins, { it.id ?: 0 }) { login ->
-                Panel(Modifier.widthIn(max = 640.dp).fillMaxWidth(), onClick = { onOpen(login) }, padding = PaddingValues(14.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SiteSign(login)
-                        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                            Words(login.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                            Words(login.email ?: "No email saved", style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
-                            Words("Added by ${login.createdBy ?: "Administrator"}", style = MaterialTheme.typography.labelSmall, color = Viola.faint, maxLines = 1)
-                        }
-                        Icon(Icons.Right, null, Modifier.size(20.dp), Viola.faint)
-                    }
+            if (groups.isEmpty()) item { Quiet(Icons.Key, "No saved accounts yet.") }
+            else {
+                item(key = "search") { Box(Modifier.widthIn(max = 640.dp).padding(bottom = 6.dp)) { SearchField(search, "Name or email") { search = it } } }
+                if (found.isEmpty()) item { Quiet(Icons.Search, "Nothing found") }
+            }
+            itemsIndexed(found, { _, one -> one.first.id }) { place, (service, own) -> ServiceRow(service, own, Modifier.widthIn(max = 640.dp).fillMaxWidth().arriving(place)) { onOpen(own.first()) } }
+        }
+    }
+}
+
+@Composable
+private fun ServiceRow(service: LoginGroup, found: List<SavedLogin>, modifier: Modifier, onOpen: () -> Unit) = Panel(modifier, onClick = onOpen, padding = PaddingValues(14.dp)) {
+    val first = found.first()
+    val count = service.logins.size
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        ServiceIcon(service.url, service.name)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            Words(service.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            // A search for an email shows the email it found.
+            val emails = if (found.size < count) first.email else service.logins.mapNotNull { one -> one.email?.takeIf { it.isNotBlank() } }.joinToString()
+            Words(emails?.ifBlank { null } ?: "No email saved", style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
+            if (count > 1) Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.People, null, Modifier.size(14.dp), Viola.cream)
+                Text("$count accounts", style = MaterialTheme.typography.labelMedium, color = Viola.cream)
+            } else Words("Added by ${first.createdBy ?: "Administrator"}", style = MaterialTheme.typography.labelSmall, color = Viola.faint, maxLines = 1)
+        }
+        Icon(Icons.Right, null, Modifier.size(20.dp), Viola.faint)
+    }
+}
+
+/** The accounts of a service beside each other. The chosen one is cream. */
+@Composable
+private fun AccountSwitch(logins: List<SavedLogin>, chosen: SavedLogin, onChoose: (SavedLogin) -> Unit) {
+    val place = logins.indexOfFirst { it.id == chosen.id }.coerceAtLeast(0)
+    val state = rememberLazyListState(place)
+    val view = LocalView.current
+    LaunchedEffect(place) { state.animateScrollToItem(place) }
+    LazyRow(Modifier.fillMaxWidth(), state, PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(logins, { _, one -> one.id ?: 0 }) { number, one ->
+            val isOn = number == place
+            val fill by animateColorAsState(if (isOn) Viola.cream else Color(0xFF222426), label = "fill")
+            val ink by animateColorAsState(if (isOn) Color(0xFF12100E) else Color.White, label = "ink")
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(CircleShape).background(fill).border(1.dp, if (isOn) Viola.cream else Viola.line, CircleShape)
+                    .selectable(isOn, role = Role.Tab) { view.tick(); onChoose(one) }.semantics { stateDescription = "Account ${number + 1} of ${logins.size}" }.padding(start = 10.dp, end = 16.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(24.dp).clip(CircleShape).background(if (isOn) Color(0xFF12100E) else Color(0x24FFFFFF)), Alignment.Center) {
+                    Text("${number + 1}", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = if (isOn) Viola.cream else Color.White)
                 }
+                Words(one.email?.ifBlank { null } ?: one.name.ifBlank { "Account ${number + 1}" }, Modifier.widthIn(max = 240.dp), style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
             }
         }
     }
 }
 
-/** The website's own small sign, or the first letter. It is not kept on the phone, because it tells which services the team uses. */
+/** One service: its accounts to switch between, and everything that is saved about the chosen one. */
 @Composable
-private fun SiteSign(login: SavedLogin) {
-    val context = LocalContext.current
-    val address = login.site?.toHttpUrlOrNull()?.resolve("/favicon.ico")?.takeIf { it.isHttps }?.toString()
-    var loaded by remember(address) { mutableStateOf(false) }
-    Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Viola.inset), Alignment.Center) {
-        if (!loaded) Words(login.name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = Viola.cream)
-        if (address != null) AsyncImage(
-            remember(address) { ImageRequest.Builder(context).data(address).diskCachePolicy(CachePolicy.DISABLED).build() }, null, Modifier.size(26.dp), contentScale = ContentScale.Fit, onSuccess = { loaded = true },
-        )
-    }
-}
-
-@Composable
-fun LoginContent(login: SavedLogin, onBack: () -> Unit, onCopy: (words: String, name: String) -> Unit, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, startsShown: Boolean = false) {
+fun LoginContent(
+    service: LoginGroup, login: SavedLogin, onBack: () -> Unit, onChoose: (SavedLogin) -> Unit, onCopy: (words: String, name: String) -> Unit,
+    onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, onAnother: (() -> Unit)?, startsShown: Boolean = false,
+) {
     val room = LocalRoom.current
     val links = LocalUriHandler.current
+    val isMany = service.logins.size > 1
+    // Another account starts with its secrets hidden.
     var isShown by remember(login.id) { mutableStateOf(startsShown) }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        Header(login.name, onBack = onBack) {
+        Header(service.name, onBack = onBack) {
             if (onEdit != null) RoundButton(Icons.Pencil, "Edit", size = 44.dp, onClick = onEdit)
             if (onDelete != null) RoundButton(Icons.Trash, "Delete", size = 44.dp, tint = Viola.late, onClick = onDelete)
         }
+        if (isMany) Box(Modifier.padding(top = 2.dp, bottom = 12.dp)) { AccountSwitch(service.logins, login, onChoose) }
         LazyColumn(
             Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item {
                 Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                    SiteSign(login)
-                    Portrait(login.createdByAvatar, login.createdBy ?: "Administrator", 30.dp)
-                    Words("Added by ${login.createdBy ?: "Administrator"}", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+                    ServiceIcon(service.url, service.name, 54.dp)
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(5.dp)) {
+                        if (isMany) Text("${service.logins.size} accounts", style = MaterialTheme.typography.titleSmall, color = Viola.cream)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Portrait(login.createdByAvatar, login.createdBy ?: "Administrator", 24.dp)
+                            Words("Added by ${login.createdBy ?: "Administrator"}", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+                        }
+                    }
                 }
             }
             item {
                 Panel(Modifier.widthIn(max = 640.dp).fillMaxWidth(), padding = PaddingValues(6.dp)) {
+                    if (isMany && login.name != service.name) Part("Name", login.name, { onCopy(it, "Name") })
                     Part("Website", login.url, { onCopy(it, "Website") }) { login.site?.let { site -> RoundButton(Icons.Outside, "Open the website", size = 40.dp) { runCatching { links.openUri(site) } } } }
                     Part("Email or username", login.email, { onCopy(it, "Username") })
                     Part("Password", login.password, { onCopy(it, "Password") }, isHidden = !isShown) {
@@ -257,6 +313,7 @@ fun LoginContent(login: SavedLogin, onBack: () -> Unit, onCopy: (words: String, 
                     }
                 }
             }
+            if (onAnother != null) item { QuietButton("Add another account", Modifier.widthIn(max = 640.dp).fillMaxWidth(), icon = Icons.Plus, onClick = onAnother) }
         }
     }
 }

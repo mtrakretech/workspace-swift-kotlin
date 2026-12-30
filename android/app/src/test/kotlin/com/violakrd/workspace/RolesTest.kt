@@ -62,11 +62,11 @@ class RolesTest {
         wait("the dock") { rule.onAllNodesWithContentDescription("Tools").fetchSemanticsNodes().isNotEmpty() }
     }
     private val tools = Tool.entries.filter { it.area != null }.map { it.title }
-    private val rows = listOf("Personal Information", "Reminders", "Stories archive", "Security", "Notifications", "Activity log", "Screen Time", "Announcements", "Users", "Roles", "Stories", "Telegram", "Storage", "Email & access", "SEO Viola", "Workspace branding", "Appearance & content", "Calendar settings")
+    private val rows = listOf("Personal Information", "Stories archive", "Security", "Notifications", "Activity log", "Screen Time", "Announcements", "Users", "Roles", "Stories", "Telegram", "Storage", "Email & access", "SEO Viola", "Workspace branding", "Appearance & content", "Calendar settings")
 
     // Written from the website's rules and not from the app's own, so that a mistake in one shows.
     private val toolsOfAll = setOf("Notes", "Logo Branding Brief", "Social Media Brief", "Viola Services", "Viola Packages", "Support", "Feedback")
-    private val rowsOfAll = setOf("Personal Information", "Reminders", "Security", "Notifications", "Activity log", "Screen Time", "Storage")
+    private val rowsOfAll = setOf("Personal Information", "Security", "Notifications", "Activity log", "Screen Time", "Storage")
 
     /** Addresses that only an administrator's phone may call. The server refuses them too. */
     private val adminOnly = listOf(

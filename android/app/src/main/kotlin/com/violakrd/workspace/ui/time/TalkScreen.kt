@@ -31,7 +31,7 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.clients.ZoomPicture
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
-import com.violakrd.workspace.ui.planning.DayRow
+import com.violakrd.workspace.ui.planning.DayField
 import com.violakrd.workspace.ui.planning.FormSheet
 import com.violakrd.workspace.ui.planning.smaller
 import com.violakrd.workspace.ui.shell.Header
@@ -194,13 +194,14 @@ private fun RequestForm(person: SignedIn, onClose: () -> Unit) {
     val today = remember { LocalDate.now(WorkspaceZone) }
     // The phone may put the app away while its camera is open, so what was written is kept outside of it.
     var kind by rememberSaveable { mutableStateOf(RequestKind.TimeOff) }
+    var firstDay by rememberSaveable { mutableStateOf("$today") }
     var lastDay by rememberSaveable { mutableStateOf("$today") }
     var words by rememberSaveable { mutableStateOf("") }
     var file by rememberSaveable { mutableStateOf<String?>(null) }
     fun forget() { file?.let { File(it).delete() }; file = null }
     val takePhoto = rememberPhotoTaker(person, "proof") { shot -> forget(); file = shot.file.path }
     val photo = file?.let { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it)) }
-    fun draft(upload: Upload? = null) = RequestDraft(kind, LocalDate.parse(lastDay), words, upload)
+    fun draft(upload: Upload? = null) = RequestDraft(kind, LocalDate.parse(firstDay), LocalDate.parse(lastDay), words, upload)
     FormSheet(
         "New attendance request", "Send request",
         { draft(photo?.let { Upload("attendance-proof.jpg", "image/jpeg", 1) { error("only checked") } }).problem(today) }, person, "The request is sent.",
@@ -209,11 +210,11 @@ private fun RequestForm(person: SignedIn, onClose: () -> Unit) {
             person.workspace.send(draft(small))
             person.talk.load()
         }, { forget(); onClose() },
-    ) { RequestFields(kind, { kind = it; forget() }, LocalDate.parse(lastDay), { lastDay = "$it" }, words, { words = it.take(2000) }, photo, takePhoto) }
+    ) { RequestFields(kind, { kind = it; forget() }, today, LocalDate.parse(firstDay), LocalDate.parse(lastDay), { first, last -> firstDay = "$first"; lastDay = "$last" }, words, { words = it.take(2000) }, photo, takePhoto) }
 }
 
 @Composable
-fun RequestFields(kind: RequestKind, onKind: (RequestKind) -> Unit, lastDay: LocalDate, onDay: (LocalDate) -> Unit, words: String, onWords: (String) -> Unit, photo: Uri?, onPhoto: () -> Unit) {
+fun RequestFields(kind: RequestKind, onKind: (RequestKind) -> Unit, today: LocalDate, first: LocalDate, last: LocalDate, onDays: (LocalDate, LocalDate) -> Unit, words: String, onWords: (String) -> Unit, photo: Uri?, onPhoto: () -> Unit) {
     Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(6.dp)) {
         for (one in RequestKind.offered) Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (one == kind) Viola.cream.copy(alpha = 0.12f) else Color.Transparent).clickable(role = Role.RadioButton) { if (one != kind) onKind(one) }.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -222,9 +223,19 @@ fun RequestFields(kind: RequestKind, onKind: (RequestKind) -> Unit, lastDay: Loc
             RadioButton(one == kind, null, colors = RadioButtonDefaults.colors(selectedColor = Viola.cream))
             Words(one.words, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         }
-        if (kind == RequestKind.TimeOff) DayRow("Last day", lastDay, onDay)
     }
-    Panel(Modifier.fillMaxWidth()) { Field("Note", words, onWords, lines = 3) }
+    Panel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (kind == RequestKind.TimeOff) {
+                // The last day follows the first one, so it is never before it.
+                val firstField = @Composable { place: Modifier -> DayField("First day", first, place, from = today) { onDays(it, maxOf(it, last)) } }
+                val lastField = @Composable { place: Modifier -> DayField("Last day", last, place, from = first) { onDays(first, it) } }
+                if (isLargeText) { firstField(Modifier); lastField(Modifier) }
+                else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { firstField(Modifier.weight(1f)); lastField(Modifier.weight(1f)) }
+            }
+            Field("Note", words, onWords, hint = "Say why", lines = 3)
+        }
+    }
     if (kind.needsPhoto) Panel(Modifier.fillMaxWidth()) {
         Text("Photo as proof", style = MaterialTheme.typography.titleMedium)
         if (photo != null) AsyncImage(photo, "Your photo", Modifier.padding(top = 12.dp).fillMaxWidth().height(260.dp).clip(RoundedCornerShape(18.dp)).background(Viola.inset), contentScale = ContentScale.Fit)

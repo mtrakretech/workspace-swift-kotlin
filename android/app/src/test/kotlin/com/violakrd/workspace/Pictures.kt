@@ -99,11 +99,11 @@ abstract class Pictures {
 
     @get:Rule val rule = createComposeRule()
 
-    protected fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, content: @Composable () -> Unit) {
+    protected fun picture(name: String, tab: Tab? = null, topBar: Boolean = false, menu: Boolean = false, folded: Boolean = false, section: Area = Area.Calendar, wait: Long = 1_000, content: @Composable () -> Unit) {
         // Some screens never stop moving, so the clock goes only as far as this says.
         rule.mainClock.autoAdvance = false
         rule.setContent { Whole(tab, topBar, menu, folded, section, content) }
-        rule.mainClock.advanceTimeBy(1_000)
+        rule.mainClock.advanceTimeBy(wait)
         rule.onRoot().captureRoboImage("build/pictures/$name.png")
         val problems = rule.touchProblems()
         assertTrue("$name: ${problems.joinToString("\n")}", problems.isEmpty())

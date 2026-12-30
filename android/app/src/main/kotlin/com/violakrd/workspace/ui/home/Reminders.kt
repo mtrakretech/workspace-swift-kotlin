@@ -74,7 +74,7 @@ class ReminderActions(val finish: (Reminder) -> Unit = {}, val edit: (Reminder) 
 
 /** Every reminder in one card: the clock with the clients' logos, and the list under it. */
 @Composable
-fun RemindersCard(reminders: List<Reminder>, now: Instant, me: Int, actions: ReminderActions, asked: Reminder? = null, onShown: () -> Unit = {}) {
+fun RemindersCard(reminders: List<Reminder>, now: Instant, me: Int, actions: ReminderActions, asked: Reminder? = null, onShown: () -> Unit = {}, onHistory: (() -> Unit)? = null) {
     val days = remember(reminders, now) { reminders.byDay(now) }
     val due = reminders.count { it.isOverdue(now) }
     var open by remember { mutableStateOf<Int?>(null) }
@@ -93,6 +93,7 @@ fun RemindersCard(reminders: List<Reminder>, now: Instant, me: Int, actions: Rem
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFF939393),
                 )
             }
+            if (onHistory != null) RoundButton(Icons.Clock, "Past reminders", Modifier.padding(end = 10.dp), 40.dp, Viola.quiet, onClick = onHistory)
             Box(Modifier.defaultMinSize(32.dp, 32.dp).clip(CircleShape).background(redBack).border(1.dp, Color(0x44F07171), CircleShape).padding(horizontal = 9.dp), Alignment.Center) {
                 Text("${reminders.size}", style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold), color = redText)
             }

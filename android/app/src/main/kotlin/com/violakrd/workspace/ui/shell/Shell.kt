@@ -181,7 +181,11 @@ fun Shell(person: SignedIn) {
             surface = surface,
             onSearch = { menu = false; navigator.isSearching = true },
             onInbox = { navigator.open(Place.Inbox) },
-            onReminders = { navigator.home(); person.home.asked = RemindersAsked(null) },
+            // Without one that waits, Home has no card to show, so the past ones open.
+            onReminders = {
+                if (person.home.page.value?.calendarReminders?.isEmpty() == true) navigator.open(Place.PastReminders)
+                else { navigator.home(); person.home.asked = RemindersAsked(null) }
+            },
         )
         if (hasDock) Dock(
             selected = navigator.tab,
@@ -221,7 +225,7 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
     if (person.waitsForBusiness && (place == Place.Home || place == Place.Calendar)) return BusinessWaiting { person.home.page.refreshNow() }
     SeenNews(place, person)
     when (place) {
-        Place.Home -> HomeScreen(person)
+        Place.Home -> HomeScreen(person) { navigator.open(Place.PastReminders) }
         Place.Calendar -> CalendarScreen(person)
         Place.Tools -> ToolsScreen(person, openArea)
         Place.Profile -> ProfileScreen(person, openArea) { navigator.open(it) }

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -135,11 +136,18 @@ class BehaviourTest {
 
     @Test fun `an open folder leads straight into one of its parts`() {
         val chosen = mutableListOf<Any>()
-        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.clients.OpenFolderContent(Client(4, "Cedar"), listOf(ClientSection.Logos, ClientSection.Links), { chosen += it }) { chosen += "all" } } }
-        rule.onNodeWithText("2 categories").assertIsDisplayed()
-        rule.onNodeWithText("Links").performClick()
-        rule.onNodeWithText("Open the whole folder").performClick()
-        assertEquals(listOf<Any>(ClientSection.Links, "all"), chosen)
+        val page = ClientsPage(listOf(Client(4, "Cedar", description = "Warm and calm")))
+        val open = androidx.compose.runtime.mutableStateOf<Int?>(null)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.clients.ClientsContent(page, null, client, emptyMap(), {}, { open.value = it.id; chosen += "all" }, {}, {}, {}, {}, opened = open.value, onSection = { _, it -> chosen += it }) } }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithContentDescription("Cedar").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        // The label flies over the folder's upper edge, outside of its own box, and can still be pressed there.
+        val folder = rule.onNodeWithContentDescription("Cedar").fetchSemanticsNode().boundsInRoot
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(folder.center.x - 10 * density, folder.top + 5 * density)) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals(listOf<Any>("all", ClientSection.Brief), chosen)
     }
 
     @Test fun `a reminder uncovers Home and names itself`() {
@@ -283,10 +291,22 @@ class BehaviourTest {
         assertEquals(listOf(1, 2, 3, 2, 3, 2, 1), moments.fold(emptyList<Int>()) { seen, one -> if (seen.lastOrNull() == one) seen else seen + one })
     }
 
+    @Test fun `another account of a service starts hidden`() {
+        val logins = listOf(SavedLogin(1, "Studio", null, "one@example.com", "first-invented"), SavedLogin(2, "Studio", null, "two@example.com", "second-invented"))
+        val shown = androidx.compose.runtime.mutableStateOf(logins[0])
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.tools.LoginContent(LoginGroup("x", logins), shown.value, {}, { shown.value = it }, { _, _ -> }, null, null, null) } }
+        rule.onNodeWithContentDescription("Show password").performClick()
+        rule.onNodeWithText("first-invented").assertExists()
+        rule.onAllNodesWithText("two@example.com").onFirst().performClick()
+        assertEquals(2, shown.value.id)
+        rule.onNodeWithText("second-invented").assertDoesNotExist()
+        rule.onNodeWithText("Add another account").assertDoesNotExist()
+    }
+
     @Test fun `a password stays hidden until it is asked for, and staff cannot change it`() {
         val login = SavedLogin(1, "Test Service", "https://service.example.com", "team@example.com", "not-a-real-one")
         val copied = mutableListOf<String>()
-        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.tools.LoginContent(login, {}, { words, _ -> copied += words }, null, null) } }
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.tools.LoginContent(LoginGroup("x", listOf(login)), login, {}, {}, { words, _ -> copied += words }, null, null, null) } }
         rule.onNodeWithText("not-a-real-one").assertDoesNotExist()
         rule.onNodeWithContentDescription("Copy password").performClick()
         assertEquals(listOf("not-a-real-one"), copied)
