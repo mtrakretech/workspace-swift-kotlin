@@ -358,6 +358,13 @@ class ScreenPictures : Pictures() {
     @Test
     @Config(qualifiers = tall, fontScale = 1.3f)
     fun profileOfClient() = picture("6-profile-client-large-text", Tab.Profile, topBar = true, content = profile(client))
+    @Test fun about() = picture("6-about", Tab.Profile) { com.violakrd.workspace.ui.profile.AboutContent(false, {}, {}, {}, {}, {}) }
+    @Test fun inboxAfterUpdate() = picture("7-inbox-news") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(top = com.violakrd.workspace.ui.shell.LocalRoom.current.calculateTopPadding())) {
+            com.violakrd.workspace.ui.shell.Header("Notifications", onBack = {}) { com.violakrd.workspace.ui.parts.RoundButton(com.violakrd.workspace.ui.theme.Icons.CheckAll, "Mark all as read", size = 44.dp) {} }
+            InboxContent(read("inbox", Inbox.serializer()).items, now, onNews = {}) {}
+        }
+    }
     @Test fun inbox() = picture("7-inbox") { InboxContent(read("inbox", Inbox.serializer()).items, now, listOf(Applicant(3, "Lana Test", "lana@example.com"))) {} }
 
     // Step 8

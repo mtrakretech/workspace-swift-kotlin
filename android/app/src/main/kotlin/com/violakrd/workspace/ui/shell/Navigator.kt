@@ -40,6 +40,7 @@ sealed interface Place : NavKey {
     @Serializable data object PastReminders : Place
     @Serializable data object ScreenTime : Place
     @Serializable data object Storage : Place
+    @Serializable data object About : Place
     @Serializable data object StoryArchive : Place
     @Serializable data object StorySettings : Place
     @Serializable data object Users : Place

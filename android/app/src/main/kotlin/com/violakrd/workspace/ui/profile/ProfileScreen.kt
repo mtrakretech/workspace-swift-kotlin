@@ -44,47 +44,45 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(person: SignedIn, openArea: (Area) -> Unit, openPage: (Place) -> Unit) {
-    ProfileContent(person.account, person.access, person.updates.value?.counts.orEmpty(), openArea, openPage, rememberPhotoChange(person), person.graph.session::signOut)
+    ProfileContent(person.account, person.access, person.updates.value?.counts.orEmpty(), openArea, openPage, rememberPhotoChange(person), person.graph.session::signOut, hasNews = person.graph.settings.seenNews < News.number)
 }
 
-private class Line(val icon: ImageVector, val title: String, val words: String, val badge: Int = 0, val open: () -> Unit)
-
 @Composable
-fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, openArea: (Area) -> Unit, openPage: (Place) -> Unit, onPhoto: () -> Unit, onSignOut: () -> Unit) {
+fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, openArea: (Area) -> Unit, openPage: (Place) -> Unit, onPhoto: () -> Unit, onSignOut: () -> Unit, hasNews: Boolean = false) {
     val room = LocalRoom.current
     var asking by remember { mutableStateOf(false) }
-    fun row(area: Area, icon: ImageVector, title: String, words: String, badge: Int = 0) = if (access.canOpen(area)) Line(icon, title, words, badge) { openArea(area) } else null
+    fun row(area: Area, icon: ImageVector, title: String, badge: Int = 0) = if (access.canOpen(area)) GlassLine(icon, title, badge) { openArea(area) } else null
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = room.calculateTopPadding() + 28.dp, bottom = room.calculateBottomPadding() + 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             Person(account, onPhoto)
-            Group("Account", listOf(
-                Line(Icons.Person, "Personal Information", "Your name and contact details") { openPage(Place.Personal) },
-                Line(Icons.Lock, "Security", "Account password") { openPage(Place.Security) },
-                Line(Icons.Bell, "Notifications", "Device alerts & permissions") { openPage(Place.Alerts) },
+            GlassGroup("Account", listOf(
+                GlassLine(Icons.Person, "Personal Information") { openPage(Place.Personal) },
+                GlassLine(Icons.Lock, "Security") { openPage(Place.Security) },
+                GlassLine(Icons.Bell, "Notifications") { openPage(Place.Alerts) },
             ))
-            Group("Activity", listOfNotNull(
+            GlassGroup("Activity", listOfNotNull(
                 // The archive and the settings are one page, with a chooser for those who have both.
-                if (access.canOpen(Area.StoryArchive)) row(Area.StoryArchive, Icons.Archive, "Stories", if (access.canOpen(Area.StorySettings)) "Your archive, and who can watch and post" else "Your old stories, only you can see them")
-                else row(Area.StorySettings, Icons.Archive, "Stories", "Who can watch, post and manage stories"),
-                row(Area.ScreenTime, Icons.Screen, "Screen Time", if (access.leadsTeam) "Team workspace screen time" else "Your workspace screen time"),
+                row(if (access.canOpen(Area.StoryArchive)) Area.StoryArchive else Area.StorySettings, Icons.Archive, "Stories"),
+                row(Area.ScreenTime, Icons.Screen, "Screen Time"),
                 // One log: the page itself shows everybody to those who may see everybody.
-                row(Area.ActivityLog, Icons.Activity, "Activity log", if (access.isAdmin) "Review sign-ins and workspace activity" else "Your workspace actions", if (access.isAdmin) unread["activity-log"] ?: 0 else 0),
+                row(Area.ActivityLog, Icons.Activity, "Activity log", if (access.isAdmin) unread["activity-log"] ?: 0 else 0),
             ))
-            Group("Workspace", listOfNotNull(
-                row(Area.Users, Icons.People, "Users", "Manage workspace accounts", unread["users"] ?: 0),
-                row(Area.Roles, Icons.Shield, "Roles", "Manage roles and permissions"),
-                row(Area.Announcements, Icons.Megaphone, "Announcements", "Manage workspace announcements"),
-                row(Area.Mail, Icons.Mail, "Email & access", "Delivery, signup rules and templates"),
-                row(Area.Branding, Icons.Star, "Workspace branding", "Logo, name and shared theme"),
-                row(Area.Appearance, Icons.Palette, "Appearance & content", "Colours and text by section"),
+            GlassGroup("Workspace", listOfNotNull(
+                row(Area.Users, Icons.People, "Users", unread["users"] ?: 0),
+                row(Area.Roles, Icons.Shield, "Roles"),
+                row(Area.Announcements, Icons.Megaphone, "Announcements"),
+                row(Area.Mail, Icons.Mail, "Email & access"),
+                row(Area.Branding, Icons.Star, "Workspace branding"),
+                row(Area.Appearance, Icons.Palette, "Appearance & content"),
             ))
-            Title("App")
-            Card(Icons.Database, "Storage", if (access.isAdmin) "What fills this phone and the server" else "What this phone keeps") { openPage(Place.Storage) }
-            Card(Icons.SignOut, "Log Out", null, color = Color(0xFFFB7185)) { asking = true }
-            Text("Viola ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall, color = Viola.faint)
+            GlassGroup("App", listOf(
+                GlassLine(Icons.Database, "Storage") { openPage(Place.Storage) },
+                GlassLine(Icons.Info, "About Viola", if (hasNews) 1 else 0) { openPage(Place.About) },
+            ))
+            GlassGroup(null, listOf(GlassLine(Icons.SignOut, "Log Out", color = Color(0xFFFB7185), end = null) { asking = true }), Modifier.padding(top = 10.dp))
         }
     }
     if (asking) Question(
@@ -96,40 +94,9 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, o
 @Composable
 private fun Person(account: Account, onPhoto: () -> Unit) {
     // The photo itself is the button, without a sign on it.
-    Portrait(account.avatarUrl, account.name, 128.dp, Modifier.clip(CircleShape).clickable(onClickLabel = "Change profile photo", role = Role.Button, onClick = onPhoto), ring = Viola.cream)
+    Portrait(account.avatarUrl, account.name, 104.dp, Modifier.clip(CircleShape).clickable(onClickLabel = "Change profile photo", role = Role.Button, onClick = onPhoto), ring = Viola.cream)
     Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
         Words(account.name, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold), color = Viola.cream, maxLines = 2, align = TextAlign.Center)
         Words(account.jobTitle?.ifBlank { null } ?: account.email, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 1)
-    }
-}
-
-@Composable
-private fun Title(text: String) = Text(
-    text, Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color(0xFFBBBCC6),
-)
-
-@Composable
-private fun Group(title: String, rows: List<Line>) {
-    if (rows.isEmpty()) return
-    Title(title)
-    for (row in rows) Card(row.icon, row.title, row.words, badge = row.badge, onClick = row.open)
-}
-
-
-/** One line of the profile: a card of its own, with a number or an arrow at its end. */
-@Composable
-private fun Card(icon: ImageVector, title: String, words: String?, color: Color = Viola.cream, badge: Int = 0, onClick: (() -> Unit)? = null) {
-    Panel(
-        Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(color.copy(alpha = 0.10f)), Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), color) }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = if (color == Viola.cream) Viola.text else color)
-                if (words != null) Text(words, style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
-            }
-            if (badge > 0) Unread(badge)
-            if (onClick != null) Icon(Icons.Right, null, Modifier.size(18.dp), Viola.faint)
-        }
     }
 }

@@ -1,13 +1,16 @@
 package com.violakrd.workspace.ui.inbox
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,6 +20,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +34,10 @@ import com.violakrd.workspace.core.parseWorkspaceTime
 import com.violakrd.workspace.core.readsFromRight
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
+import com.violakrd.workspace.ui.profile.News
+import com.violakrd.workspace.ui.stories.Segments
+import com.violakrd.workspace.ui.stories.pane
+import com.violakrd.workspace.ui.theme.ViolaLogo
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.reachesUp
 import com.violakrd.workspace.ui.shell.roomUnderHeader
@@ -41,21 +49,23 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 @Composable
-fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> Unit, onBack: () -> Unit) {
+fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> Unit, onNews: () -> Unit, onBack: () -> Unit) {
     val model = person.inbox
     val scope = rememberCoroutineScope()
     val now by rememberNow(30_000)
     var pulling by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { person.graph.shade.clear(); model.refresh(); person.approvals.refresh() }
     val room = LocalRoom.current
+    val settings = person.graph.settings
+    val hasNews = settings.seenNews < News.number
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Notifications", onBack = onBack) {
-            if (model.unread > 0) RoundButton(Icons.CheckAll, "Mark all as read", size = 42.dp, onClick = model::readAll)
+            if (hasNews || model.unread > 0) RoundButton(Icons.CheckAll, "Mark all as read", size = 44.dp) { settings.seenNews = News.number; model.readAll() }
         }
         PullToRefreshBox(pulling, { scope.launch { pulling = true; model.pull(); pulling = false } }) {
             if (!model.loaded) {
                 if (model.error == null) Waiting() else Quiet(Icons.Offline, "Could not load your notifications", model.error, retry = { model.refresh() })
-            } else InboxContent(model.items, now, person.approvals.value.orEmpty(), onReview, person.clientLogos) { item ->
+            } else InboxContent(model.items, now, person.approvals.value.orEmpty(), onReview, person.clientLogos, if (hasNews) onNews else null) { item ->
                 model.read(item)
                 if (!item.actionUrl.isNullOrBlank()) openLink(item.actionUrl)
             }
@@ -63,26 +73,23 @@ fun InboxScreen(person: SignedIn, openLink: (String?) -> Unit, onReview: () -> U
     }
 }
 
-private enum class Kind(val title: String) { News("Notifications"), Reminders("Reminders") }
+private enum class Kind(val title: String) { All("All"), News("News"), Reminders("Reminders") }
 
 @Composable
-fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> = emptyList(), onReview: () -> Unit = {}, logos: List<ClientLogo> = emptyList(), onOpen: (InboxItem) -> Unit) {
-    var kind by remember { mutableStateOf(Kind.News) }
-    val shown = items.filter { it.isReminder == (kind == Kind.Reminders) }
+fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> = emptyList(), onReview: () -> Unit = {}, logos: List<ClientLogo> = emptyList(), onNews: (() -> Unit)? = null, onOpen: (InboxItem) -> Unit) {
+    var kind by rememberSaveable { mutableStateOf(Kind.All) }
+    val shown = remember(items, kind) { items.filter { kind == Kind.All || it.isReminder == (kind == Kind.Reminders) } }
     val room = LocalRoom.current
     LazyColumn(
         Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item("kinds") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (one in Kind.entries) FilterChip(
-                    one == kind, { kind = one }, { Text(one.title + (items.count { it.isUnread && it.isReminder == (one == Kind.Reminders) }.takeIf { it > 0 }?.let { "  $it" } ?: "")) }, shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Viola.cream, selectedLabelColor = Viola.onCream),
-                )
-            }
+            val unread = items.count { it.isUnread && it.isReminder }
+            Segments(Kind.entries.map { if (it == Kind.Reminders && unread > 0) "${it.title}  $unread" else it.title }, kind.ordinal, Modifier.padding(bottom = 4.dp)) { kind = Kind.entries[it] }
         }
-        if (kind == Kind.News) items(waiting, key = { "a${it.id}" }) { one ->
+        if (kind != Kind.Reminders && onNews != null) item("news") { NewsCard(Modifier.animateItem(), onNews) }
+        if (kind != Kind.Reminders) items(waiting, key = { "a${it.id}" }) { one ->
             Panel(Modifier.animateItem().fillMaxWidth(), onClick = onReview, padding = PaddingValues(14.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Portrait(one.avatarUrl, one.name, 42.dp, ring = Viola.cream)
@@ -94,12 +101,25 @@ fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> 
                 }
             }
         }
-        if (shown.isEmpty() && (waiting.isEmpty() || kind == Kind.Reminders)) item("empty") { if (kind == Kind.Reminders) Quiet(Icons.Alarm, "No reminders here") else Quiet(Icons.Bell, "Nothing here yet") }
+        if (shown.isEmpty() && (waiting.isEmpty() && onNews == null || kind == Kind.Reminders)) item("empty") { if (kind == Kind.Reminders) Quiet(Icons.Alarm, "No reminders here") else Quiet(Icons.Bell, "Nothing here yet") }
         items(shown, key = { it.id }) { item ->
             val logo = remember(item, logos) { item.logoUrl ?: logos.logoIn(listOf(item.title, item.body)) }
             InboxRow(item, logo, now, Modifier.animateItem()) { onOpen(item) }
         }
     }
+}
+
+/** The first thing in Notifications after an update, until it was opened once. */
+@Composable
+private fun NewsCard(modifier: Modifier, onClick: () -> Unit) = Row(
+    modifier.fillMaxWidth().pane(RoundedCornerShape(22.dp)).clickable(role = Role.Button, onClick = onClick).padding(14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+) {
+    Box(Modifier.size(42.dp), Alignment.Center) { Icon(ViolaLogo, null, Modifier.size(26.dp), Viola.cream) }
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Text("Viola is updated", style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold))
+        Text("See what’s new.", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+    }
+    Icon(Icons.Right, null, Modifier.size(17.dp), Viola.faint)
 }
 
 private val bright = Brush.linearGradient(listOf(Color(0xFF37342A), Color(0xFF262521)))

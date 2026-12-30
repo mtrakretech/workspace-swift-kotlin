@@ -93,8 +93,12 @@ internal class Cube(private val scope: CoroutineScope, private val watch: StoryW
     private var arriving: StorySpot? = null
     val isMoving get() = running?.isActive == true
 
-    /** Ends a movement at once, so the next touch begins from a clean state. */
+    /** Ends a movement at once, so the next one begins from a clean state. */
     fun settle() { if (!isMoving) return; running?.cancel(); end(arriving) }
+    /** A finger takes the cube in the middle of its way: it stays where it is. Nothing when it stands still. */
+    fun grab(): Float? { if (!isMoving) return null; running?.cancel(); return share }
+    /** A tap on a cube that was on its way lets it go on. */
+    fun goOn() = glide(arriving, .6f)
 
     fun drag(value: Float) {
         val way = if (value < 0) -1 else 1
@@ -151,12 +155,15 @@ internal fun StoryStage(watch: StoryWatch, player: StoryPlayer, news: StoryNews,
 
     // The page grows a touch past its size and settles, and sinks back the same way.
     val rise = remember { Animatable(if (moves) 0f else 1f) }
+    // The circle it grows out of, and at the end the one of whoever is on then.
+    var circle by remember { mutableStateOf(StoryCircles.of(watch)) }
     val sunk = remember { mutableFloatStateOf(0f) }
     // The first picture takes the longest. The page starts to grow when that is done, so no step of the way is lost.
-    LaunchedEffect(Unit) { if (moves) { withFrameNanos {}; withFrameNanos {} }; rise.animateTo(1f, tween(300, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+    LaunchedEffect(Unit) { if (moves) { withFrameNanos {}; withFrameNanos {} }; rise.animateTo(1f, tween(if (circle != null) 380 else 300, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
     LaunchedEffect(watch.isClosing) {
         if (!watch.isClosing) return@LaunchedEffect
-        if (moves) rise.animateTo(0f, tween(210, easing = CubicBezierEasing(.4f, 0f, .7f, .4f)))
+        circle = StoryCircles.of(watch)
+        if (moves) rise.animateTo(0f, if (circle != null) tween(320, easing = CubicBezierEasing(.3f, 0f, .1f, 1f)) else tween(210, easing = CubicBezierEasing(.4f, 0f, .7f, .4f)))
         watch.onClose()
     }
     BackHandler { if (watch.page != null) watch.closePage() else if (watch.isTyping) watch.isTyping = false else watch.close() }
@@ -178,20 +185,24 @@ internal fun StoryStage(watch: StoryWatch, player: StoryPlayer, news: StoryNews,
     val exporter = remember { StoryExporter() }
     StoryExportHost(exporter)
 
-    Box(Modifier.fillMaxSize().drawWithContent { drawRect(Color.Black, alpha = if (sunk.floatValue > 0) (1 - sunk.floatValue / size.height).coerceIn(.3f, 1f) else (rise.value * 1.6f).coerceIn(0f, 1f)); drawContent() }) {
+    Box(Modifier.fillMaxSize().drawWithContent { drawRect(Color.Black, alpha = (1 - sunk.floatValue / size.height).coerceIn(.3f, 1f) * (rise.value * if (circle != null) 1f else 1.6f).coerceIn(0f, 1f)); drawContent() }) {
         cube.beside?.let { spot ->
             val other = watch.people.getOrNull(spot.person); val first = watch.storyAt(spot)
             if (other != null && first != null) Side(cube, false) { StorySide(other, first, spot.story, watch, files.address(first.stillPath ?: "", false).takeIf { first.stillPath != null }) }
         }
+        // The finger is measured here, on what never moves. Measured on the story itself, each step of the finger moved the
+        // ground it was measured on, and a story that was held halfway shook.
+        val gestures = rememberUpdatedState(StoryTouch(watch, owner, story, cube, sunk))
+        val closer = remember(story.id) { Closer() }
+        Box(Modifier.fillMaxSize().pointerInput(watch) { awaitEachGesture { touch(gestures, scope, view) } }) {
+            Side(cube, true, Modifier.graphicsLayer { onItsWay(rise.value, sunk.floatValue, circle) }) { StoryCanvas(watch, owner, story, media, player, closer) }
+        }
+        SideEffect { gestures.value.closer = closer }
+        // What floats on it turns with it, but lies above the touch, so its buttons get their own.
         Side(cube, true, Modifier.graphicsLayer {
-            val grown = rise.value
-            val size = if (grown < .72f) .72f + (1.012f - .72f) * grown / .72f else 1.012f - .012f * (grown - .72f) / .28f
-            val low = 1 - min(.35f, sunk.floatValue / 1600.dp.toPx())
-            scaleX = size * low; scaleY = size * low; translationY = sunk.floatValue
-            alpha = (grown / .35f).coerceAtMost(1f)
-            if (grown < 1f || sunk.floatValue > 0) { clip = true; shape = RoundedCornerShape(if (sunk.floatValue > 0) 28.dp else (44 * (1 - grown)).dp) }
-        }) {
-            StoryCanvas(watch, owner, story, media, player, cube, sunk)
+            onItsWay(rise.value, sunk.floatValue, circle)
+            alpha = ((rise.value - .55f) / .45f).coerceIn(0f, 1f) * (1 - sunk.floatValue / 160.dp.toPx()).coerceIn(0f, 1f)
+        }, hasShade = false) {
             StoryTop(owner.stories.size, watch.at.story, progress, watch)
             StoryBottom(watch, owner, story, news.of(story))
             Cheers(watch)
@@ -213,9 +224,28 @@ internal fun StoryStage(watch: StoryWatch, player: StoryPlayer, news: StoryNews,
 /** The small picture of a film, or the photo itself. */
 internal val Story.stillPath: String? get() = if (status != StoryStatus.Ready) null else if (kind == StoryKind.Photo) media else poster
 
+/** How a story looks on its way out of [circle] and back into it, and below a finger that pulls it down. Without a circle the page grows a little in its place. */
+private fun GraphicsLayerScope.onItsWay(rise: Float, sunk: Float, circle: androidx.compose.ui.geometry.Rect?) {
+    val low = 1 - min(.35f, sunk / 1600.dp.toPx())
+    val corner = 28.dp.toPx() * (sunk / 40.dp.toPx()).coerceAtMost(1f)
+    if (circle != null && size.width > 0) {
+        val grown = androidx.compose.ui.util.lerp(circle.width / min(size.width, size.height), low, rise)
+        scaleX = grown; scaleY = grown
+        translationX = (circle.center.x - size.width / 2) * (1 - rise)
+        translationY = (circle.center.y - size.height / 2) * (1 - rise) + sunk * rise
+        alpha = (rise / .12f).coerceIn(0f, 1f)
+        if (rise < 1f || sunk > 0) { clip = true; shape = CircleToPage(rise.coerceIn(0f, 1f), corner) }
+    } else {
+        val grown = if (rise < .72f) .72f + (1.012f - .72f) * rise / .72f else 1.012f - .012f * (rise - .72f) / .28f
+        scaleX = grown * low; scaleY = grown * low; translationY = sunk
+        alpha = (rise / .35f).coerceAtMost(1f)
+        if (rise < 1f || sunk > 0) { clip = true; shape = RoundedCornerShape(max(corner, 44.dp.toPx() * (1 - rise))) }
+    }
+}
+
 @Composable
-private fun Side(cube: Cube, isFront: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) = Box(
-    Modifier.fillMaxSize().then(modifier).graphicsLayer(cube.pose(isFront)).drawWithContent { drawContent(); val dark = cube.shade(isFront); if (dark > 0) drawRect(Color.Black, alpha = dark) }, content = content,
+private fun Side(cube: Cube, isFront: Boolean, modifier: Modifier = Modifier, hasShade: Boolean = true, content: @Composable BoxScope.() -> Unit) = Box(
+    Modifier.fillMaxSize().then(modifier).graphicsLayer(cube.pose(isFront)).drawWithContent { drawContent(); val dark = if (hasShade) cube.shade(isFront) else 0f; if (dark > 0) drawRect(Color.Black, alpha = dark) }, content = content,
 )
 
 // What is on the screen
@@ -309,19 +339,15 @@ private fun storyPicture(context: android.content.Context, address: String, size
     ImageRequest.Builder(context).data(address).size(size.width.coerceAtLeast(1), size.height.coerceAtLeast(1)).scale(Scale.FILL).precision(Precision.INEXACT).crossfade(false).build()
 
 @Composable
-private fun BoxScope.StoryCanvas(watch: StoryWatch, owner: StoryPerson, story: Story, media: StoryMedia, player: StoryPlayer, cube: Cube, sunk: MutableFloatState) {
+private fun BoxScope.StoryCanvas(watch: StoryWatch, owner: StoryPerson, story: Story, media: StoryMedia, player: StoryPlayer, closer: Closer) {
     val context = LocalContext.current
     val window = LocalWindowInfo.current.containerSize
     val files = com.violakrd.workspace.ui.stories.LocalStoryFiles.current
-    // Two fingers bring a part closer; it springs back when they leave.
-    val closer = remember(story.id) { Closer() }
-    val gestures = rememberUpdatedState(StoryTouch(watch, owner, story, cube, sunk))
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val words = "Story by ${owner.name}, ${watch.at.story + 1} of ${owner.stories.size}. ${story.caption.orEmpty()}"
     Box(
         Modifier.matchParentSize().background(if (story.kind == StoryKind.Text) storyGround(story.back) else SolidColor(Color.Black))
-            .pointerInput(watch) { awaitEachGesture { touch(gestures, closer, scope, view) } }
             .semantics {
                 contentDescription = words
                 customActions = listOf(
@@ -374,24 +400,27 @@ internal val LocalStoryFiles = staticCompositionLocalOf<com.violakrd.workspace.d
 
 // Touch
 
-private class Closer {
+/** Two fingers bring a part closer; it springs back when they leave. */
+internal class Closer {
     var zoom by mutableFloatStateOf(1f); var x by mutableFloatStateOf(0f); var y by mutableFloatStateOf(0f)
     suspend fun back() { val (z, a, b) = Triple(zoom, x, y); animate(1f, 0f, animationSpec = tween(220)) { left, _ -> zoom = 1 + (z - 1) * left; x = a * left; y = b * left } }
 }
 
-private class StoryTouch(val watch: StoryWatch, val owner: StoryPerson, val story: Story, val cube: Cube, val sunk: MutableFloatState)
+private class StoryTouch(val watch: StoryWatch, val owner: StoryPerson, val story: Story, val cube: Cube, val sunk: MutableFloatState) { var closer = Closer() }
 private enum class TouchWay { Turn, Close, Up }
 
-private suspend fun AwaitPointerEventScope.touch(now: State<StoryTouch>, closer: Closer, scope: CoroutineScope, view: android.view.View) {
+private suspend fun AwaitPointerEventScope.touch(now: State<StoryTouch>, scope: CoroutineScope, view: android.view.View) {
     val down = awaitFirstDown()
     val watch = now.value.watch
     if (watch.isClosing) return
     if (watch.isTyping || watch.isPicking) { watch.isTyping = false; watch.isPicking = false; do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed }); return }
     val cube = now.value.cube; val sunk = now.value.sunk
-    cube.settle()
+    // Taken in the middle of a turn, the cube stays where it is and follows from there.
+    val held = cube.grab()
     val began = down.uptimeMillis
     val speed = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
-    var way: TouchWay? = null
+    var way: TouchWay? = if (held != null) TouchWay.Turn else null
+    if (held != null) watch.isDragging = true
     var lastAt = down.uptimeMillis
     while (true) {
         // A finger that rests shows the picture without anything on it.
@@ -399,6 +428,7 @@ private suspend fun AwaitPointerEventScope.touch(now: State<StoryTouch>, closer:
         if (event == null) { watch.isHeld = true; continue }
         if (way == null && event.changes.count { it.pressed } > 1) {
             watch.isHeld = true
+            val closer = now.value.closer
             zoom(closer)
             watch.isHeld = false
             scope.launch { closer.back() }
@@ -412,7 +442,8 @@ private suspend fun AwaitPointerEventScope.touch(now: State<StoryTouch>, closer:
             watch.isHeld = false
             speed.addPosition(finger.uptimeMillis, finger.position)
             finger.consume()
-            finish(now.value, way, moved, speed.calculateVelocity(), finger.uptimeMillis - began, down.position, view, scope)
+            if (held != null && moved.getDistance() < 10.dp.toPx() && finger.uptimeMillis - began <= 250) { watch.isDragging = false; cube.goOn(); return }
+            finish(now.value, way, moved, (held ?: 0f) - moved.x / size.width, speed.calculateVelocity(), finger.uptimeMillis - began, down.position, view, scope)
             return
         }
         if (way == null) {
@@ -424,7 +455,7 @@ private suspend fun AwaitPointerEventScope.touch(now: State<StoryTouch>, closer:
         finger.consume()
         speed.addPosition(finger.uptimeMillis, finger.position)
         when (way) {
-            TouchWay.Turn -> cube.drag(-(moved.x - sign(moved.x) * 10.dp.toPx()) / size.width)
+            TouchWay.Turn -> cube.drag(if (held != null) held - moved.x / size.width else -(moved.x - sign(moved.x) * min(abs(moved.x), 10.dp.toPx())) / size.width)
             TouchWay.Close -> sunk.floatValue = max(0f, moved.y)
             TouchWay.Up -> if (moved.y < -60.dp.toPx() && now.value.owner.mine && now.value.story.canSeeViewers) {
                 view.tick(); watch.open(StoryPage.Seen)
@@ -450,13 +481,13 @@ private suspend fun AwaitPointerEventScope.zoom(closer: Closer) {
     }
 }
 
-private fun AwaitPointerEventScope.finish(now: StoryTouch, way: TouchWay?, moved: Offset, speed: Velocity, time: Long, from: Offset, view: android.view.View, scope: CoroutineScope) {
+private fun AwaitPointerEventScope.finish(now: StoryTouch, way: TouchWay?, moved: Offset, turned: Float, speed: Velocity, time: Long, from: Offset, view: android.view.View, scope: CoroutineScope) {
     val watch = now.watch
     // In dp for each millisecond, as the website measures it.
     val across = -speed.x / density / 1000; val along = speed.y / density / 1000
     when (way) {
         TouchWay.Turn -> {
-            val step = if (moved.x < 0) 1 else -1; val share = abs(moved.x) / size.width; val pace = across * step
+            val step = if (turned > 0) 1 else -1; val share = abs(turned); val pace = across * step
             val onward = share > .5f && pace > -.25f || share > .04f && pace > .3f
             watch.isDragging = false
             if (onward && step > 0 && watch.first(watch.at.person + 1) == null) { now.cube.release(false, 0f); watch.close() }
@@ -476,8 +507,7 @@ private fun AwaitPointerEventScope.finish(now: StoryTouch, way: TouchWay?, moved
 
 @Composable
 private fun BoxScope.StoryTop(count: Int, at: Int, progress: FloatState, watch: StoryWatch) {
-    if (watch.isHeld) return
-    Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+    AnimatedVisibility(!watch.isHeld, Modifier.align(Alignment.TopCenter), fadeIn(tween(120)), fadeOut(tween(120))) { Column(Modifier.statusBarsPadding().padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
         StoryLines(count, at, { progress.floatValue })
         val words = watch.saving?.let { if (it.kind == StoryKind.Video) "Making your video…" else "Saving…" } ?: watch.notice
         Box(Modifier.fillMaxWidth()) {
@@ -487,7 +517,7 @@ private fun BoxScope.StoryTop(count: Int, at: Int, progress: FloatState, watch: 
             GlassIcon(Icons.Close, "Close", Modifier.align(Alignment.CenterEnd).storyGlass(), size = 18.dp) { watch.close() }
         }
         LaunchedEffect(watch.notice) { if (watch.notice.isNotEmpty()) { delay(2_800); watch.notice = "" } }
-    }
+    } }
 }
 
 @Composable
@@ -749,7 +779,7 @@ private fun BoxScope.StorySide(person: StoryPerson, story: Story, at: Int, watch
     val window = LocalWindowInfo.current.containerSize
     Box(Modifier.matchParentSize().background(if (story.kind == StoryKind.Text) storyGround(story.back) else SolidColor(Color.Black))) {
         if (still != null) AsyncImage(remember(still) { storyPicture(context, still, window) }, null, Modifier.fillMaxSize(), contentScale = StoryFit)
-        StoryField(Modifier.fillMaxSize()) { StoryLayers(story.caption, story.words, story.extras); PlainCaption(story, 90.dp) }
+        StoryField(Modifier.fillMaxSize()) { StoryLayers(story.caption, story.words, story.extras); PlainCaption(story, if (story.extras?.song != null) 134.dp else 90.dp) }
         Column(Modifier.statusBarsPadding().padding(20.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.End) {
             StoryLines(person.stories.size, at, { 0f })
             GlassIcon(Icons.Close, "", Modifier.storyGlass(), size = 18.dp) {}
@@ -759,7 +789,12 @@ private fun BoxScope.StorySide(person: StoryPerson, story: Story, at: Int, watch
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { WhoCard(person, story, watch.isArchive) }
                 if (!person.mine && (watch.can.react || watch.can.reply)) Row(Modifier.height(50.dp).storyGlass().padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (watch.can.react) GlassIcon(Icons.Heart, "") {}
+                    // As it looks once it is on, so nothing jumps when the turn ends.
+                    if (watch.can.react && watch.settings.emojis.isNotEmpty()) Box(Modifier.size(44.dp), Alignment.Center) {
+                        val chosen = story.emoji
+                        if (chosen != null && !chosen.startsWith("❤")) Text(chosen, fontSize = with(LocalDensity.current) { 22.dp.toSp() })
+                        else Icon(if (chosen != null) FullHeart else Icons.Heart, null, Modifier.size(24.dp), if (chosen != null) Color(0xFFFF3040) else Color.White)
+                    }
                     if (watch.can.reply) GlassButton("Reply") {}
                 }
             }

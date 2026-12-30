@@ -143,4 +143,63 @@ class StoryPictures : Pictures() {
         RuleEditor(settings, settings.rule("team").let { rule -> listOf("watch_from", "share").fold(rule) { all, key -> all.with(key, settings.base[key]) }.with("hours", settings.base["hours"]).with("ring", kotlinx.serialization.json.JsonArray(settings.general.ringNew.map { kotlinx.serialization.json.JsonPrimitive(it) })) }, false, {}) {}
     }
     @Test fun ruleOfPerson() = picture("e14-rule-person", Tab.Profile) { RuleEditor(settings, settings.rule("user", 21), false, {}) {} }
+
+    // Under the finger
+
+    private fun touchedStory(): () -> androidx.compose.ui.geometry.Rect {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { com.violakrd.workspace.ui.theme.ViolaTheme { StoryViewer(StoryOpening(feed, 9), signedIn(designer), {}, {}) } }
+        rule.mainClock.advanceTimeBy(1_500)
+        return { rule.mainClock.advanceTimeByFrame(); rule.onNodeWithContentDescription("Story by", substring = true).fetchSemanticsNode().boundsInRoot }
+    }
+
+    @Test fun `a story that is held halfway to the next one stands still`() {
+        val place = touchedStory()
+        rule.onRoot().performTouchInput { down(center) }
+        repeat(8) { rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(width * .06f, 0f)) }; place() }
+        val held = place()
+        // A resting finger trembles by a pixel. The story must not do more than that.
+        repeat(12) { turn ->
+            rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(if (turn % 2 == 0) 1f else -1f, 0f)) }
+            val now = place()
+            org.junit.Assert.assertEquals("turn $turn", held.width, now.width, 6f); org.junit.Assert.assertEquals("turn $turn", held.left, now.left, 6f)
+        }
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    @Test fun `a story that is pulled down stays under the finger`() {
+        val place = touchedStory()
+        val top = place().center.y
+        rule.onRoot().performTouchInput { down(center) }
+        repeat(10) { rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 30f)) }; place() }
+        repeat(8) { turn ->
+            rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, if (turn % 2 == 0) 1f else -1f)) }
+            org.junit.Assert.assertEquals("turn $turn", top + 300, place().center.y, 6f)
+        }
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    /** On its way: half turned, pulled down, and between its circle and the whole page. */
+    @Test fun storyOnItsWay() {
+        rule.mainClock.autoAdvance = false
+        var isOpen by mutableStateOf(false)
+        val person = signedIn(designer)
+        rule.setContent { com.violakrd.workspace.ui.theme.ViolaTheme { Box(Modifier.fillMaxSize().background(Color(0xFF101416))) {
+            Box(Modifier.statusBarsPadding()) { com.violakrd.workspace.ui.home.StoriesRow(feed, { isOpen = true }, {}, null) }
+            if (isOpen) StoryViewer(StoryOpening(feed, 9), person, {}, { isOpen = false })
+        } } }
+        fun shot(name: String) = rule.onRoot().captureRoboImage("build/pictures/$name.png")
+        rule.mainClock.advanceTimeBy(500); rule.runOnIdle { isOpen = true }
+        for (step in 1..4) { rule.mainClock.advanceTimeBy(64); shot("s1-story-opens-$step") }
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onRoot().performTouchInput { down(center) }
+        repeat(8) { rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(width * .06f, 0f)) }; rule.mainClock.advanceTimeByFrame() }
+        shot("s2-story-half-turned")
+        rule.onRoot().performTouchInput { up() }; rule.mainClock.advanceTimeBy(1_500)
+        rule.onRoot().performTouchInput { down(center) }
+        repeat(8) { rule.onRoot().performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 60f)) }; rule.mainClock.advanceTimeByFrame() }
+        shot("s3-story-pulled")
+        rule.onRoot().performTouchInput { up() }; rule.mainClock.advanceTimeBy(180); shot("s4-story-closes")
+        rule.mainClock.advanceTimeBy(1_000); org.junit.Assert.assertFalse(isOpen)
+    }
 }

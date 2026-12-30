@@ -175,7 +175,7 @@ private fun ArchiveGrid(head: @Composable () -> Unit, stories: List<Story>?, mor
         item("head", span = { GridItemSpan(maxLineSpan) }) { head() }
         itemsIndexed(stories, { _, story -> story.id }) { index, story ->
             val day = story.day
-            Box(Modifier.aspectRatio(9 / 16f).clickable(role = Role.Button) { view.tick(); onOpen(stories, story) }.clearAndSetSemantics { contentDescription = "Story from ${day.format(longDay)}"; onClick { onOpen(stories, story); true } }) {
+            Box(Modifier.aspectRatio(9 / 16f).storyCircle(-story.id).clickable(role = Role.Button) { view.tick(); onOpen(stories, story) }.clearAndSetSemantics { contentDescription = "Story from ${day.format(longDay)}"; onClick { onOpen(stories, story); true } }) {
                 SmallStory(story, poster(story), Modifier.fillMaxSize())
                 if (index == 0 || stories[index - 1].day != day) Column(Modifier.padding(8.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).background(Color.Black).padding(8.dp, 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("${day.dayOfMonth}", style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold))

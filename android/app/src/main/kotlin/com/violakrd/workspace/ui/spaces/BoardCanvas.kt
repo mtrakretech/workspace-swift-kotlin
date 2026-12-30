@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.*
@@ -91,9 +93,9 @@ private fun BoardScene.touched(point: BoardPoint, spots: Map<BoardItem, Spot>, w
     return wires.map { it to BoardShape.distance(BoardShape.wire(place(spots, it.from), place(spots, it.to)), point) }.filter { it.second <= 16f / zoom }.minByOrNull { it.second }?.let { Touched.Line(it.first) }
 }
 
-/** The board itself: one finger moves it or a card, two bring it closer, and a round handle pulls a line to another card. */
+/** The board itself: one finger moves it or a card, two bring it closer, and a round handle pulls a line to another card. It is drawn [above] its own top too, under the bar. */
 @Composable
-fun BoardCanvas(page: BoardPage, scene: BoardScene, taskPlaces: Map<Int, Spot>, hasGrid: Boolean, isHand: Boolean, actions: BoardActions, modifier: Modifier = Modifier) {
+fun BoardCanvas(page: BoardPage, scene: BoardScene, taskPlaces: Map<Int, Spot>, hasGrid: Boolean, isHand: Boolean, actions: BoardActions, modifier: Modifier = Modifier, above: Dp = 0.dp) {
     val spots = remember(page, taskPlaces) { page.spots(taskPlaces) }
     val wires = remember(page) { page.wires() }
     val scope = rememberCoroutineScope()
@@ -114,20 +116,21 @@ fun BoardCanvas(page: BoardPage, scene: BoardScene, taskPlaces: Map<Int, Spot>, 
     }
 
     Box(
-        modifier.clipToBounds().background(Color(0xFF101012))
-            .drawWithContent {
+        modifier
+            .drawWithContent { clipRect(top = -above.toPx()) {
+                drawRect(Color(0xFF101012), Offset(0f, -above.toPx()), Size(size.width, size.height + above.toPx()))
                 val view = scene.view
                 if (view != null) {
-                    if (hasGrid) points(view)
+                    if (hasGrid) points(view, above.toPx())
                     onBoard(view) { lines(scene, spots, wires, view.zoom, spark.value) }
                 }
-                drawContent()
+                this@drawWithContent.drawContent()
                 val joined = scene.joined
                 if (view != null && joined != null && spark.value > 1f) onBoard(view) {
                     val box = scene.box(spots, joined.to)
                     drawRoundRect((colorOf(joined.color) ?: Viola.cream).copy(alpha = 2f - spark.value), Offset(box.left.dp.toPx(), box.top.dp.toPx()), Size(box.width.dp.toPx(), box.height.dp.toPx()), CornerRadius(16.dp.toPx()), Stroke(3.dp.toPx()))
                 }
-            }
+            } }
             .pointerInput(scene) {
                 fun point(at: Offset) = BoardPoint(at.x / density, at.y / density)
                 var gliding: Job? = null
@@ -267,10 +270,10 @@ private fun DrawScope.onBoard(view: BoardView, draw: DrawScope.() -> Unit) {
     withTransform({ translate(left, top); scale(view.zoom, view.zoom, Offset.Zero) }) { draw() }
 }
 
-private fun DrawScope.points(view: BoardView) {
+private fun DrawScope.points(view: BoardView, above: Float) {
     val step = (36 * view.zoom).coerceIn(18f, 60f).dp.toPx()
     val left = view.x.dp.toPx().mod(step)
-    val top = view.y.dp.toPx().mod(step)
+    val top = view.y.dp.toPx().mod(step) - kotlin.math.ceil(above / step) * step
     val area = size
     val points = buildList {
         var x = left

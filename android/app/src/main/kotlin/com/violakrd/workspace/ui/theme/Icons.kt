@@ -325,6 +325,11 @@ object Icons {
         "M22 8.82a15 15 0 0 0-11.288-3.764",
         "m2 2 20 20",
     )
+    val Info: ImageVector by outlined("Info",
+        "M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0",
+        "M12 16v-4",
+        "M12 8h.01",
+    )
     val Refresh: ImageVector by outlined("Refresh",
         "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
         "M21 3v5h-5",

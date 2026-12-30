@@ -114,6 +114,15 @@ class SessionHolder(private val graph: AppGraph) {
         }
     }
 
+    /** Somebody asked for it: whether a newer version must be put on, or nothing when the server did not answer. */
+    suspend fun askForUpdate(): Boolean? = try {
+        val known = graph.workspace.versions().android
+        lookForUpdate()
+        known.updateFor(BuildConfig.VERSION_CODE) != null
+    } catch (_: WorkspaceError) {
+        null
+    }
+
     private fun take(session: Session) {
         val account = session.user
         when {

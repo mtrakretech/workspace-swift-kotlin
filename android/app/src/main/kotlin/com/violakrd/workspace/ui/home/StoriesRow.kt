@@ -39,6 +39,7 @@ import com.violakrd.workspace.core.StoryFeed
 import com.violakrd.workspace.core.StoryPerson
 import com.violakrd.workspace.ui.parts.Portrait
 import com.violakrd.workspace.ui.parts.tick
+import com.violakrd.workspace.ui.stories.storyCircle
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -90,7 +91,7 @@ private fun StoryCircle(name: String, fullName: String, avatar: String?, person:
             .padding(vertical = 2.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(76.dp), Alignment.Center) {
+        Box(Modifier.size(76.dp).storyCircle(person?.id), Alignment.Center) {
             if (sending != null) Sending(sending) else if (person != null) Ring(person, feed)
             Portrait(avatar, fullName, 66.dp, ring = Color.Transparent, fill = Color(0xFF2A2A2E))
             if (unread > 0) Box(

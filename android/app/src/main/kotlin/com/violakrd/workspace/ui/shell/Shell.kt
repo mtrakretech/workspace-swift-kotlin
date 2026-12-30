@@ -184,7 +184,7 @@ fun Shell(person: SignedIn) {
         if (menu) MenuBackdrop { menu = false }
         val surface = { shape: Shape -> Modifier.glass(behind, shape) }
         if (hasTopBar) TopBar(
-            unread = person.inbox.unread,
+            unread = person.inbox.unread + if (person.graph.settings.seenNews < News.number) 1 else 0,
             reminders = person.home.page.value?.calendarReminders?.size ?: 0,
             // Its capsule grows into the search. Each piece fades by itself: a layer around them all would cut the numbers off.
             modifier = Modifier.align(Alignment.TopCenter).padding(top = bars.calculateTopPadding() + 12.dp).graphicsLayer { alpha = 1 - (search.value * 2.5f).coerceIn(0f, 1f); compositingStrategy = CompositingStrategy.ModulateAlpha },
@@ -245,6 +245,7 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.PastReminders -> PastRemindersScreen(person, navigator::back)
         Place.ScreenTime -> ScreenTimeScreen(person, navigator::back)
         Place.Storage -> StorageScreen(person, navigator::back)
+        Place.About -> AboutScreen(person, { navigator.open(it) }, navigator::back)
         Place.StoryArchive -> StoryArchiveScreen(person, navigator::back)
         Place.StorySettings -> StorySettingsScreen(person, navigator::back)
         Place.Users -> UsersScreen(person, { openArea(Area.Mail) }, navigator::back)
@@ -266,7 +267,7 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
             AiPage.Developer -> DeveloperScreen(person, navigator::back)
             AiPage.Administration -> AiAdminScreen(person, navigator::back)
         }
-        Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
+        Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, { navigator.open(Place.About) }, navigator::back)
         Place.Clients -> ClientsScreen(
             person, { navigator.open(Place.ClientFolders(it.id, it.name)) },
             { client, section -> navigator.open(Place.ClientFiles(client.id, section)) }, navigator::back,

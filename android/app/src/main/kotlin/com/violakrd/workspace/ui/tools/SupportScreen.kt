@@ -236,16 +236,16 @@ fun SupportTalkContent(
     val list = rememberLazyListState()
     val isTyping = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding().padding(bottom = if (isTyping) 8.dp else room.calculateBottomPadding())) {
-        Header("Conversation", onBack = onBack)
+        // The iPhone names the conversation in its bar too.
+        Header(talk?.thread?.title?.ifBlank { null } ?: "Conversation", onBack = onBack, alwaysFloats = talk?.messages?.isNotEmpty() == true)
         if (talk == null) {
             if (problem != null) Quiet(Icons.Offline, "The conversation could not be loaded", problem, retry = onRetry) else Waiting()
             return@Column
         }
         if (problem != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { OldNews(problem) }
-        Text(if (talk.thread.approved) talk.thread.title else "Waiting for manager approval", Modifier.fillMaxWidth().padding(horizontal = 20.dp), style = MaterialTheme.typography.labelLarge, color = if (talk.thread.approved) Viola.quiet else Viola.design)
         val lines = remember(talk) { talk.messages.asReversed() }
         LaunchedEffect(lines.firstOrNull()?.id) { if (list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, contentPadding = PaddingValues(16.dp), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(Modifier.weight(1f).reachesUp().fillMaxWidth(), list, contentPadding = roomUnderHeader(16.dp, 8.dp, 16.dp), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             items(lines, { it.id }) { message ->
                 val isMine = message.name == me
                 Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), if (isMine) Arrangement.End else Arrangement.Start) {
@@ -260,6 +260,7 @@ fun SupportTalkContent(
                 }
             }
         }
+        if (!talk.thread.approved) Text("Waiting for manager approval", Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 10.dp), style = MaterialTheme.typography.labelLarge, color = Viola.design, textAlign = TextAlign.Center)
         val foot = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp)
         if (talk.thread.approved) Row(foot, Arrangement.spacedBy(10.dp), Alignment.Bottom) {
             OutlinedTextField(

@@ -71,6 +71,15 @@ class Settings(context: Context) {
             store.edit { putBoolean("board-grid", value) }
         }
 
+    private var news by mutableStateOf(store.getInt("seen-news", 0))
+    /** The newest version whose news were opened. */
+    var seenNews: Int
+        get() = news
+        set(value) {
+            news = value
+            store.edit { putInt("seen-news", value) }
+        }
+
     /** When the moving introduction was last seen. It comes at most once a day. */
     var introSeenAt: Long
         get() = store.getLong("intro-seen-at", 0)

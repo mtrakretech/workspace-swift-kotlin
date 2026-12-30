@@ -37,6 +37,7 @@ import com.violakrd.workspace.ui.assistant.WriteForm
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -186,7 +187,7 @@ fun BoardContent(
     var isHand by rememberSaveable { mutableStateOf(false) }
     var cuts by remember { mutableStateOf<Pair<BoardWire, BoardPoint>?>(null) }
     Column(Modifier.fillMaxSize().padding(top = LocalRoom.current.calculateTopPadding())) {
-        Header(name, onBack = onBack) {
+        Header(name, onBack = onBack, alwaysFloats = page != null) {
             if (isSaving) CircularProgressIndicator(Modifier.size(18.dp), Viola.cream, 2.dp)
             if (page != null) RoundButton(Icons.Fit, "Show everything", size = 44.dp, onClick = tools.onFit)
         }
@@ -197,7 +198,7 @@ fun BoardContent(
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val bar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 84.dp
             LaunchedEffect(maxWidth, maxHeight, bar) { onRoom(BoardPoint(maxWidth.value, (maxHeight - bar).value)) }
-            BoardCanvas(page, scene, taskPlaces, hasGrid, isHand, BoardActions(actions.onOpen, actions.onHold, actions.onDrop, actions.onConnect) { wire, at -> cuts = wire to at }, Modifier.fillMaxSize())
+            BoardCanvas(page, scene, taskPlaces, hasGrid, isHand, BoardActions(actions.onOpen, actions.onHold, actions.onDrop, actions.onConnect) { wire, at -> cuts = wire to at }, Modifier.fillMaxSize(), above = underHeader())
             if (page.cards.isEmpty()) Box(Modifier.fillMaxSize().padding(bottom = bar), Alignment.Center) {
                 Quiet(Icons.Sparkles, "Your space is ready", if (page.canEdit) "Add text, files or links, then join them to a task." else "No ideas have been added yet.")
             }

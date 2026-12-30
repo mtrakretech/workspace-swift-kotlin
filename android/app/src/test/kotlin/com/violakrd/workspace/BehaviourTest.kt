@@ -305,12 +305,24 @@ class BehaviourTest {
         var reviewed = 0
         val items = listOf(InboxItem(1, "New story"), InboxItem(2, "Call the printer", isReminder = true))
         rule.setContent { ViolaTheme { InboxContent(items, java.time.Instant.parse("2026-12-28T11:20:00Z"), listOf(Applicant(3, "Lana Test")), { reviewed++ }) {} } }
+        rule.onNodeWithText("Call the printer").assertExists()
+        rule.onNodeWithText("News").performClick()
         rule.onNodeWithText("Call the printer").assertDoesNotExist()
         rule.onNodeWithText("Lana Test").performClick()
         assertEquals(1, reviewed)
         rule.onNodeWithText("Reminders", substring = true).performClick()
         rule.onNodeWithText("Call the printer").assertExists()
         rule.onNodeWithText("Lana Test").assertDoesNotExist()
+    }
+
+    @Test fun `after an update the inbox leads to what is new, but not among the reminders`() {
+        var opened = 0
+        rule.setContent { ViolaTheme { InboxContent(emptyList(), Instant.parse("2026-12-28T11:20:00Z"), onNews = { opened++ }) {} } }
+        rule.onNodeWithText("Nothing here yet").assertDoesNotExist()
+        rule.onNodeWithText("Viola is updated").performClick()
+        assertEquals(1, opened)
+        rule.onNodeWithText("Reminders").performClick()
+        rule.onNodeWithText("Viola is updated").assertDoesNotExist()
     }
 
     @Test fun `a face rests, smiles once and rests again`() {

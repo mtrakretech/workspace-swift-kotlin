@@ -49,18 +49,18 @@ class TabletTest {
         web.answer("GET /clients-calendar/workspace/support/33333333-3333-4333-8333-333333333333", fixture("support-thread"))
         rule.setContent { ViolaTheme { Shell(person) } }
         wait { rule.onAllNodesWithContentDescription("Profile").fetchSemanticsNodes().isNotEmpty() }
-        rule.onAllNodesWithContentDescription("Profile").onFirst().performClick(); wait { sees("Device alerts & permissions") }
+        rule.onAllNodesWithContentDescription("Profile").onFirst().performClick(); wait { sees("Activity log") }
     }
 
     @Test fun `the list stays beside what it opened, and the next thing takes its place`() {
         open()
         tap("Security"); wait { sees("Manage your password and email security") }
-        assertTrue(sees("Device alerts & permissions")); shot("h19-tablet-profile")
+        assertTrue(sees("Activity log")); shot("h19-tablet-profile")
         tap("Personal Information"); wait { sees("Profile Photo") }
         wait { !sees("Manage your password and email security") }
         back(); wait { !sees("Profile Photo") }
         // One step back leads to the list, not to the thing before.
-        assertTrue(sees("Device alerts & permissions")); assertFalse(sees("Manage your password and email security"))
+        assertTrue(sees("Activity log")); assertFalse(sees("Manage your password and email security"))
     }
 
     @Test fun `a conversation stands beside the others`() {
@@ -82,11 +82,11 @@ class TabletTest {
     }
 
     @Test @Config(qualifiers = "w700dp-h900dp-xhdpi") fun `a phone folded open has two columns too`() {
-        open(); tap("Security"); wait { sees("Manage your password and email security") }; assertTrue(sees("Device alerts & permissions")); shot("h19-fold-profile")
+        open(); tap("Security"); wait { sees("Manage your password and email security") }; assertTrue(sees("Activity log")); shot("h19-fold-profile")
     }
 
     @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun `a phone has one`() {
-        open(); tap("Security"); wait { sees("Manage your password and email security") }; wait { !sees("Device alerts & permissions") }
+        open(); tap("Security"); wait { sees("Manage your password and email security") }; wait { !sees("Activity log") }
     }
 
     @Test fun `what belongs beside what`() {
