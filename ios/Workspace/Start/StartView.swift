@@ -524,9 +524,12 @@ struct UpdateView: View {
             VStack(spacing: 10) {
                 ViolaLogo().fill(Look.cream).frame(width: 64, height: 64).padding(.bottom, 10).accessibilityHidden(true)
                 Text("Update Viola").font(.heading)
-                Text("This version is too old. Update to go on using Viola.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
+                Text("New version of the app is ready.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
                 MainButton(title: "Update now", icon: "arrow.down.circle") {
-                    if let link = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6838056416") { openURL(link) }
+                    if let link = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6838056416") {
+                        // A phone without TestFlight cannot open that link, so it gets TestFlight first.
+                        openURL(link) { isOpen in if !isOpen, let shop = URL(string: "https://apps.apple.com/app/testflight/id899247664") { openURL(shop) } }
+                    }
                 }
             }
             .padding(24).frame(maxWidth: 360)

@@ -17,6 +17,13 @@ enum Demo {
     nonisolated static let startsWithKept = ProcessInfo.processInfo.environment["VIOLA_KEPT"] != nil
     fileprivate nonisolated static let slowness = ProcessInfo.processInfo.environment["VIOLA_SLOW"].flatMap(Double.init) ?? 0
 
+    /// `VIOLA_CAMERA=1`: the simulator has no camera, so a gray picture stands in for it and the button can be tried.
+    static let pretendsCamera = settings["VIOLA_CAMERA"] != nil
+    static func photo(_ what: String) -> UIImage {
+        print("camera: \(what)")
+        return UIGraphicsImageRenderer(size: CGSize(width: 1080, height: 1920)).image { UIColor.darkGray.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 1080, height: 1920)) }
+    }
+
     // MARK: The stopwatch
 
     private static let times = settings["VIOLA_TIMES"].map { URL(filePath: $0) }

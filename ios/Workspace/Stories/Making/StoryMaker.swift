@@ -179,6 +179,7 @@ struct StoryCameraView: View {
     @State private var press = Press.none
     @State private var isShooting = false
     @GestureState private var isDown = false
+    @State private var isTouching = false
     @State private var zoomBefore: CGFloat = 1
     /// What the finger on the button is doing. For a moment it can still become a photo or a film.
     private enum Press { case none, waiting, filming }
@@ -317,17 +318,30 @@ struct StoryCameraView: View {
             DragGesture(minimumDistance: 0).updating($isDown) { _, now, _ in
                 now = true
             }.onChanged { drag in
+                began()
                 if press == .filming, camera.isFilming { camera.zoom(to: zoomBefore * pow(2, max(0, -drag.translation.height - 20) / 110)) }
-            }
+            }.onEnded { _ in ended() }
         )
-        // This also tells when the system takes the finger away, so a film never runs on alone.
-        .onChange(of: isDown) { if isDown { down() } else { up() } }
+        // This also tells when the system takes the finger away, so a film never runs on alone. The value comes as `now`:
+        // `isDown` itself already reads as false in here on iOS 27, and then no press ever began.
+        .onChange(of: isDown) { _, now in if !now { ended() } }
         .allowsHitTesting(camera.isReady && !isBusy).opacity(camera.isReady ? 1 : 0.4)
         .accessibilityElement().accessibilityAddTraits(.isButton).accessibilityLabel(camera.isFilming ? "Stop filming" : can.photo ? "Take a photo" : "Start filming")
         .accessibilityAction { if camera.isFilming { Task { await finish() } } else if can.photo { Task { await shoot() } } else { film() } }
         .accessibilityAction(named: "Film") { if can.video { film() } }
     }
 
+    /// A finger comes and goes once, however often the gesture tells of it.
+    private func began() {
+        guard !isTouching else { return }
+        isTouching = true
+        down()
+    }
+    private func ended() {
+        guard isTouching else { return }
+        isTouching = false
+        up()
+    }
     private func down() {
         zoomBefore = camera.zoom
         // Without photos one tap starts the film and the next one ends it.

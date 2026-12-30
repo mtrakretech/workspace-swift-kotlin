@@ -37,6 +37,9 @@ import SwiftUI
 
     func open(withSound: Bool) async {
         problem = nil
+        #if DEBUG
+        if Demo.pretendsCamera { return isReady = true }
+        #endif
         guard await AVCaptureDevice.requestAccess(for: .video) else { problem = "Viola may not use the camera. You can allow it in Settings, or choose from your photos."; return }
         let hears = withSound ? await AVCaptureDevice.requestAccess(for: .audio) : false
         isReady = await work.open(isFront: isFront, hears: hears, films: withSound)
@@ -58,6 +61,9 @@ import SwiftUI
     func focus(at place: CGPoint) { work.focus(at: place) }
 
     func photo() async -> UIImage? {
+        #if DEBUG
+        if Demo.pretendsCamera { return Demo.photo("photo") }
+        #endif
         let data = await work.photo(light: isFront ? .off : light == .on ? .on : light == .auto ? .auto : .off)
         guard let data else { return nil }
         return await StoryImage.read(data, side: 2400)
@@ -92,6 +98,9 @@ import SwiftUI
         clock?.cancel()
         (isFilming, armed) = (false, nil)
         work.torch(false)
+        #if DEBUG
+        if Demo.pretendsCamera { _ = Demo.photo("film"); return nil }
+        #endif
         return await work.stop()
     }
 }

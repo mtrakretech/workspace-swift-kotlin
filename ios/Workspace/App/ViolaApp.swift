@@ -40,10 +40,12 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Look.night.ignoresSafeArea()
-            screens
-                // A newly arrived brand font redraws every text once. Only the screens: the start of the app goes on beside them.
-                .id(app.fonts.version)
-                .disabled(app.needsUpdate).accessibilityHidden(app.needsUpdate)
+            // An app that is too old stops here: whatever was open is closed, with its films, its sound and its questions to the server.
+            if !app.needsUpdate {
+                screens
+                    // A newly arrived brand font redraws every text once. Only the screens: the start of the app goes on beside them.
+                    .id(app.fonts.version)
+            }
         }
         .font(.text)
         // No scroll bars, on no page: they make an app look like a web page.
@@ -53,8 +55,14 @@ struct RootView: View {
         .animation(.smooth(duration: 0.32), value: app.state.name)
         .task { await app.begin() }
         // Also when the app was only put away: a new version is seen as soon as somebody comes back to it.
+        // While it is open it asks every ten seconds, on the first screens too, so an old one stops almost at once.
+        .task(id: phase) {
+            while phase == .active, !Task.isCancelled {
+                await app.lookForUpdate()
+                try? await Task.sleep(for: .seconds(10))
+            }
+        }
         .onChange(of: phase) {
-            if phase == .active { Task { await app.lookForUpdate() } }
             if phase == .background, case .signedIn = app.state { Ahead.plan() }
         }
     }

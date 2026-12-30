@@ -404,8 +404,8 @@ private struct PullAway: ViewModifier {
                 }
             )
             // Also when the system takes the finger away in the middle.
-            .onChange(of: isMoving) {
-                guard !isMoving, isPulled, !isLeaving else { return }
+            .onChange(of: isMoving) { _, moves in
+                guard !moves, isPulled, !isLeaving else { return }
                 isPulled = false
                 hold(false)
                 withAnimation(.snappy) { pull = 0 }

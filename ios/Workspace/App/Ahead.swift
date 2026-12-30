@@ -45,6 +45,7 @@ enum Ahead {
         guard Browser.hasSession(for: AppModel.site) else { return }
         // Without the hidden browser: there is no screen for it now.
         let workspace = Workspace(WorkspaceHTTP(site: AppModel.site, transport: AppModel.transport, userAgent: Browser.userAgent, store: SavedAnswers()))
+        await AppModel.tellOfUpdate(workspace)
         // Only for the person whose pages are here. Everybody else begins by opening the app.
         guard let account = await workspace.keptStart().session?.user, let now = try? await workspace.session().user, now.id == account.id else { return }
         guard let home = try? await workspace.dashboard() else { return }

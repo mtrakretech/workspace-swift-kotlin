@@ -27,6 +27,12 @@ public struct AppVersions: Decodable, Sendable {
         guard let build = build.flatMap(Int.init), let oldest else { return false }
         return build < oldest
     }
+
+    /// Whether the phone should tell of it while the app is closed: once for every version that must be put on.
+    public static func tells(build: String?, oldest: Int?, told: Int?) -> Bool {
+        guard stops(build: build, oldest: oldest), let oldest else { return false }
+        return (told ?? 0) < oldest
+    }
 }
 
 /// The numbers behind the live updates. They are only compared, never read.

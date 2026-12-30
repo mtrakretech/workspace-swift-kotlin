@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import UserNotifications
 import WebKit
 import WorkspaceCore
 
@@ -132,10 +133,36 @@ final class AppModel {
     private static let oldestKey = "oldest-build"
     private static var build: String? { Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
 
+    /// The server's last word since the app was opened. The same word again changes nothing.
+    @ObservationIgnored private var heardOldest: Int?
+
     func lookForUpdate() async {
-        guard let oldest = try? await workspace.versions().ios?.oldest else { return }
+        // The window for the card may not have been there yet when it was first asked for.
+        if needsUpdate { UpdateCover.shared.show(true) }
+        guard let oldest = try? await workspace.versions().ios?.oldest, oldest != heardOldest else { return }
+        heardOldest = oldest
         UserDefaults.standard.set(oldest, forKey: Self.oldestKey)
         needsUpdate = AppVersions.stops(build: Self.build, oldest: oldest)
+        // Whoever sees the card needs no alert about it, and an alert about a version that is here now goes away.
+        if needsUpdate { UserDefaults.standard.set(oldest, forKey: Self.toldKey) }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.toldKey])
+    }
+
+    private static let toldKey = "told-update"
+
+    /// While the app is closed: one short alert for every version that is out. The app opens with the card then, also without internet.
+    static func tellOfUpdate(_ workspace: Workspace) async {
+        guard let oldest = try? await workspace.versions().ios?.oldest else { return }
+        let store = UserDefaults.standard
+        store.set(oldest, forKey: oldestKey)
+        guard AppVersions.tells(build: build, oldest: oldest, told: store.object(forKey: toldKey) as? Int) else { return }
+        let words = UNMutableNotificationContent()
+        (words.title, words.body, words.sound) = ("Update Viola", "A new version is ready. Tap to update.", .default)
+        // Without the permission nothing is shown, and it is tried again at the next chance.
+        guard await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .authorized,
+            (try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: toldKey, content: words, trigger: nil))) != nil
+        else { return }
+        store.set(oldest, forKey: toldKey)
     }
     #if DEBUG
     /// Shows the card about a new version for a picture of it.
