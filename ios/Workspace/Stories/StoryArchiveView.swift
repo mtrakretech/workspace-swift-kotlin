@@ -9,6 +9,7 @@ struct StoryArchiveView: View {
     @State private var problem: String?
     @State private var isLoading = false
     @State private var start: StoryStart?
+    @Namespace private var tiles
 
     var body: some View {
         ScrollView {
@@ -34,7 +35,9 @@ struct StoryArchiveView: View {
         .refreshable { await load(fresh: true) }
         .task { if page == nil { await load(fresh: true) } }
         .navigationTitle("Stories").navigationBarTitleDisplayMode(.inline)
-        .appCover(item: $start, onDismiss: { Task { await load(fresh: true) } }) { StoryViewer(start: $0) }
+        .appCover(item: $start, onDismiss: { Task { await load(fresh: true) } }) { start in
+            StoryViewer(start: start).navigationTransition(.zoom(sourceID: start.story ?? 0, in: tiles)).interactiveDismissDisabled()
+        }
     }
 
     private func tile(_ story: Story) -> some View {
@@ -49,6 +52,7 @@ struct StoryArchiveView: View {
             }
             .overlay(alignment: .topTrailing) { if story.kind == .video { Image(systemName: "play.fill").font(.system(size: 12)).padding(8) } }
             .foregroundStyle(.white).background(Color(hex: 0x18181B)).clipShape(.rect(cornerRadius: 12))
+            .matchedTransitionSource(id: story.id, in: tiles) { $0.clipShape(.rect(cornerRadius: 12)) }
             .accessibilityElement(children: .combine)
     }
 

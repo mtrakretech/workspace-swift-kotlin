@@ -181,7 +181,7 @@ enum Demo {
         let places: [String: (AppTab, [Place])] = [
             "logo-brief-sent": (.tools, [.logoBriefs, .logoBrief(id: "1")]), "logo-form": (.tools, [.logoForm]), "social-form": (.tools, [.socialForm]),
             "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
-            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]),
+            "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "about": (.profile, [.about]), "alerts": (.profile, [.alerts]),
             "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]),
             "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]), "clock-form": (.tools, [.clock]), "clock-time": (.tools, [.clock]), "work-totals": (.tools, [.workTime, .workTotals]),
             "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []),

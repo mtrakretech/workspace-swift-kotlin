@@ -6,7 +6,7 @@ import WorkspaceCore
 /// Runs the stories: one clock for each, which moves the line, measures how long it was watched, and goes on at its end.
 @Observable
 final class StoryPlayer {
-    enum Hold { case finger, typing, picking, sheet, dragging, away }
+    enum Hold { case finger, typing, picking, sheet, dragging, turning, away }
 
     private(set) var feed: StoryFeed
     private(set) var person: Int

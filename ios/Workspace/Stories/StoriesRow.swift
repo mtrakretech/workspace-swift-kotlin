@@ -14,6 +14,8 @@ struct StoryStart: Identifiable {
 /// The circles at the top of Home: your own story first, then the people with something new.
 struct StoriesRow: View {
     var feed: StoryFeed
+    /// A story grows out of its circle here, and goes back into it.
+    var circles: Namespace.ID
     var open: (StoryStart) -> Void
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
@@ -86,6 +88,7 @@ struct StoriesRow: View {
                     Portrait(address: avatar, name: name, size: 66, ring: .clear)
                 }
                 .frame(width: 76, height: 76)
+                .matchedTransitionSource(id: one?.id ?? 0, in: circles) { $0.clipShape(.rect(cornerRadius: 38)) }
                 Words(caption).font(.small).foregroundStyle(.white).lineLimit(1)
             }
             .frame(width: 84).contentShape(.rect)

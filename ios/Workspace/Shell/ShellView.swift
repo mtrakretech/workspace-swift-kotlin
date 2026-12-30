@@ -128,6 +128,7 @@ struct ShellView: View {
                         case .storySettings: StoriesView(part: .settings)
                         case .siteWords: SiteWordsView()
                         case .storage: StorageView()
+                        case .about: AboutView()
                         case .spaces: SpacesView()
                         case .space(let id, let name): BoardView(id: id, name: name).id(id)
                         case .assistantNotes: AssistantNotesView()

@@ -49,6 +49,8 @@ private struct StoryStage: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @State private var side: Int?
     @State private var isPulled = false
+    /// The cube is between two people, below a finger or on its way.
+    @State private var isTurning = false
     @State private var isSending = false
     @State private var sheet: StorySheet?
     @State private var isPicking = false
@@ -61,12 +63,12 @@ private struct StoryStage: View {
             // The keyboard moves only the bar. The story behind it keeps its size: the whole screen.
             sides
             bar.frame(minHeight: 68).padding(.bottom, isWriting ? edge.bottom : foot)
+                .opacity(isTurning ? 0 : 1).allowsHitTesting(!isTurning).animation(.smooth(duration: 0.18), value: isTurning)
         }
         .modifier(
             PullAway(
                 isAllowed: !isWriting && !isPicking, isPulled: $isPulled,
                 hold: { player.hold(.dragging, $0) }, up: openUp, away: { dismiss() }))
-        .onChange(of: side) { if let side { player.show(person: side) } }
         .onChange(of: player.who?.id, initial: true) { _, id in
             guard id != side else { return }
             if side == nil || isCalm { side = id } else { withAnimation(.snappy(duration: 0.45)) { side = id } }
@@ -108,6 +110,13 @@ private struct StoryStage: View {
         // The page that opened the stories keeps room free below its list, and hands that on. Here it was a dark strip.
         .contentMargins(.vertical, 0, for: .scrollContent)
         .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollPosition(id: $side).scrollDisabled(isWriting || isPulled)
+        // The next person is on only when the cube stands. Halfway, the nearest side changes with every tremble of the finger,
+        // and each change began a story anew.
+        .onScrollPhaseChange { _, phase in
+            isTurning = phase != .idle
+            if phase == .idle, let side { player.show(person: side) }
+            player.hold(.turning, isTurning)
+        }
     }
 
     private func openUp() {
@@ -151,7 +160,7 @@ private struct StoryStage: View {
                 player.hold(.finger, $0)
             }
             .overlay(alignment: .top) {
-                top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isWriting && text.isEmpty && sheet == nil && !isPicking ? 0 : 1).animation(
+                top(one, story, isShown: isShown).opacity(player.isPaused && isShown && !isTurning && !isPulled && !isWriting && text.isEmpty && sheet == nil && !isPicking ? 0 : 1).animation(
                     .smooth(duration: 0.2).delay(player.isPaused ? 0.22 : 0), value: player.isPaused)
             }
             .overlay { if let cheer, isShown { CheerView(cheer: cheer).id(cheer.id) } }
@@ -386,7 +395,7 @@ private struct PullAway: ViewModifier {
     @GestureState private var isMoving = false
 
     func body(content: Content) -> some View {
-        content.offset(y: pull).scaleEffect(1 - min(0.12, pull / 2400)).opacity(1 - min(0.4, pull / 900))
+        content.clipShape(.rect(cornerRadius: min(40, pull), style: .continuous)).offset(y: pull).scaleEffect(1 - min(0.12, pull / 2400)).opacity(1 - min(0.4, pull / 900))
             .simultaneousGesture(
                 DragGesture(minimumDistance: 24).updating($isMoving) { _, now, _ in
                     now = true
@@ -398,6 +407,8 @@ private struct PullAway: ViewModifier {
                     guard isAllowed else { return }
                     if pull > 110 || (pull > 30 && drag.predictedEndTranslation.height > 420) {
                         isLeaving = true
+                        // It goes back into its circle from where the finger let it go.
+                        withAnimation(.smooth(duration: 0.3)) { pull = 0 }
                         return away()
                     }
                     if !isPulled, drag.translation.height < -70, abs(drag.translation.height) > abs(drag.translation.width) * 1.4 { up() }
@@ -443,7 +454,7 @@ struct StoryBack: View {
                 if let picture {
                     Image(uiImage: picture).resizable().aspectRatio(contentMode: picture.size.width / max(1, picture.size.height) < 0.8 ? .fill : .fit)
                 } else if let poster = story.poster {
-                    SitePicture(path: StoryPlayer.address(poster).absoluteString, side: 300)
+                    SitePicture(path: StoryPlayer.address(poster).absoluteString, side: 300, fillsWhenTall: true)
                 }
                 if let film { FilmView(player: film) }
             }

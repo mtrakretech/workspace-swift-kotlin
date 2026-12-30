@@ -148,6 +148,13 @@ final class AppModel {
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.toldKey])
     }
 
+    /// Somebody asked for it: whether a newer version must be put on, or nothing when the server did not answer.
+    func askForUpdate() async -> Bool? {
+        guard let oldest = try? await workspace.versions().ios?.oldest else { return nil }
+        await lookForUpdate()
+        return AppVersions.stops(build: Self.build, oldest: oldest)
+    }
+
     private static let toldKey = "told-update"
 
     /// While the app is closed: one short alert for every version that is out. The app opens with the card then, also without internet.

@@ -57,6 +57,7 @@ enum Place: Hashable {
     case storySettings
     case siteWords
     case storage
+    case about
     case spaces
     case space(id: Int, name: String)
     case assistantNotes

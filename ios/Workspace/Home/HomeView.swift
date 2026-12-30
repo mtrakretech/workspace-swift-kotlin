@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var task: WorkspaceTask?
     @State private var reminder: Reminder?
     @State private var watching: StoryStart?
+    @Namespace private var circles
 
     var body: some View {
         ScrollViewReader { reader in
@@ -32,11 +33,14 @@ struct HomeView: View {
         }
         .appSheet(item: $task) { TaskSheet(task: $0) }
         .appSheet(item: $reminder) { ReminderSheet(reminder: $0) }
-        .appCover(item: $watching) { StoryViewer(start: $0) }
+        .appCover(item: $watching) { start in
+            // The finger that pulls a story down is the story's own. The system's would move the page a second time.
+            StoryViewer(start: start).navigationTransition(.zoom(sourceID: start.person, in: circles)).interactiveDismissDisabled()
+        }
     }
 
     @ViewBuilder private func cards(_ page: DashboardPage) -> some View {
-        if let feed = page.stories, !feed.isEmpty { StoriesRow(feed: feed) { watching = $0 }.id("stories") }
+        if let feed = page.stories, !feed.isEmpty { StoriesRow(feed: feed, circles: circles) { watching = $0 }.id("stories") }
         if let problem = person.home.error { OldNews(problem: problem) }
         if person.access.hasAttendance { AttendanceCard(attendance: person.attendance.value) }
         if let weather = person.weather.value { WeatherCards(weather: weather, isCovered: watching != nil || task != nil || reminder != nil) }

@@ -169,7 +169,8 @@ struct TopBar: View {
         .sensoryFeedback(.impact(weight: .light), trigger: navigator.isSearching)
     }
 
-    private var unread: Int { person.inbox.value?.unreadCount ?? 0 }
+    @AppStorage(News.seenKey) private var seenNews = 0
+    private var unread: Int { (person.inbox.value?.unreadCount ?? 0) + (seenNews < News.number ? 1 : 0) }
 
     private var buttons: some View {
         HStack(spacing: 8) {

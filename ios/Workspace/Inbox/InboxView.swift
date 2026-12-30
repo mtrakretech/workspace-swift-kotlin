@@ -5,15 +5,20 @@ struct InboxView: View {
     enum Kind: String, CaseIterable { case all = "All", news = "News", reminders = "Reminders" }
     @Environment(AppModel.self) private var app
     @Environment(SignedIn.self) private var person
+    @Environment(Navigator.self) private var navigator
+    @AppStorage(News.seenKey) private var seenNews = 0
     @State private var kind = Kind.all
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 Picker("Show", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).padding(.bottom, 4)
+                if hasNews, kind != .reminders {
+                    Button { navigator.open(.about) } label: { NewsCard() }.buttonStyle(.press)
+                }
                 if let inbox = person.inbox.value {
                     let items = inbox.items.filter { kind == .all || $0.isReminder == (kind == .reminders) }, logos = person.clientLogos
-                    if items.isEmpty { Quiet(icon: "bell", title: "Nothing here yet").padding(.top, 60) }
+                    if items.isEmpty, !(hasNews && kind != .reminders) { Quiet(icon: "bell", title: "Nothing here yet").padding(.top, 60) }
                     ForEach(items) { item in
                         Button {
                             open(item)
@@ -34,15 +39,33 @@ struct InboxView: View {
         .task { await person.inbox.refresh() }
         .navigationTitle("Notifications").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if (person.inbox.value?.unreadCount ?? 0) > 0 {
-                ToolbarItem(placement: .topBarTrailing) { Button("Mark all as read", systemImage: "checkmark.circle") { person.readAll() } }
+            if hasNews || (person.inbox.value?.unreadCount ?? 0) > 0 {
+                ToolbarItem(placement: .topBarTrailing) { Button("Mark all as read", systemImage: "checkmark.circle") { seenNews = News.number; person.readAll() } }
             }
         }
     }
 
+    private var hasNews: Bool { seenNews < News.number }
+
     private func open(_ item: InboxItem) {
         person.read(item)
         app.open(link: item.actionUrl)
+    }
+}
+
+/// The first thing in Notifications after an update, until it was opened once.
+private struct NewsCard: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            ViolaLogo().fill(Look.cream).frame(width: 26, height: 26).frame(width: 42, height: 42).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Viola is updated").font(.viola(15, .bold, .subheadline))
+                Text("See what’s new.").font(.note).foregroundStyle(Look.quiet)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint).accessibilityHidden(true)
+        }
+        .padding(14).contentShape(.rect(cornerRadius: 22)).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22))
     }
 }
 

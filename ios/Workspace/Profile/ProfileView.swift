@@ -5,45 +5,45 @@ struct ProfileView: View {
     @Environment(AppModel.self) private var app
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
+    @AppStorage(News.seenKey) private var seenNews = 0
     @State private var isAsking = false
 
     var body: some View {
         let access = person.access
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 head
-                title("Account")
-                ProfileRow(icon: "person", title: "Personal Information", words: "Your name and contact details") { navigator.open(.personal) }
-                ProfileRow(icon: "lock", title: "Security", words: "Account password") { navigator.open(.security) }
-                ProfileRow(icon: "bell", title: "Notifications", words: "Device alerts and permissions") { navigator.open(.alerts) }
-
-                title("Activity")
-                if access.canOpen(.storyArchive) || access.canOpen(.storySettings) {
-                    row(.storyArchive, "circle.dashed", "Stories", access.canOpen(.storySettings) ? "Your archive, and who can watch and post" : "Your old stories, only you can see them")
+                GlassGroup("Account") {
+                    GlassRow(icon: "person", title: "Personal Information") { navigator.open(.personal) }
+                    GlassRow(icon: "lock", title: "Security") { navigator.open(.security) }
+                    GlassRow(icon: "bell", title: "Notifications") { navigator.open(.alerts) }
                 }
-                row(.screenTime, "hourglass", "Screen Time", access.isAdmin || access.canOpen(.teamAttendance) ? "Team workspace screen time" : "Your workspace screen time")
-                // One log: the page itself shows everybody to those who may see everybody.
-                row(
-                    .activityLog, "list.bullet.clipboard", "Activity log", access.isAdmin ? "Review sign-ins and workspace activity" : "Your workspace actions",
-                    count: access.isAdmin ? person.updates.value?.counts["activity-log"] ?? 0 : 0)
-
-                if access.isAdmin || access.canOpen(.announcements) { title("Workspace") }
-                if access.isAdmin {
-                    row(.users, "person.2", "Users", "Manage workspace accounts", count: person.waiting.value?.count ?? 0)
-                    row(.roles, "shield", "Roles", "Manage roles and permissions")
+                GlassGroup("Activity") {
+                    if access.canOpen(.storyArchive) || access.canOpen(.storySettings) { row(.storyArchive, "circle.dashed", "Stories") }
+                    row(.screenTime, "hourglass", "Screen Time")
+                    // One log: the page itself shows everybody to those who may see everybody.
+                    row(.activityLog, "list.bullet.clipboard", "Activity log", count: access.isAdmin ? person.updates.value?.counts["activity-log"] ?? 0 : 0)
                 }
-                if access.canOpen(.announcements) { row(.announcements, "megaphone", "Announcements", "Manage workspace announcements") }
-
-                title("App")
-                ProfileRow(icon: "internaldrive", title: "Storage", words: access.isAdmin ? "What fills this phone and the server" : "What this phone keeps") {
-                    navigator.open(.storage)
-                }
-                ProfileRow(icon: "rectangle.portrait.and.arrow.right", title: "Log Out", words: nil, tint: Color(hex: 0xFB7185)) { isAsking = true }
-                    .confirmationDialog("Log out of Viola? Everything saved on this phone for your account is removed.", isPresented: $isAsking, titleVisibility: .visible) {
-                        Button("Log Out", role: .destructive, action: app.signOut)
+                if access.isAdmin || access.canOpen(.announcements) {
+                    GlassGroup("Workspace") {
+                        if access.isAdmin {
+                            row(.users, "person.2", "Users", count: person.waiting.value?.count ?? 0)
+                            row(.roles, "shield", "Roles")
+                        }
+                        if access.canOpen(.announcements) { row(.announcements, "megaphone", "Announcements") }
                     }
-                Text("Viola \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
-                    .font(.small).foregroundStyle(Look.faint).padding(.vertical, 8)
+                }
+                GlassGroup("App") {
+                    GlassRow(icon: "internaldrive", title: "Storage") { navigator.open(.storage) }
+                    GlassRow(icon: "info.circle", title: "About Viola", count: seenNews < News.number ? 1 : 0) { navigator.open(.about) }
+                }
+                GlassGroup {
+                    GlassRow(icon: "rectangle.portrait.and.arrow.right", title: "Log Out", tint: Color(hex: 0xFB7185)) { isAsking = true }
+                        .confirmationDialog("Log out of Viola? Everything saved on this phone for your account is removed.", isPresented: $isAsking, titleVisibility: .visible) {
+                            Button("Log Out", role: .destructive, action: app.signOut)
+                        }
+                }
+                .padding(.top, 10)
             }
             .padding(.horizontal, 20).padding(.vertical, 8).frame(maxWidth: 660).frame(maxWidth: .infinity)
         }
@@ -57,24 +57,19 @@ struct ProfileView: View {
             Button {
                 navigator.open(.personal)
             } label: {
-                Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear).contentShape(.circle)
+                Portrait(address: account.avatarUrl, name: account.name, size: 104, ring: .clear).contentShape(.circle)
             }
             .buttonStyle(.press).accessibilityLabel("Change your photo")
-            .padding(.top, 40)
-            Words(account.name).font(.viola(24, .medium, .title1)).foregroundStyle(Look.cream).multilineTextAlignment(.center).padding(.top, 20)
+            .padding(.top, 20)
+            Words(account.name).font(.viola(24, .medium, .title1)).foregroundStyle(Look.cream).multilineTextAlignment(.center).padding(.top, 14)
             Words(account.jobTitle.flatMap { $0.isEmpty ? nil : $0 } ?? account.username.map { "@" + $0.trimmingCharacters(in: ["@"]) } ?? account.email).font(.note)
-                .foregroundStyle(Look.quiet).padding(.top, 8)
+                .foregroundStyle(Look.quiet).padding(.top, 4)
         }
-        .padding(.bottom, 18)
+        .padding(.bottom, 10)
     }
 
-    private func title(_ text: String) -> some View {
-        Text(text).font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6).padding(.top, 18).accessibilityAddTraits(
-            .isHeader)
-    }
-
-    private func row(_ area: Area, _ icon: String, _ title: String, _ words: String, count: Int = 0) -> some View {
-        ProfileRow(icon: icon, title: title, words: words, count: count) { navigator.open(area) }
+    private func row(_ area: Area, _ icon: String, _ title: String, count: Int = 0) -> some View {
+        GlassRow(icon: icon, title: title, count: count) { navigator.open(area) }
     }
 }
 
