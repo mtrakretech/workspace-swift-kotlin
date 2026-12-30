@@ -38,21 +38,37 @@ final class SignedIn {
 
     private(set) var city: City
 
-    init(app: AppModel, account: Account) {
+    init(app: AppModel, account: Account, kept: Workspace.Start) {
         let workspace = app.workspace
         (self.app, self.workspace, self.account) = (app, workspace, account)
         city = Self.savedCity
-        home = Remote(app, kept: workspace.keptDashboard) { try await workspace.dashboard() }
-        attendance = Remote(app, kept: workspace.keptAttendance) { try await workspace.attendanceToday() }
-        weather = Remote(app, kept: workspace.keptWeather) { try await workspace.weather(in: Self.savedCity) }
-        updates = Remote(app, kept: workspace.keptSectionUpdates) { try await workspace.sectionUpdates() }
-        toolOrder = Remote(app) { try await workspace.toolOrder() }
-        inbox = Remote(app) { try await workspace.inbox() }
-        waiting = Remote(app) { try await workspace.waitingPeople() }
+        home = Remote(app, kept: kept.home, keeps: true) { try await workspace.dashboard() }
+        attendance = Remote(app, kept: kept.attendance, keeps: true) { try await workspace.attendanceToday() }
+        weather = Remote(app, kept: kept.weather, keeps: true) { try await workspace.weather(in: Self.savedCity) }
+        updates = Remote(app, kept: kept.updates, keeps: true) { try await workspace.sectionUpdates() }
+        toolOrder = Remote(app, kept: kept.order, keeps: true) { try await workspace.toolOrder() }
+        inbox = Remote(app, kept: kept.inbox, keeps: true) { try await workspace.inbox() }
+        waiting = Remote(app, keeps: true) { try await workspace.waitingPeople() }
         calendar = CalendarModel(app: app, workspace: workspace)
         production = ProductionModel(person: self)
         clients = ClientsModel(person: self)
         reports = ReportsModel(person: self)
+        // The pages behind Home are read from the phone right after it, so that each of them opens full.
+        Task { [calendar, clients, production, reports] in
+            await calendar?.warm()
+            await clients?.page.warm()
+            await production?.board.warm()
+            await reports?.warm()
+        }
+    }
+
+    /// What was fetched while the app was away, before the screen comes back.
+    func takeKept() async {
+        await home.takeKept()
+        await inbox.takeKept()
+        await updates.takeKept()
+        await weather.takeKept()
+        await calendar.takeKept()
     }
 
     private static var savedCity: City { UserDefaults.standard.string(forKey: "city").flatMap(City.init) ?? .erbil }
@@ -93,6 +109,7 @@ final class SignedIn {
         let minutes = Task { await countMinutes() }
         defer { minutes.cancel() }
         await refreshAll()
+        Ahead.follow(self)
         await PhoneCards.report(app)
         await PhoneSound.follow(workspace)
         var known: LiveMarks?
@@ -117,6 +134,7 @@ final class SignedIn {
             if Date.now.timeIntervalSince(slow) > 60 {
                 slow = .now
                 await refreshAll()
+                Ahead.follow(self)
             }
             try? await Task.sleep(for: .seconds(min(60, 3 << min(failures, 5))))
         }

@@ -8,6 +8,8 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
     var areas: [String]
     var spacing: CGFloat
     var width: CGFloat
+    /// The phone keeps the answer, and the screen opens with it the next time. Never for passwords, keys and PINs, nor for what clients write freely.
+    var keeps: Bool
     var load: () async throws -> Value
     /// Said before the person's own pull asks again, for answers the server otherwise keeps for a while.
     var pulled: (() -> Void)?
@@ -18,10 +20,11 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
     @State private var made: Key?
 
     init(
-        _ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil,
+        _ key: Key, areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, keeps: Bool = false, load: @escaping () async throws -> Value, pulled: (() -> Void)? = nil,
         @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content
     ) {
-        (self.key, self.areas, self.spacing, self.width, self.load, self.pulled, self.content) = (key, areas, spacing, width, load, pulled, content)
+        (self.key, self.areas, self.spacing, self.width, self.keeps) = (key, areas, spacing, width, keeps)
+        (self.load, self.pulled, self.content) = (load, pulled, content)
     }
 
     /// For the buttons, sheets and questions that need the answer. A long list only holds the rows on screen, so they cannot hang on one of them.
@@ -57,7 +60,7 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
             await remote?.refresh()
         }
         .task(id: Wish(key: key, moves: person.moves(of: areas))) {
-            if remote == nil || made != key { (remote, made) = (Remote(person.app, kept: remote?.value, load: load), key) }
+            if remote == nil || made != key { (remote, made) = (Remote(person.app, kept: remote?.value, keeps: keeps, load: load), key) }
             await remote?.refresh()
         }
     }
@@ -65,10 +68,10 @@ struct Loaded<Value: Sendable, Key: Hashable, Content: View>: View {
 
 extension Loaded where Key == Int {
     init(
-        areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, load: @escaping () async throws -> Value,
+        areas: [String] = [], spacing: CGFloat = 12, width: CGFloat = 760, keeps: Bool = false, load: @escaping () async throws -> Value,
         @ViewBuilder content: @escaping (Value, Remote<Value>) -> Content
     ) {
-        self.init(0, areas: areas, spacing: spacing, width: width, load: load, content: content)
+        self.init(0, areas: areas, spacing: spacing, width: width, keeps: keeps, load: load, content: content)
     }
 }
 

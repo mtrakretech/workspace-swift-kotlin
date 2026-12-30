@@ -27,7 +27,7 @@ import WorkspaceCore
     init(id: Int, person: SignedIn) {
         (self.id, self.person) = (id, person)
         let workspace = person.workspace
-        remote = Remote(person.app) { try await workspace.space(id) }
+        remote = Remote(person.app, keeps: true) { try await workspace.space(id) }
         if let kept = UserDefaults.standard.data(forKey: key).flatMap({ try? JSONDecoder().decode(SpaceMap.Look.self, from: $0) }) { (look, hasLook) = (kept, true) }
     }
 

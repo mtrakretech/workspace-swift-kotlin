@@ -12,7 +12,7 @@ struct BioPagesView: View {
     @State private var deleting: BioSummary?
 
     var body: some View {
-        Loaded(areas: ["bio"], width: 1000) {
+        Loaded(areas: ["bio"], width: 1000, keeps: true) {
             try await person.workspace.bioPages()
         } content: { pages, remote in
             HStack(spacing: 10) {

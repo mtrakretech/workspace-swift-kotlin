@@ -69,7 +69,6 @@ public struct Workspace: Sendable {
     }
 
     public func session() async throws -> Session { try await http.get("workspace/session", keep: "session") }
-    public var keptSession: Session? { http.kept("session") }
     /// True when the account still waits for an administrator.
     public func signIn(email: String, password: String) async throws -> Bool { try await http.signIn(email: email, password: password) }
     /// Sends a four digit code to the address. The account is made in ``confirmSignUp(code:photo:)``.
@@ -103,19 +102,13 @@ public struct Workspace: Sendable {
     public func liveMarks() async throws -> LiveMarks { try await http.getFromSite("workspace-live") }
 
     public func dashboard() async throws -> DashboardPage { try await http.page("dashboard", keep: "home") }
-    public var keptDashboard: DashboardPage? { http.keptPage("home") }
     public func attendanceToday() async throws -> Attendance { try await http.get("workspace/attendance/today", keep: "attendance") }
-    public var keptAttendance: Attendance? { http.kept("attendance") }
     public func weather(in city: City) async throws -> Weather { try await http.get("weather/\(city.rawValue)", keep: "weather") }
-    public var keptWeather: Weather? { http.kept("weather") }
 
-    public func calendar(year: Int, month: Int, clientId: Int? = nil, personId: Int? = nil, keep: Bool = false) async throws -> CalendarPage {
+    public func calendar(year: Int, month: Int, clientId: Int? = nil, personId: Int? = nil) async throws -> CalendarPage {
         try await http.page(
-            "calendar", query: ["month": "\(month)", "year": "\(year)", "client_id": clientId.map(String.init), "user_id": personId.map(String.init)],
-            keep: keep ? "calendar" : nil
-        )
+            "calendar", query: ["month": "\(month)", "year": "\(year)", "client_id": clientId.map(String.init), "user_id": personId.map(String.init)])
     }
-    public var keptCalendar: CalendarPage? { http.keptPage("calendar") }
 
     /// `tellTeam` sends the team a notification that the post is done. It exists for the post day only.
     public func finish(_ task: WorkspaceTask, _ phase: TaskPhase, notes: String?, tellTeam: Bool = false) async throws {
@@ -135,11 +128,10 @@ public struct Workspace: Sendable {
     public func delete(_ reminder: Reminder) async throws { try await http.delete("calendar/reminders/\(reminder.id)") }
 
     /// Pass the last version to be told `unchanged` instead of getting the whole list again.
-    public func inbox(version: String? = nil) async throws -> Inbox { try await http.get("workspace/notifications/inbox", query: ["version": version]) }
+    public func inbox(version: String? = nil) async throws -> Inbox { try await http.get("workspace/notifications/inbox", query: ["version": version], keep: version == nil ? "inbox" : nil) }
     public func markRead(_ item: InboxItem) async throws { try await http.post("workspace/notifications/read", ["id": .int(item.id)]) }
     public func markAllRead() async throws { try await http.post("workspace/notifications/read-all") }
     public func sectionUpdates() async throws -> SectionUpdates { try await http.get("workspace/section-updates", keep: "updates") }
-    public var keptSectionUpdates: SectionUpdates? { http.kept("updates") }
 
     /// Clients, tasks, files and inspiration this person may see. The server wants at least two letters.
     public func search(_ text: String) async throws -> [Finding] {
@@ -147,6 +139,34 @@ public struct Workspace: Sendable {
     }
 
     private struct CardOrder: Decodable, Sendable { @Fallback<Empty<String>> var order: [String] }
-    public func toolOrder() async throws -> [String] { try await http.get("workspace/card-order", as: CardOrder.self).order }
+    public func toolOrder() async throws -> [String] { try await http.get("workspace/card-order", keep: "order", as: CardOrder.self).order }
+
+    /// What the last start left behind for Home and what stands around it. It is read beside the start of the app, so that
+    /// Home stands there with the first picture.
+    public struct Start: Sendable {
+        public var session: Session?
+        public var home: DashboardPage?
+        public var attendance: Attendance?
+        public var weather: Weather?
+        public var updates: SectionUpdates?
+        public var inbox: Inbox?
+        public var order: [String]?
+        public init() {}
+    }
+
+    public func keptStart() async -> Start {
+        let http = http
+        async let home: DashboardPage? = http.keptPage("home")
+        async let inbox: Inbox? = http.kept("inbox")
+        async let rest = {
+            var start = Start()
+            (start.session, start.attendance, start.weather) = (http.kept("session"), http.kept("attendance"), http.kept("weather"))
+            (start.updates, start.order) = (http.kept("updates"), http.kept("order", as: CardOrder.self)?.order)
+            return start
+        }()
+        var start = await rest
+        (start.home, start.inbox) = (await home, await inbox)
+        return start
+    }
     public func saveToolOrder(_ order: [String]) async throws { try await http.post("workspace/card-order", ["order": .list(order.map(JSON.string))]) }
 }

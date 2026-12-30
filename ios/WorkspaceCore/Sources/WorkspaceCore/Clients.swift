@@ -180,8 +180,7 @@ public extension Access {
 }
 
 public extension Workspace {
-    func clients() async throws -> ClientsPage { try await http.page("clients", keep: "clients") }
-    var keptClients: ClientsPage? { http.keptPage("clients") }
+    func clients() async throws -> ClientsPage { try await http.page("clients") }
 
     /// Reading a client's page also takes its red number off.
     func client(_ id: Int) async throws -> ClientPage { try await http.page("clients/\(id)") }

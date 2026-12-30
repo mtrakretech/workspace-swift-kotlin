@@ -13,7 +13,7 @@ final class ClientsModel {
     init(person: SignedIn) {
         self.person = person
         let workspace = person.workspace
-        page = Remote(person.app, kept: workspace.keptClients) { try await workspace.clients() }
+        page = Remote(person.app, keeps: true) { try await workspace.clients() }
     }
 
     func client(_ id: Int) -> ClientModel {
@@ -59,7 +59,7 @@ final class ClientModel {
     init(person: SignedIn, id: Int) {
         (self.person, self.id) = (person, id)
         let workspace = person.workspace
-        page = Remote(person.app) { try await workspace.client(id) }
+        page = Remote(person.app, keeps: true) { try await workspace.client(id) }
     }
 
     func open() async {

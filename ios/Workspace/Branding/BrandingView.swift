@@ -20,7 +20,7 @@ struct BrandingView: View {
     }
 
     private var library: some View {
-        Loaded(areas: ["branding"], width: 1000) {
+        Loaded(areas: ["branding"], width: 1000, keeps: true) {
             try await person.workspace.presentations()
         } content: { all, _ in
             HStack(spacing: 10) {

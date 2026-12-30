@@ -261,9 +261,8 @@ public struct RowDraft: Sendable, Equatable, Video {
 
 public extension Workspace {
     func production(from: Day, to: Day) async throws -> ProductionBoard {
-        try await http.page("production-team", query: ["start_date": from.description, "end_date": to.description], keep: "production")
+        try await http.page("production-team", query: ["start_date": from.description, "end_date": to.description])
     }
-    var keptProduction: ProductionBoard? { http.keptPage("production") }
 
     func production(client: Int, month: String, page: Int = 1) async throws -> ProductionMonth {
         try await http.page("production-team/\(client)", query: ["month": month, "page": "\(page)"])

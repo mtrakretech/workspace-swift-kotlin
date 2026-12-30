@@ -7,7 +7,7 @@ struct FeedbackView: View {
     @State private var isWriting = false
 
     var body: some View {
-        Loaded(areas: ["updates"]) {
+        Loaded(areas: ["updates"], keeps: true) {
             try await person.workspace.feedback()
         } content: { wall, remote in
             let average = wall.items.isEmpty ? 0 : Double(wall.items.map(\.rating).reduce(0, +)) / Double(wall.items.count)

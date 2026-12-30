@@ -11,7 +11,7 @@ struct SpacesView: View {
     private struct Naming: Identifiable { var space: SpaceEntry?; var id: Int { space?.id ?? 0 } }
 
     var body: some View {
-        Loaded(areas: ["spaces"], width: 900) {
+        Loaded(areas: ["spaces"], width: 900, keeps: true) {
             try await person.workspace.spaces()
         } content: { page, remote in
             if page.spaces.isEmpty {

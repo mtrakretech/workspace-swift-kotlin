@@ -30,8 +30,8 @@ import WorkspaceCore
     init(_ person: SignedIn) {
         self.person = person
         let workspace = person.workspace
-        talks = Remote(person.app) { try await workspace.assistantTalks() }
-        clients = Remote(person.app) { try await workspace.assistantClients() }
+        talks = Remote(person.app, keeps: true) { try await workspace.assistantTalks() }
+        clients = Remote(person.app, keeps: true) { try await workspace.assistantClients() }
     }
 
     var isAnswering: Bool { reply != nil }

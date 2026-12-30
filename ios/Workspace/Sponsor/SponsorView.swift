@@ -28,7 +28,7 @@ struct SponsorView: View {
     final class Fresh { var isWanted = false; func take() -> Bool { defer { isWanted = false }; return isWanted } }
 
     var body: some View {
-        Loaded(days, width: 900) {
+        Loaded(days, width: 900, keeps: true) {
             try await person.workspace.campaigns(from: days.from, to: days.to, fresh: fresh.take())
         } pulled: {
             fresh.isWanted = true
@@ -273,7 +273,7 @@ struct CampaignView: View {
     @State private var fresh = SponsorView.Fresh()
 
     var body: some View {
-        Loaded(days) {
+        Loaded(days, keeps: true) {
             try await person.workspace.campaign(id, from: days.from, to: days.to, fresh: fresh.take())
         } pulled: {
             fresh.isWanted = true

@@ -15,7 +15,7 @@ final class ProductionModel {
     init(person: SignedIn) {
         self.person = person
         let workspace = person.workspace, range = DayRange(.now)
-        board = Remote(person.app, kept: workspace.keptProduction) { try await workspace.production(from: range.from, to: range.to) }
+        board = Remote(person.app, keeps: true) { try await workspace.production(from: range.from, to: range.to) }
     }
 
     func open() async {
@@ -33,7 +33,7 @@ final class ProductionModel {
         self.range = range
         let workspace = person.workspace
         // The clients stay on screen until the answer for the new days is there.
-        board = Remote(person.app, kept: board.value) { try await workspace.production(from: range.from, to: range.to) }
+        board = Remote(person.app, kept: board.value, keeps: true) { try await workspace.production(from: range.from, to: range.to) }
         board.refreshSoon()
     }
 
@@ -87,11 +87,14 @@ final class ClientProduction {
         turn += 1
         asked = month
         // Held until this is done: a sign-out meanwhile must not take the person away from under it.
-        let (person, turn, before, id) = (person, turn, saves, id)
+        let (person, turn, before, id) = (person, turn, saves, id), workspace = person.workspace
+        func read(_ kept: Kept) async throws -> ProductionMonth { try await Kept.$mode.withValue(kept) { try await workspace.production(client: id, month: month) } }
         // Only the last thing that was asked for is shown.
         defer { if turn == self.turn { isLoadingMore = false } }
         do {
-            let first = try await person.workspace.production(client: id, month: month)
+            // The rows as they were the last time, until those of the server are there.
+            if self.month == nil, let last = try? await read(.replaying), turn == self.turn, self.month == nil { show(last) }
+            let first = try await read(.saving)
             guard turn == self.turn else { return }
             asked = first.month
             if first.month != self.month?.month { (pages, saves) = ([:], [:]) }

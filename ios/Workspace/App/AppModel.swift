@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import WebKit
 import WorkspaceCore
 
@@ -35,19 +36,31 @@ final class AppModel {
     let fonts = BrandFonts()
     private let answers: SavedAnswers
     private var begun = false
+    /// Read beside the start of the app, while the system still prepares the first picture.
+    @ObservationIgnored private let kept: Task<Workspace.Start, Never>
     /// A place an alert or a link asked for. It waits until the person is signed in and the screens are there.
     var waitingLink: Destination?
 
     init(transport: any Transport, answers: SavedAnswers, check: (any BrowserCheckSolver)?) {
         self.answers = answers
-        workspace = Workspace(WorkspaceHTTP(site: Self.site, transport: transport, userAgent: Browser.userAgent, browserCheck: check, store: answers))
+        let workspace = Workspace(WorkspaceHTTP(site: Self.site, transport: transport, userAgent: Browser.userAgent, browserCheck: check, store: answers))
+        self.workspace = workspace
+        kept = Task.detached(priority: .userInitiated) { await workspace.keptStart() }
+    }
+
+    /// The way to the server, for the app and for what it does while it is closed.
+    static var transport: any Transport {
+        #if DEBUG
+        if let demo = Demo.transport { return demo }
+        #endif
+        return WebTransport()
     }
 
     static func start() -> AppModel {
         #if DEBUG
         if let demo = Demo.app { return demo }
         #endif
-        return AppModel(transport: WebTransport(), answers: SavedAnswers(), check: HiddenBrowserCheck())
+        return AppModel(transport: transport, answers: SavedAnswers(), check: HiddenBrowserCheck())
     }
 
     var hasUsedAccount: Bool {
@@ -61,7 +74,20 @@ final class AppModel {
         // What the server said last still counts, so an old app does not open without a connection either.
         needsUpdate = AppVersions.stops(build: Self.build, oldest: UserDefaults.standard.object(forKey: Self.oldestKey) as? Int)
         await Browser.takeOverOldLogin(for: Self.site)
-        if Browser.hasSession(for: Self.site), let known = workspace.keptSession?.user { enter(known) }
+        if Browser.hasSession(for: Self.site) {
+            let kept = await kept.value
+            if let known = kept.session?.user {
+                // Home simply stands there. Only a real change between two screens is shown as one.
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { enter(known, kept) }
+            }
+        }
+        Task(priority: .utility) { [answers] in
+            try? await Task.sleep(for: .seconds(20))
+            await answers.tidy()
+            await Pictures.shared.tidy()
+        }
         async let session: Void = checkNow()
         async let update: Void = lookForUpdate()
         async let fonts: Void = fonts.fetchMissing(from: Self.site)
@@ -129,12 +155,15 @@ final class AppModel {
         }
     }
 
-    private func enter(_ account: Account) {
+    private func enter(_ account: Account, _ kept: Workspace.Start = .init()) {
         hasUsedAccount = true
         if case .signedIn(let person) = state, person.account.id == account.id {
             person.account = account
         } else {
-            state = .signedIn(SignedIn(app: self, account: account))
+            // Another person than the one whose pages are on this phone.
+            if case .signedIn = state { forget() }
+            SavedAnswers.open()
+            state = .signedIn(SignedIn(app: self, account: account, kept: kept))
             Alerts.shared.entered(account)
             Task { await fonts.fetchMissing(from: Self.site) }
         }
@@ -142,11 +171,17 @@ final class AppModel {
 
     private func leave(_ notice: String?) {
         state = .signedOut(notice)
+        forget()
+        Browser.forget(Self.site)
+    }
+
+    /// Nothing of a person stays on a phone that somebody else may use next.
+    private func forget() {
+        Ahead.stop()
         answers.clear()
         Pictures.shared.clear()
         SiteIcons.shared.clear()
         PhoneCards.clear()
         StoriesAhead.clear()
-        Browser.forget(Self.site)
     }
 }

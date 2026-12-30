@@ -10,7 +10,7 @@ struct InspirationView: View {
 
     var body: some View {
         let team = person.access.sharesInspiration
-        Loaded(areas: ["inspiration"], width: 1000) {
+        Loaded(areas: ["inspiration"], width: 1000, keeps: true) {
             try await person.workspace.inspiration(team: team)
         } content: { board, remote in
             if board.categories.isEmpty { Quiet(icon: "sparkles", title: "No categories yet", words: "Add the first one with the plus above.").padding(.top, 60) }
@@ -122,7 +122,7 @@ struct IdeasView: View {
 
     var body: some View {
         let team = person.access.sharesInspiration
-        Loaded(areas: ["inspiration"], width: 1000) {
+        Loaded(areas: ["inspiration"], width: 1000, keeps: true) {
             try await person.workspace.inspiration(team: team)
         } content: { board, remote in
             let now = board.categories.first { $0.id == category.id } ?? category, ideas = board.ideas(in: category)

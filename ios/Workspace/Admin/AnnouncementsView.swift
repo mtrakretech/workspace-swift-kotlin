@@ -20,7 +20,7 @@ struct AnnouncementsView: View {
     private var isReady: Bool { !title.trimmingCharacters(in: .whitespaces).isEmpty && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        Loaded(areas: ["inbox"]) {
+        Loaded(areas: ["inbox"], keeps: true) {
             try await person.workspace.announcements()
         } content: { page, remote in
             composer { remote.refreshSoon() }

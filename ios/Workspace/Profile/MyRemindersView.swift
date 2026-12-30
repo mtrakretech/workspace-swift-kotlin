@@ -10,7 +10,7 @@ struct MyRemindersView: View {
     @State private var shown = 30
 
     var body: some View {
-        Loaded(who, areas: ["tasks"]) {
+        Loaded(who, areas: ["tasks"], keeps: true) {
             try await person.workspace.reminderHistory(of: who)
         } content: { page, remote in
             let own = page.list(.own), list = page.list(side, filter)

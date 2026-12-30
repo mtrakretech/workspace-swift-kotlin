@@ -6,14 +6,64 @@ import WorkspaceCore
 /// Runs the app on the invented answers of `contract/fixtures`, for pictures of every screen without a server:
 /// `VIOLA_FIXTURES=<folder> VIOLA_DEMO=<designer|admin|client|out|waiting>`. With `VIOLA_TOUR="calendar notes"` it opens
 /// those screens one after the other. When one is ready it leaves a file with its name in `VIOLA_TURN`, and goes on
-/// when somebody has taken the picture and the file away. Release builds do not contain any of this.
+/// when somebody has taken the picture and the file away. `VIOLA_SLOW=1.5` lets every answer take that many seconds, as on
+/// a weak connection, `VIOLA_KEPT=1` starts with what the last start kept, and `VIOLA_TIMES=<file>` writes down when each
+/// screen had something to show and how long the main thread stood still. Release builds do not contain any of this.
 enum Demo {
     private static let settings = ProcessInfo.processInfo.environment
     fileprivate nonisolated static let lastAnswer = Mutex(Date.now)
 
-    static var app: AppModel? {
+    /// Without it every start is a first one, so the pictures of one person never show another's pages.
+    nonisolated static let startsWithKept = ProcessInfo.processInfo.environment["VIOLA_KEPT"] != nil
+    fileprivate nonisolated static let slowness = ProcessInfo.processInfo.environment["VIOLA_SLOW"].flatMap(Double.init) ?? 0
+
+    // MARK: The stopwatch
+
+    private static let times = settings["VIOLA_TIMES"].map { URL(filePath: $0) }
+    private static var watch: Watch?
+
+    /// Seconds since the phone started this app.
+    private static var sinceStart: Double {
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&name, 4, &info, &size, nil, 0) == 0 else { return 0 }
+        let start = info.kp_proc.p_starttime
+        return Date.now.timeIntervalSince1970 - Double(start.tv_sec) - Double(start.tv_usec) / 1e6
+    }
+
+    fileprivate static var work: Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
+
+    static func time(_ what: String) {
+        guard let times else { return }
+        if watch == nil { watch = Watch() }
+        // The second number is the work of the main thread so far. Other programs on the Mac do not change it.
+        let line = Data("\(String(format: "%7.3f %6.0f", sinceStart, work))  \(what)\n".utf8)
+        if let file = try? FileHandle(forWritingTo: times) { _ = try? file.seekToEnd(); try? file.write(contentsOf: line); try? file.close() } else { try? line.write(to: times) }
+    }
+
+    /// Notes every moment in which the screen could not move for longer than three pictures.
+    private final class Watch: NSObject {
+        private var last = CACurrentMediaTime(), before = Demo.work
+        override init() {
+            super.init()
+            CADisplayLink(target: self, selector: #selector(tick)).add(to: .main, forMode: .common)
+        }
+        @objc private func tick(_ link: CADisplayLink) {
+            let now = CACurrentMediaTime(), gap = now - last
+            last = now
+            if gap > 0.05 { Demo.time("    stood still for \(Int(gap * 1000)) ms, \(Int(Demo.work - before)) of them at work"); last = CACurrentMediaTime() }
+            before = Demo.work
+        }
+    }
+
+    static var transport: (any Transport)? {
         guard let folder = settings["VIOLA_FIXTURES"], let person = settings["VIOLA_DEMO"] else { return nil }
-        let app = AppModel(transport: DemoTransport(folder: URL(filePath: folder), person: person), answers: SavedAnswers(), check: nil)
+        return DemoTransport(folder: URL(filePath: folder), person: person)
+    }
+
+    static var app: AppModel? {
+        guard let transport else { return nil }
+        if !startsWithKept { SavedAnswers().clear() }
+        let app = AppModel(transport: transport, answers: SavedAnswers(), check: nil)
         app.hasUsedAccount = false
         return app
     }
@@ -79,6 +129,11 @@ enum Demo {
         for screen in screens.split(separator: " ").map(String.init) {
             navigator.stacks = [:]
             navigator.tab = .home
+            time("open \(screen)")
+            // What iOS starts while the app is closed. The simulator never does it by itself.
+            // Signs out while the pages behind Home are still on their way.
+            if screen == "sign-out" { try? await Task.sleep(for: .seconds(2)); return app.signOut() }
+            if screen == "closed" { await Ahead.whileClosed(app); time("  fetched while closed") }
             open(screen, navigator, app)
             let opened = Date.now
             // Everything has arrived, and the movement that came with it is over.
@@ -204,6 +259,7 @@ private nonisolated struct DemoTransport: Transport {
     var person: String
 
     func send(_ request: URLRequest) async throws -> Answer {
+        if Demo.slowness > 0 { try await Task.sleep(for: .seconds(Demo.slowness)) }
         // The live marks are asked for again and again, and draw nothing.
         if request.url?.path().hasSuffix("workspace-live") == false { Demo.lastAnswer.withLock { $0 = .now } }
         let path = request.url?.path() ?? ""

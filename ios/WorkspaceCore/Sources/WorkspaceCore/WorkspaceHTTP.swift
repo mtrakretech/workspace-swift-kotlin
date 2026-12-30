@@ -61,10 +61,25 @@ public protocol BrowserCheckSolver: Sendable {
     func solve(_ site: URL) async -> Bool
 }
 
-/// Keeps the last answer of the main screens, so the app opens at once and still shows something without internet.
+/// Keeps the last answers, so the app opens at once and still shows something without internet.
 public protocol AnswerStore: Sendable {
     func save(_ data: Data, as name: String)
     func data(_ name: String) -> Data?
+    func remove(_ name: String)
+}
+
+/// What a screen's readings do with the answers that the phone keeps. A screen reads the same way three times: from the
+/// phone, to stand there at once, from the server, and ahead of time while nobody looks. It is off unless a screen asks for
+/// it, so passwords, keys and PINs never lie on the phone by accident.
+public enum Kept: Sendable {
+    /// Asks the server and leaves nothing behind.
+    case off
+    /// Asks the server and keeps the answer.
+    case saving
+    /// Answers from the phone alone. What it does not have fails at once, and nothing is ever sent.
+    case replaying
+
+    @TaskLocal public static var mode = Kept.off
 }
 
 /// Talks to the workspace server the way its own website does: a cookie session, a CSRF token on every write,
@@ -96,10 +111,37 @@ public actor WorkspaceHTTP {
     public func get<Value: Decodable & Sendable>(
         _ path: String, query: [String: String?] = [:], keep: String? = nil, as type: Value.Type = Value.self
     ) async throws -> Value {
-        let body = try checked(await send(json(path, query))).body
-        let value: Value = try Self.decode(body)
-        if let keep { store?.save(body, as: keep) }
-        return value
+        let request = json(path, query)
+        return try await shelved(request.url, keep, Self.decode) { try checked(await send(request)).body }
+    }
+
+    /// Answers a reading as ``Kept/mode`` says. What has a name of its own is always kept.
+    private func shelved<Value>(_ place: URL?, _ name: String?, _ decode: (Data) throws -> Value, _ ask: () async throws -> Data) async throws -> Value {
+        let mode = Kept.mode
+        guard name != nil || mode != .off, let shelf = name ?? place.map(Self.shelf) else { return try decode(try await ask()) }
+        if mode == .replaying {
+            guard let data = store?.data(shelf) else { throw WorkspaceError.offline }
+            return try decode(data)
+        }
+        do {
+            let data = try await ask()
+            // Only what can be read again takes the place of the last one.
+            let value = try decode(data)
+            store?.save(data, as: shelf)
+            return value
+        } catch let problem as WorkspaceError {
+            // No longer for this person, or gone.
+            switch problem {
+            case .notAllowed, .server(404, _), .server(410, _): store?.remove(shelf)
+            default: break
+            }
+            throw problem
+        }
+    }
+
+    /// The name under which the phone keeps the answer of an address.
+    public static func shelf(_ place: URL) -> String {
+        "at-" + String(place.absoluteString.utf8.reduce(0xcbf2_9ce4_8422_2325 as UInt64) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }, radix: 16)
     }
 
     /// The answer saved the last time, when this version of the app can still read it.
@@ -132,10 +174,16 @@ public actor WorkspaceHTTP {
         _ path: String, query: [String: String?] = [:], component: String? = nil, only: [String] = [], keep: String? = nil, as type: Props.Type = Props.self
     ) async throws -> Props {
         // Without it some pages send a browser back to the website's shell.
-        var url = address(path, query.merging(["workspace_embed": "1"]) { $1 })
-        while true {
-            do { return try await page(at: url, component: component, only: only, keep: keep) } catch let moved as Moved { url = moved.url }
+        let asked = address(path, query.merging(["workspace_embed": "1"]) { $1 })
+        let page: Page<Props> = try await shelved(only.isEmpty ? asked : asked.appending(queryItems: [URLQueryItem(name: "only", value: only.joined(separator: ","))]), keep, Self.decode) {
+            var url = asked
+            while true {
+                do { return try await page(at: url, component: component, only: only) } catch let moved as Moved { url = moved.url }
+            }
         }
+        // An old page does not know the website's version of today.
+        if Kept.mode != .replaying { pageVersion = page.version }
+        return page.props
     }
 
     /// The server sent the reader on to another page of the calendar, once. Production does it for a month without rows.
@@ -153,7 +201,7 @@ public actor WorkspaceHTTP {
         return parts.url.map(Moved.init)
     }
 
-    private func page<Props: Decodable & Sendable>(at url: URL, component: String?, only: [String], keep: String?) async throws -> Props {
+    private func page(at url: URL, component: String?, only: [String]) async throws -> Data {
         if let version = pageVersion {
             var request = URLRequest(url: url)
             request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -167,7 +215,7 @@ public actor WorkspaceHTTP {
             let answer = try await send(request)
             if let moved = moved(answer, from: url) { throw moved }
             // The website was published again: its page version is new, so read the page once in full.
-            if answer.status != 409 { return try open(try checked(answer, html: true).body, keep: keep) }
+            if answer.status != 409 { return try whole(try checked(answer, html: true).body) }
             pageVersion = nil
         }
         var request = URLRequest(url: url)
@@ -176,17 +224,13 @@ public actor WorkspaceHTTP {
         if let moved = moved(reply, from: url) { throw moved }
         let answer = try checked(reply, html: true)
         guard let data = Self.embeddedPage(answer.body) else { throw WorkspaceError.browserCheck }
-        return try open(data, keep: keep)
+        return try whole(data)
     }
 
-    private func open<Props: Decodable>(_ data: Data, keep: String?) throws -> Props {
-        if let head = try? JSONDecoder().decode(PageHead.self, from: data), head.component?.hasPrefix("Auth/") == true {
-            throw WorkspaceError.signedOut
-        }
-        let page: Page<Props> = try Self.decode(data)
-        pageVersion = page.version
-        if let keep { store?.save(data, as: keep) }
-        return page.props
+    /// The sign-in page comes with a good status too.
+    private func whole(_ data: Data) throws -> Data {
+        if let head = try? JSONDecoder().decode(PageHead.self, from: data), head.component?.hasPrefix("Auth/") == true { throw WorkspaceError.signedOut }
+        return data
     }
 
     // MARK: Writing
@@ -239,7 +283,7 @@ public actor WorkspaceHTTP {
     }
 
     public func read<Value: Decodable & Sendable>(_ service: Service, _ path: String, query: [String: String?] = [:], as type: Value.Type = Value.self) async throws -> Value {
-        try Self.decode(try await call(service, "GET", path, query: query))
+        try await shelved(ask(service, "GET", path, query: query).url, nil, Self.decode) { try await call(service, "GET", path, query: query) }
     }
 
     @discardableResult
@@ -305,6 +349,7 @@ public actor WorkspaceHTTP {
     }
 
     private func open(_ request: URLRequest) async throws -> (answer: Answer, lines: AsyncThrowingStream<String, any Error>) {
+        if Kept.mode == .replaying { throw WorkspaceError.offline }
         do { return try await transport.open(request) } catch let error as WorkspaceError { throw error } catch {
             throw Task.isCancelled || (error as? URLError)?.code == .cancelled ? CancellationError() : WorkspaceError.offline
         }
@@ -393,6 +438,7 @@ public actor WorkspaceHTTP {
     }
 
     private func send(_ original: URLRequest, afterCheck: Bool = false) async throws -> Answer {
+        if Kept.mode == .replaying { throw WorkspaceError.offline }
         var request = original
         request.timeoutInterval = 30
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")

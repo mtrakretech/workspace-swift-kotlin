@@ -18,8 +18,14 @@ final class ReportsModel {
     init(person: SignedIn) {
         self.person = person
         let workspace = person.workspace, range = DayRange(.now)
-        page = Remote(person.app) { try await workspace.report(from: range.from, through: range.to, client: nil) }
-        late = Remote(person.app) { try await workspace.lateWork() }
+        page = Remote(person.app, keeps: true) { try await workspace.report(from: range.from, through: range.to, client: nil) }
+        late = Remote(person.app, keeps: true) { try await workspace.lateWork() }
+    }
+
+    func warm() async {
+        await page.warm()
+        if let known = page.value?.clients { clients = known }
+        await late.warm()
     }
 
     func open() async {
@@ -39,7 +45,7 @@ final class ReportsModel {
         (self.range, clientId) = (range, client)
         let workspace = person.workspace
         let last = page.value
-        page = Remote(person.app, kept: last) { try await workspace.report(from: range.from, through: range.to, client: client) }
+        page = Remote(person.app, kept: last, keeps: true) { try await workspace.report(from: range.from, through: range.to, client: client) }
         isStale = last != nil
         Task { await open() }
     }

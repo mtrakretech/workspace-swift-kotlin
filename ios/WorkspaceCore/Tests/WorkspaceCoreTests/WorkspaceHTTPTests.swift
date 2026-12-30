@@ -28,6 +28,8 @@ private final class Shelf: AnswerStore, @unchecked Sendable {
     private var saved: [String: Data] = [:]
     func save(_ data: Data, as name: String) { lock.withLock { saved[name] = data } }
     func data(_ name: String) -> Data? { lock.withLock { saved[name] } }
+    func remove(_ name: String) { lock.withLock { saved[name] = nil } }
+    var names: [String] { lock.withLock { Array(saved.keys) } }
 }
 
 private func text(_ body: String, _ status: Int = 200, to location: String? = nil) -> Answer { Answer(status: status, body: Data(body.utf8), location: location) }
@@ -181,11 +183,38 @@ struct WorkspaceHTTPTests {
     @Test func theLastHomeIsThereWithoutInternet() async throws {
         let shelf = Shelf()
         let first = Workspace(WorkspaceHTTP(site: site, transport: Script([Answer(status: 200, body: try Fixtures.html("dashboard"))]), userAgent: "", store: shelf))
-        #expect(first.keptDashboard == nil)
+        #expect(await first.keptStart().home == nil)
         _ = try await first.dashboard()
         let later = Workspace(WorkspaceHTTP(site: site, transport: Script([]), userAgent: "", store: shelf))
-        #expect(later.keptDashboard?.todayTasks.count == 3)
+        #expect(await later.keptStart().home?.todayTasks.count == 3)
         await #expect(throws: WorkspaceError.offline) { try await later.dashboard() }
+    }
+
+    @Test func aScreenReadsWhatThePhoneKeptWithoutAskingAnybody() async throws {
+        let shelf = Shelf(), page = Answer(status: 200, body: try Fixtures.html("clients")), data = Answer(status: 200, body: try Fixtures.data("clients"))
+        let script = Script([page, data, text(#"{"message":"No."}"#, 403)])
+        let workspace = Workspace(WorkspaceHTTP(site: site, transport: script, userAgent: "", store: shelf))
+        // Nothing stays behind of a screen that did not ask for it.
+        _ = try await workspace.clients()
+        #expect(shelf.names.isEmpty)
+        await #expect(throws: WorkspaceError.offline) { try await Kept.$mode.withValue(.replaying) { try await workspace.clients() } }
+        _ = try await Kept.$mode.withValue(.saving) { try await workspace.clients() }
+        #expect(try await Kept.$mode.withValue(.replaying) { try await workspace.clients() }.clients.count == 3)
+        // Reading from the phone sends nothing, and a change cannot slip out with it.
+        await #expect(throws: WorkspaceError.offline) { try await Kept.$mode.withValue(.replaying) { try await workspace.markAllRead() } }
+        #expect(await script.asked.count == 2)
+        // What somebody may not see any more does not stay on the phone.
+        await #expect(throws: WorkspaceError.notAllowed("No.")) { try await Kept.$mode.withValue(.saving) { try await workspace.clients() } }
+        #expect(shelf.names.isEmpty)
+    }
+
+    @Test func eachMonthIsKeptByItselfAndABrokenAnswerTakesNothingAway() async throws {
+        let shelf = Shelf(), page = Answer(status: 200, body: try Fixtures.html("ios-calendar"))
+        let workspace = Workspace(WorkspaceHTTP(site: site, transport: Script([page, text("{}"), text("{}")]), userAgent: "", store: shelf))
+        _ = try await Kept.$mode.withValue(.saving) { try await workspace.calendar(year: 2026, month: 12) }
+        await #expect(throws: WorkspaceError.offline) { try await Kept.$mode.withValue(.replaying) { try await workspace.calendar(year: 2026, month: 11) } }
+        await #expect(throws: (any Error).self) { try await Kept.$mode.withValue(.saving) { try await workspace.calendar(year: 2026, month: 12) } }
+        #expect(try await Kept.$mode.withValue(.replaying) { try await workspace.calendar(year: 2026, month: 12) }.month == 12)
     }
 
     @Test func signingUpSendsThePhotoWithTheCode() async throws {

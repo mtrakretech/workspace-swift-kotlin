@@ -228,8 +228,8 @@ public struct SpaceTaskWish: Sendable, Equatable {
 }
 
 public extension Workspace {
-    func spaces() async throws -> SpacesPage { try await http.page("spaces", keep: "spaces") }
-    func space(_ id: Int) async throws -> SpaceBoard { try await http.page("spaces/\(id)", keep: "space-\(id)") }
+    func spaces() async throws -> SpacesPage { try await http.page("spaces") }
+    func space(_ id: Int) async throws -> SpaceBoard { try await http.page("spaces/\(id)") }
     func addSpace(_ name: String) async throws { try await http.post("spaces", ["name": .string(name)]) }
     func renameSpace(_ id: Int, _ name: String) async throws { try await http.put("spaces/\(id)", ["name": .string(name)]) }
     func deleteSpace(_ id: Int) async throws { try await http.delete("spaces/\(id)") }

@@ -9,7 +9,7 @@ struct SupportView: View {
     @State private var isWriting = false
 
     var body: some View {
-        Loaded(areas: ["support"]) {
+        Loaded(areas: ["support"], keeps: true) {
             try await person.workspace.supportDesk()
         } content: { desk, remote in
             VStack(spacing: 10) {

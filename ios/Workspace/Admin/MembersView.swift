@@ -13,7 +13,7 @@ struct MembersView: View {
     private struct Opened: Identifiable { var member: AccountMember?; var id: Int { member?.id ?? 0 } }
 
     var body: some View {
-        Loaded(areas: ["people"], width: 900) {
+        Loaded(areas: ["people"], width: 900, keeps: true) {
             try await person.workspace.members()
         } content: { page, remote in
             let clients = page.users.filter { $0.isClient && !$0.isWaiting }, team = page.users.filter { !$0.isClient && !$0.isWaiting }

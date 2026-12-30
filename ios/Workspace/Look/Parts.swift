@@ -159,7 +159,7 @@ struct Portrait: View {
     var body: some View {
         ZStack {
             Circle().fill(Color(hex: 0x26282B))
-            if let picture {
+            if let picture = picture ?? Pictures.shared.known(address, side: size * scale) {
                 Image(uiImage: picture).resizable().scaledToFill()
             } else {
                 Text(name.initials).font(.viola(size * 0.34, .medium)).lineLimit(1).minimumScaleFactor(0.5).padding(2)
@@ -169,67 +169,6 @@ struct Portrait: View {
         .overlay { Circle().strokeBorder(ring, lineWidth: 1.5) }
         .accessibilityElement().accessibilityLabel(name)
         .task(id: address) { picture = await Pictures.shared.picture(address, side: size * scale) }
-    }
-}
-
-/// Loads pictures with the person's session, makes them as small as they are shown, and keeps them.
-final class Pictures {
-    static let shared = Pictures()
-    private let kept: NSCache<NSString, UIImage> = {
-        let kept = NSCache<NSString, UIImage>()
-        // Without a limit iOS closes the app when many large pictures were looked at.
-        kept.totalCostLimit = 120 << 20
-        return kept
-    }()
-    private let session: URLSession = {
-        let settings = URLSessionConfiguration.default
-        settings.httpCookieStorage = .shared
-        settings.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 120 << 20, directory: URL.cachesDirectory.appending(path: "pictures"))
-        settings.requestCachePolicy = .returnCacheDataElseLoad
-        return URLSession(configuration: settings)
-    }()
-
-    func picture(_ address: String?, side: CGFloat) async -> UIImage? {
-        // Only our own site and other https addresses. The cookie storage gives the session to our site alone.
-        #if DEBUG
-        if let drawn = Demo.picture(address) { return drawn }
-        #endif
-        guard let address, !address.isEmpty, let url = URL(string: address, relativeTo: AppModel.site)?.absoluteURL, url.scheme == "https" else { return nil }
-        let name = "\(url.absoluteString)@\(Int(side))" as NSString
-        if let known = kept.object(forKey: name) { return known }
-        var request = URLRequest(url: url)
-        request.setValue(Browser.userAgent, forHTTPHeaderField: "User-Agent")
-        guard let (data, answer) = try? await session.data(for: request), (answer as? HTTPURLResponse)?.statusCode == 200,
-            let small = await Self.small(data, side: side)
-        else { return nil }
-        keep(small, name)
-        return small
-    }
-
-    func picture(file: URL, side: CGFloat) async -> UIImage? {
-        let name = "\(file.path())@\(Int(side))" as NSString
-        if let known = kept.object(forKey: name) { return known }
-        guard let data = try? Data(contentsOf: file), let small = await Self.small(data, side: side) else { return nil }
-        keep(small, name)
-        return small
-    }
-
-    @concurrent private static func small(_ data: Data, side: CGFloat) async -> UIImage? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(side, 32) * 1.4
-        ]
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return UIImage(cgImage: image)
-    }
-
-    private func keep(_ picture: UIImage, _ name: NSString) {
-        kept.setObject(picture, forKey: name, cost: picture.cgImage.map { $0.bytesPerRow * $0.height } ?? 0)
-    }
-
-    func clear() {
-        kept.removeAllObjects()
-        session.configuration.urlCache?.removeAllCachedResponses()
     }
 }
 
@@ -303,7 +242,7 @@ struct Logo: View {
 
     var body: some View {
         ZStack {
-            if let picture {
+            if let picture = picture ?? Pictures.shared.known(address, side: size * scale) {
                 Image(uiImage: picture).resizable().scaledToFit()
             } else {
                 Text(name.initials).font(.viola(size * 0.42, .semibold)).foregroundStyle(Look.cream).lineLimit(1).minimumScaleFactor(0.5)

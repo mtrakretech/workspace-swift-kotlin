@@ -15,6 +15,21 @@ struct ViolaApp: App {
                 .onOpenURL { app.open(link: $0.absoluteString) }
                 .task { Alerts.shared.begin(app) }
         }
+        .backgroundTask(.appRefresh(Ahead.task)) {
+            await Ahead.plan()
+            await Ahead.whileClosed(app)
+        }
+    }
+}
+
+/// Most starts are over before anybody could see it turn.
+private struct LateSpinner: View {
+    @State private var isShown = false
+    var body: some View {
+        ProgressView().controlSize(.large).opacity(isShown ? 1 : 0).task {
+            try? await Task.sleep(for: .seconds(0.7))
+            withAnimation(.smooth) { isShown = true }
+        }
     }
 }
 
@@ -38,13 +53,16 @@ struct RootView: View {
         .animation(.smooth(duration: 0.32), value: app.state.name)
         .task { await app.begin() }
         // Also when the app was only put away: a new version is seen as soon as somebody comes back to it.
-        .onChange(of: phase) { if phase == .active { Task { await app.lookForUpdate() } } }
+        .onChange(of: phase) {
+            if phase == .active { Task { await app.lookForUpdate() } }
+            if phase == .background, case .signedIn = app.state { Ahead.plan() }
+        }
     }
 
     private var screens: some View {
         ZStack {
             switch app.state {
-            case .starting: ProgressView().controlSize(.large)
+            case .starting: LateSpinner()
             case .unreachable(let message):
                 Quiet(icon: "wifi.slash", title: "Could not reach your workspace", words: message, retry: app.check)
             case .signedOut(let notice): StartView(notice: notice).transition(.opacity)

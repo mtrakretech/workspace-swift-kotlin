@@ -18,7 +18,13 @@ final class PhoneEvents: NSObject, UIApplicationDelegate {
     ) {
         let ticket = info["stories"] as? String
         let work = Task {
-            if let ticket { return await StoriesAhead.fetch(ticket, site: AppModel.site) }
+            if let ticket {
+                // Home knows of the new story too when the app is opened.
+                async let home: Void = Ahead.whileClosed(Alerts.shared.app, onlyHome: true)
+                let isNew = await StoriesAhead.fetch(ticket, site: AppModel.site)
+                await home
+                return isNew
+            }
             await PhoneCards.handOverAll()
             try? await Task.sleep(for: .seconds(6))
             await PhoneCards.handOverAll()
@@ -51,7 +57,7 @@ final class Alerts: NSObject {
     private(set) var address: String?
     /// The first time, the app explains what the alerts are for before the system asks.
     var isInviting = false
-    @ObservationIgnored private weak var app: AppModel?
+    @ObservationIgnored fileprivate weak var app: AppModel?
     @ObservationIgnored private var account: Int?
 
     func begin(_ app: AppModel) {

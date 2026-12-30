@@ -25,13 +25,13 @@ final class CalendarModel {
 
     private func make(_ month: Month) -> Remote<CalendarPage> {
         let (filter, workspace) = (filter, workspace)
-        // Only the plain current month is worth keeping for a start without internet.
-        let keep = filter.isEmpty && month == .now
-        let kept = keep ? workspace.keptCalendar.flatMap { $0.year == month.year && $0.month == month.month ? $0 : nil } : nil
-        return Remote(app, kept: kept) {
-            try await workspace.calendar(year: month.year, month: month.month, clientId: filter.clientId, personId: filter.personId, keep: keep)
+        return Remote(app, keeps: true) {
+            try await workspace.calendar(year: month.year, month: month.month, clientId: filter.clientId, personId: filter.personId)
         }
     }
+
+    func warm() async { await months[shown]?.warm() }
+    func takeKept() async { await months[shown]?.takeKept() }
 
     /// Never makes anything, so a view can ask while it draws.
     func page(_ month: Month) -> Remote<CalendarPage>? { months[month] }

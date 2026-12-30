@@ -1,5 +1,6 @@
 import Foundation
 import os
+import Synchronization
 import UIKit
 import WebKit
 import WorkspaceCore
@@ -46,11 +47,15 @@ nonisolated final class WebTransport: NSObject, Transport, URLSessionTaskDelegat
     }()
 }
 
-/// The last answer of each main screen, in a folder no backup reads.
+/// The last answers of the screens, in a folder no backup reads.
 nonisolated final class SavedAnswers: AnswerStore {
     private let folder = URL.applicationSupportDirectory.appending(path: "pages", directoryHint: .isDirectory)
 
     func save(_ data: Data, as name: String) {
+        // Some briefs hold whole pictures. They come when they are opened.
+        guard data.count < 6 << 20 || !name.hasPrefix("at-") else { return }
+        // An answer that was still on its way at sign out is not kept. Who is signed in now is said first of all.
+        guard name == "session" || !Self.isClosed.withLock({ $0 }) else { return }
         var folder = folder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var values = URLResourceValues()
@@ -60,8 +65,28 @@ nonisolated final class SavedAnswers: AnswerStore {
     }
 
     func data(_ name: String) -> Data? { try? Data(contentsOf: folder.appending(path: name)) }
+    func remove(_ name: String) { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
+
+    /// Takes away pages that nobody opened for a month, the oldest first when there are very many. Drafts always stay.
+    @concurrent func tidy() async {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        // The three names are those of an earlier version.
+        let pages = files.filter { $0.lastPathComponent.hasPrefix("at-") || ["calendar", "clients", "production"].contains($0.lastPathComponent) }
+            .map { (file: $0, day: (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast) }.sorted { $0.day > $1.day }
+        for (place, page) in pages.enumerated() where place >= 300 || page.day < Date.now.addingTimeInterval(-30 * 86400) || !page.file.lastPathComponent.hasPrefix("at-") {
+            try? FileManager.default.removeItem(at: page.file)
+        }
+    }
+
     /// At sign out. A phone can be shared, so nothing of the last person stays.
-    func clear() { try? FileManager.default.removeItem(at: folder) }
+    func clear() {
+        Self.isClosed.withLock { $0 = true }
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private static let isClosed = Mutex(false)
+    /// Somebody signed in.
+    static func open() { isClosed.withLock { $0 = false } }
 }
 
 /// The web view's side of the session.
@@ -74,7 +99,12 @@ enum Browser {
         return "Mozilla/5.0 (iPhone; CPU iPhone OS \(system) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 ViolaNative/\(version)"
     }()
 
-    static func hasSession(for site: URL) -> Bool { HTTPCookieStorage.shared.cookies(for: site)?.isEmpty == false }
+    static func hasSession(for site: URL) -> Bool {
+        #if DEBUG
+        if Demo.isOn { return Demo.startsWithKept }
+        #endif
+        return HTTPCookieStorage.shared.cookies(for: site)?.isEmpty == false
+    }
 
     /// The first start after the update: the app before this one kept its login in the web view.
     static func takeOverOldLogin(for site: URL) async {

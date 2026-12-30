@@ -19,7 +19,7 @@ struct ClockView: View {
     }
 
     var body: some View {
-        Loaded(day, areas: ["attendance"]) {
+        Loaded(day, areas: ["attendance"], keeps: true) {
             try await person.workspace.clockBook(on: day)
         } content: { book, remote in
             Choices(all: Part.allCases.filter { $0 != .device || person.access.isAdmin }.map { ($0, $0.rawValue) }, chosen: $part)

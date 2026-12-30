@@ -43,7 +43,7 @@ private struct PublishedReportsView: View {
     @State private var month = Month.now
 
     var body: some View {
-        Loaded(areas: ["report", "clients"]) {
+        Loaded(areas: ["report", "clients"], keeps: true) {
             try await person.workspace.publishedReports(person.access)
         } content: { reports, _ in
             if let report = reports.first(where: { $0.id == id }) ?? reports.first {
