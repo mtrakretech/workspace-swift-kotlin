@@ -30,9 +30,8 @@ class CalendarModel(private val person: SignedIn) {
 
     fun month(month: YearMonth): Remote<CalendarPage> = months.getOrPut(month) {
         val filter = filter
-        // Only the plain current month is worth keeping for a start without internet.
-        val saved = Remote.Saved(person.graph.pages, "calendar", CalendarPage.serializer())
-            .takeIf { filter.isEmpty && month == YearMonth.now(WorkspaceZone) }
+        // Without a filter a month is worth keeping, for a start at once and without internet.
+        val saved = Remote.Saved(person.graph.pages, "calendar-$month", CalendarPage.serializer()).takeIf { filter.isEmpty }
         Remote(person, saved) { person.workspace.calendar(month, filter.clientId, filter.personId) }
     }
 

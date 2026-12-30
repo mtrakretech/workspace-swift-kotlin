@@ -146,7 +146,7 @@ class AssistantTest {
         model.isWork = true
         model.talk.words = "A caption"
         model.talk.send()
-        assertEquals("Choose a client in Work before sending.", model.talk.problem)
+        assertEquals("Choose a client before sending.", model.talk.problem)
         assertTrue(ai.sent("POST /api/chat").isEmpty())
         model.isWork = false
         ai.answer("GET /workspace/clients", "{}")

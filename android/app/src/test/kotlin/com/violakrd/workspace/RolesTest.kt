@@ -62,7 +62,7 @@ class RolesTest {
         wait("the dock") { rule.onAllNodesWithContentDescription("Tools").fetchSemanticsNodes().isNotEmpty() }
     }
     private val tools = Tool.entries.filter { it.area != null }.map { it.title }
-    private val rows = listOf("Personal Information", "Stories archive", "Security", "Notifications", "Activity log", "Screen Time", "Announcements", "Users", "Roles", "Stories", "Telegram", "Storage", "Email & access", "SEO Viola", "Workspace branding", "Appearance & content", "Calendar settings")
+    private val rows = listOf("Personal Information", "Security", "Notifications", "Activity log", "Screen Time", "Announcements", "Users", "Roles", "Stories", "Storage", "Email & access", "Workspace branding", "Appearance & content")
 
     // Written from the website's rules and not from the app's own, so that a mistake in one shows.
     private val toolsOfAll = setOf("Notes", "Logo Branding Brief", "Social Media Brief", "Viola Services", "Viola Packages", "Support", "Feedback")
@@ -77,7 +77,7 @@ class RolesTest {
 
     private fun check(tools: Set<String>, rows: Set<String>, never: List<String> = adminOnly) {
         assertEquals("$role: tools", tools, walk("Tools", "Viola Services", this.tools))
-        assertEquals("$role: profile", rows, walk("Profile", "Account preferences", this.rows))
+        assertEquals("$role: profile", rows, walk("Profile", "Personal Information", this.rows))
         // Links to everything, as an alert or a message could bring them.
         for (link in listOf("users", "roles", "settings", "settings/telegram", "reports/late-work", "spaces", "production-team", "clients", "reports", "activity-logs", "social-brief/admin")) {
             person.graph.links.open("/clients-calendar/$link"); wait("$role follows $link") { person.graph.links.waiting.value == null }; repeat(5) { pass(); Thread.sleep(10) }
@@ -103,26 +103,26 @@ class RolesTest {
 
     @Test fun `viola staff`() {
         open("staff", AccountType.Employee, listOf("viola-staff"))
-        check(toolsOfAll + setOf("Work Timer", "Inspiration", "Password Manager", "Client Assets", "Monthly Report", "Live Sponsor"), rowsOfAll + "Stories archive", adminOnly + "/clients-calendar/workspace/attendance/team-today")
+        check(toolsOfAll + setOf("Work Timer", "Inspiration", "Password Manager", "Client Assets", "Monthly Report", "Live Sponsor"), rowsOfAll + "Stories", adminOnly + "/clients-calendar/workspace/attendance/team-today")
     }
 
     @Test fun manager() {
         open("manager", AccountType.Employee, listOf("manager"), listOf("view-production-team", "workspace-spaces", "workspace-reports-view", "workspace-assets-download", "workspace-inspiration"))
-        check(toolsOfAll + setOf("Work Timer", "Client Assets", "Monthly Report", "Live Sponsor", "Create Bio Link"), rowsOfAll + "Stories archive", adminOnly + "/clients-calendar/workspace/passwords")
+        check(toolsOfAll + setOf("Work Timer", "Client Assets", "Monthly Report", "Live Sponsor", "Create Bio Link"), rowsOfAll + "Stories", adminOnly + "/clients-calendar/workspace/passwords")
     }
 
     @Test fun `content writer`() {
         open("writer", AccountType.Employee, listOf("content-writer"), listOf("view-production-team", "workspace-spaces", "edit-settings"))
-        check(toolsOfAll, rowsOfAll + setOf("Stories archive", "Calendar settings"), adminOnly + team.filterNot { it.endsWith("spaces") || it.endsWith("production-team") })
+        check(toolsOfAll, rowsOfAll + setOf("Stories"), adminOnly + team.filterNot { it.endsWith("spaces") || it.endsWith("production-team") })
     }
 
     @Test fun designer() {
         open("designer", AccountType.Employee, listOf("designer"), listOf("view-production-team", "workspace-spaces"))
-        check(toolsOfAll, rowsOfAll + "Stories archive", adminOnly + team.filterNot { it.endsWith("production-team") })
+        check(toolsOfAll, rowsOfAll + "Stories", adminOnly + team.filterNot { it.endsWith("production-team") })
     }
 
     @Test fun production() {
         open("production", AccountType.Production, listOf("production-team"))
-        check(toolsOfAll, rowsOfAll + "Stories archive", adminOnly + team.filterNot { it.endsWith("production-team") })
+        check(toolsOfAll, rowsOfAll + "Stories", adminOnly + team.filterNot { it.endsWith("production-team") })
     }
 }

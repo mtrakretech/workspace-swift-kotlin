@@ -56,6 +56,7 @@ android {
         isIncludeAndroidResources = true
         all { test ->
             test.maxHeapSize = "3g"
+            test.maxParallelForks = 3
             test.systemProperty("fixtures", rootDir.resolve("../contract/fixtures").absolutePath)
             test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
         }

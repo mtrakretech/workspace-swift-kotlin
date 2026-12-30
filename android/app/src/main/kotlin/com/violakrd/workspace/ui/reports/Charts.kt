@@ -25,28 +25,32 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.violakrd.workspace.core.ReportPage
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 
-/** One part of a chart. A color means the same thing on every screen: yellow is a design, red a reel, green is done. */
+/** One part of a chart. */
 class Part(val name: String, val count: Int, val color: Color)
 
-val EditedColor = Color(0xFF3B82F6)
-val BothColor = Color(0xFFF97316)
-/** The website's charts have their own red. */
-val ReelColor = Color(0xFFEF4444)
+/** One calm set of colours for Reports: gold for designs, coral for reels, mint for what is done. Everything else is dark. */
+val DesignBar = Color(0xFFEFC25A)
+val ReelBar = Color(0xFFEE6C75)
+val DoneBar = Color(0xFF55CDA5)
+val EditedColor = Color(0xFF78A9F5)
+val BothColor = Color(0xFFE99A63)
+/** What is still open in a bar. */
+val RestColor = Color(0xFF34343A)
 private val grid = Color(0x0DFFFFFF)
 
 @Composable
@@ -105,12 +109,12 @@ fun TimelineChart(points: List<ReportPage.Point>, modifier: Modifier = Modifier)
                         detectHorizontalDragGestures { change, _ -> read = Math.round(change.position.x / size.width * (points.size - 1)).coerceIn(0, points.lastIndex); change.consume() }
                     },
             ) {
-                wave(points.mapIndexed { place, it -> it.designs.toFloat() / steps.top * chartPart(time.value, place, 0) }, Viola.design)
-                wave(points.mapIndexed { place, it -> it.reels.toFloat() / steps.top * chartPart(time.value, place, 1) }, ReelColor)
+                wave(points.mapIndexed { place, it -> it.designs.toFloat() / steps.top * chartPart(time.value, place, 0) }, DesignBar)
+                wave(points.mapIndexed { place, it -> it.reels.toFloat() / steps.top * chartPart(time.value, place, 1) }, ReelBar)
                 read?.let { place ->
                     val x = if (points.size == 1) size.width / 2 else size.width * place / (points.size - 1)
                     drawLine(Viola.quiet, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                    for ((value, color) in listOf(points[place].designs to Viola.design, points[place].reels to ReelColor)) {
+                    for ((value, color) in listOf(points[place].designs to DesignBar, points[place].reels to ReelBar)) {
                         val y = size.height * (1 - value.toFloat() / steps.top)
                         drawCircle(Viola.raised, 7.dp.toPx(), Offset(x, y))
                         drawCircle(color, 5.dp.toPx(), Offset(x, y))
@@ -188,72 +192,51 @@ fun BarGroups(rows: List<BarRow>, colors: List<Color>) {
     }
 }
 
-enum class Slices { Pie, Ring, Polar }
-
-/** A whole in slices: a pie, a ring, or slices of one width whose length is the number. The legend under it speaks for it. */
+/** One line in parts, which fills from the left when it comes on screen. What the parts leave stays dark. */
 @Composable
-fun SliceChart(kind: Slices, parts: List<Part>) {
-    val (time, seen) = rememberArrival(parts.map { it.count })
-    val steps = AxisSteps(parts.maxOfOrNull { it.count } ?: 0)
-    val total = maxOf(1, parts.sumOf { it.count })
-    Box(seen.fillMaxWidth(), Alignment.Center) {
-        Canvas(Modifier.size(188.dp)) {
-            val radius = size.width / 2
-            if (kind == Slices.Polar) for (step in steps.all.drop(1)) drawCircle(Color(0x1AFFFFFF), radius * step / steps.top, style = Stroke(1.dp.toPx()))
-            var before = 0
-            parts.forEachIndexed { place, part ->
-                val grown = chartPart(time.value, place)
-                val from = if (kind == Slices.Polar) place.toFloat() / parts.size else before.toFloat() / total
-                val share = if (kind == Slices.Polar) 1f / parts.size else part.count.toFloat() / total
-                before += part.count
-                val reach = radius * grown * if (kind == Slices.Polar) part.count.toFloat() / steps.top else 1f
-                if (reach <= 0f || share <= 0f) return@forEachIndexed
-                val start = 360 * from * grown - 90; val sweep = 360 * share * grown
-                fun box(size: Float) = Rect(center, size)
-                val slice = Path().apply {
-                    // A whole circle would close onto itself and draw nothing.
-                    val turn = sweep.coerceAtMost(359.99f)
-                    arcTo(box(reach), start, turn, forceMoveTo = true)
-                    if (kind == Slices.Ring) arcTo(box(reach * 0.5f), start + turn, -turn, forceMoveTo = false) else lineTo(center.x, center.y)
-                    close()
-                }
-                drawPath(slice, if (kind == Slices.Polar) part.color.copy(alpha = 0.73f) else part.color)
-                drawPath(slice, if (kind == Slices.Polar) part.color else Color(0x1AFFFFFF), style = Stroke(if (kind == Slices.Polar) 1.dp.toPx() else 0.5.dp.toPx()))
+fun PartBar(parts: List<Part>, whole: Int, modifier: Modifier = Modifier, height: Dp = 10.dp) {
+    val (time, seen) = rememberArrival(parts.map { it.count }, 1.1f, once = true)
+    val all = maxOf(1, whole, parts.sumOf { it.count })
+    Canvas(seen.then(modifier).fillMaxWidth().height(height).clip(CircleShape)) {
+        drawRect(RestColor)
+        val gap = 2.dp.toPx()
+        clipRect(right = size.width * Glide.transform((time.value / 1.1f).coerceIn(0f, 1f))) {
+            var x = 0f
+            for (part in parts) if (part.count > 0) {
+                val wide = maxOf(gap, size.width * part.count / all - gap)
+                drawRect(part.color, Offset(x, 0f), Size(wide, size.height))
+                x += wide + gap
             }
         }
     }
 }
 
-class Web(val counts: List<Int>, val color: Color, val fill: Color)
-
-/** Finished and open work of everybody, on one axis for each person. */
+/** Names under each other, the longest line first, each with its number. */
 @Composable
-fun RadarChart(names: List<String>, sets: List<Web>) {
-    val (time, seen) = rememberArrival(sets.map { it.counts })
-    val steps = AxisSteps(sets.flatMap { it.counts }.maxOrNull() ?: 0)
-    fun angle(place: Int) = place.toDouble() / maxOf(1, names.size) * 2 * PI - PI / 2
-    BoxWithConstraints(seen.fillMaxWidth().height(250.dp)) {
-        val reach = minOf(maxWidth / 2 - 66.dp, maxHeight / 2 - 26.dp)
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = reach.toPx()
-            fun point(place: Int, share: Float) = Offset(center.x + radius * share * cos(angle(place)).toFloat(), center.y + radius * share * sin(angle(place)).toFloat())
-            fun web(share: (Int) -> Float) = Path().apply { names.indices.forEach { place -> point(place, share(place)).let { if (place == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }; close() }
-            for (step in steps.all.drop(1)) drawPath(web { step.toFloat() / steps.top }, Color(0x1AFFFFFF), style = Stroke(1.dp.toPx()))
-            for (place in names.indices) drawLine(Color(0x1AFFFFFF), center, point(place, 1f), 1.dp.toPx())
-            sets.forEachIndexed { set, one ->
-                fun share(place: Int) = one.counts[place].toFloat() / steps.top * chartPart(time.value, place, set)
-                val shape = web(::share)
-                drawPath(shape, one.fill)
-                drawPath(shape, one.color, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round))
-                for (place in names.indices) drawCircle(one.color, 3.dp.toPx(), point(place, share(place)))
-            }
+fun ShareRows(parts: List<Part>) = Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp)) {
+    val sorted = parts.sortedByDescending { it.count }
+    for (part in sorted) Column(Modifier.clearAndSetSemantics { contentDescription = "${part.name}: ${part.count}" }, Arrangement.spacedBy(7.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Words(part.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE2E2E5), maxLines = 1)
+            Text("${counting(part.count)}", style = MaterialTheme.typography.titleSmall)
         }
-        for ((place, name) in names.withIndex()) {
-            val x = (reach + 12.dp) * cos(angle(place)).toFloat(); val y = (reach + 12.dp) * sin(angle(place)).toFloat()
-            val isMiddle = abs(x.value) < 8
-            Box(Modifier.align(Alignment.Center).offset(x + if (isMiddle) 0.dp else if (x > 0.dp) 34.dp else (-34).dp, y).size(68.dp, 20.dp), if (isMiddle) Alignment.Center else if (x > 0.dp) Alignment.CenterStart else Alignment.CenterEnd) {
-                Words(name, Modifier.clearAndSetSemantics {}, style = smallest, color = Color(0xFFD6D6D6), maxLines = 1)
-            }
+        PartBar(listOf(part), maxOf(1, sorted.first().count), height = 7.dp)
+    }
+}
+
+/** How much is done, as a ring with the percent in it. */
+@Composable
+fun DoneRing(done: Int, whole: Int, color: Color, size: Dp) {
+    val (time, seen) = rememberArrival(done to whole, 1.3f, once = true)
+    val share = if (whole > 0) (done.toFloat() / whole).coerceIn(0f, 1f) else 0f
+    Box(seen.size(size).clearAndSetSemantics {}, Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+            val line = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(RestColor, style = line)
+            // A round end would leave a dot where nothing is done.
+            val shown = share * Glide.transform((time.value / 1.3f).coerceIn(0f, 1f))
+            if (shown > 0) drawArc(color, -90f, 360 * shown, false, style = line)
         }
+        Text("${counting(Math.round(share * 100))}%", style = MaterialTheme.typography.titleMedium.copy(fontSize = with(LocalDensity.current) { 17.dp.toSp() }, fontWeight = FontWeight.Bold))
     }
 }

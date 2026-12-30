@@ -56,7 +56,7 @@ class AssistantPictures : Pictures() {
         if (id != null) talk.take(AiHistory(AiChat(id, "Winter menu", client?.id), messages.toList()))
         talk.client = client
         talk.prepare()
-        picture(name, Tab.Assistant, topBar = true) { AssistantContent(talk, person.access, if (id == null) "" else "Winter menu", isWork, clients, null, ChatActions()) }
+        picture(name) { AssistantContent(talk, person.access, isWork, clients, null, ChatActions()) }
     }
 
     @Test fun welcome() = chat("d13-welcome", designer, id = null)
@@ -86,7 +86,7 @@ class AssistantPictures : Pictures() {
         val model = signed(designer).assistant
         model.chats.refresh()
         until { !model.chats.loading && (model.chats.value != null || model.chats.error != null) }
-        picture(name, Tab.Assistant, topBar = true) { RecentChatsContent(model.chats, clients, {}, {}, {}, {}, {}) }
+        picture(name) { RecentChatsContent(model.chats, clients, {}, {}, {}, {}, {}) }
     }
     @Test fun recentChats() = recent("d13-recent", chats)
     @Test @Config(fontScale = 1.5f) fun recentLarge() = recent("d13-recent-large", chats)
@@ -94,8 +94,8 @@ class AssistantPictures : Pictures() {
     @Test fun recentProblem() = recent("d13-recent-problem", """{"error":"Viola AI is resting. Try again soon."}""", 500)
 
     private val memories = listOf(AiMemory("/style.md", "3", isShared = true), AiMemory("/clients/4/brand.md", "1"), AiMemory("/work/تێبینی.md", "2"))
-    @Test fun memory() = picture("d13-memory", Tab.Assistant, topBar = true) { AiList("Memory", {}) { item { MemoryList(memories, null, {}, {}, {}) } } }
-    @Test fun memoryEmpty() = picture("d13-memory-empty", Tab.Assistant, topBar = true) { AiList("Memory", {}) { item { MemoryList(emptyList(), null, {}, {}, {}) } } }
+    @Test fun memory() = picture("d13-memory") { AiList("Memory", {}) { item { MemoryList(memories, null, {}, {}, {}) } } }
+    @Test fun memoryEmpty() = picture("d13-memory-empty") { AiList("Memory", {}) { item { MemoryList(emptyList(), null, {}, {}, {}) } } }
 
     private fun developer(name: String, account: Account) {
         ai.answer("GET /api/api-keys", """{"keys":[{"id":"k1","name":"My agent","prefix":"test_ab12","scopes":["chat:read","chat:write"],"expiresAt":"2027-03-20T10:00:00Z"},{"id":"k2","name":"Old tool","prefix":"test_cd34","scopes":["memory:read"],"revokedAt":"2026-12-01T10:00:00Z"}]}""")
@@ -103,7 +103,7 @@ class AssistantPictures : Pictures() {
         val keys = com.violakrd.workspace.session.Remote(person) { person.workspace.assistant.keys() }
         keys.refresh()
         until { keys.value != null }
-        picture(name, Tab.Assistant, topBar = true) { DeveloperContent(keys, person.access, listOf("MCP address" to "https://workspace.example/mcp", "API description" to "https://workspace.example/api/openapi"), {}, {}, {}, { ProviderSettings(person); Manners(person) }, {}) }
+        picture(name) { DeveloperContent(keys, person.access, listOf("MCP address" to "https://workspace.example/mcp", "API description" to "https://workspace.example/api/openapi"), {}, {}, {}, { ProviderSettings(person); Manners(person) }, {}) }
     }
     @Test fun developerOfStaff() = developer("d13-developer", designer)
     @Test fun developerOfAdmin() = developer("d13-developer-admin", admin)
@@ -134,7 +134,7 @@ class AssistantPictures : Pictures() {
                 AiAdminPart.Settings -> model.settings.value != null && model.models.value != null
             }
         }
-        picture(name, Tab.Assistant, topBar = true) { AiAdminContent(person, model, part, {}, {}) }
+        picture(name) { AiAdminContent(person, model, part, {}, {}) }
     }
     @Test fun users() = administration("d13-admin-users", AiAdminPart.Users)
     @Test @Config(fontScale = 1.5f) fun usersLarge() = administration("d13-admin-users-large", AiAdminPart.Users)

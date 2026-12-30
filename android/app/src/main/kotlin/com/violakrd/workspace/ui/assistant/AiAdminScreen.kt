@@ -83,7 +83,7 @@ fun AiAdminContent(person: SignedIn, model: AiAdminModel, part: AiAdminPart, onP
     val users = remember { UserChoice() }
     val models = remember { ModelChoice() }
     var folderAdds by remember { mutableStateOf(false) }
-    AiList("AI administration", onBack) {
+    AiList("Administration", onBack) {
         item("parts") { Chips(AiAdminPart.entries.map { it to it.title }, part, onPart) }
         when (part) {
             AiAdminPart.Users -> users(person, model, users)
@@ -213,7 +213,7 @@ private fun LazyListScope.models(person: SignedIn, model: AiAdminModel, choice: 
     item("everyone") {
         Group("Everyone") {
             ModelRow("Chat", draft.global, usable, null, name) { set(draft.copy(global = it.orEmpty())) }
-            ModelRow("Work", draft.work.global, usable, "Same as Chat (${name(draft.global)})", name) { set(draft.copy(work = draft.work.copy(global = it))) }
+            ModelRow("Client", draft.work.global, usable, "Same as Chat (${name(draft.global)})", name) { set(draft.copy(work = draft.work.copy(global = it))) }
             ModelRow("Backup, when it fails", draft.backup, usable, "No backup", name) { set(draft.copy(backup = it)) }
         }
     }
@@ -221,7 +221,7 @@ private fun LazyListScope.models(person: SignedIn, model: AiAdminModel, choice: 
     items(roles, { "role-${it.slug}" }) { role ->
         Group(role.name) {
             ModelRow("Chat", draft.roles[role.slug], usable, "Same as everyone", name) { set(draft.withRole(role.slug, false, it)) }
-            if (role.slug != "client") ModelRow("Work", draft.work.roles[role.slug], usable, if (draft.roles[role.slug] != null) "Same as Chat" else "Same as everyone", name) { set(draft.withRole(role.slug, true, it)) }
+            if (role.slug != "client") ModelRow("Client", draft.work.roles[role.slug], usable, if (draft.roles[role.slug] != null) "Same as Chat" else "Same as everyone", name) { set(draft.withRole(role.slug, true, it)) }
         }
     }
     val people = model.people.value.orEmpty()
@@ -229,7 +229,7 @@ private fun LazyListScope.models(person: SignedIn, model: AiAdminModel, choice: 
     items(special, { "person-${it.id}" }) { one ->
         Group(one.displayName) {
             ModelRow("Chat", draft.users[one.id], usable, "Same as their role", name) { set(draft.withPerson(one.id, false, it)) }
-            ModelRow("Work", draft.work.users[one.id], usable, if (draft.users[one.id] != null) "Same as Chat" else "Same as their role", name) { set(draft.withPerson(one.id, true, it)) }
+            ModelRow("Client", draft.work.users[one.id], usable, if (draft.users[one.id] != null) "Same as Chat" else "Same as their role", name) { set(draft.withPerson(one.id, true, it)) }
             Box(Modifier.padding(8.dp)) { SmallButton("Remove", Icons.Trash, Viola.late) { set(draft.withPerson(one.id, false, null).withPerson(one.id, true, null)); choice.added -= one.id } }
         }
     }

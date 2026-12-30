@@ -34,6 +34,9 @@ class SessionHolder(private val graph: AppGraph) {
     var state: SessionState by mutableStateOf(SessionState.Starting)
         private set
 
+    /** The preview has its own numbers and its own place on the phone. */
+    private val hasUpdates = BuildConfig.APPLICATION_ID == "com.violakrd.workspace"
+
     /** Set when this build is older than the server allows. It covers everything else. */
     var updateFile: String? by mutableStateOf(null)
         private set
@@ -41,6 +44,7 @@ class SessionHolder(private val graph: AppGraph) {
     fun start() {
         if (started) return
         started = true
+        if (hasUpdates) updateFile = graph.settings.version.updateFor(BuildConfig.VERSION_CODE)
         // The first start after the update: the app before this one kept its login in the web view.
         if (graph.cookies.isEmpty) {
             val old = runCatching { CookieManager.getInstance().getCookie(graph.site.toString()) }.getOrNull()
@@ -89,11 +93,12 @@ class SessionHolder(private val graph: AppGraph) {
     fun expired() = leave("Please sign in again.")
 
     fun lookForUpdate() {
-        // The preview has its own numbers and its own place on the phone.
-        if (BuildConfig.APPLICATION_ID != "com.violakrd.workspace") return
+        if (!hasUpdates) return
         scope.launch {
             try {
-                updateFile = graph.workspace.versions().android.updateFor(BuildConfig.VERSION_CODE)
+                val known = graph.workspace.versions().android
+                graph.settings.version = known
+                updateFile = known.updateFor(BuildConfig.VERSION_CODE)
             } catch (_: WorkspaceError) {
                 // Asked again at the next start or when the server says that a new app is out.
             }
@@ -120,6 +125,7 @@ class SessionHolder(private val graph: AppGraph) {
         } else {
             current?.close()
             state = SessionState.In(SignedIn(graph, account))
+            graph.ahead.start()
         }
         graph.settings.hasUsedAccount = true
         scope.launch { graph.pages.write("account", Account.serializer(), account) }
@@ -129,6 +135,7 @@ class SessionHolder(private val graph: AppGraph) {
     private fun leave(notice: String?) {
         (state as? SessionState.In)?.person?.close()
         state = SessionState.SignedOut(notice)
+        graph.ahead.stop()
         graph.cookies.clear()
         graph.pages.clear()
         graph.shared.value = null

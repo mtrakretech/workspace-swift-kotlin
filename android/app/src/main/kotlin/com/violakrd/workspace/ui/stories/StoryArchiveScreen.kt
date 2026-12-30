@@ -6,12 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,7 +91,28 @@ internal fun archiveFeed(feed: StoryFeed, stories: List<Story>): StoryFeed = fee
 )
 
 @Composable
-fun StoryArchiveScreen(person: SignedIn, onBack: () -> Unit) {
+fun StoryArchiveScreen(person: SignedIn, onBack: () -> Unit) = StoryPages(person, false, onBack)
+
+/** The archive and the settings are one page. Whoever has both chooses at its top. */
+@Composable
+fun StoryPages(person: SignedIn, startsWithSettings: Boolean, onBack: () -> Unit) {
+    val hasBoth = person.access.canOpen(Area.StoryArchive) && person.access.canOpen(Area.StorySettings)
+    var isSettings by rememberSaveable { mutableStateOf(startsWithSettings) }
+    val chooser: @Composable () -> Unit = { if (hasBoth) StoryChooser(isSettings) { isSettings = it } }
+    if (isSettings) SettingsPage(person, chooser, onBack) else ArchivePage(person, chooser, onBack)
+}
+
+@Composable
+internal fun StoryChooser(isSettings: Boolean, onChoose: (Boolean) -> Unit) = Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(CircleShape).background(Color(0xFF1B1C1E)).padding(4.dp)) {
+    val view = LocalView.current
+    for ((name, value) in listOf("Archive" to false, "Settings" to true)) Box(
+        Modifier.weight(1f).clip(CircleShape).background(if (value == isSettings) Viola.cream else Color.Transparent).clickable(role = Role.Tab) { view.tick(); onChoose(value) }
+            .semantics { selected = value == isSettings }.heightIn(min = 44.dp), Alignment.Center,
+    ) { Text(name, style = MaterialTheme.typography.titleSmall, color = if (value == isSettings) Viola.onCream else Viola.quiet) }
+}
+
+@Composable
+private fun ArchivePage(person: SignedIn, chooser: @Composable () -> Unit, onBack: () -> Unit) {
     val archive = remember { StoryArchive(person) }
     var tab by remember { mutableIntStateOf(0) }
     val today = remember { LocalDate.now(WorkspaceZone) }
@@ -99,19 +122,20 @@ fun StoryArchiveScreen(person: SignedIn, onBack: () -> Unit) {
     val poster = { story: Story -> story.poster?.let { person.graph.stories.address(it) } }
     StoryArchiveContent(
         tab, { tab = it }, archive.stories, archive.more, archive.error, today, month, archive.of(month), poster, onMonth = { month = it }, onMore = { archive.load(next = true) },
-        onRetry = { if (tab == 0) archive.load() else archive.load(month) }, onOpen = archive::open, onBack = onBack,
+        onRetry = { if (tab == 0) archive.load() else archive.load(month) }, onOpen = archive::open, onBack = onBack, chooser = chooser,
     )
 }
 
 @Composable
 fun StoryArchiveContent(
     tab: Int, onTab: (Int) -> Unit, stories: List<Story>?, more: Boolean, error: String?, today: LocalDate, month: YearMonth, inMonth: List<Story>?, poster: (Story) -> Any?,
-    onMonth: (YearMonth) -> Unit, onMore: () -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit, onBack: () -> Unit,
+    onMonth: (YearMonth) -> Unit, onMore: () -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit, onBack: () -> Unit, chooser: @Composable () -> Unit = {},
 ) {
     val room = LocalRoom.current
     val view = LocalView.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Header("Stories archive", onBack = onBack)
+        Header("Stories", onBack = onBack)
+        chooser()
         Row(Modifier.widthIn(max = 940.dp).fillMaxWidth().height(52.dp).drawBehind { drawLine(Color(0x1FFFFFFF), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
             listOf("Stories" to Icons.Pictures, "Calendar" to Icons.Calendar).forEachIndexed { index, (name, icon) ->
                 Box(

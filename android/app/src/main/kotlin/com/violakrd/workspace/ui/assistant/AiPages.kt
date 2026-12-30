@@ -75,7 +75,7 @@ fun RecentChatsScreen(person: SignedIn, onOpen: () -> Unit, onBack: () -> Unit) 
 @Composable
 fun RecentChatsContent(chats: Remote<List<AiChat>>, clients: List<AiClient>, onOpen: (AiChat) -> Unit, onRename: (AiChat) -> Unit, onDelete: (AiChat) -> Unit, onNew: () -> Unit, onBack: () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
-    AiList("Recent conversations", onBack, { RoundButton(Icons.Compose, "New conversation", size = 44.dp, onClick = onNew) }) {
+    AiList("Your talks", onBack, { RoundButton(Icons.Compose, "New talk", size = 44.dp, onClick = onNew) }) {
         if (!state(chats, "Your conversations")) return@AiList
         val all = chats.value.orEmpty()
         if (all.isEmpty()) { item { Quiet(Icons.Message, "No conversations yet", "New chats will appear here.") }; return@AiList }
@@ -89,7 +89,7 @@ fun RecentChatsContent(chats: Remote<List<AiChat>>, clients: List<AiClient>, onO
                     if (client != null) Logo(client.logo, client.name, 34.dp) else Icon(if (one.workspaceClientId != null) Icons.Briefcase else Icons.Message, null, Modifier.size(20.dp), Viola.cream)
                     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                         Words(one.title.ifBlank { "Untitled" }, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                        Words(listOfNotNull(client?.name ?: "Work".takeIf { one.workspaceClientId != null }, day(one.updatedAt).ifEmpty { null }).joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
+                        Words(listOfNotNull(client?.name ?: "Client".takeIf { one.workspaceClientId != null }, day(one.updatedAt).ifEmpty { null }).joinToString("  ·  "), style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
                     }
                     Box {
                         var opens by remember { mutableStateOf(false) }
@@ -121,7 +121,7 @@ class MemorySource(
 
 @Composable
 fun MemoryScreen(person: SignedIn, onBack: () -> Unit) {
-    AiList("Memory", onBack) { item { MemoryShelves(person) } }
+    AiList("Notes it remembers", onBack) { item { MemoryShelves(person) } }
 }
 
 /** The memory of the person, of a client, or for administrators of a client folder of Viola AI. */
@@ -135,7 +135,7 @@ internal fun MemoryShelves(person: SignedIn) {
     }
     var shelf by remember { mutableStateOf<AiShelf>(AiShelf.Mine) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("What Viola AI remembers between chats. A client's memory is used in Work.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+        Text("What Viola AI remembers between chats. A client's memory is used in Client.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
         if (choices.size > 1) Panel(Modifier.fillMaxWidth(), padding = PaddingValues(4.dp)) {
             ChoiceRow("Memory of", choices.mapIndexed { place, one -> Option(place, one.first, one.second, isClient = one.third is AiShelf.Client) }, setOf(choices.indexOfFirst { it.third == shelf })) { chosen -> choices.getOrNull(chosen.first())?.let { shelf = it.third } }
         }
@@ -254,7 +254,7 @@ fun DeveloperScreen(person: SignedIn, onBack: () -> Unit) {
 
 @Composable
 fun DeveloperContent(keys: Remote<List<AiKey>>, access: Access, addresses: List<Pair<String, String>>, onAdd: () -> Unit, onRevoke: (AiKey) -> Unit, onCopy: (String) -> Unit, forAdmins: @Composable () -> Unit, onBack: () -> Unit) =
-    AiList("Developer access", onBack, { RoundButton(Icons.Plus, "Create key", size = 44.dp, onClick = onAdd) }) {
+    AiList("Keys for programs", onBack, { RoundButton(Icons.Plus, "Create key", size = 44.dp, onClick = onAdd) }) {
         item("about") { Text("Keys let other programs use Viola AI in your name. Give one only to a program you trust.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
         item("addresses") {
             Group("Addresses") {
@@ -299,8 +299,6 @@ private fun KeyForm(person: SignedIn, onMade: (String) -> Unit, onClose: () -> U
 /** How Viola AI should behave, for each person. */
 @Composable
 internal fun Manners(person: SignedIn) {
-    val ai = person.workspace.assistant
-    var who by remember { mutableStateOf<String?>(null) }
     var opens by remember { mutableStateOf(false) }
     Panel(Modifier.fillMaxWidth(), onClick = { opens = true }) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -309,13 +307,19 @@ internal fun Manners(person: SignedIn) {
             Icon(Icons.Right, null, Modifier.size(16.dp), Viola.faint)
         }
     }
-    if (!opens) return
+    if (opens) MannersForm(person) { opens = false }
+}
+
+@Composable
+internal fun MannersForm(person: SignedIn, onClose: () -> Unit) {
+    val ai = person.workspace.assistant
+    var who by remember { mutableStateOf<String?>(null) }
     val read = remember(who) { Remote(person) { ai.manners(who) } }
     var people by remember { mutableStateOf(emptyList<AiManners.Who>()) }
     LaunchedEffect(read) { read.refresh() }
     LaunchedEffect(read.value) { read.value?.users?.let { people = it } }
     var manner by remember(read.value) { mutableStateOf(read.value?.instructions ?: AiManner()) }
-    FormSheet("AI instructions", "Save", { if (read.value == null) "Wait until the instructions are loaded." else null }, person, "The instructions are saved.", { ai.save(manner, who) }, { opens = false }) {
+    FormSheet("AI instructions", "Save", { if (read.value == null) "Wait until the instructions are loaded." else null }, person, "The instructions are saved.", { ai.save(manner, who) }, onClose) {
         if (people.isNotEmpty()) Group { ChoiceRow("For", people.mapIndexed { place, one -> Option(place, one.displayName) }, setOf(people.indexOfFirst { it.id == (who ?: "${person.account.id}") })) { who = people[it.first()].id } }
         if (read.value == null) { if (read.error == null) Waiting() else Quiet(Icons.Offline, "The instructions could not be loaded", read.error, retry = { read.refresh() }) }
         else {

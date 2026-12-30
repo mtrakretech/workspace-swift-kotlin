@@ -2,10 +2,8 @@ package com.violakrd.workspace.ui.production
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,20 +29,19 @@ fun ClientProductionScreen(person: SignedIn, clientId: Int, month: String?, onBa
     var asking by remember { mutableStateOf(false) }
     var goTo by remember { mutableStateOf<Int?>(null) }
     val page = model.month
-    // A press on a waiting video leads to its row, twenty of which stand on a page.
+    // A press on a waiting video leads to its row.
     LaunchedEffect(model) {
-        val aim = person.production.aim?.takeIf { it.clientId == clientId } ?: return@LaunchedEffect
+        val aim = person.production.aim?.takeIf { it.clientId == clientId }
+        if (aim == null) { model.refresh(); return@LaunchedEffect }
         person.production.aim = null
-        model.open(aim.month, (aim.position + 19) / 20).join()
+        model.open(aim.month).join()
         goTo = aim.position
     }
     val (clock, seen) = rememberClock()
     Column(seen.fillMaxSize().imePadding()) {
         ClientProductionContent(
             page, model.error, goTo, onArrived = { goTo = null }, onBack = onBack, onStep = model::step, onRetry = { model.refresh() },
-            onPlace = { place -> scope.launch { model.open(place.month, place.page).join(); goTo = place.position } },
-            onPage = { number -> page?.let { model.open(it.month, number) } },
-            onExtra = { asking = true },
+            onExtra = { asking = true }, isLoadingMore = model.isLoadingMore,
         ) { row, isMarked ->
             if (page != null) {
                 val editor = model.editor(page, row)
@@ -73,11 +70,10 @@ fun ClientProductionScreen(person: SignedIn, clientId: Int, month: String?, onBa
 @Composable
 fun ClientProductionContent(
     page: ProductionMonth?, problem: String?, goTo: Int?, onArrived: () -> Unit, onBack: () -> Unit, onStep: (Long) -> Unit, onRetry: () -> Unit,
-    onPlace: (ProductionMonth.Place) -> Unit, onPage: (Int) -> Unit, onExtra: () -> Unit, row: @Composable (ProductionRow, isMarked: Boolean) -> Unit,
+    onExtra: () -> Unit, isLoadingMore: Boolean = false, row: @Composable (ProductionRow, isMarked: Boolean) -> Unit,
 ) {
     val room = LocalRoom.current
     val list = rememberLazyListState()
-    val waiting = page?.waiting.orEmpty()
     // The rows stand under the month they were filmed in. Those without a day come last.
     val groups = page?.rows.orEmpty().groupBy { it.day?.let(YearMonth::from) }.toList().sortedWith(compareBy({ it.first == null }, { it.first?.let { month -> -month.year * 12 - month.monthValue } }))
     // The page is one month, so only a video that was filmed in another one needs a word above it.
@@ -86,7 +82,7 @@ fun ClientProductionContent(
     LaunchedEffect(marked) { if (marked != null) { delay(1800); marked = null } }
     LaunchedEffect(goTo, page) {
         if (goTo == null || page == null) return@LaunchedEffect
-        var place = if (waiting.isEmpty()) 1 else 2
+        var place = 1
         for ((month, rows) in groups) {
             if (titleOf(month) != null) place++
             val inside = rows.indexOfFirst { it.position == goTo }
@@ -109,19 +105,12 @@ fun ClientProductionContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = room.calculateBottomPadding() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("month") { MonthBar(page, onStep) { if (problem != null) OldNews(problem) } }
-            if (waiting.isNotEmpty()) item("waiting") { WaitingPlaces(waiting, onPlace) }
             if (page.rows.isEmpty()) item("empty") { Quiet(Icons.Clapper, "No videos are planned", "A client's package, or an extra video, brings rows here.") }
             for ((month, rows) in groups) {
                 titleOf(month)?.let { title -> item("title-$month") { Text(title, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium, color = Viola.quiet) } }
                 items(rows, key = { "${page.month}-${it.position}" }) { row(it, it.position == marked) }
             }
-            if (page.pageCount > 1) item("pages") {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                    if (page.page > 1) RoundButton(Icons.Left, "Rows before") { onPage(page.page - 1) }
-                    Text("Page ${page.page} of ${page.pageCount}", style = MaterialTheme.typography.titleSmall)
-                    if (page.page < page.pageCount) RoundButton(Icons.Right, "Next rows") { onPage(page.page + 1) }
-                }
-            }
+            if (isLoadingMore) item("more") { Waiting() }
         }
     }
 }
@@ -146,22 +135,5 @@ private fun MonthBar(page: ProductionMonth, onStep: (Long) -> Unit, notice: @Com
             )
         }
         if (!page.canFill) Text("You can look here. An administrator can let you fill the rows.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
-    }
-}
-
-/** Every video of this client that is not posted yet, from all months. A press goes to its row. */
-@Composable
-private fun WaitingPlaces(places: List<ProductionMonth.Place>, onOpen: (ProductionMonth.Place) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle("Not posted yet", count = places.size)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(places, key = { it.id }) { place ->
-                Panel(Modifier.width(170.dp), onClick = { onOpen(place) }, shape = RoundedCornerShape(20.dp), padding = PaddingValues(12.dp)) {
-                    Words(place.recordingName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                    Text(place.day?.format(Clock.shortDay) ?: "No recording date", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
-                    Steps(place, Modifier.padding(top = 8.dp))
-                }
-            }
-        }
     }
 }

@@ -21,7 +21,7 @@ class ReportsModel(private val person: SignedIn) {
     val page = Remote(person, Remote.Saved(person.graph.pages, ReportPage.serializer()) { "reports-${range.from}-${range.to}-${clientId ?: "all"}" }) {
         person.workspace.report(range.from, range.to, clientId)
     }
-    val late = Remote(person) { person.workspace.lateWork() }
+    val late = Remote(person, Remote.Saved(person.graph.pages, "late-work", LateWorkPage.serializer())) { person.workspace.lateWork() }
 
     fun choose(range: DayRange = this.range, clientId: Int? = this.clientId) {
         if (range == this.range && clientId == this.clientId) return

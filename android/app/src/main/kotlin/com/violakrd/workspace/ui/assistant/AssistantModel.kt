@@ -253,7 +253,7 @@ class Talk(private val person: SignedIn, private val home: AssistantModel, val i
     fun send() {
         val said = words.trim().ifEmpty { if (files.isEmpty()) return else "Please analyze the attached file(s)." }
         if (!canSend) return
-        if (isWork && client == null) { problem = "Choose a client in Work before sending."; return }
+        if (isWork && client == null) { problem = "Choose a client before sending."; return }
         val making = making ?: if (AiQuestion.wantsPdf(said)) AiMaking.Pdf else null
         val sent = files.toList()
         val mine = AiMessage(role = "user", content = said, attachments = sent.mapNotNull { it.file })
@@ -368,7 +368,7 @@ class Talk(private val person: SignedIn, private val home: AssistantModel, val i
 
     fun add(chosen: List<Chosen>) {
         if (chosen.isEmpty()) return
-        if (isWork && client == null) { problem = "Choose a client in Work before uploading."; return }
+        if (isWork && client == null) { problem = "Choose a client before uploading."; return }
         val room = AiQuestion.MOST_FILES - files.size
         if (chosen.size > room) person.tell("You can attach up to five files.", isProblem = true)
         for (one in chosen.take(maxOf(0, room))) {

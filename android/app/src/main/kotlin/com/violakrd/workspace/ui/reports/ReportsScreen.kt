@@ -1,12 +1,14 @@
 package com.violakrd.workspace.ui.reports
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import com.violakrd.workspace.ui.spaces.MenuItem
 import androidx.compose.ui.platform.LocalContext
 import com.violakrd.workspace.core.productionTable
 import com.violakrd.workspace.ui.calendar.logoOf
-import com.violakrd.workspace.ui.planning.SmallButton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -41,7 +43,7 @@ import com.violakrd.workspace.core.ReportPage
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
-import com.violakrd.workspace.ui.planning.ChoiceRow
+import com.violakrd.workspace.ui.planning.ChoiceSheet
 import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.planning.DaysSheet
 import com.violakrd.workspace.ui.planning.Option
@@ -73,7 +75,7 @@ fun ReportsScreen(person: SignedIn, onLate: () -> Unit, onBack: () -> Unit) {
     ReportsContent(
         model.range, model.clientId, model.page.value, model.page.error, showsTeam = !person.access.isClient, onBack = onBack,
         onRange = { model.choose(range = it) }, onDays = { choosing = true }, onClient = { model.choose(clientId = it) }, onLate = onLate, onRetry = { model.page.refresh() },
-        paper = { if (model.page.value != null) PaperRow(
+        paper = { if (model.page.value != null) PaperMenu(
             onData = { print(isPackages = false) }, onPackages = { print(isPackages = true) },
             onTable = if (person.access.canExportProduction) ({ val month = YearMonth.from(model.range.from); save(person.workspace.http.productionTable(month, model.clientId), "Production Team - $month.csv") }) else null,
         ) },
@@ -91,120 +93,138 @@ fun ReportsContent(
     var clients by remember { mutableStateOf(emptyList<ReportPage.Choice>()) }
     LaunchedEffect(page) { if (page != null) clients = page.clients }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        Header("Reports", onBack = onBack) {
-            RoundButton(Icons.Left, "Month before", size = 42.dp) { onRange(range.step(-1)) }
-            RoundButton(Icons.Right, "Next month", size = 42.dp) { onRange(range.step(1)) }
-            RoundButton(Icons.Calendar, "Choose the days", size = 42.dp, onClick = onDays)
-        }
+        Header("Reports", onBack = onBack) { paper() }
         LazyVerticalStaggeredGrid(
             StaggeredGridCells.Adaptive(330.dp), Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalItemSpacing = 12.dp,
         ) {
             fun whole(key: String, content: @Composable () -> Unit) = item(key, span = StaggeredGridItemSpan.FullLine) { content() }
-            whole("days") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(range.words, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium, color = Viola.cream)
-                    if (showsTeam && clients.size > 1) Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
-                        ChoiceRow("Client", listOf(Option(0, "All clients")) + clients.map { Option(it.id, it.name, it.logoUrl, isClient = true) }, setOf(clientId ?: 0)) { onClient(it.firstOrNull()?.takeIf { id -> id != 0 }) }
-                    }
-                    paper()
-                }
-            }
+            whole("days") { Filters(range, clientId, if (showsTeam && clients.size > 1) clients else emptyList(), onRange, onDays, onClient) }
             if (page == null) {
                 whole("wait") { if (problem != null) Quiet(Icons.Offline, "The report could not be loaded", problem, retry = onRetry) else Waiting() }
                 return@LazyVerticalStaggeredGrid
             }
             if (problem != null) whole("old") { OldNews(problem) }
+            whole("designs") { WorkCard("Designs", Icons.Palette, DesignBar, page.designs.planned, page.designs.completed, null, page.designs.pending) }
+            whole("reels") { WorkCard("Reels", Icons.Clapper, ReelBar, page.reels.planned, page.reels.completed, page.reels.edited, page.reels.pending, page.reels.extra) }
             page.lateWork?.let { late -> whole("late") { LateRow(late, onLate) } }
-            whole("designs") { ToneTiles("Designs", Icons.Palette, Viola.design, listOf(Tile("Total designs", page.designs.planned, Tone.Design), Tile("Completed designs", page.designs.completed, Tone.Done), Tile("Pending designs", page.designs.pending, Tone.Pending))) }
-            whole("reels") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ToneTiles("Reels", Icons.Clapper, ReelColor, listOf(
-                        Tile("Total reels", page.reels.planned, Tone.Reel), Tile("Completed reels", page.reels.completed, Tone.Done),
-                        Tile("Edited, not posted", page.reels.edited, Tone.Edited), Tile("Pending reels", page.reels.pending, Tone.Pending),
-                    ))
-                    if (page.reels.extra > 0) Text("${page.reels.extra} more ${if (page.reels.extra == 1) "reel" else "reels"} than planned", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+            fun heading(name: String) = whole("heading-$name") { Text(name, Modifier.padding(start = 4.dp, top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge) }
+            if (page.timeline.size > 1) {
+                heading("Day by day")
+                whole("timeline") {
+                    ChartPanel("Timeline") {
+                        TimelineChart(page.timeline)
+                        Legend(listOf(Part("Design tasks", 0, DesignBar), Part("Reel tasks", 0, ReelBar)), Modifier.padding(top = 14.dp))
+                    }
                 }
             }
-            if (showsTeam && page.topClients.isNotEmpty() && clientId == null) item("top") { Podium(page.topClients) }
-            if (page.recordings.isNotEmpty()) item("recordings") { Recordings(page.recordings) }
-            if (page.people.isNotEmpty()) item("people") { People(page.people) }
-            if (page.timeline.size > 1) item("timeline") {
-                ChartPanel("Daily timeline") {
-                    TimelineChart(page.timeline)
-                    Legend(listOf(Part("Design tasks", 0, Viola.design), Part("Reel tasks", 0, ReelColor)), Modifier.padding(top = 14.dp))
-                }
-            }
+            if (page.people.isNotEmpty()) { heading("Team"); whole("people") { People(page.people) } }
             val (designs, reels, both) = page.phases
-            if (designs + reels + both > 0) item("phases") { Sliced("Task distribution by phase", Slices.Ring, listOf(Part("Design tasks", designs, Viola.design), Part("Both phases", both, BothColor), Part("Reel tasks", reels, ReelColor))) }
-            if (page.byType.isNotEmpty()) item("types") { Sliced("Top work types", Slices.Polar, page.byType.map { Part(it.name, it.count, colorOf(it)) }) }
-            if (page.byClient.isNotEmpty() && clientId == null) item("clients") { Sliced("Calendar tasks by client", Slices.Pie, page.byClient.map { Part(it.name, it.count, serverColor(it.brand) ?: Color(0xFF737373)) }) }
-            if (page.people.isNotEmpty()) item("ratio") { Ratio(page.people) }
+            val hasPhases = designs + reels + both > 0
+            if (page.recordings.isNotEmpty() || page.byType.isNotEmpty() || hasPhases) heading("Work")
+            if (page.recordings.isNotEmpty()) item("recordings") { Recordings(page.recordings) }
+            if (hasPhases) item("phases") {
+                val parts = listOf(Part("Design tasks", designs, DesignBar), Part("Both phases", both, BothColor), Part("Reel tasks", reels, ReelBar))
+                ChartPanel("Task distribution by phase") { PartBar(parts, 0, Modifier.padding(top = 4.dp), 16.dp); Legend(parts, Modifier.padding(top = 14.dp), counts = true) }
+            }
+            if (page.byType.isNotEmpty()) item("types") { ChartPanel("Top work types") { ShareRows(page.byType.map { Part(it.name, it.count, colorOf(it)) }) } }
+            val hasTop = showsTeam && page.topClients.isNotEmpty() && clientId == null
+            val hasShares = page.byClient.isNotEmpty() && clientId == null
+            if (hasTop || hasShares || page.clientPackages.isNotEmpty()) heading("Clients")
+            if (hasTop) whole("top") { Podium(page.topClients) }
             if (page.clientPackages.isNotEmpty()) whole("packages") { Packages(page.clientPackages, page.packageMonth) }
+            if (hasShares) whole("clients") { ChartPanel("Calendar tasks by client") { ShareRows(page.byClient.map { Part(it.name, it.count, serverColor(it.brand) ?: Viola.quiet) }) } }
         }
     }
 }
 
-/** The same two sheets as on the website, and the filmed videos as a table for a computer. */
+/** The days and the client of the whole page, on one card. */
 @Composable
-fun PaperRow(onData: () -> Unit, onPackages: () -> Unit, onTable: (() -> Unit)?) = Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-    SmallButton("Print Data", Icons.Printer, onClick = onData)
-    SmallButton("Print Packages", Icons.Printer, onClick = onPackages)
-    if (onTable != null) SmallButton("Production CSV", Icons.Download, onClick = onTable)
+private fun Filters(range: DayRange, clientId: Int?, clients: List<ReportPage.Choice>, onRange: (DayRange) -> Unit, onDays: () -> Unit, onClient: (Int?) -> Unit) {
+    val shape = RoundedCornerShape(27.dp)
+    val view = LocalView.current
+    var opens by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF1B1C1E)).border(1.dp, Viola.line, shape)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            MonthStep(Icons.Left, "Month before") { onRange(range.step(-1)) }
+            Row(
+                Modifier.weight(1f).clip(CircleShape).clickable(onClickLabel = "Choose the days", role = Role.Button) { view.tick(); onDays() }.heightIn(min = 54.dp),
+                Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+            ) {
+                Text(range.words, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 2)
+                Icon(Icons.Down, null, Modifier.size(14.dp), Viola.cream)
+            }
+            MonthStep(Icons.Right, "Next month") { onRange(range.step(1)) }
+        }
+        if (clients.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(1.dp).background(Color(0x14FFFFFF)))
+            val chosen = clients.firstOrNull { it.id == clientId }
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = "Choose a client", role = Role.Button) { view.tick(); opens = true }.heightIn(min = 52.dp).padding(horizontal = 20.dp),
+                Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            ) {
+                if (chosen != null) Logo(chosen.logoUrl, chosen.name, 28.dp, Modifier.clearAndSetSemantics {}) else Icon(Icons.People, null, Modifier.size(20.dp), Viola.cream)
+                Words(chosen?.name ?: "All clients", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Icon(Icons.Down, null, Modifier.size(16.dp), Viola.quiet)
+            }
+        }
+    }
+    if (opens) ChoiceSheet("Client", listOf(Option(0, "All clients")) + clients.map { Option(it.id, it.name, it.logoUrl, isClient = true) }, setOf(clientId ?: 0), 1, { onClient(it.firstOrNull()?.takeIf { id -> id != 0 }) }) { opens = false }
+}
+
+/** The same two sheets as on the website, and the filmed videos as a table for a computer, behind one button. */
+@Composable
+fun PaperMenu(onData: () -> Unit, onPackages: () -> Unit, onTable: (() -> Unit)?) = Box {
+    var opens by remember { mutableStateOf(false) }
+    RoundButton(Icons.Printer, "Print or save", size = 42.dp, tint = Viola.cream) { opens = true }
+    DropdownMenu(opens, { opens = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+        MenuItem("Print Data", Icons.Printer) { opens = false; onData() }
+        MenuItem("Print Packages", Icons.Printer) { opens = false; onPackages() }
+        if (onTable != null) MenuItem("Production CSV", Icons.Table) { opens = false; onTable() }
+    }
 }
 
 @Composable
 private fun LateRow(count: Int, onClick: () -> Unit) {
-    Panel(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(16.dp)) {
+    val color = if (count > 0) ReelBar else DoneBar
+    Panel(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp), fill = SolidColor(color.copy(alpha = 0.11f)), line = color.copy(alpha = 0.3f)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Clock, null, Modifier.size(22.dp), if (count > 0) Viola.late else Viola.done)
-            Column(Modifier.weight(1f)) {
-                Text("Late work", style = MaterialTheme.typography.titleMedium)
-                Text(if (count == 0) "Nothing is late" else if (count == 1) "1 task is not marked done" else "$count tasks are not marked done", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
+            Icon(if (count > 0) Icons.Clock else Icons.Done, null, Modifier.size(22.dp), color)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text("Late work", style = MaterialTheme.typography.titleSmall)
+                Text(if (count == 0) "Nothing is late" else if (count == 1) "1 task is not marked done" else "$count tasks are not marked done", style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9C9CE))
             }
-            Icon(Icons.Right, null, Modifier.size(18.dp), Viola.faint)
+            Icon(Icons.Right, null, Modifier.size(18.dp), color)
         }
     }
 }
 
-/** The website's colours for a number: from, to, the line, and the number itself. */
-private enum class Tone(val from: Color, val to: Color, val line: Color, val number: Color) {
-    Design(Color(0xFF574400), Color(0xFF292000), Color(0xFFFACC15), Color.White),
-    Reel(Color(0xFF5C1428), Color(0xFF2C0A15), Color(0xFFFB7185), Color.White),
-    Done(Color(0xFF064D38), Color(0xFF03271E), Color(0xFF34D399), Color(0xFF9AF0CA)),
-    Edited(Color(0xFF17407A), Color(0xFF10233F), Color(0xFF3B82F6), Color(0xFFA9CEFF)),
-    Pending(Color(0xFF43206B), Color(0xFF211035), Color(0xFFA78BFA), Color(0xFFDEC7FF)),
-}
-private class Tile(val name: String, val count: Int, val tone: Tone)
-
-/** The numbers of designs or of reels, each on a colour of its own. */
+/** Designs or reels at one look: how far they are, and what is done and what is open. [edited] is a part of what is pending. */
 @Composable
-private fun ToneTiles(title: String, icon: ImageVector, color: Color, tiles: List<Tile>) = BoxWithConstraints(Modifier.padding(top = 8.dp)) {
-    val across = if (isLargeText || tiles.size == 4 && maxWidth < 600.dp) 2 else tiles.size
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.padding(horizontal = 2.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(20.dp), color)
-            Text(title, style = MaterialTheme.typography.titleLarge)
+private fun WorkCard(title: String, icon: ImageVector, color: Color, planned: Int, completed: Int, edited: Int?, pending: Int, extra: Int = 0) = Panel(Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Icon(icon, null, Modifier.size(20.dp), color)
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
+            Row(Modifier.clearAndSetSemantics { contentDescription = "$planned planned" }, Arrangement.spacedBy(7.dp)) {
+                Text("${counting(planned)}", Modifier.alignByBaseline(), style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold))
+                Text("planned", Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
+            }
+            if (extra > 0) Text("$extra more ${if (extra == 1) "reel" else "reels"} than planned", style = MaterialTheme.typography.bodySmall, color = color)
         }
-        tiles.chunked(across).forEachIndexed { line, row ->
-            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-                row.forEachIndexed { place, one -> ToneTile(one, line * across + place, Modifier.weight(1f).fillMaxHeight()) }
-                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+        DoneRing(completed, planned, color, 86.dp)
+    }
+    PartBar(listOf(Part("Completed", completed, DoneBar), Part("Edited", minOf(edited ?: 0, pending), EditedColor)), planned, Modifier.padding(top = 16.dp))
+    Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
+        for ((name, count, dot) in listOfNotNull(Triple("Completed", completed, DoneBar), edited?.let { Triple("Edited, not posted", it, EditedColor) }, Triple("Pending", pending, Color(0xFF77777F)))) {
+            Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$name: $count" }, Arrangement.spacedBy(3.dp)) {
+                Text("${counting(count)}", style = MaterialTheme.typography.titleLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { Box(Modifier.padding(top = 5.dp).size(7.dp).clip(CircleShape).background(dot)); Text(name, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 2) }
             }
         }
-    }
-}
-
-@Composable
-private fun ToneTile(one: Tile, place: Int, modifier: Modifier) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier.arriving(place).heightIn(min = 100.dp).clip(shape).background(Brush.linearGradient(listOf(one.tone.from, one.tone.to))).border(1.dp, one.tone.line.copy(alpha = 0.6f), shape)
-            .clearAndSetSemantics { contentDescription = "${one.name}: ${one.count}" }.padding(12.dp), Arrangement.SpaceBetween,
-    ) {
-        Text(one.name, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE4E4E7))
-        Text("${counting(one.count, wait = 400 + place * 60)}", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = one.tone.number)
     }
 }
 
@@ -218,44 +238,46 @@ private fun ChartPanel(title: String, words: String? = null, content: @Composabl
     }
 }
 
+/** Everybody on a line: their designs and reels, and how much of all their work is done. */
 @Composable
-private fun Sliced(title: String, kind: Slices, parts: List<Part>) = ChartPanel(title) {
-    SliceChart(kind, parts)
-    Legend(parts, Modifier.padding(top = 16.dp), counts = true)
-}
-
-@Composable
-private fun People(people: List<ReportPage.Person>) = ChartPanel("Design & video tasks by employee") {
-    BarGroups(
-        people.map { one -> BarRow(one.name, listOf(one.designs, one.reels), "${one.name}: ${one.designs} designs, ${one.reels} reels" + (if (one.other > 0) ", ${one.other} other" else "") + ", ${one.done} of ${one.total} done") },
-        listOf(Viola.design, ReelColor),
-    )
-    Legend(listOf(Part("Design tasks", 0, Viola.design), Part("Reel tasks", 0, ReelColor)), Modifier.padding(top = 14.dp))
-    FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp).clearAndSetSemantics {}, Arrangement.spacedBy(12.dp), Arrangement.spacedBy(8.dp)) {
-        for (one in people) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Portrait(one.avatar, one.name, 22.dp)
-            Words(one.name, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+private fun People(people: List<ReportPage.Person>) = ChartPanel("Work by employee", "${people.sumOf { it.done }} completed, ${people.sumOf { maxOf(0, it.total - it.done) }} pending") {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        for (one in people) Row(
+            Modifier.clearAndSetSemantics { contentDescription = "${one.name}: ${one.designs} designs, ${one.reels} reels" + (if (one.other > 0) ", ${one.other} other" else "") + ", ${one.done} of ${one.total} done" },
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+            Portrait(one.avatar, one.name, 40.dp)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Words(one.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    Text("${one.done} of ${one.total} done", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
+                }
+                PartBar(listOf(Part("Done", one.done, DoneBar)), one.total, height = 7.dp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Dotted("${one.designs} ${if (one.designs == 1) "design" else "designs"}", DesignBar)
+                    Dotted("${one.reels} ${if (one.reels == 1) "reel" else "reels"}", ReelBar)
+                    if (one.other > 0) Dotted("${one.other} other", Viola.quiet)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Recordings(rows: List<ReportPage.Recordings>) = ChartPanel("XAM", "Saved, named recordings within the selected dates") {
-    BarGroups(rows.map { BarRow(it.name, listOf(it.filmed, it.edited, it.posted), "${it.name}: ${it.filmed} recorded, ${it.edited} edited, ${it.posted} posted") }, listOf(ReelColor, EditedColor, Viola.done))
-    Legend(listOf(Part("Recorded", 0, ReelColor), Part("Edited", 0, EditedColor), Part("Posted", 0, Viola.done)), Modifier.padding(top = 14.dp))
+private fun Dotted(words: String, color: Color) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+    Text(words, style = MaterialTheme.typography.bodySmall, color = Color(0xFFD0D0D4))
 }
 
 @Composable
-private fun Ratio(people: List<ReportPage.Person>) = ChartPanel("Completion vs pending ratio") {
-    val done = people.map { it.done }
-    val open = people.map { maxOf(0, it.total - it.done) }
-    RadarChart(people.map { it.name }, listOf(Web(done, Viola.done, Viola.done.copy(alpha = 0.2f)), Web(open, Viola.cream, Color(0x33D4A017))))
-    Legend(listOf(Part("Completed", done.sum(), Viola.done), Part("Pending", open.sum(), Viola.cream)), Modifier.padding(top = 14.dp), counts = true)
+private fun Recordings(rows: List<ReportPage.Recordings>) = ChartPanel("XAM", "Saved, named recordings within the selected dates") {
+    BarGroups(rows.map { BarRow(it.name, listOf(it.filmed, it.edited, it.posted), "${it.name}: ${it.filmed} recorded, ${it.edited} edited, ${it.posted} posted") }, listOf(ReelBar, EditedColor, DoneBar))
+    Legend(listOf(Part("Recorded", 0, ReelBar), Part("Edited", 0, EditedColor), Part("Posted", 0, DoneBar)), Modifier.padding(top = 14.dp))
 }
 
 private fun colorOf(type: ReportPage.Amount): Color = when {
-    type.name.contains("design", ignoreCase = true) -> Viola.design
-    type.name.contains("reel", ignoreCase = true) || type.name.contains("video", ignoreCase = true) -> ReelColor
+    type.name.contains("design", ignoreCase = true) -> DesignBar
+    type.name.contains("reel", ignoreCase = true) || type.name.contains("video", ignoreCase = true) -> ReelBar
     else -> serverColor(type.color) ?: Viola.cream
 }
 
@@ -337,28 +359,26 @@ private fun PackageCard(one: ReportPage.Package, delay: Int, modifier: Modifier)
     val isOnWay = one.hasPackage && part > 0 && part < 1
     val (time, seen) = rememberArrival(one.id, 1.6f + delay / 1000f, once = true)
     val shape = RoundedCornerShape(18.dp)
-    val red = Color(0xFFEF4444)
     val words = "${one.name}, " + if (one.hasPackage) "${one.progress} percent of the package, ${one.designs.scheduled} of ${one.designs.quota} designs, ${one.reels.scheduled} of ${one.reels.quota} reels, ${one.stories.scheduled} of ${one.stories.quota} stories" else "no package set"
     Column(
-        modifier.clip(shape).background(if (one.isCovered) Color(0xFF14201B) else if (isOnWay) red.copy(alpha = 0.025f + (1 - part) * 0.13f) else Color(0xFF151618))
-            .border(1.dp, if (one.isCovered) Color(0xFF2B4A3B) else if (isOnWay) red.copy(alpha = 0.12f + (1 - part) * 0.23f) else Color(0xFF292C30), shape)
+        modifier.clip(shape).background(Viola.inset).border(1.dp, if (one.isCovered) DoneBar.copy(alpha = 0.35f) else Color(0x12FFFFFF), shape)
             .clearAndSetSemantics { contentDescription = words }.padding(horizontal = 10.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(seen.size(80.dp), Alignment.Center) {
             androidx.compose.foundation.Canvas(Modifier.size(70.dp)) {
                 val line = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(Color(0xFF30363D), style = line)
+                drawCircle(RestColor, style = line)
                 // A round end would leave a dot where nothing is planned.
                 val shown = part * Glide.transform(((time.value - delay / 1000f) / 1.6f).coerceIn(0f, 1f))
-                if (shown > 0) drawArc(if (part < 1) Color(0xFFFF5268) else Color(0xFF20D997), -90f, 360 * shown, false, style = line)
+                if (shown > 0) drawArc(if (part < 1) DesignBar else DoneBar, -90f, 360 * shown, false, style = line)
             }
             Logo(one.logo, one.name, 46.dp)
         }
         Words(one.name, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, align = TextAlign.Center)
         Text(
             if (!one.hasPackage) "No package set" else if (one.isCovered) "Package covered" else "${counting(one.progress, wait = delay)}% of the way",
-            Modifier.padding(top = 5.dp, bottom = 10.dp), style = MaterialTheme.typography.labelSmall, color = soft,
+            Modifier.padding(top = 5.dp, bottom = 10.dp), style = MaterialTheme.typography.labelSmall, color = if (one.isCovered) DoneBar else if (isOnWay) DesignBar else soft,
         )
         Spacer(Modifier.weight(1f))
         Row {

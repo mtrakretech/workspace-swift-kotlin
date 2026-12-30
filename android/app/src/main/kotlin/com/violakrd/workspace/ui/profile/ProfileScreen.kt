@@ -60,33 +60,29 @@ fun ProfileContent(account: Account, access: Access, unread: Map<String, Int>, o
     ) {
         Column(Modifier.widthIn(max = 620.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
             Person(account, onPhoto)
-            Group(null, listOfNotNull(
+            Group("Account", listOf(
                 Line(Icons.Person, "Personal Information", "Your name and contact details") { openPage(Place.Personal) },
-                row(Area.StoryArchive, Icons.Archive, "Stories archive", "Your old stories, only you can see them"),
-            ))
-            Title("Account preferences")
-            Group(null, listOf(
                 Line(Icons.Lock, "Security", "Account password") { openPage(Place.Security) },
                 Line(Icons.Bell, "Notifications", "Device alerts & permissions") { openPage(Place.Alerts) },
             ))
-            Group("Advanced Features", listOfNotNull(
-                row(Area.ActivityLog, Icons.Clock, "Activity log", "Your workspace actions"),
+            Group("Activity", listOfNotNull(
+                // The archive and the settings are one page, with a chooser for those who have both.
+                if (access.canOpen(Area.StoryArchive)) row(Area.StoryArchive, Icons.Archive, "Stories", if (access.canOpen(Area.StorySettings)) "Your archive, and who can watch and post" else "Your old stories, only you can see them")
+                else row(Area.StorySettings, Icons.Archive, "Stories", "Who can watch, post and manage stories"),
                 row(Area.ScreenTime, Icons.Screen, "Screen Time", if (access.leadsTeam) "Team workspace screen time" else "Your workspace screen time"),
-                row(Area.Announcements, Icons.Megaphone, "Announcements", "Manage workspace announcements"),
+                // One log: the page itself shows everybody to those who may see everybody.
+                row(Area.ActivityLog, Icons.Activity, "Activity log", if (access.isAdmin) "Review sign-ins and workspace activity" else "Your workspace actions", if (access.isAdmin) unread["activity-log"] ?: 0 else 0),
             ))
-            Group("Workspace administration", listOfNotNull(
+            Group("Workspace", listOfNotNull(
                 row(Area.Users, Icons.People, "Users", "Manage workspace accounts", unread["users"] ?: 0),
                 row(Area.Roles, Icons.Shield, "Roles", "Manage roles and permissions"),
-                if (access.isAdmin) row(Area.ActivityLog, Icons.Activity, "Activity log", "Review sign-ins and workspace activity", unread["activity-log"] ?: 0) else null,
-                row(Area.StorySettings, Icons.Sparkles, "Stories", "Who can watch, post and manage stories"),
-                row(Area.Seo, Icons.Globe, "SEO Viola", "Browser tab and link previews"),
-                row(Area.CalendarSettings, Icons.Calendar, "Calendar settings", "Words and colours of the calendar"),
-                row(Area.Telegram, Icons.Send, "Telegram", "Alerts and reports in Telegram"),
+                row(Area.Announcements, Icons.Megaphone, "Announcements", "Manage workspace announcements"),
                 row(Area.Mail, Icons.Mail, "Email & access", "Delivery, signup rules and templates"),
                 row(Area.Branding, Icons.Star, "Workspace branding", "Logo, name and shared theme"),
                 row(Area.Appearance, Icons.Palette, "Appearance & content", "Colours and text by section"),
             ))
-            Card(Icons.Database, "Storage", if (access.isAdmin) "Review disk usage and safe cleanup guidance" else "What this app keeps on your phone") { openPage(Place.Storage) }
+            Title("App")
+            Card(Icons.Database, "Storage", if (access.isAdmin) "What fills this phone and the server" else "What this phone keeps") { openPage(Place.Storage) }
             Card(Icons.SignOut, "Log Out", null, color = Color(0xFFFB7185)) { asking = true }
             Text("Viola ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.labelSmall, color = Viola.faint)
         }
@@ -113,9 +109,9 @@ private fun Title(text: String) = Text(
 )
 
 @Composable
-private fun Group(title: String?, rows: List<Line>) {
+private fun Group(title: String, rows: List<Line>) {
     if (rows.isEmpty()) return
-    if (title != null) Title(title)
+    Title(title)
     for (row in rows) Card(row.icon, row.title, row.words, badge = row.badge, onClick = row.open)
 }
 

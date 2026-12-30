@@ -63,7 +63,7 @@ class WritingTest {
     private fun ask(words: String) {
         val signed = signedIn()
         val talk = Talk(signed, signed.assistant, false).apply { this.words = words }
-        rule.setContent { ViolaTheme { AssistantContent(talk, signed.access, "", false, emptyList(), null, ChatActions()) } }
+        rule.setContent { ViolaTheme { AssistantContent(talk, signed.access, false, emptyList(), null, ChatActions()) } }
     }
     @Test fun `a question to Viola AI`() { ask("سڵاو"); assertTrue(begins(rule.onNodeWithContentDescription("Message"), 12)) }
     @Test fun `an English question stays on the left`() {

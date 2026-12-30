@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.violakrd.workspace.core.Client
 import com.violakrd.workspace.core.ClientAsset
+import com.violakrd.workspace.core.ClientPage
 import com.violakrd.workspace.core.ClientSection
 import com.violakrd.workspace.core.ClientsPage
 import com.violakrd.workspace.core.WorkspaceError
@@ -42,7 +43,7 @@ class ClientsModel(private val person: SignedIn) {
 /** One client's folders. Files go on being sent when the person looks at something else in the app. */
 @Stable
 class ClientModel(private val person: SignedIn, val id: Int) {
-    val page = Remote(person) { person.workspace.client(id) }
+    val page = Remote(person, Remote.Saved(person.graph.pages, "client-$id", ClientPage.serializer())) { person.workspace.client(id) }
     val sending = mutableStateListOf<Sending>()
     private var line: Job? = null
 

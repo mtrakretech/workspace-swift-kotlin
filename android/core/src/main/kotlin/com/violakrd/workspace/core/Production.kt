@@ -195,6 +195,13 @@ public data class ProductionMonth(
     }
 
     val waiting: List<Place> get() = allXams.filter { !it.archived && !it.cancelled && !it.posted && it.has(VideoStep.Named) }
+
+    public companion object {
+        /** The rows of every page under each other, each once. What stands above them comes from [newest]. */
+        public fun whole(pages: Collection<ProductionMonth>, newest: ProductionMonth): ProductionMonth = newest.copy(
+            rows = (newest.rows + pages.filter { it.month == newest.month }.flatMap { it.rows }).distinctBy { it.position }.sortedBy { it.position },
+        )
+    }
 }
 
 /** What a person typed into a row. It is saved a moment after they stop. */

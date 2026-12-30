@@ -24,6 +24,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,12 +37,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.toClipEntry
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,13 +59,14 @@ import kotlinx.coroutines.withContext
 
 /** The other pages of Viola AI, behind the round button. */
 enum class AiPage(val title: String, val icon: ImageVector) {
-    Recent("Recent conversations", Icons.History), Memory("Memory", Icons.Brain), Developer("Developer access", Icons.Key), Administration("AI administration", Icons.Shield);
+    Recent("Your talks", Icons.History), Memory("Notes it remembers", Icons.Brain), Manners("How it answers", Icons.Sparkles), Developer("Keys for programs", Icons.Key), Administration("Administration", Icons.Shield);
 
-    fun isFor(access: Access): Boolean = when (this) { Recent -> true; Memory -> access.hasAiMemory; Developer -> access.hasAiKeys; Administration -> access.runsAi }
+    fun isFor(access: Access): Boolean = when (this) { Recent, Manners -> true; Memory -> access.hasAiMemory; Developer -> access.hasAiKeys; Administration -> access.runsAi }
 }
 
 /** What a finger can do in a chat. */
 class ChatActions(
+    val onLeave: () -> Unit = {},
     val onTab: (Boolean) -> Unit = {}, val onPage: (AiPage) -> Unit = {}, val onNew: () -> Unit = {}, val onClient: (AiClient) -> Unit = {},
     val onWords: (String) -> Unit = {}, val onMaking: (AiMaking?) -> Unit = {}, val onFiles: (List<Chosen>) -> Unit = {}, val onDrop: (Added) -> Unit = {},
     val onSend: () -> Unit = {}, val onStop: () -> Unit = {}, val onAgain: () -> Unit = {}, val onEarlier: () -> Unit = {}, val onRetry: () -> Unit = {}, val onVersions: () -> Unit = {},
@@ -78,7 +75,7 @@ class ChatActions(
 )
 
 @Composable
-fun AssistantScreen(person: SignedIn, onPage: (AiPage) -> Unit) {
+fun AssistantScreen(person: SignedIn, onLeave: () -> Unit, onPage: (AiPage) -> Unit) {
     val model = person.assistant
     val talk = model.talk
     val context = LocalContext.current
@@ -86,6 +83,8 @@ fun AssistantScreen(person: SignedIn, onPage: (AiPage) -> Unit) {
     val browser = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val voice = remember { Voice(context) }
+    var manners by remember { mutableStateOf(false) }
+    if (manners) MannersForm(person) { manners = false }
     DisposableEffect(Unit) { onDispose { voice.close() } }
     val save = rememberSaver(person)
     var edits by remember { mutableStateOf<AiMessage?>(null) }
@@ -102,9 +101,10 @@ fun AssistantScreen(person: SignedIn, onPage: (AiPage) -> Unit) {
         if (isPicture || name.endsWith(".pdf", ignoreCase = true)) shown = ShownFile(name, address, isPicture) else person.openFile(address, name)
     }
     AssistantContent(
-        talk, person.access, model.title(talk), model.isWork, model.clients.value, voice.reads,
+        talk, person.access, model.isWork, model.clients.value, voice.reads,
         ChatActions(
-            onTab = { model.isWork = it }, onPage = onPage, onNew = model::startNew, onClient = { talk.client = it; talk.problem = null },
+            onLeave = onLeave,
+            onTab = { model.isWork = it }, onPage = { if (it == AiPage.Manners) manners = true else onPage(it) }, onNew = model::startNew, onClient = { talk.client = it; talk.problem = null },
             onWords = { talk.words = it.take(AiQuestion.MOST) }, onMaking = { talk.making = it }, onFiles = talk::add, onDrop = talk::remove,
             onSend = talk::send, onStop = talk::stop, onAgain = talk::askAgain, onEarlier = { talk.loadEarlier() }, onRetry = { talk.refresh() }, onVersions = { choosesVersion = true },
             onCopy = { text -> scope.launch { clipboard.setClipEntry(ClipData.newPlainText("Viola AI", text).toClipEntry()) }; if (android.os.Build.VERSION.SDK_INT < 33) person.tell("Copied") },
@@ -134,63 +134,67 @@ fun AssistantScreen(person: SignedIn, onPage: (AiPage) -> Unit) {
 }
 
 @Composable
-fun AssistantContent(talk: Talk, access: Access, title: String, isWork: Boolean, clients: List<AiClient>?, reads: String?, actions: ChatActions) {
+fun AssistantContent(talk: Talk, access: Access, isWork: Boolean, clients: List<AiClient>?, reads: String?, actions: ChatActions) {
     val room = LocalRoom.current
     val isTyping = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding().padding(bottom = if (isTyping) 8.dp else room.calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            if (access.canWorkWithAi) {
-                Tabs(isWork, actions.onTab)
-                Words(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 1)
-            } else Words(title.ifBlank { "Viola AI" }, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            if (talk.versions.isNotEmpty() && !talk.isAnswering) RoundButton(Icons.Branch, "Earlier versions", size = 44.dp, tint = Viola.quiet, onClick = actions.onVersions)
-            AiMenu(access, actions)
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            val hasRoom = maxWidth >= 330.dp
+            RoundButton(Icons.Back, "Leave Viola AI", Modifier.align(Alignment.CenterStart), 44.dp, onClick = actions.onLeave)
+            if (access.canWorkWithAi) Tabs(isWork, Modifier.align(Alignment.Center), actions.onTab)
+            else Text("Viola AI", Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.align(Alignment.CenterEnd), Arrangement.spacedBy(6.dp)) {
+                // The menu has it too, for a phone without room for both.
+                if (talk.messages.isNotEmpty() && hasRoom) RoundButton(Icons.Compose, "New talk", size = 44.dp, onClick = actions.onNew)
+                AiMenu(talk, access, actions)
+            }
         }
-        if (isWork) ClientRow(talk, clients, actions.onClient)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (talk.messages.isEmpty()) Beginning(talk, actions, isTyping) else Messages(talk, reads, actions)
         }
-        Composer(talk, actions, Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 12.dp))
+        Composer(talk, if (isWork) clients.orEmpty() else null, actions, Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 12.dp))
     }
 }
 
 @Composable
-private fun Tabs(isWork: Boolean, onTab: (Boolean) -> Unit) = Row(Modifier.clip(CircleShape).background(Color(0xCC181B20)).border(1.dp, Viola.line, CircleShape).padding(4.dp)) {
-    for ((name, value) in listOf("Chat" to false, "Work" to true)) Box(
-        Modifier.clip(CircleShape).background(if (isWork == value) Viola.cream else Color.Transparent).clickable(role = Role.Tab) { onTab(value) }
-            .semantics { selected = isWork == value }.heightIn(min = 38.dp).padding(horizontal = 18.dp), Alignment.Center,
-    ) { Text(name, style = MaterialTheme.typography.titleSmall, color = if (isWork == value) Viola.onCream else Viola.quiet) }
+private fun Tabs(isWork: Boolean, modifier: Modifier, onTab: (Boolean) -> Unit) = Row(modifier.width(140.dp).clip(CircleShape).background(Color(0xCC181B20)).border(1.dp, Viola.line, CircleShape).padding(4.dp)) {
+    val view = LocalView.current
+    for ((name, value) in listOf("Chat" to false, "Client" to true)) Box(
+        Modifier.weight(1f).clip(CircleShape).background(if (isWork == value) Viola.cream else Color.Transparent).clickable(role = Role.Tab) { view.tick(); onTab(value) }
+            .semantics { selected = isWork == value }.heightIn(min = 38.dp), Alignment.Center,
+    ) { Text(name, style = MaterialTheme.typography.titleSmall.copy(fontSize = tight(14, 1.2f)), color = if (isWork == value) Viola.onCream else Viola.quiet, maxLines = 1) }
 }
 
 @Composable
-private fun AiMenu(access: Access, actions: ChatActions) = Box {
+private fun AiMenu(talk: Talk, access: Access, actions: ChatActions) = Box {
     var opens by remember { mutableStateOf(false) }
     RoundButton(Icons.More, "Viola AI menu", size = 44.dp) { opens = true }
     DropdownMenu(opens, { opens = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
-        MenuItem("New conversation", Icons.Compose) { opens = false; actions.onNew() }
+        MenuItem("New talk", Icons.Compose) { opens = false; actions.onNew() }
         for (page in AiPage.entries.filter { it.isFor(access) }) MenuItem(page.title, page.icon) { opens = false; actions.onPage(page) }
+        if (talk.versions.isNotEmpty() && !talk.isAnswering) MenuItem("Earlier versions", Icons.Branch) { opens = false; actions.onVersions() }
     }
 }
 
-/** Work answers with what is known about one client. */
+/** The client whose notes answer, inside the writing box. Once a talk has begun it stays the same. */
 @Composable
-private fun ClientRow(talk: Talk, clients: List<AiClient>?, onClient: (AiClient) -> Unit) {
+private fun ClientChip(talk: Talk, clients: List<AiClient>, onClient: (AiClient) -> Unit) {
     var opens by remember { mutableStateOf(false) }
-    val all = clients.orEmpty()
-    Row(
-        Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1B2028))
-            .then(if (talk.isClientFixed) Modifier else Modifier.clickable(role = Role.Button) { opens = true }).padding(horizontal = 12.dp, vertical = 9.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    val view = LocalView.current
+    val client = talk.client
+    val color = if (client == null) Viola.onCream else Viola.text
+    Box(
+        Modifier.clip(CircleShape).clickable(!talk.isClientFixed, role = Role.Button) { view.tick(); opens = true }
+            .clearAndSetSemantics { contentDescription = "Client, ${client?.name ?: "none"}"; role = Role.Button; if (talk.isClientFixed) disabled() else onClick { opens = true; true } }.heightIn(min = 44.dp).padding(horizontal = 4.dp),
+        Alignment.Center,
     ) {
-        val client = talk.client
-        if (client != null) Logo(client.logo, client.name, 32.dp) else Icon(Icons.Briefcase, null, Modifier.size(22.dp), Viola.cream)
-        Column(Modifier.weight(1f)) {
-            Words(client?.name ?: "Choose a client", style = MaterialTheme.typography.titleSmall, maxLines = 1)
-            Text("Reviewed notes, shared only with authorized staff", style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
+        Row(Modifier.widthIn(max = 260.dp).clip(CircleShape).background(if (client == null) Viola.cream else Color(0x1AFFFFFF)).heightIn(min = 36.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+            if (client != null) Logo(client.logo, client.name, 22.dp) else Icon(Icons.Building, null, Modifier.size(15.dp), color)
+            Words(client?.name ?: "Choose a client", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = color, maxLines = 1)
+            if (!talk.isClientFixed) Icon(Icons.Down, null, Modifier.size(12.dp), color.copy(alpha = 0.7f))
         }
-        Icon(if (talk.isClientFixed) Icons.Lock else Icons.Down, if (talk.isClientFixed) "A new conversation can have another client" else null, Modifier.size(17.dp), Viola.faint)
     }
-    if (opens) ChoiceSheet("Client", all.mapIndexed { place, one -> Option(place, one.name, one.logo, isClient = true) }, setOf(all.indexOfFirst { it.id == talk.client?.id }), 1, { chosen -> all.getOrNull(chosen.first())?.let(onClient) }) { opens = false }
+    if (opens) ChoiceSheet("Client", clients.mapIndexed { place, one -> Option(place, one.name, one.logo, isClient = true) }, setOf(clients.indexOfFirst { it.id == talk.client?.id }), 1, { chosen -> clients.getOrNull(chosen.first())?.let(onClient) }) { opens = false }
 }
 
 @Composable
@@ -199,7 +203,7 @@ private fun Beginning(talk: Talk, actions: ChatActions, isTyping: Boolean) {
     if (talk.id != null && problem != null) return Quiet(Icons.Offline, "The chat could not be loaded", problem, retry = actions.onRetry)
     if (talk.id != null && talk.loading) return Waiting()
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-        val size = min(min(maxWidth * 0.78f, maxHeight - 96.dp), 306.dp)
+        val size = min(min(maxWidth * 0.78f, maxHeight - 96.dp), 250.dp)
         val isTall = maxHeight > 160.dp
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             if (size > 90.dp) WelcomeFigure(size)
@@ -327,7 +331,7 @@ private val readable = arrayOf(
 )
 
 @Composable
-private fun Composer(talk: Talk, actions: ChatActions, modifier: Modifier) {
+private fun Composer(talk: Talk, clients: List<AiClient>?, actions: ChatActions, modifier: Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var opens by remember { mutableStateOf(false) }
@@ -361,6 +365,7 @@ private fun Composer(talk: Talk, actions: ChatActions, modifier: Modifier) {
                 Icon(Icons.Close, null, Modifier.size(14.dp), Viola.cream)
             }
         }
+        if (clients != null) ClientChip(talk, clients, actions.onClient)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             Box {
                 RoundButton(Icons.Plus, "Add a file, or make something", size = 44.dp) { opens = true }

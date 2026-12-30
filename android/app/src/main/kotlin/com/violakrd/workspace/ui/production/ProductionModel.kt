@@ -9,6 +9,7 @@ import com.violakrd.workspace.core.ProductionMonth
 import com.violakrd.workspace.core.ProductionRow
 import com.violakrd.workspace.core.RowDraft
 import com.violakrd.workspace.core.WaitingVideo
+import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.core.WorkspaceZone
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
@@ -16,6 +17,10 @@ import com.violakrd.workspace.session.attempt
 import com.violakrd.workspace.ui.planning.DayRange
 import java.time.YearMonth
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -50,51 +55,88 @@ class ProductionModel(private val person: SignedIn) {
     }
 }
 
-/** One client's month. Every row saves itself a moment after the last change to it. */
+/** One client's month with all its rows, which the server gives in pages. Every row saves itself a moment after the last change to it. */
 @Stable
 class ClientProduction(private val person: SignedIn, val id: Int, firstMonth: String) {
-    private var asked = firstMonth to 1
-    private val answer = Remote(person) { person.workspace.production(id, asked.first, asked.second) }
-    val month: ProductionMonth? get() = answer.value
-    val error: String? get() = answer.error
-    val loading: Boolean get() = answer.loading
+    private var asked = firstMonth
+    var month: ProductionMonth? by mutableStateOf(null)
+        private set
+    var error: String? by mutableStateOf(null)
+        private set
+    /** The first rows are there, and more are on their way. */
+    var isLoadingMore: Boolean by mutableStateOf(false)
+        private set
     var adding: Boolean by mutableStateOf(false)
         private set
+    /** What the server gave, by the number of the page. A row is saved into the page it came from. */
+    private val pages = mutableMapOf<Int, ProductionMonth>()
+    /** Goes up with every answer to a save, so a slower reading does not bring an old row back. */
+    private val saves = mutableMapOf<Int, Int>()
+    private var job: Job? = null
     private val editors = mutableMapOf<String, RowEditor>()
 
-    init {
-        refresh()
+    fun refresh(): Job {
+        job?.takeIf { it.isActive }?.let { return it }
+        // A save under way brings its page with it.
+        if (editors.values.any { it.isSaving }) return person.scope.launch { }
+        return open(asked)
     }
 
-    fun refresh(): Job = person.scope.launch {
-        // A save under way brings the month with it.
-        if (editors.values.any { it.isSaving }) return@launch
-        answer.refresh().join()
-        month?.let(::take)
+    /** The server answers with another month when this one has no videos and older ones still wait. Only the last thing that was asked for is shown. */
+    fun open(wanted: String): Job {
+        job?.cancel()
+        asked = wanted
+        return person.scope.launch { load(wanted) }.also { job = it }
     }
 
-    /** The server answers with another month when this one has no videos and older ones still wait. */
-    fun open(wanted: String, page: Int = 1): Job {
-        asked = wanted to page
-        return person.scope.launch {
-            answer.refresh().join()
-            // Someone may have pressed again while the first answer was on its way.
-            if (asked == wanted to page && month?.let { it.month to it.page } != asked) answer.refresh().join()
-            month?.let(::take)
+    private suspend fun load(wanted: String) {
+        val before = saves.toMap()
+        try {
+            val first = person.workspace.production(id, wanted)
+            asked = first.month
+            if (first.month != month?.month) { pages.clear(); saves.clear() }
+            pages.keys.retainAll { it <= maxOf(1, first.pageCount) }
+            take(first, before)
+            if (first.pageCount <= 1) return
+            isLoadingMore = pages.size < first.pageCount
+            coroutineScope { (2..first.pageCount).map { page -> async { person.workspace.production(id, first.month, page) } }.awaitAll() }
+                .forEach { if (it.month == first.month) take(it, before) }
+        } catch (_: WorkspaceError.SignedOut) {
+            person.expired()
+        } catch (problem: WorkspaceError) {
+            error = problem.message
+        } finally {
+            // A newer question has its own sign.
+            if (job == null || job === currentCoroutineContext()[Job]) isLoadingMore = false
         }
     }
 
+    private fun take(fresh: ProductionMonth, before: Map<Int, Int>) {
+        if (saves[fresh.page] == before[fresh.page] || fresh.page !in pages) show(fresh)
+    }
+
+    private fun showSaved(fresh: ProductionMonth) {
+        if (month?.month != fresh.month) return
+        saves[fresh.page] = (saves[fresh.page] ?: 0) + 1
+        show(fresh)
+    }
+
+    private fun show(fresh: ProductionMonth) {
+        for (row in fresh.rows) editors["${fresh.month}-${row.position}"]?.take(row)
+        pages[fresh.page] = fresh
+        month = ProductionMonth.whole(pages.values, fresh)
+        error = null
+    }
+
+    /** The page of the server that holds this row. */
+    private fun pageOf(position: Int): ProductionMonth? = pages.values.firstOrNull { page -> page.rows.any { it.position == position } }
+
     fun step(months: Long) {
-        val from = YearMonth.parse(month?.month ?: asked.first)
+        val from = YearMonth.parse(month?.month ?: asked)
         open(from.plusMonths(months).toString())
     }
 
     fun editor(month: ProductionMonth, row: ProductionRow): RowEditor = editors.getOrPut("${month.month}-${row.position}") { RowEditor(row) }
-
-    private fun take(fresh: ProductionMonth) {
-        asked = fresh.month to fresh.page
-        for (row in fresh.rows) editors["${fresh.month}-${row.position}"]?.take(row)
-    }
 
     suspend fun addExtra(): Boolean {
         val month = month ?: return false
@@ -102,8 +144,8 @@ class ClientProduction(private val person: SignedIn, val id: Int, firstMonth: St
         val worked = person.attempt { person.workspace.addExtraVideo(id, month.month) }
         if (worked) {
             person.tell("An extra video is added.")
-            // The new one is the last row, which can be on a page of its own.
-            open(month.month, (month.rowCount + 20) / 20).join()
+            // The new one is the last row.
+            open(month.month).join()
             person.production.board.refresh()
         }
         adding = false
@@ -141,7 +183,7 @@ class ClientProduction(private val person: SignedIn, val id: Int, firstMonth: St
         }
 
         private fun send() = person.scope.launch {
-            val month = month ?: return@launch
+            val month = pageOf(row.position) ?: return@launch
             val start = RowDraft(row)
             val sent = draft
             isSaving = true
@@ -154,7 +196,7 @@ class ClientProduction(private val person: SignedIn, val id: Int, firstMonth: St
             }
             fresh?.let { saved ->
                 saved.rows.firstOrNull { it.position == row.position }?.let { take(it, sent) }
-                answer.change { if (it.month == saved.month && it.page == saved.page) saved else it }
+                showSaved(saved)
             }
             person.production.board.refresh()
             save(after = 650)

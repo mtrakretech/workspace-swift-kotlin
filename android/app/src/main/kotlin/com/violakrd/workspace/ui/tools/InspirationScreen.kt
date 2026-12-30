@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 /** The team's board. Every change goes into the board the server has at that moment. */
 @Stable
 class InspirationModel(private val person: SignedIn) {
-    val board = Remote(person) { person.workspace.inspiration() }
+    val board = Remote(person, Remote.Saved(person.graph.pages, "inspiration", InspirationBoard.serializer())) { person.workspace.inspiration() }
 
     suspend fun save(what: (InspirationBoard) -> InspirationBoard) {
         val saved = person.workspace.change(what)

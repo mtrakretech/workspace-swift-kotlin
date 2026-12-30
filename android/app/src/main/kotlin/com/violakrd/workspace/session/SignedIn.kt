@@ -40,6 +40,7 @@ import com.violakrd.workspace.ui.tools.PasswordsModel
 import com.violakrd.workspace.ui.tools.SupportModel
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
@@ -111,8 +112,11 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val pulse = Pulse(SystemClock::elapsedRealtime) { active, flush -> workspace.pulse(phone, active, flush) }
 
     /** Runs while the app is on screen. Push does the rest. */
-    suspend fun follow() = coroutineScope {
+    suspend fun follow() = try { graph.ahead.isWatched = true; watch() } finally { graph.ahead.isWatched = false }
+
+    private suspend fun watch() = coroutineScope {
         refreshAll()
+        launch { loadAhead() }
         // The phone's permission may have changed while the app was away.
         launch { try { pulse.run() } finally { scope.launch { try { workspace.pulse(phone, active = false, flush = true) } catch (_: WorkspaceError) { /* The server ends it by itself after a minute. */ } } } }
         launch { graph.alerts.look(account.id); graph.alerts.showReminders() }
@@ -156,6 +160,31 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 approvals.refresh()
             }
         }
+    }
+
+    init {
+        // The copies on the phone, off the main thread and side by side with the first picture of Home.
+        scope.launch(Dispatchers.IO) { for (page in listOf(clients.page, production.board, reports.page, spaces.list, inspiration.board, reports.late, assistant.chats)) page.warm() }
+    }
+
+    /**
+     * The other main pages, one after another once Home is there, so each of them opens at once. Only what did not come yet.
+     * Notes and the team's day stay in memory. Pages that change something by being read wait for the person.
+     */
+    private suspend fun loadAhead() {
+        delay(2_500)
+        val pages = buildList {
+            if (access.canOpen(Area.ClientAssets)) add(clients.page)
+            if (access.canOpen(Area.Production)) add(production.board)
+            if (access.canOpen(Area.Spaces)) add(spaces.list)
+            if (access.canOpen(Area.Reports)) add(reports.page)
+            if (access.canOpen(Area.LateWork)) add(reports.late)
+            if (access.canOpen(Area.Notes)) add(notes.list)
+            if (access.canOpen(Area.Inspiration)) add(inspiration.board)
+            if (access.canOpen(Area.TeamAttendance)) add(workTime.team)
+            if (access.canOpen(Area.Assistant)) add(assistant.chats)
+        }
+        for (page in pages) if (!page.isFresh) page.refresh().join()
     }
 
     private fun refreshAll() {

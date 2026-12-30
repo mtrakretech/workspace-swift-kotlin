@@ -11,7 +11,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.core.Applicant
 import com.violakrd.workspace.core.ClientLogo
 import com.violakrd.workspace.core.InboxItem
@@ -90,21 +100,29 @@ fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> 
     }
 }
 
+private val bright = Brush.linearGradient(listOf(Color(0xFF37342A), Color(0xFF262521)))
+private val calm = SolidColor(Color(0xFF101011))
+private val gray = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+/** A new one is bright with a cream edge. One that was read is gray as a whole, its logo too. */
 @Composable
 private fun InboxRow(item: InboxItem, logo: String?, now: Instant, modifier: Modifier, onClick: () -> Unit) {
     // A Kurdish notification stands on the right as a whole, its time too.
     val isRight = remember(item) { item.body.ifBlank { item.title }.readsFromRight }
-    Panel(modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp)) {
+    val isNew = item.isUnread
+    Panel(modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp), fill = if (isNew) bright else calm, line = if (isNew) Viola.cream.copy(alpha = 0.38f) else Color(0x0DFFFFFF)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // The client that the notification is about, in place of the bell.
-            if (logo != null) Logo(logo, item.title, 42.dp)
-            else Box(Modifier.size(42.dp), Alignment.Center) { Icon(if (item.isReminder) Icons.Alarm else Icons.Bell, null, Modifier.size(22.dp), Viola.cream) }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), if (isRight) Alignment.End else Alignment.Start) {
-                Words(item.title, style = MaterialTheme.typography.titleSmall, color = if (item.isUnread) Viola.text else Viola.quiet)
-                if (item.body.isNotBlank()) Words(item.body, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet, maxLines = 6)
-                parseWorkspaceTime(item.createdRaw)?.let { Text(Clock.distance(now, it), style = MaterialTheme.typography.labelSmall, color = Viola.faint) }
+            Box(if (isNew) Modifier else Modifier.graphicsLayer { alpha = 0.5f; colorFilter = gray }) {
+                if (logo != null) Logo(logo, item.title, 42.dp)
+                else Box(Modifier.size(42.dp), Alignment.Center) { Icon(if (item.isReminder) Icons.Alarm else Icons.Bell, null, Modifier.size(22.dp), if (isNew) Viola.cream else Viola.faint) }
             }
-            if (item.isUnread) Box(Modifier.padding(top = 6.dp).size(9.dp).clip(CircleShape).background(Viola.reel))
+            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp), if (isRight) Alignment.End else Alignment.Start) {
+                Words(item.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = if (isNew) FontWeight.Bold else FontWeight.Medium), color = if (isNew) Color.White else Color(0xFF8E8E92))
+                if (item.body.isNotBlank()) Words(item.body, style = MaterialTheme.typography.bodyMedium, color = if (isNew) Color(0xFFE2E0D8) else Viola.faint, maxLines = 6)
+                parseWorkspaceTime(item.createdRaw)?.let { Text(Clock.distance(now, it), style = MaterialTheme.typography.labelSmall, color = if (isNew) Viola.cream else Viola.faint) }
+            }
+            if (isNew) Box(Modifier.padding(top = 5.dp).size(10.dp).clip(CircleShape).background(Viola.reel).semantics { contentDescription = "Unread" })
         }
     }
 }

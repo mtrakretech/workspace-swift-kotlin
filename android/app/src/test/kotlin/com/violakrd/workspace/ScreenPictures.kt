@@ -294,7 +294,7 @@ class ScreenPictures : Pictures() {
     @Test fun clientNotes() = picture("5-client-notes", Tab.Tools) { ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Notes, false, FileActions(), {}, {}) }
 
     @Test fun production() = picture("4-production", Tab.Calendar) {
-        ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {}, {})
+        ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {})
     }
 
     /** The light on the lines in the middle of its way, a row without a name that was pressed, and one that was not saved. */
@@ -309,7 +309,7 @@ class ScreenPictures : Pictures() {
         }
     }
     @Test fun productionOfClient() = picture("4-production-client", Tab.Calendar) {
-        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}, {}, {}) { row, _ ->
+        ClientProductionContent(props("production-month", ProductionMonth.serializer()), null, null, {}, {}, {}, {}, {}) { row, _ ->
             RowCard(row, RowDraft(row), row.canEdit, if (row.version > 0) "Saved" else "Empty", {})
         }
     }
@@ -317,7 +317,7 @@ class ScreenPictures : Pictures() {
     @Test
     @Config(qualifiers = "w411dp-h4300dp-normal-long-notround-any-420dpi-keyshidden-nonav")
     fun reports() = picture("4-reports", Tab.Calendar, wait = 3_000) {
-        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {}, paper = { com.violakrd.workspace.ui.reports.PaperRow({}, {}, {}) })
+        ReportsContent(DayRange.of(YearMonth.of(2026, 12)), null, props("reports", ReportPage.serializer()), null, true, {}, {}, {}, {}, {}, {}, paper = { com.violakrd.workspace.ui.reports.PaperMenu({}, {}, {}) })
     }
     @Test fun lateWork() = picture("4-late-work", Tab.Calendar) {
         LateWorkContent(props("late-work", LateWorkPage.serializer()), null, setOf(61, 62), {}, {}, {}, { _, _ -> }, {})

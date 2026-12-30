@@ -19,6 +19,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,24 +63,17 @@ fun ClientsScreen(person: SignedIn, onOpen: (Client) -> Unit, onSection: (Client
     var deleting by remember { mutableStateOf<Client?>(null) }
     LaunchedEffect(model) { model.page.refresh() }
     var opened by remember { mutableStateOf<Int?>(null) }
-    var opening by remember { mutableStateOf<Job?>(null) }
-    val moves = rememberMoves()
     val access = LocalContext.current.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
-    fun go(where: () -> Unit) {
-        opening?.cancel()
-        where()
-        // Beside the client, as on a tablet, the list stays on the screen and its folder closes again.
-        opening = scope.launch { delay(600); opened = null }
-    }
-    /** The folder opens first, and the client follows when the last label is out. A second press does not wait for that. */
+    /** Beside the client, as on a tablet, the list stays on the screen and its folder closes again. */
+    fun go(where: () -> Unit) { where(); scope.launch { delay(600); opened = null } }
+    /** The names fly out and stay until one is chosen. Pressing again, or beside it, closes the folder. TalkBack gets the page, which has them all in order. */
     fun press(client: Client) {
-        if (opened == client.id || !moves || access?.isTouchExplorationEnabled == true) return go { onOpen(client) }
-        opening?.cancel()
-        opened = client.id
-        opening = scope.launch { delay(FolderMotion.whole(model.page.value?.filled(client)?.size ?: 0)); onOpen(client); delay(600); opened = null }
+        if (access?.isTouchExplorationEnabled == true) return onOpen(client)
+        opened = if (opened == client.id) null else client.id
     }
     ClientsContent(
-        model.page.value, model.page.error, person.access, person.updates.value?.clients.orEmpty(), onBack, ::press, onManage = { go { onOpen(it) } }, opened = opened, onSection = { client, section -> go { onSection(client, section) } },
+        model.page.value, model.page.error, person.access, person.updates.value?.clients.orEmpty(), onBack, ::press, onManage = { go { onOpen(it) } }, opened = opened, onClose = { opened = null },
+        onSection = { client, section -> go { onSection(client, section) } },
         onNew = { editing = ClientDraft() }, onEdit = { editing = ClientDraft(it) }, onDelete = { deleting = it }, onRetry = { model.page.refresh() },
     )
     editing?.let { ClientForm(it, person) { editing = null } }
@@ -90,18 +92,22 @@ fun ClientsScreen(person: SignedIn, onOpen: (Client) -> Unit, onSection: (Client
 @Composable
 fun ClientsContent(
     page: ClientsPage?, problem: String?, access: Access, unread: Map<String, Int>, onBack: () -> Unit, onOpen: (Client) -> Unit,
-    onNew: () -> Unit, onEdit: (Client) -> Unit, onDelete: (Client) -> Unit, onRetry: () -> Unit, onManage: (Client) -> Unit = onOpen, opened: Int? = null, onSection: (Client, ClientSection) -> Unit = { _, _ -> },
+    onNew: () -> Unit, onEdit: (Client) -> Unit, onDelete: (Client) -> Unit, onRetry: () -> Unit, onManage: (Client) -> Unit = onOpen, opened: Int? = null, onClose: () -> Unit = {}, onSection: (Client, ClientSection) -> Unit = { _, _ -> },
 ) {
     val room = LocalRoom.current
     var search by remember { mutableStateOf("") }
+    // While a folder is open, everything around it steps back so its names can be read.
+    val aside = animateFloatAsState(if (opened == null) 1f else 0.3f, tween(300), label = "aside")
+    fun Modifier.steppingBack(isIt: Boolean = false) = graphicsLayer { alpha = if (isIt) 1f else aside.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
+    val list = remember { mutableStateOf(Rect.Zero) }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Client Assets", onBack = onBack)
         LazyVerticalGrid(
-            GridCells.Adaptive(150.dp), Modifier.fillMaxSize(),
+            GridCells.Adaptive(150.dp), Modifier.fillMaxSize().onGloballyPositioned { list.value = it.boundsInRoot() }.then(if (opened == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { onClose() } }),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = room.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            fun whole(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { content() }
+            fun whole(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.steppingBack()) { content() } }
             if (page == null) {
                 whole("empty") { if (problem != null) Quiet(Icons.Offline, "The clients could not be loaded", problem, retry = onRetry) else Waiting() }
                 return@LazyVerticalGrid
@@ -118,10 +124,10 @@ fun ClientsContent(
                 if (!access.isClient) whole(title) { GroupTitle(title, group.size) }
                 itemsIndexed(group, key = { _, one -> one.id }) { place, client ->
                     // Its labels fly over the folders around it.
-                    Box(Modifier.zIndex(if (opened == client.id) 2f else 0f).padding(horizontal = 6.dp).arriving(place)) {
+                    Box(Modifier.zIndex(if (opened == client.id) 2f else 0f).padding(horizontal = 6.dp).steppingBack(opened == client.id).arriving(place)) {
                         var menu by remember { mutableStateOf(false) }
-                        ClientFolder(client, page.filled(client), unread["${client.id}"] ?: 0, opened == client.id, onLongPress = if (access.isAdmin) ({ menu = true }) else null, onSection = { onSection(client, it) }) { onOpen(client) }
-                        if (menu) FolderMenu({ menu = false }, { onManage(client) }, { onEdit(client) }, { onDelete(client) })
+                        ClientFolder(client, page.filled(client), unread["${client.id}"] ?: 0, opened == client.id, list::value, onLongPress = { menu = true }, onSection = { onSection(client, it) }) { onOpen(client) }
+                        if (menu) FolderMenu(access.isAdmin, { menu = false }, { onManage(client) }, { onEdit(client) }, { onDelete(client) })
                     }
                 }
             }
@@ -151,10 +157,10 @@ private fun GroupTitle(title: String, count: Int) = Row(
 }
 
 @Composable
-private fun FolderMenu(onClose: () -> Unit, onManage: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) = DropdownMenu(true, onClose, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+private fun FolderMenu(isAdmin: Boolean, onClose: () -> Unit, onManage: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) = DropdownMenu(true, onClose, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
     DropdownMenuItem({ Text("Manage files") }, { onClose(); onManage() }, leadingIcon = { Icon(Icons.Folder, null, Modifier.size(20.dp)) })
-    DropdownMenuItem({ Text("Edit client") }, { onClose(); onEdit() }, leadingIcon = { Icon(Icons.Pencil, null, Modifier.size(20.dp)) })
-    DropdownMenuItem({ Text("Delete client", color = Viola.reel) }, { onClose(); onDelete() }, leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp), Viola.reel) })
+    if (isAdmin) DropdownMenuItem({ Text("Edit client") }, { onClose(); onEdit() }, leadingIcon = { Icon(Icons.Pencil, null, Modifier.size(20.dp)) })
+    if (isAdmin) DropdownMenuItem({ Text("Delete client", color = Viola.reel) }, { onClose(); onDelete() }, leadingIcon = { Icon(Icons.Trash, null, Modifier.size(20.dp), Viola.reel) })
 }
 
 internal fun colorOf(text: String?): Color? = text?.takeIf { Regex("#[0-9A-Fa-f]{6}").matches(it) }?.let { Color(android.graphics.Color.parseColor(it)) }

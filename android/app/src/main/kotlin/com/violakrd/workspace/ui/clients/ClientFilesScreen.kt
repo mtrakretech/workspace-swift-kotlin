@@ -72,7 +72,7 @@ fun ClientFilesScreen(person: SignedIn, clientId: Int, section: ClientSection, o
             if (files.isEmpty()) person.tell("There are no files in this folder.", isProblem = true) else model.sendFolder(files, section)
         }
     }
-    LaunchedEffect(model) { if (model.page.value == null) model.open() }
+    LaunchedEffect(model) { if (!model.page.isFresh) model.open() }
     val page = model.page.value
     val actions = FileActions(
         picture = { asset, small -> http.assetMedia(clientId, asset, small).toString() },

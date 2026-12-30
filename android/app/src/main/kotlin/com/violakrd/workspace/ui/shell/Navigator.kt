@@ -102,9 +102,15 @@ enum class Tab(val title: String, val root: Place) {
 
 /** One stack for each tab, so a tab is where the person left it. Back from another tab's first screen leads Home. */
 @Stable
-class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>, searching: MutableState<Boolean> = mutableStateOf(false)) {
-    var tab: Tab by selected
-        private set
+class Navigator(private val selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>, searching: MutableState<Boolean> = mutableStateOf(false)) {
+    var tab: Tab
+        get() = selected.value
+        private set(value) {
+            if (value == Tab.Assistant && selected.value != Tab.Assistant) before = selected.value
+            selected.value = value
+        }
+    /** Where the person was before Viola AI, which has no dock and leads back there. */
+    private var before: Tab by mutableStateOf(Tab.Home)
     /** Search lies over the page it was opened from. It is no page of its own. */
     var isSearching: Boolean by searching
     val top: NavKey get() = stacks.getValue(tab).last()
@@ -165,9 +171,12 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         tab = Tab.Assistant
     }
 
+    /** Out of Viola AI, whichever of its pages is open. The talk stays as it is. */
+    fun leaveAssistant() { if (tab == Tab.Assistant) tab = before }
+
     fun back() {
         val stack = stacks.getValue(tab)
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else tab = Tab.Home
+        if (stack.size > 1) stack.removeAt(stack.lastIndex) else if (tab == Tab.Assistant) leaveAssistant() else tab = Tab.Home
     }
 
     @Composable
@@ -175,7 +184,8 @@ class Navigator(selected: MutableState<Tab>, private val stacks: Map<Tab, NavBac
         val all = stacks.mapValues { (tab, stack) ->
             key(tab) { rememberDecoratedNavEntries(stack, listOf(rememberSaveableStateHolderNavEntryDecorator()), screen) }
         }
-        return if (tab == Tab.Home) all.getValue(Tab.Home) else all.getValue(Tab.Home) + all.getValue(tab)
+        // What lies under the last one is what a swipe back shows.
+        return listOfNotNull(Tab.Home, before.takeIf { tab == Tab.Assistant }, tab).distinct().flatMap(all::getValue)
     }
 }
 

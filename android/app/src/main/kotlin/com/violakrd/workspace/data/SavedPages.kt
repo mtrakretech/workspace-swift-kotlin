@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import com.violakrd.workspace.core.City
+import com.violakrd.workspace.core.PlatformVersion
 import com.violakrd.workspace.core.WorkspaceJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,25 +17,40 @@ import kotlinx.serialization.builtins.serializer
 /** The last answer of each main screen, so the app opens at once and still shows something without internet. */
 class SavedPages(context: Context) {
     private val folder = context.noBackupFilesDir.resolve("pages")
+    /** Goes up at every sign-out, so an answer that was still on its way is not written for the next person. */
+    @Volatile var turn = 0
+        private set
 
     fun <T> read(name: String, type: KSerializer<T>): T? = runCatching {
         WorkspaceJson.decodeFromString(type, folder.resolve(name).readText())
     }.getOrNull()
 
-    suspend fun <T> write(name: String, type: KSerializer<T>, value: T): Unit = withContext(Dispatchers.IO) {
+    suspend fun <T> write(name: String, type: KSerializer<T>, value: T, turn: Int = this.turn): Unit = withContext(Dispatchers.IO) {
         runCatching {
-            folder.mkdirs()
-            val fresh = folder.resolve("$name.new")
-            fresh.writeText(WorkspaceJson.encodeToString(type, value))
-            fresh.renameTo(folder.resolve(name))
+            val text = WorkspaceJson.encodeToString(type, value)
+            synchronized(this@SavedPages) {
+                if (turn != this@SavedPages.turn) return@runCatching
+                folder.mkdirs()
+                val fresh = folder.resolve("$name.new")
+                fresh.writeText(text)
+                fresh.renameTo(folder.resolve(name))
+                if (many.matches(name)) folder.listFiles { file -> many.matches(file.name) }.orEmpty().sortedByDescending { it.lastModified() }.drop(MOST).forEach { it.delete() }
+            }
         }
     }
 
     suspend fun remove(name: String): Unit = withContext(Dispatchers.IO) { folder.resolve(name).delete() }
 
     /** At sign out. A phone can be shared, so nothing of the last person stays. */
-    fun clear() {
+    fun clear(): Unit = synchronized(this) {
+        turn++
         folder.deleteRecursively()
+    }
+
+    private companion object {
+        /** Pages with a month, a client or a board in their name. The ones used last stay. */
+        val many = Regex("(calendar|production|reports|client|space)-\\d.*")
+        const val MOST = 60
     }
 }
 
@@ -69,6 +85,11 @@ class Settings(context: Context) {
     var fontPresets: Map<String, Map<Int, String>>
         get() = store.getString("font-presets", null)?.let { runCatching { WorkspaceJson.decodeFromString(presetsType, it) }.getOrNull() }.orEmpty()
         set(value) = store.edit { putString("font-presets", WorkspaceJson.encodeToString(presetsType, value)) }
+
+    /** What the server said last about old apps, so that one does not open without a connection either. */
+    var version: PlatformVersion
+        get() = PlatformVersion(store.getInt("oldest-build", 0), store.getString("newest-file", null))
+        set(value) = store.edit { putInt("oldest-build", value.oldest); putString("newest-file", value.file) }
 
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)

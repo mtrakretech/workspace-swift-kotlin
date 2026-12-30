@@ -24,6 +24,14 @@ class ProductionTest {
         assertTrue(board.pendingPosting[0].has(VideoStep.Edited) && !board.pendingPosting[0].has(VideoStep.Registered))
     }
 
+    @Test fun `the pages of a month make one list, each row once and in its order`() {
+        val row = month.rows.first()
+        val first = month.copy(rows = listOf(row.copy(position = 1), row.copy(position = 2)))
+        val second = month.copy(rows = listOf(row.copy(position = 4), row.copy(position = 3), row.copy(position = 2)))
+        val other = month.copy(month = "2025-01", rows = listOf(row.copy(position = 9)))
+        assertEquals(listOf(1, 2, 3, 4), ProductionMonth.whole(listOf(first, second, other), second).rows.map { it.position })
+    }
+
     @Test fun `a month knows its waiting videos and who did what`() {
         assertEquals(listOf("First snow", "Winter coffee"), month.waiting.map { it.recordingName })
         assertEquals(

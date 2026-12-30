@@ -14,6 +14,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,12 +59,11 @@ import kotlin.math.sin
 internal object FolderMotion {
     const val OUT = 520
     const val BACK = 312
-    const val STEP = 45
     val glide = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
-    val bounce = CubicBezierEasing(0.34f, 1.57f, 0.64f, 1f)
-
-    /** Until the last label is out. */
-    fun whole(labels: Int): Long = OUT + maxOf(0, labels - 1) * STEP.toLong()
+    /** Each name flies on its own, a moment after the one before, and lands softly. */
+    val label = spring(dampingRatio = 0.76f, stiffness = 130f, visibilityThreshold = 0.001f)
+    const val LABEL_STEP = 50
+    const val LABEL_BACK = 260
 }
 
 /** Leans something around its lower edge. Above zero the upper edge goes away from the eye, under zero it comes nearer. */
@@ -72,10 +75,10 @@ private fun Modifier.lean(distance: Dp, degrees: () -> Float) = drawWithContent 
 
 internal val Client.folderColor: Color get() = (if (isActive) colorOf(primaryColor) else null) ?: Color(0xFF303036)
 
-/** One client. A press opens the folder, and [onOpen] is for who holds it to follow. */
+/** One client. A press lets its names fly out, and [area] is where they may be: the list under its title, on the screen. */
 @Composable
 internal fun ClientFolder(
-    client: Client, sections: List<ClientSection>, unread: Int, isOpen: Boolean, modifier: Modifier = Modifier, onLongPress: (() -> Unit)? = null, onSection: (ClientSection) -> Unit, onOpen: () -> Unit,
+    client: Client, sections: List<ClientSection>, unread: Int, isOpen: Boolean, area: () -> Rect, modifier: Modifier = Modifier, onLongPress: (() -> Unit)? = null, onSection: (ClientSection) -> Unit, onOpen: () -> Unit,
 ) {
     val moves = rememberMoves()
     val up by animateFloatAsState(if (isOpen) 1f else 0f, tween(if (!moves) 0 else if (isOpen) FolderMotion.OUT else FolderMotion.BACK, easing = FolderMotion.glide), label = "folder")
@@ -128,7 +131,8 @@ internal fun ClientFolder(
             }
         }
         Unread(unread, Modifier.align(Alignment.TopEnd).padding(2.dp))
-        FolderLabels(sections, isOpen, Modifier.align(Alignment.TopCenter).padding(top = 16.dp), onSection)
+        // An empty client shows all of them, so that something can be put in.
+        FolderLabels(sections.ifEmpty { ClientSection.entries }, isOpen, area, Modifier.align(Alignment.TopCenter).padding(top = 16.dp), onSection)
     }
 }
 
@@ -145,27 +149,34 @@ private fun PeekingLogo(client: Client, size: Dp, modifier: Modifier) {
 
 private class Spot(val x: Float, val y: Float, val turn: Float)
 
-/** Where the website puts them: rows of at most 200, each a little out of line. In dp, from the middle of the folder's upper edge. */
-private fun spots(widths: List<Float>): List<Spot> {
+/**
+ * Rows of at most 200 over the middle of the folder, the first one lowest. In dp, from the middle of the folder's upper edge.
+ * [left], [right] and [top] are how far they may go from there, so that they stay on the screen and under its title.
+ */
+private fun spots(widths: List<Float>, left: Float, right: Float, top: Float): List<Spot> {
+    val gap = 8f
     val rows = mutableListOf<MutableList<Int>>()
-    fun wide(row: List<Int>) = row.sumOf { widths[it].toDouble() }.toFloat() + 12 * (row.size - 1)
-    for (place in widths.indices) if (rows.isNotEmpty() && wide(rows.last()) + 12 + widths[place] <= 200) rows.last() += place else rows += mutableListOf(place)
+    fun wide(row: List<Int>) = row.sumOf { widths[it].toDouble() }.toFloat() + gap * (row.size - 1)
+    for (place in widths.indices) if (rows.isNotEmpty() && wide(rows.last()) + gap + widths[place] <= 200) rows.last() += place else rows += mutableListOf(place)
     val found = arrayOfNulls<Spot>(widths.size)
+    val lower = maxOf(0f, top + 32 + (rows.size - 1) * 45)
     rows.forEachIndexed { number, row ->
-        var x = -wide(row) / 2
+        val half = wide(row) / 2 + 12
+        // The whole row moves in from the edge, so its names keep their distance.
+        var x = (if (right - left > 2 * half) 0f.coerceIn(left + half, right - half) else (left + right) / 2) - wide(row) / 2
         for (place in row) {
+            // Each one lies a little differently, always the same way.
             val chance = sin(place * 12.9898 + 4.1414) * 43758.5453
-            val loose = (chance - floor(chance)).toFloat()
-            found[place] = Spot(x + widths[place] / 2 + (if (number % 2 == 0) -10 else 10) + (loose - 0.5f) * 6, -26 - number * 52 - loose * 6, 8 * (loose * 2 - 1))
-            x += widths[place] + 12
+            found[place] = Spot(x + widths[place] / 2, lower - 32 - number * 45, 10 * ((chance - floor(chance)).toFloat() - 0.5f))
+            x += widths[place] + gap
         }
     }
     return found.map { it!! }
 }
 
-/** The names of the filled folders, flying out over the folder. Each one opens its part of the client. They take no room. */
+/** The names of the filled folders. They fly out of the folder one by one and stay there. Each one opens its part of the client. They take no room. */
 @Composable
-private fun FolderLabels(sections: List<ClientSection>, isOpen: Boolean, modifier: Modifier, onSection: (ClientSection) -> Unit) {
+private fun FolderLabels(sections: List<ClientSection>, isOpen: Boolean, area: () -> Rect, modifier: Modifier, onSection: (ClientSection) -> Unit) {
     val moves = rememberMoves()
     // A list of many clients holds none of them until one opens.
     var isThere by remember { mutableStateOf(false) }
@@ -177,34 +188,38 @@ private fun FolderLabels(sections: List<ClientSection>, isOpen: Boolean, modifie
         coroutineScope {
             out.forEachIndexed { place, one ->
                 launch {
-                    if (isOpen) one.animateTo(1f, tween(FolderMotion.OUT, place * FolderMotion.STEP, FolderMotion.bounce))
-                    else one.animateTo(0f, tween(FolderMotion.BACK, (out.lastIndex - place) * FolderMotion.STEP / 2, FolderMotion.glide))
+                    // The highest one leaves first and goes back last, so none flies through another.
+                    if (isOpen) { delay(50L + (out.lastIndex - place) * FolderMotion.LABEL_STEP); one.animateTo(1f, FolderMotion.label) }
+                    else one.animateTo(0f, tween(FolderMotion.LABEL_BACK, place * 20, FolderMotion.glide))
                 }
             }
         }
         if (!isOpen) isThere = false
     }
-    val drift = if (moves && isOpen) rememberInfiniteTransition(label = "drift").animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "drift") else remember { mutableFloatStateOf(0f) }
+    // Where the folder was when it opened. The names go with it when the list is moved.
+    var at by remember { mutableStateOf<Offset?>(null) }
+    val view = LocalView.current
     Layout({
         for (section in sections) Box(
-            Modifier.dropShadow(CircleShape, Shadow(12.dp, Color.Black.copy(alpha = 0.14f), offset = DpOffset(0.dp, 4.dp))).clip(CircleShape).background(Color(0xFFF5F5F5))
-                .clickable(enabled = isOpen, role = Role.Button) { onSection(section) }.heightIn(min = 36.dp).padding(horizontal = 14.dp),
+            Modifier.clip(CircleShape).background(Color(0xFFF5F5F5)).clickable(enabled = isOpen, role = Role.Button) { view.tick(); onSection(section) }.heightIn(min = 36.dp).padding(horizontal = 14.dp),
             Alignment.Center,
         ) { Text(section.title, style = MaterialTheme.typography.labelLarge.copy(fontSize = tight(13, 1.2f), fontWeight = FontWeight.Medium), color = Color(0xFF18181B), maxLines = 1) }
-    }, modifier.clearAndSetSemantics {}) { labels, _ ->
+    }, modifier.onGloballyPositioned { if (at == null) at = it.positionInRoot() }.clearAndSetSemantics {}) { labels, _ ->
         val made = labels.map { it.measure(Constraints()) }
-        val places = spots(made.map { it.width.toDp().value })
+        val from = at
+        val room = area()
+        val places = if (from == null || room.isEmpty) spots(made.map { it.width.toDp().value }, -1000f, 1000f, -1000f)
+        else spots(made.map { it.width.toDp().value }, (room.left - from.x) / density, (room.right - from.x) / density, (room.top - from.y) / density + 6)
         layout(0, 0) {
             made.forEachIndexed { place, one ->
                 val spot = places[place]
                 one.placeWithLayer(-one.width / 2, 0) {
                     val part = out[place].value
-                    alpha = (part * 3).coerceIn(0f, 1f)
-                    scaleX = 0.6f + 0.4f * part; scaleY = scaleX
+                    alpha = (part * 5).coerceIn(0f, 1f)
+                    scaleX = 0.5f + 0.5f * part; scaleY = scaleX
                     rotationZ = spot.turn * part
                     translationX = spot.x * part * density
-                    // Three up and down in 3.2 seconds, each label at another moment.
-                    translationY = (44 + (spot.y - 44) * part - 1.5f * (1 - cos((drift.value + place * 0.22f) * 2 * PI.toFloat()))) * density
+                    translationY = (40 + (spot.y - 40) * part) * density
                 }
             }
         }

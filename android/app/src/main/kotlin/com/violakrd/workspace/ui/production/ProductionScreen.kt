@@ -28,43 +28,37 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.DayDialog
 import com.violakrd.workspace.ui.planning.DayRange
-import com.violakrd.workspace.ui.planning.DaysSheet
 import com.violakrd.workspace.ui.shell.Header
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Viola
+import com.violakrd.workspace.ui.spaces.MenuItem
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val inNumbers = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ENGLISH)
 private val inWords = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
 
 @Composable
 fun ProductionScreen(person: SignedIn, onClient: (Int, String?) -> Unit, onBack: () -> Unit) {
     val model = person.production
-    var choosing by remember { mutableStateOf(false) }
     LaunchedEffect(model) { model.open() }
     ProductionContent(
         model.range, model.board.value, model.board.error, onBack = onBack, onClient = onClient,
-        onRange = model::choose, onDays = { choosing = true }, onRetry = { model.board.refresh() }, onVideo = { model.aim = it; onClient(it.clientId, it.month) },
+        onRange = model::choose, onRetry = { model.board.refresh() }, onVideo = { model.aim = it; onClient(it.clientId, it.month) },
     )
-    if (choosing) DaysSheet(model.range, model::choose) { choosing = false }
 }
 
 @Composable
 fun ProductionContent(
     range: DayRange, board: ProductionBoard?, problem: String?,
-    onBack: () -> Unit, onClient: (Int, String?) -> Unit, onRange: (DayRange) -> Unit, onDays: () -> Unit, onRetry: () -> Unit,
+    onBack: () -> Unit, onClient: (Int, String?) -> Unit, onRange: (DayRange) -> Unit, onRetry: () -> Unit,
     onVideo: (WaitingVideo) -> Unit = { onClient(it.clientId, it.month) },
 ) {
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        // The card below has the name of the page, as on the website.
-        Header("", onBack = onBack) {
-            RoundButton(Icons.Left, "Month before", size = 42.dp) { onRange(range.step(-1)) }
-            RoundButton(Icons.Right, "Next month", size = 42.dp) { onRange(range.step(1)) }
-            RoundButton(Icons.Calendar, "Choose the days", size = 42.dp, onClick = onDays)
+        Header("Production Team", onBack = onBack) {
+            if (range != DayRange.thisMonth()) RoundButton(Icons.Undo, "This month", size = 42.dp, tint = Viola.cream) { onRange(DayRange.thisMonth()) }
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val across = if (maxWidth >= 700.dp) 3 else if (isLargeText) 1 else 2
@@ -75,8 +69,8 @@ fun ProductionContent(
                     board == null && problem != null -> item("problem") { Quiet(Icons.Offline, "Production could not be loaded", problem, retry = onRetry) }
                     board == null -> item("wait") { Waiting() }
                     else -> {
-                        if (board.pendingEditing.isNotEmpty()) queue("XAM Waiting for Editing", board.pendingEditing, RedQueue, across, onVideo)
-                        if (board.pendingPosting.isNotEmpty()) queue("Edited Waiting for Posting", board.pendingPosting, BlueQueue, across, onVideo)
+                        if (board.pendingEditing.isNotEmpty()) queue("XAM", board.pendingEditing, RedQueue, across, onVideo)
+                        if (board.pendingPosting.isNotEmpty()) queue("Edited", board.pendingPosting, BlueQueue, across, onVideo)
                         val clients = board.clients.filter { it.isActive }
                         item("space") { Spacer(Modifier.height(10.dp)) }
                         if (clients.isEmpty()) item("none") { Quiet(Icons.Clapper, "No production in these days") }
@@ -97,32 +91,35 @@ private fun <T> Line(row: List<T>, across: Int, modifier: Modifier, card: @Compo
     repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
 }
 
-/** The name of the page with its two days, which move each other so that the first is never after the last. */
+/**
+ * One line for the days on the page: a month back, the month, a month on. Under its name are other days to choose,
+ * which move each other so that the first is never after the last.
+ */
 @Composable
 private fun Heading(range: DayRange, onRange: (DayRange) -> Unit) {
     var chosen by remember { mutableStateOf<String?>(null) }
-    val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF161616)).border(1.dp, Color(0x14FFFFFF), shape).padding(20.dp)) {
-        Row(Modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Icon(Icons.Video, null, Modifier.size(25.dp), Viola.text)
-            Text("Production Team", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-        }
-        Text("Track recordings and editing.", Modifier.padding(top = 6.dp, bottom = 20.dp), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFA7A7A7))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((name, day) in listOf("From" to range.from, "Through" to range.to)) Column(Modifier.weight(1f), Arrangement.spacedBy(7.dp)) {
-                val view = LocalView.current
-                val box = RoundedCornerShape(13.dp)
-                Text(name, Modifier.padding(start = 2.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = Color(0xFFAEAEAE))
-                Row(
-                    Modifier.fillMaxWidth().clip(box).background(Color(0xFF212121)).border(1.dp, Color(0xFF3A3A3A), box).clickable(role = Role.Button) { view.tick(); chosen = name }
-                        .semantics(mergeDescendants = true) { contentDescription = "$name ${day.format(Clock.day)}" }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-                    Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
-                ) {
-                    Text(day.format(inNumbers), Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.typography.bodyLarge)
-                    Icon(Icons.Calendar, null, Modifier.size(18.dp), Viola.text)
+    var opens by remember { mutableStateOf(false) }
+    val view = LocalView.current
+    val days = "${range.from.format(Clock.shortDay)} – ${range.to.format(Clock.shortDay)}"
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFF1B1C1E)).border(1.dp, Viola.line, CircleShape).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        MonthStep(Icons.Left, "Month before") { onRange(range.step(-1)) }
+        Box(Modifier.weight(1f)) {
+            Column(
+                Modifier.fillMaxWidth().clip(CircleShape).clickable(role = Role.Button) { view.tick(); opens = true }.clearAndSetSemantics { contentDescription = "Days, $days"; role = Role.Button; onClick { opens = true; true } }
+                    .heightIn(min = 58.dp).padding(vertical = 8.dp),
+                Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(range.month?.format(Clock.month) ?: "Chosen days", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Icon(Icons.Down, null, Modifier.size(14.dp), Viola.cream)
                 }
+                Text(days, style = MaterialTheme.typography.bodySmall, color = Viola.quiet, maxLines = 1)
+            }
+            DropdownMenu(opens, { opens = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+                for ((name, day) in listOf("From" to range.from, "Through" to range.to)) MenuItem("$name ${day.format(Clock.shortDay)}", Icons.Calendar) { opens = false; chosen = name }
             }
         }
+        MonthStep(Icons.Right, "Next month") { onRange(range.step(1)) }
     }
     chosen?.let { end ->
         DayDialog(if (end == "From") range.from else range.to, onChoose = { day -> onRange(if (end == "From") DayRange(day, maxOf(day, range.to)) else DayRange(minOf(day, range.from), day)) }) { chosen = null }

@@ -214,6 +214,13 @@ fun RoundButton(icon: ImageVector, words: String, modifier: Modifier = Modifier,
     }
 }
 
+/** An arrow at the end of a line that names a month. */
+@Composable
+fun MonthStep(icon: ImageVector, words: String, onClick: () -> Unit) {
+    val view = LocalView.current
+    Box(Modifier.size(50.dp).clip(CircleShape).clickable(role = Role.Button) { view.tick(); onClick() }.semantics { contentDescription = words }, Alignment.Center) { Icon(icon, null, Modifier.size(20.dp), Viola.cream) }
+}
+
 /** What a screen shows when it has nothing: still loading, a problem with a way to try again, or simply empty. */
 @Composable
 fun Quiet(icon: ImageVector, title: String, words: String? = null, modifier: Modifier = Modifier, retry: (() -> Unit)? = null) {

@@ -95,7 +95,8 @@ import kotlinx.coroutines.launch
 val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
-private val withoutDock = { place: NavKey -> place is Place.Board }
+/** Where something to write in, or a board, needs the lower edge for itself. */
+private val withoutDock = { place: NavKey -> place is Place.Board || place == Place.Assistant || place is Place.Ai || place == Place.TalkWithManager }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -114,7 +115,10 @@ fun Shell(person: SignedIn) {
     // An answer of Viola AI goes on while the person looks at something else.
     LifecycleStartEffect(person) { AnswerService.seen(person.graph.context); onStopOrDispose { if (person.assistant.isAnswering) AnswerService.begin(person.graph.context) } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
-    LaunchedEffect(link) {
+    // Nothing may open over the card about a new version.
+    val isStopped = person.graph.session.updateFile != null
+    LaunchedEffect(link, isStopped) {
+        if (isStopped) return@LaunchedEffect
         val destination = person.graph.links.take() ?: return@LaunchedEffect
         val opened = navigator.follow(
             destination, person.access,
@@ -125,9 +129,9 @@ fun Shell(person: SignedIn) {
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
-    AlertsOffer(person)
+    if (!isStopped) AlertsOffer(person)
     val shared by person.graph.shared.collectAsStateWithLifecycle()
-    shared?.let { given ->
+    shared?.takeIf { !isStopped }?.let { given ->
         ShareScreen(
             person, given, onFiles = { client, section -> navigator.open(Area.ClientAssets); navigator.open(Place.ClientFolders(client)); navigator.open(Place.ClientFiles(client, section)) },
             onNote = { navigator.open(Area.Notes); navigator.open(Place.OneNote(it)) }, onChat = navigator::chat,
@@ -199,7 +203,7 @@ fun Shell(person: SignedIn) {
             onSelect = { navigator.select(it) },
         )
         SearchOver(person, navigator.isSearching, search, surface, top = bars.calculateTopPadding() + 12.dp, onClose = { navigator.isSearching = false }) { person.graph.links.open(it) }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board) 92.dp else 16.dp)) { data ->
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board || top == Place.Assistant || top == Place.TalkWithManager) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
 
@@ -247,18 +251,19 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Mail -> MailScreen(person, navigator::back)
         Place.Branding -> BrandingScreen(person, navigator::back)
         Place.Appearance -> AppearanceScreen(person, navigator::back)
-        Place.Assistant -> AssistantScreen(person) { navigator.open(Place.Ai(it)) }
+        Place.Assistant -> AssistantScreen(person, navigator::leaveAssistant) { navigator.open(Place.Ai(it)) }
         is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
             AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)
             AiPage.Memory -> MemoryScreen(person, navigator::back)
+            // It opens over the talk.
+            AiPage.Manners -> navigator.back()
             AiPage.Developer -> DeveloperScreen(person, navigator::back)
             AiPage.Administration -> AiAdminScreen(person, navigator::back)
         }
         Place.Inbox -> InboxScreen(person, openLink, { openArea(Area.Users) }, navigator::back)
         Place.Clients -> ClientsScreen(
             person, { navigator.open(Place.ClientFolders(it.id, it.name)) },
-            // The client's own page lies under the part, so going back shows the other parts.
-            { client, section -> navigator.open(Place.ClientFolders(client.id, client.name)); navigator.open(Place.ClientFiles(client.id, section)) }, navigator::back,
+            { client, section -> navigator.open(Place.ClientFiles(client.id, section)) }, navigator::back,
         )
         is Place.ClientFolders -> ClientFoldersScreen(person, place.clientId, place.name, { navigator.open(Place.ClientFiles(place.clientId, it)) }, navigator::back)
         is Place.ClientFiles -> ClientFilesScreen(person, place.clientId, place.section, navigator::back)

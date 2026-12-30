@@ -1,6 +1,7 @@
 package com.violakrd.workspace.data
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.work.*
 import com.violakrd.workspace.ViolaApp
@@ -53,13 +54,17 @@ class StoryFiles(private val context: Context, private val http: WorkspaceHttp, 
         // The host's check page is not a list; the next message brings another chance.
         val list = try { WorkspaceJson.decodeFromString(StoryAhead.serializer(), text) } catch (_: SerializationException) { return@withContext }
         folder.mkdirs()
+        val data = context.getSystemService(ConnectivityManager::class.java)
+        // Films wait for Wi-Fi or for the person. Pictures and short films come over mobile data too, unless the phone saves it.
+        val most = when { context.savesData -> 0L; data?.isActiveNetworkMetered == true -> SMALL; else -> ONE }
         val names = list.files.map { file(it.path).name }.toSet()
         // Deleted, over, or not shared with this person any more.
         folder.listFiles()?.filter { it.name !in names }?.forEach { it.delete() }
         for (one in list.files) {
             coroutineContext.ensureActive()
+            if (most == 0L) return@withContext
             if (file(one.path).exists()) continue
-            save(one.path, ask(one.path.replaceFirst("stories/", "stories/ahead/"), ticket) ?: continue, size())
+            save(one.path, ask(one.path.replaceFirst("stories/", "stories/ahead/"), ticket) ?: continue, size(), most)
         }
     }
 
@@ -75,9 +80,9 @@ class StoryFiles(private val context: Context, private val http: WorkspaceHttp, 
 
     private fun size() = folder.listFiles()?.sumOf { it.length() } ?: 0
 
-    private suspend fun save(path: String, answer: Response, taken: Long) = answer.use {
+    private suspend fun save(path: String, answer: Response, taken: Long, most: Long = ONE) = answer.use {
         val length = answer.body.contentLength()
-        if (length > ONE || length > ALL - taken) return@use
+        if (length > most || length > ALL - taken) return@use
         val part = File(file(path).path + ".part")
         try {
             var done = 0L
@@ -90,7 +95,7 @@ class StoryFiles(private val context: Context, private val http: WorkspaceHttp, 
                     if (count < 0) break
                     out.write(bytes, 0, count)
                     done += count
-                    if (done > ONE) return@use
+                    if (done > most) return@use
                 }
             }
             if (length >= 0 && done != length) throw IOException("Incomplete")
@@ -118,6 +123,7 @@ class StoryFiles(private val context: Context, private val http: WorkspaceHttp, 
 
     internal companion object {
         const val WORK = "stories"
+        const val SMALL = 8L * 1024 * 1024
         const val ONE = 40L * 1024 * 1024
         const val ALL = 200L * 1024 * 1024
     }

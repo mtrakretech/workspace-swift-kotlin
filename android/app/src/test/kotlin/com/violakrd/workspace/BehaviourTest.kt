@@ -143,11 +143,22 @@ class BehaviourTest {
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithContentDescription("Cedar").performClick()
         rule.mainClock.advanceTimeBy(1_500)
-        // The label flies over the folder's upper edge, outside of its own box, and can still be pressed there.
+        // The name flies out as far as the title of the page allows, and can be pressed there.
         val folder = rule.onNodeWithContentDescription("Cedar").fetchSemanticsNode().boundsInRoot
-        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(folder.center.x - 10 * density, folder.top + 5 * density)) }
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(folder.center.x - 10 * density, folder.top + 24 * density)) }
         rule.mainClock.advanceTimeBy(200)
         assertEquals(listOf<Any>("all", ClientSection.Brief), chosen)
+    }
+
+    @Test fun `Viola AI leads back to where the person was`() {
+        val navigator = navigator()
+        navigator.select(Tab.Tools)
+        navigator.select(Tab.Assistant)
+        navigator.leaveAssistant()
+        assertEquals(Tab.Tools, navigator.tab)
+        navigator.select(Tab.Assistant)
+        navigator.back()
+        assertEquals(Tab.Tools, navigator.tab)
     }
 
     @Test fun `a reminder uncovers Home and names itself`() {

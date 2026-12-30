@@ -63,6 +63,7 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
         .crossfade(180)
         .build()
 
+    val ahead = Ahead(context, this)
     val session = SessionHolder(this)
 
     private fun newStories(ticket: String) = stories.arrived(ticket)

@@ -26,8 +26,20 @@ class Remote<T : Any>(
         constructor(pages: SavedPages, name: String, type: KSerializer<T>) : this(pages, type, { name })
     }
 
-    var value: T? by mutableStateOf(kept())
+    private var held: T? by mutableStateOf(null)
+    private var isSet by mutableStateOf(false)
+    /** Whether the server has answered since the app started. Until then the copy on the phone is shown. */
+    var isFresh: Boolean by mutableStateOf(false)
         private set
+    /** Read once, when somebody looks or when [warm] did it before. */
+    private val copy = lazy { kept() }
+    var value: T?
+        get() = if (isSet) held else copy.value
+        private set(new) { held = new; isSet = true }
+
+    /** Reads the copy away from the main thread, so the page that shows it opens without waiting for the disk. */
+    fun warm() { copy.value }
+
     var loading: Boolean by mutableStateOf(false)
         private set
     var error: String? by mutableStateOf(null)
@@ -49,6 +61,7 @@ class Remote<T : Any>(
     fun startOver() {
         val running = job
         value = kept()
+        isFresh = false
         error = null
         job = person.scope.launch {
             running?.cancelAndJoin()
@@ -61,6 +74,7 @@ class Remote<T : Any>(
         try {
             val fresh = load()
             value = fresh
+            isFresh = true
             error = null
             refused = false
             saved?.let { it.pages.write(it.name(), it.type, fresh) }

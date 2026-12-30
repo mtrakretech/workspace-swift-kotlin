@@ -96,10 +96,11 @@ class BoardScene(startsWith: BoardView? = null) {
 @Stable
 class BoardModel(private val person: SignedIn, val space: Int) {
     private val turn = Mutex()
-    private var wantsWhole = false
+    /** The first answer is always the whole board: the copy on the phone may be old. */
+    private var wantsWhole = true
     var isOpen = false
     val scene = BoardScene()
-    val page: Remote<BoardPage> = Remote(person) { load() }
+    val page: Remote<BoardPage> = Remote(person, Remote.Saved(person.graph.pages, "space-$space", BoardPage.serializer())) { load() }
     var history by mutableStateOf(BoardHistory())
         private set
     var isSaving by mutableStateOf(false)

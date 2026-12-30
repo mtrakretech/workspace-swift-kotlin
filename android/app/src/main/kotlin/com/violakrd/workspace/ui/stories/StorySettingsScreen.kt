@@ -57,7 +57,10 @@ class StorySettingsActions(
 
 /** Who may do what with stories. Only super admins come here. */
 @Composable
-fun StorySettingsScreen(person: SignedIn, onBack: () -> Unit) {
+fun StorySettingsScreen(person: SignedIn, onBack: () -> Unit) = StoryPages(person, true, onBack)
+
+@Composable
+internal fun SettingsPage(person: SignedIn, chooser: @Composable () -> Unit, onBack: () -> Unit) {
     val page = remember { Remote(person) { person.workspace.storySettings() } }
     var busy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<StoryRule?>(null) }
@@ -88,17 +91,18 @@ fun StorySettingsScreen(person: SignedIn, onBack: () -> Unit) {
             onPreset = { id, title -> save("Set to: $title.") { person.workspace.storyPreset(id) } }, onEdit = { editing = it }, onRemove = { save("Rule removed.") { person.workspace.saveStoryRule(it, remove = true) } },
             onOrder = { save("Order saved.") { person.workspace.orderStoryRoles(it) } }, onCheck = { checked = it }, onSave = { save("Settings saved.") { person.workspace.saveStorySettings(it) } },
             onRetry = { page.refresh() }, onBack = onBack,
-        ),
+        ), chooser,
     )
 }
 
 private fun List<StoryChoice>.options() = map { Option(it.id, if (it.client) "${it.name} (client)" else it.name, it.avatar, isPlain = it.slug != null) }
 
 @Composable
-private fun Page(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun Page(title: String, onBack: () -> Unit, chooser: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Header(title, onBack = onBack)
+        chooser()
         Column(Modifier.widthIn(max = 720.dp).weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 4.dp).padding(bottom = room.calculateBottomPadding() + 16.dp), Arrangement.spacedBy(20.dp), content = content)
     }
 }
@@ -114,7 +118,7 @@ private fun Section(title: String, words: String? = null, content: @Composable C
 @Composable private fun Warn(words: String) = Text(words, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.cream)
 
 @Composable
-fun StorySettingsContent(page: StorySettingsPage?, error: String?, busy: Boolean, checked: Int?, check: StoryCheck?, checkProblem: String?, actions: StorySettingsActions) = Page("Stories", actions.onBack) {
+fun StorySettingsContent(page: StorySettingsPage?, error: String?, busy: Boolean, checked: Int?, check: StoryCheck?, checkProblem: String?, actions: StorySettingsActions, chooser: @Composable () -> Unit = {}) = Page("Stories", actions.onBack, chooser) {
     if (page == null) { if (error == null) Waiting() else Quiet(Icons.Offline, "The settings could not be loaded", error, retry = actions.onRetry); return@Page }
     var replacing by remember { mutableStateOf<Preset?>(null) }
     var removing by remember { mutableStateOf<Pair<StoryRule, String>?>(null) }

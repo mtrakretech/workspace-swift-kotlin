@@ -19,7 +19,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PushService : FirebaseMessagingService() {
     private val alerts get() = (application as ViolaApp).graph.alerts
 
-    override fun onMessageReceived(message: RemoteMessage): Unit = runBlocking { alerts.received(PushMessage.of(message.data), message.sentTime) }
+    override fun onMessageReceived(message: RemoteMessage): Unit = runBlocking { alerts.received(PushMessage.of(message.data), message.sentTime) }.also { (application as ViolaApp).graph.ahead.soon() }
 
     override fun onNewToken(token: String) {
         // Told to the server at once. The app before this one kept it to itself, and alerts stopped without a word.

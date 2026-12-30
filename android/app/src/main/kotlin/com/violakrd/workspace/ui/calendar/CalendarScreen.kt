@@ -97,7 +97,7 @@ fun CalendarScreen(person: SignedIn) {
     HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 0) { place ->
         val shown = monthAt(place)
         val remote = model.month(shown)
-        LaunchedEffect(shown, model.filter) { if (remote.value == null) remote.refresh() }
+        LaunchedEffect(shown, model.filter) { if (!remote.isFresh) remote.refresh() }
         MonthContent(shown, today, remote.value, remote.error, person.access.isClient, remote::refresh, { day = it }) {
             CalendarHeader(
                 shown, lists, model.filter, person.access.isClient, isNow = shown == base,
