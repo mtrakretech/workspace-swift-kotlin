@@ -21,7 +21,7 @@ struct WelcomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(true)
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
-                    ViolaFace().fill(Look.cream).frame(width: 32, height: 32)
+                    ViolaLogo().fill(Look.cream).frame(width: 32, height: 32)
                     Text("Viola Workspace").font(.heading)
                 }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)

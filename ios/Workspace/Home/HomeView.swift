@@ -25,6 +25,9 @@ struct HomeView: View {
             }
             .refreshable { await person.refreshHome() }
             .onChange(of: navigator.reminderCalls) { withAnimation(.smooth(duration: 0.5)) { reader.scrollTo("reminders", anchor: .top) } }
+            #if DEBUG
+            .onChange(of: Demo.cards.homePart) { if let part = Demo.cards.homePart { reader.scrollTo(part, anchor: part == "numbers" ? .top : .bottom) } }
+            #endif
             .overlay(alignment: .top) { NewStoriesPill(feed: person.home.value?.stories) { withAnimation(.smooth(duration: 0.5)) { reader.scrollTo("stories", anchor: .bottom) } } }
         }
         .sheet(item: $task) { TaskSheet(task: $0) }
@@ -36,8 +39,8 @@ struct HomeView: View {
         if let feed = page.stories, !feed.isEmpty { StoriesRow(feed: feed) { watching = $0 }.id("stories") }
         if let problem = person.home.error { OldNews(problem: problem) }
         if person.access.hasAttendance { AttendanceCard(attendance: person.attendance.value) }
-        if let weather = person.weather.value { WeatherCards(weather: weather) }
-        NumberTiles(stats: page.stats)
+        if let weather = person.weather.value { WeatherCards(weather: weather, isCovered: watching != nil || task != nil || reminder != nil) }
+        NumberTiles(stats: page.stats).id("numbers")
         if width == .regular { HStack(alignment: .top, spacing: 12) { days(page) } } else { days(page) }
         reminders(page).id("reminders")
     }

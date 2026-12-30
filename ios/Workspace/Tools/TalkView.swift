@@ -62,6 +62,9 @@ struct TalkView: View {
         }
         .sheet(isPresented: $isAsking) { AskSheet { await load() } }
         .sheet(item: $opened) { RequestSheet(one: $0) }
+        #if DEBUG
+        .task(id: Demo.cards.part) { if Demo.cards.part == "talk-new" || Demo.cards.part == "talk-day" { isAsking = true } }
+        #endif
     }
 
     private var composer: some View {
@@ -339,8 +342,8 @@ private struct AskSheet: View {
             }
             if kind == .timeOff {
                 HStack(spacing: 12) {
-                    day("First day", $first).onChange(of: first) { if last < first { last = first } }
-                    day("Last day", $last, from: first)
+                    DateField(title: "First day", date: $first.moment, from: Day(at: .now).start).onChange(of: first) { if last < first { last = first } }
+                    DateField(title: "Last day", date: $last.moment, from: first.start)
                 }
             } else {
                 Button {
@@ -369,19 +372,6 @@ private struct AskSheet: View {
             CameraView { picture in
                 isTaking = false; if let picture { photo = picture }
             }.ignoresSafeArea()
-        }
-    }
-
-    private func day(_ name: String, _ value: Binding<Day>, from: Day? = nil) -> some View {
-        Field(label: name) {
-            DatePicker(
-                name,
-                selection: Binding {
-                    value.wrappedValue.start
-                } set: {
-                    value.wrappedValue = Day(at: $0)
-                }, in: (from ?? Day(at: .now)).start..., displayedComponents: .date
-            ).labelsHidden().environment(\.timeZone, ErbilTime.zone).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

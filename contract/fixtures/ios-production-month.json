@@ -1,0 +1,410 @@
+{
+  "component": "ProductionTeam/Show",
+  "version": "v1",
+  "props": {
+    "client": {
+      "id": 1,
+      "name": "Cedar Cafe",
+      "is_active": true,
+      "logo_url": null,
+      "monthly_reels": 6,
+      "long_term_monthly_reels": 8
+    },
+    "month": "2026-12",
+    "rowCount": 7,
+    "overrideCount": null,
+    "extraCount": 1,
+    "sourceCount": 2,
+    "page": 1,
+    "pageCount": 2,
+    "canFill": true,
+    "rows": [
+      {
+        "can_edit": true,
+        "position": 1,
+        "recording_name": "Clip, photos and a video",
+        "recorded_at": "2026-12-06",
+        "editing": true,
+        "posted": true,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": false,
+        "extra": false,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 9,
+            "actor": "Karo Test",
+            "avatar": null,
+            "changes": {
+              "editing": {
+                "before": false,
+                "after": true
+              },
+              "posted": {
+                "before": false,
+                "after": true
+              }
+            }
+          },
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      },
+      {
+        "can_edit": true,
+        "position": 2,
+        "recording_name": "Winter coffee",
+        "recorded_at": "2026-12-20",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": false,
+        "extra": false,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      },
+      {
+        "can_edit": true,
+        "position": 3,
+        "recording_name": "بەفری یەکەم لە شار",
+        "recorded_at": "2026-12-18",
+        "editing": true,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": false,
+        "extra": false,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 9,
+            "actor": "Karo Test",
+            "avatar": null,
+            "changes": {
+              "editing": {
+                "before": false,
+                "after": true
+              }
+            }
+          },
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      },
+      {
+        "can_edit": true,
+        "position": 4,
+        "recording_name": "Opening night",
+        "recorded_at": "2026-12-15",
+        "editing": false,
+        "posted": false,
+        "cancelled": true,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": false,
+        "extra": false,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 8,
+            "actor": "Lana Test",
+            "avatar": null,
+            "changes": {
+              "cancelled": {
+                "before": false,
+                "after": true
+              }
+            }
+          },
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      },
+      {
+        "can_edit": true,
+        "position": 5,
+        "recording_name": "",
+        "recorded_at": "",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 0,
+        "archived": false,
+        "extra": false,
+        "editor_name": null,
+        "editor_avatar": null,
+        "activity": [],
+        "saved_at": null
+      },
+      {
+        "can_edit": true,
+        "position": 6,
+        "recording_name": "",
+        "recorded_at": "",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 0,
+        "archived": false,
+        "extra": false,
+        "editor_name": null,
+        "editor_avatar": null,
+        "activity": [],
+        "saved_at": null
+      },
+      {
+        "can_edit": true,
+        "position": 7,
+        "recording_name": "Extra slide",
+        "recorded_at": "2026-12-12",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": false,
+        "extra": true,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      },
+      {
+        "can_edit": false,
+        "position": 8,
+        "recording_name": "Old plan",
+        "recorded_at": "2026-12-02",
+        "editing": true,
+        "posted": false,
+        "cancelled": false,
+        "editing_at": null,
+        "posted_at": null,
+        "cancelled_at": null,
+        "notes": "",
+        "version": 1,
+        "archived": true,
+        "extra": false,
+        "editor_name": "Karo Test",
+        "editor_avatar": null,
+        "activity": [
+          {
+            "actor_id": 7,
+            "actor": "Rona Test",
+            "avatar": null,
+            "changes": {
+              "recording_name": {
+                "before": "",
+                "after": "x"
+              },
+              "recorded_at": {
+                "before": "",
+                "after": "2026-12-20"
+              }
+            }
+          }
+        ],
+        "saved_at": "2026-12-21 10:00"
+      }
+    ],
+    "allXams": [
+      {
+        "month": "2026-11",
+        "position": 7,
+        "recording_name": "First snow",
+        "recorded_at": null,
+        "editing": true,
+        "posted": false,
+        "cancelled": false,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 1,
+        "recording_name": "Clip, photos and a video",
+        "recorded_at": "2026-12-06",
+        "editing": true,
+        "posted": true,
+        "cancelled": false,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 2,
+        "recording_name": "Winter coffee",
+        "recorded_at": "2026-12-20",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 3,
+        "recording_name": "بەفری یەکەم لە شار",
+        "recorded_at": "2026-12-18",
+        "editing": true,
+        "posted": false,
+        "cancelled": false,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 4,
+        "recording_name": "Opening night",
+        "recorded_at": "2026-12-15",
+        "editing": false,
+        "posted": false,
+        "cancelled": true,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 7,
+        "recording_name": "Extra slide",
+        "recorded_at": "2026-12-12",
+        "editing": false,
+        "posted": false,
+        "cancelled": false,
+        "archived": false,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      },
+      {
+        "month": "2026-12",
+        "position": 8,
+        "recording_name": "Old plan",
+        "recorded_at": "2026-12-02",
+        "editing": true,
+        "posted": false,
+        "cancelled": false,
+        "archived": true,
+        "page": 1,
+        "editor_name": null,
+        "recorded_by": null
+      }
+    ]
+  }
+}

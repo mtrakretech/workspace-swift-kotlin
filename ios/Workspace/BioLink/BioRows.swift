@@ -149,15 +149,14 @@ private struct TimeRow: View {
     }
 
     private func picker(_ title: String, _ time: String, _ set: @escaping (String) -> Void) -> some View {
-        DatePicker(
-            title,
-            selection: Binding {
+        DateWords(
+            title: title,
+            date: Binding {
                 ErbilTime.calendar.date(bySettingHour: Int(time.prefix(2)) ?? 0, minute: Int(time.suffix(2)) ?? 0, second: 0, of: Day(at: .now).start) ?? .now
             } set: { date in
                 let parts = ErbilTime.calendar.dateComponents([.hour, .minute], from: date)
                 set(String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0))
-            }, displayedComponents: .hourAndMinute
-        ).labelsHidden().environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+            }, parts: .hourAndMinute)
     }
 }
 

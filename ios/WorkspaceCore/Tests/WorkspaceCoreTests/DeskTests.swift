@@ -6,7 +6,7 @@ struct DeskTests {
     @Test func aSharedAccount() throws {
         struct Page: Decodable { var items: [Login] }
         let items = try Fixtures.read("ios-passwords", as: Page.self).items
-        #expect(items[0].icon == "https://photos.example.com/favicon.ico" && items[1].icon == nil)
+        #expect(SiteAddress.origin(items[0].url)?.absoluteString == "https://photos.example.com/" && SiteAddress.origin(items[1].url) == nil)
         #expect(items[1].twoFactor.isEmpty && items[1].body["codes"] == .null)
         var new = Login()
         (new.name, new.url) = (" Shop ", "shop.example.com")

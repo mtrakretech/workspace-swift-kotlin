@@ -79,17 +79,20 @@ public struct Weather: Decodable, Sendable {
 }
 
 public enum Sky: Sendable {
-    case clear, partlyCloudy, cloudy, fog, drizzle, rain, thunder, snow, wind
+    case clear, partlyCloudy, cloudy, fog, drizzle, rain, thunder, snow, wind, unknown
 
     public init(_ conditionCode: String) {
         let code = conditionCode.lowercased()
         func has(_ words: String...) -> Bool { words.contains(where: code.contains) }
         self =
-            if has("thunder") || (has("storm") && !has("snow")) { .thunder } else if has("snow", "flurr", "sleet", "blizzard", "ice", "frigid", "wintry", "hail") {
+            if has("thunder", "hurricane", "hail") || (has("storm") && !has("snow")) { .thunder } else if has("snow", "flurr", "blizzard", "frigid", "wintry") {
                 .snow
-            } else if has("drizzle") { .drizzle } else if has("rain", "shower") { .rain } else if has("fog", "haze", "smok", "dust") { .fog } else if has("wind", "breez") {
+            } else if has("drizzle") { .drizzle } else if has("rain", "shower", "sleet") { .rain } else if has("fog", "haze", "smok", "dust") { .fog } else if has("wind", "breez")
+            {
                 .wind
-            } else if has("partly", "mostlyclear", "mostlysunny") { .partlyCloudy } else if has("cloud", "overcast") { .cloudy } else { .clear }
+            } else if has("partly", "mostlyclear", "mostlysunny") { .partlyCloudy } else if has("cloud", "overcast") { .cloudy } else if has("clear", "sun", "hot") {
+                .clear
+            } else { .unknown }
     }
 
     /// `CloudyThenRain` as a person reads it.

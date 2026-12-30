@@ -8,6 +8,8 @@ final class ReportsModel {
     private(set) var range = DayRange(.now)
     private(set) var clientId: Int?
     private(set) var page: Remote<ReportPage>
+    /// The numbers of the last choice are still there, so the new ones can roll out of them.
+    private(set) var isStale = false
     let late: Remote<LateWorkPage>
     /// They stay while the numbers of the next choice are on their way.
     private(set) var clients: [ReportPage.Choice] = []
@@ -21,8 +23,12 @@ final class ReportsModel {
     }
 
     func open() async {
-        await page.refresh()
-        if let known = page.value?.clients { clients = known }
+        let asked = page
+        await asked.refresh()
+        // Another month may have been chosen in the meantime.
+        guard asked === page else { return }
+        if asked.error == nil { isStale = false }
+        if let known = asked.value?.clients { clients = known }
     }
 
     func choose(_ range: DayRange) { choose(range, clientId) }
@@ -32,7 +38,9 @@ final class ReportsModel {
         guard range != self.range || client != clientId else { return }
         (self.range, clientId) = (range, client)
         let workspace = person.workspace
-        page = Remote(person.app) { try await workspace.report(from: range.from, through: range.to, client: client) }
+        let last = page.value
+        page = Remote(person.app, kept: last) { try await workspace.report(from: range.from, through: range.to, client: client) }
+        isStale = last != nil
         Task { await open() }
     }
 

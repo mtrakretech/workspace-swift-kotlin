@@ -7,6 +7,8 @@ import WorkspaceCore
 final class ProductionModel {
     private(set) var range = DayRange(.now)
     private(set) var board: Remote<ProductionBoard>
+    /// The video that was pressed in a queue. The client's page opens at its row.
+    @ObservationIgnored var aim: WaitingVideo?
     @ObservationIgnored private var client: ClientProduction?
     @ObservationIgnored private unowned let person: SignedIn
 
@@ -40,6 +42,11 @@ final class ProductionModel {
         let opened = ClientProduction(person: person, id: id, month: month ?? Month.now.text)
         client = opened
         return opened
+    }
+
+    func takeAim(_ client: Int) -> WaitingVideo? {
+        defer { aim = nil }
+        return aim?.clientId == client ? aim : nil
     }
 
     /// Somebody changed a row somewhere.

@@ -5,23 +5,37 @@ import WorkspaceCore
 struct ClientsView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
     @State private var search = ""
     @State private var editing: ClientDraft?
     @State private var deleting: Client?
+    @State private var opened: Int?
+    @State private var opening: Task<Void, Never>?
+    @State private var isSeen = false
+    @State private var arrivals = FolderArrivals()
 
     var body: some View {
         let remote = person.clients.page
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 if let page = remote.value {
                     if let problem = remote.error { OldNews(problem: problem) }
                     let fitting = page.clients.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
-                    if page.clients.isEmpty { Quiet(icon: "folder", title: "No clients yet") }
+                    if !person.access.isClient { bar(page.clients.count) }
+                    if page.clients.isEmpty {
+                        Quiet(icon: "folder", title: "No clients yet")
+                    } else if fitting.isEmpty {
+                        Quiet(icon: "magnifyingglass", title: "Nothing fits that")
+                    }
                     ForEach([true, false], id: \.self) { active in
                         let group = fitting.filter { $0.isActive == active }
                         if !group.isEmpty {
-                            if !person.access.isClient { SectionTitle(text: active ? "Active clients" : "Inactive clients", count: group.count) }
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 14)], spacing: 16) { ForEach(group) { folder($0, page) } }
+                            if !person.access.isClient { heading(active ? "Active clients" : "Inactive clients", group.count) }
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 24)], spacing: 24) {
+                                ForEach(Array(group.enumerated()), id: \.element.id) { folder($1, page, $0) }
+                            }
+                            .padding(.bottom, 16)
                         }
                     }
                 } else if let problem = remote.error {
@@ -35,7 +49,6 @@ struct ClientsView: View {
         .searchable(text: $search, prompt: "Client")
         .refreshable { await remote.refresh() }
         .navigationTitle("Client Assets")
-        .toolbar { if person.access.isAdmin { ToolbarItem(placement: .topBarTrailing) { Button("New client", systemImage: "plus") { editing = ClientDraft() } } } }
         .sheet(item: $editing) { ClientForm(draft: $0) }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "")?",
@@ -51,75 +64,88 @@ struct ClientsView: View {
             Text("Its tasks are deleted too, and nobody can bring them back.")
         }
         .task { await remote.refresh() }
+        // Whoever comes back sees the folder close again.
+        .onAppear { (isSeen, opened) = (true, nil) }
+        .onDisappear {
+            isSeen = false
+            opening?.cancel()
+        }
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: opened) { _, now in now != nil }
+        #if DEBUG
+        .onChange(of: Demo.cards.folder, initial: true) { _, id in
+            guard let id, let page = remote.value, let client = page.clients.first(where: { $0.id == id }) else { return }
+            Demo.cards.folder = nil
+            if Demo.cards.isFolderHeld { opened = id } else { press(client, page.filled(client).count) }
+        }
+        #endif
     }
 
-    private func folder(_ client: Client, _ page: ClientsPage) -> some View {
-        let count = page.filled(client).count
-        return Button {
-            navigator.open(.client(id: client.id))
-        } label: {
-            FolderCard(color: client.isActive ? Color(server: client.primaryColor) ?? Color(hex: 0x303036) : Color(hex: 0x303036)) {
-                Logo(address: client.logoUrl, name: client.name, size: 58)
-                Spacer(minLength: 8)
-                Words(client.name).font(.strong).lineLimit(1)
-                Text(count == 0 ? "Empty" : count == 1 ? "1 folder in use" : "\(count) folders in use").font(.small).foregroundStyle(.white.opacity(0.7))
-            }
-            .overlay(alignment: .topTrailing) { Unread(count: person.updates.value?.clients["\(client.id)"] ?? 0).padding(8) }
-        }
-        .buttonStyle(.press)
-        .contextMenu {
+    private func bar(_ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(count == 1 ? "1 client" : "\(count) clients").font(.small).foregroundStyle(Look.quiet).contentTransition(.numericText())
             if person.access.isAdmin {
+                Button {
+                    editing = ClientDraft()
+                } label: {
+                    Text("+ New Client").font(.viola(14, .semibold)).foregroundStyle(Color(hex: 0x211B0F)).frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Look.cream, in: .rect(cornerRadius: 11))
+                }
+                .buttonStyle(.press).accessibilityLabel("New client")
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(hex: 0x161616), in: .rect(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.08)) }
+    }
+
+    private func heading(_ title: String, _ count: Int) -> some View {
+        HStack(spacing: 9) {
+            Text(title).font(.viola(15, .bold))
+            Text("\(count)").font(.viola(13, .medium)).foregroundStyle(Color(hex: 0xAAAAB3))
+            Rectangle().fill(.white.opacity(0.106)).frame(height: 1)
+        }
+        .padding(.top, 14).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+
+    private func folder(_ client: Client, _ page: ClientsPage, _ place: Int) -> some View {
+        let sections = page.filled(client)
+        return ClientFolder(
+            client: client, sections: sections, unread: person.updates.value?.clients["\(client.id)"] ?? 0, isOpen: opened == client.id, isSeen: isSeen,
+            open: { press(client, sections.count) }, choose: { go(.clientFiles(id: client.id, section: $0)) }
+        ) {
+            if person.access.isAdmin {
+                Button("Manage files", systemImage: "folder") { go(.client(id: client.id)) }
                 Button("Edit client", systemImage: "pencil") { editing = ClientDraft(client) }
                 Button("Delete client", systemImage: "trash", role: .destructive) { deleting = client }
             }
         }
+        .modifier(FolderArriving(id: client.id, place: place, arrivals: arrivals))
+        // Its labels fly over the folders around it.
+        .zIndex(opened == client.id ? 2 : 0)
+    }
+
+    /// The folder opens first, and the client follows when the last label is out. A second press does not wait for that.
+    private func press(_ client: Client, _ labels: Int) {
+        let place = Place.client(id: client.id)
+        guard opened != client.id, !isCalm, !isSpoken else { return go(place) }
+        opening?.cancel()
+        opened = client.id
+        let tab = navigator.tab
+        opening = Task {
+            try? await Task.sleep(for: FolderMotion.whole(labels))
+            // The person may have gone somewhere else meanwhile.
+            guard !Task.isCancelled, navigator.tab == tab, navigator.stacks[tab]?.last == .clients else { return }
+            go(place)
+        }
+    }
+
+    private func go(_ place: Place) {
+        opening?.cancel()
+        navigator.open(place)
     }
 }
 
 extension ClientDraft: @retroactive Identifiable {}
-
-/// A paper folder: a darker back with its tab, and the front leaning over it.
-struct FolderCard<Content: View>: View {
-    var color: Color
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 14).padding(.bottom, 12).padding(.top, 40)
-            .frame(maxWidth: .infinity, minHeight: 178, maxHeight: 178, alignment: .topLeading)
-            .background {
-                ZStack {
-                    FolderBack().fill(color.mix(with: .black, by: 0.35))
-                    RoundedRectangle(cornerRadius: 22)
-                        .fill(
-                            LinearGradient(
-                                colors: [color.mix(with: Color(hex: 0x202127), by: 0.25), color.mix(with: Color(hex: 0x202127), by: 0.6)], startPoint: .top, endPoint: .bottom)
-                        )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 22).strokeBorder(
-                                LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom))
-                        }
-                        .padding(.top, 28)
-                }
-            }
-            .clipShape(.rect(cornerRadius: 22)).foregroundStyle(.white)
-    }
-}
-
-private nonisolated struct FolderBack: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let top: CGFloat = 18
-        path.move(to: .zero)
-        path.addLine(to: CGPoint(x: rect.width * 0.38, y: 0))
-        path.addCurve(to: CGPoint(x: rect.width * 0.54, y: top), control1: CGPoint(x: rect.width * 0.46, y: 0), control2: CGPoint(x: rect.width * 0.46, y: top))
-        path.addLine(to: CGPoint(x: rect.width, y: top))
-        path.addLine(to: CGPoint(x: rect.width, y: rect.height))
-        path.addLine(to: CGPoint(x: 0, y: rect.height))
-        path.closeSubpath()
-        return path
-    }
-}
 
 extension ClientSection {
     var icon: String {
@@ -152,6 +178,7 @@ struct ClientView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
     @State private var editing: ClientDraft?
+    @State private var printing: ClientDraft?
 
     var body: some View {
         let model = person.clients.client(id)
@@ -159,31 +186,16 @@ struct ClientView: View {
             if let page = model.page.value {
                 VStack(spacing: 16) {
                     if let problem = model.page.error { OldNews(problem: problem) }
-                    VStack(spacing: 8) {
-                        Logo(address: page.client.logoUrl, name: page.client.name, size: 108)
-                        Text(page.client.isActive ? "Active client" : "Inactive client").font(.small).foregroundStyle(page.client.isActive ? Look.done : Look.quiet)
-                        if let words = page.client.description, !words.isEmpty { Words(words).font(.note).foregroundStyle(Look.quiet).multilineTextAlignment(.center).lineLimit(3) }
-                    }
-                    .padding(.vertical, 8)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 12)], spacing: 12) {
+                    header(page.client)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 220), spacing: 16)], spacing: 16) {
                         ForEach(ClientSection.allCases) { section in
                             let count = page.inside(section).count
                             Button {
                                 navigator.open(.clientFiles(id: id, section: section))
                             } label: {
-                                Panel {
-                                    HStack(alignment: .top) {
-                                        Image(systemName: section.icon).font(.system(size: 20)).foregroundStyle(section.color).frame(width: 46, height: 46).background(
-                                            section.color.opacity(0.14), in: .rect(cornerRadius: 16))
-                                        Spacer()
-                                        if count > 0 { Text("\(count)").font(.small).padding(.horizontal, 8).frame(minHeight: 22).background(Look.line, in: .capsule) }
-                                    }
-                                    Spacer(minLength: 14)
-                                    Text(section.rawValue).font(.title)
-                                }
-                                .foregroundStyle(.white).frame(height: 126)
+                                Subfolder(section: section, count: count)
                             }
-                            .buttonStyle(.press).accessibilityLabel("\(section.rawValue), \(count)")
+                            .buttonStyle(SubfolderStyle()).accessibilityLabel(count == 0 ? section.rawValue : "\(section.rawValue), \(count)")
                         }
                     }
                 }
@@ -202,31 +214,58 @@ struct ClientView: View {
             }
         }
         .sheet(item: $editing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0) }
+        .sheet(item: $printing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0, isPrintOnly: true) }
         .task { await model.open() }
+    }
+
+    private func header(_ client: Client) -> some View {
+        HStack(spacing: 12) {
+            Logo(address: client.logoUrl, name: client.name, size: 56).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Paragraph(client.name).font(.viola(21, .bold, .title2)).accessibilityAddTraits(.isHeader)
+                Text(client.isActive ? "Active client" : "Inactive client").font(.viola(13, .regular, .footnote)).foregroundStyle(Color(hex: 0xA1A1AA))
+            }
+            if person.access.isAdmin {
+                Button {
+                    printing = ClientDraft(client)
+                } label: {
+                    WebIcon.printer.line(20).foregroundStyle(Look.cream).frame(width: 44, height: 44)
+                        .background(Look.cream.opacity(0.08), in: .rect(cornerRadius: 11))
+                        .overlay { RoundedRectangle(cornerRadius: 11).strokeBorder(Look.cream.opacity(0.2)) }
+                }
+                .buttonStyle(.press).accessibilityLabel("Print settings")
+            }
+        }
+        .padding(18).background(Color(hex: 0x161616), in: .rect(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.1)) }
     }
 }
 
 /// A new client, or a change to one: name, plan, logo, and the colors of the printed calendar.
 struct ClientForm: View {
     @State var draft: ClientDraft
+    /// Only what the printed calendar needs: the logo and its colors.
+    var isPrintOnly = false
     @State private var logo: [Upload] = []
     @Environment(SignedIn.self) private var person
 
     var body: some View {
-        FormSheet(title: draft.id == nil ? "New client" : "Edit client", action: "Save", problem: { draft.problem }) {
+        FormSheet(title: isPrintOnly ? "Print settings" : draft.id == nil ? "New client" : "Edit client", action: "Save", problem: { draft.problem }) {
             try await person.workspace.save(draft)
             person.added(draft.id == nil ? "The client is added." : "The client is changed.")
             person.clients.page.refreshSoon()
         } content: {
-            Section {
-                TextField("Name", text: $draft.name).font(.text).named("Name")
-                TextField("Description", text: $draft.description, axis: .vertical).sided(like: draft.description).font(.text).lineLimit(2 ... 6).named("Description")
-                Toggle("Active client", isOn: $draft.isActive).font(.text)
-            }
-            Section("Planned for each month") {
-                number("Reels", $draft.reels)
-                number("Designs", $draft.designs)
-                number("Stories", $draft.stories)
+            if !isPrintOnly {
+                Section {
+                    TextField("Name", text: $draft.name).font(.text).named("Name")
+                    TextField("Description", text: $draft.description, axis: .vertical).sided(like: draft.description).font(.text).lineLimit(2 ... 6).named("Description")
+                    Toggle("Active client", isOn: $draft.isActive).font(.text)
+                }
+                Section("Planned for each month") {
+                    number("Reels", $draft.reels)
+                    number("Designs", $draft.designs)
+                    number("Stories", $draft.stories)
+                }
             }
             Section("Logo") { UploadRows(files: $logo, most: 1, picturesOnly: true) }
             Section("Colors of the printed calendar") {

@@ -13,11 +13,9 @@ struct ProfileView: View {
             VStack(spacing: 12) {
                 head
                 ProfileRow(icon: "person", title: "Personal Information", words: "Your name and contact details") { navigator.open(.personal) }
-                ProfileRow(icon: "alarm", title: "Reminders", words: "History, status and who set them") { navigator.open(.myReminders) }
                 if access.canOpen(.storyArchive) { row(.storyArchive, "clock.arrow.circlepath", "Stories archive", "Your old stories, only you can see them") }
 
                 title("Account preferences")
-                ProfileRow(icon: "globe", title: "Language", words: "English")
                 ProfileRow(icon: "lock", title: "Security", words: "Account password") { navigator.open(.security) }
                 ProfileRow(icon: "bell", title: "Notifications", words: "Device alerts and permissions") { navigator.open(.alerts) }
 
@@ -61,12 +59,7 @@ struct ProfileView: View {
             Button {
                 navigator.open(.personal)
             } label: {
-                Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear)
-                    .overlay(alignment: .bottom) {
-                        Image(systemName: "pencil").font(.system(size: 15, weight: .medium)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 32).background(
-                            .black.opacity(0.45))
-                    }
-                    .clipShape(.circle)
+                Portrait(address: account.avatarUrl, name: account.name, size: 128, ring: .clear).contentShape(.circle)
             }
             .buttonStyle(.press).accessibilityLabel("Change your photo")
             .padding(.top, 40)

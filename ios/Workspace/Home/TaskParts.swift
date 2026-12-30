@@ -2,41 +2,111 @@ import QuickLook
 import SwiftUI
 import WorkspaceCore
 
+/// One piece of work on its day, in the colour of its state, with the two marks a person can set on it.
 struct TaskRow: View {
     var task: WorkspaceTask
+    var phase: TaskPhase
     var showsPeople: Bool
-    /// On the calendar a task has a state for each of its days.
-    var status: TaskStatus?
+    /// The colour of a kind of work without one.
+    var plain: Color
+    var finish: () -> Void
     var open: () -> Void
+    @State private var isPublishing = false
+    @Environment(SignedIn.self) private var person
 
     var body: some View {
-        let isDone = status.map { $0 == .completed } ?? task.isDone
-        Button(action: open) {
-            Panel(padding: 12) {
+        let state = task.state(phase), isPublished = task.isPublished
+        HStack(spacing: 6) {
+            Button(action: open) {
                 HStack(spacing: 12) {
-                    Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 46)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Words(task.clientName).font(.title).foregroundStyle(.white).lineLimit(1)
-                        if showsPeople, !task.people.isEmpty {
-                            HStack(spacing: 8) {
-                                Faces(people: task.people.map { ($0.name, $0.avatarUrl) })
+                    Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 42)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Words(task.clientName).font(.strong).foregroundStyle(.white).lineLimit(1)
+                        HStack(spacing: 7) {
+                            KindTag(type: task.workType, plain: plain)
+                            if showsPeople, !task.people.isEmpty {
+                                Faces(people: task.people.map { ($0.name, $0.avatarUrl) }, size: 24)
                                 if task.people.count == 1 { Words(task.people[0].name).font(.small).foregroundStyle(Look.quiet).lineLimit(1) }
                             }
                         }
                     }
                     Spacer(minLength: 0)
-                    KindTag(type: task.workType)
                 }
-                .finished(isDone)
+                .padding(.leading, 12).padding(.vertical, 12).contentShape(.rect).accessibilityElement(children: .combine).accessibilityValue(state.words)
             }
+            .buttonStyle(.press)
+            HStack(spacing: 0) {
+                if phase == .post, task.canPublish {
+                    Mark(icon: isPublished ? "checkmark" : "paperplane", color: Color(hex: 0x20D997), isSet: isPublished) {
+                        guard !isPublishing else { return }
+                        isPublishing = true
+                        Task {
+                            await person.publish(task, !isPublished)
+                            isPublishing = false
+                        }
+                    }
+                    .opacity(isPublishing ? 0.5 : 1).accessibilityLabel(isPublished ? "Published. Mark as not published" : "Mark as published")
+                }
+                if task.openSteps.contains(phase) { Mark(icon: "checkmark", color: Look.design, action: finish).accessibilityLabel("Mark as done") }
+            }
+            .padding(.trailing, 8)
         }
-        .buttonStyle(.press)
+        .surface(of: state, radius: 18)
+    }
+
+    private struct Mark: View {
+        var icon: String
+        var color: Color
+        var isSet = false
+        var action: () -> Void
+
+        var body: some View {
+            Button(action: action) {
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(color).frame(width: 36, height: 36)
+                    .background(color.opacity(isSet ? 0.19 : 0.1), in: .circle).overlay { Circle().strokeBorder(color.opacity(isSet ? 0.53 : 0.33)) }
+                    .frame(width: 44, height: 44).contentShape(.circle)
+            }
+            .buttonStyle(.press)
+        }
     }
 }
 
-extension View {
-    /// Finished work stays readable and steps back: no colour and half as bright, as on the website.
-    func finished(_ isDone: Bool) -> some View { grayscale(isDone ? 1 : 0).opacity(isDone ? 0.45 : 1).accessibilityValue(isDone ? "Done" : "") }
+/// Asks once before a step is finished, with a note and, on the day of posting, a word to the content writers.
+struct FinishSheet: View {
+    var task: WorkspaceTask
+    var phase: TaskPhase
+    @State private var note: String
+    @State private var tellsWriters = false
+    @State private var isBusy = false
+    @Environment(SignedIn.self) private var person
+    @Environment(\.dismiss) private var dismiss
+
+    init(task: WorkspaceTask, phase: TaskPhase) {
+        (self.task, self.phase) = (task, phase)
+        note = task.notes ?? ""
+    }
+
+    var body: some View {
+        FittedSheet {
+            HStack(spacing: 14) {
+                Logo(address: task.client?.mainLogoUrl, name: task.clientName, size: 50)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(phase == .prepare ? "Preparing is done" : phase == .production ? "Production is done" : "Mark as done").font(.heading)
+                    Words(task.clientName).font(.note).foregroundStyle(Look.quiet).lineLimit(1)
+                }
+            }
+            Inset { TextField("Add a note…", text: $note, axis: .vertical).sided(like: note).font(.text).lineLimit(3 ... 8).named("Note, if you like") }
+            if phase == .post { Inset { Toggle("Notify content writers", isOn: $tellsWriters).font(.text).tint(Look.done) } }
+            MainButton(title: "Confirm", icon: "checkmark", isBusy: isBusy) {
+                isBusy = true
+                Task {
+                    if await person.finish(task, phase, notes: note, tellTeam: phase == .post && tellsWriters) { dismiss() }
+                    isBusy = false
+                }
+            }
+        }
+        .interactiveDismissDisabled(isBusy)
+    }
 }
 
 struct ReminderRow: View {
@@ -82,6 +152,7 @@ struct FittedSheet<Content: View>: View {
                     height = $0
                 }
         }
+        .environment(\.fieldFill, .white.opacity(0.07))
         .scrollBounceBehavior(.basedOnSize).presentationDetents([.height(height), .large]).presentationDragIndicator(.visible)
     }
 }
@@ -116,7 +187,7 @@ struct TaskSheet: View {
             }
             days
             if person.access.seesTeamDetails { team }
-            if task.workType?.kind == .design, task.status(.post) == .completed, task.canEdit {
+            if task.canPublish {
                 Inset {
                     Toggle(
                         "Published",

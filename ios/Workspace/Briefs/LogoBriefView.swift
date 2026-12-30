@@ -556,14 +556,13 @@ struct MomentRow: View {
             }
         ).tint(Look.cream)
         if let now = moment {
-            DatePicker(
-                "Until",
-                selection: Binding {
+            DateRow(
+                title: "Until",
+                date: Binding {
                     now
                 } set: {
                     moment = $0
-                }
-            ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+                }, parts: [.date, .hourAndMinute])
         }
     }
 }

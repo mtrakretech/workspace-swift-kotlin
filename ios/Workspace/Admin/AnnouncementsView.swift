@@ -195,14 +195,13 @@ struct DailyMessagesView: View {
                     Section {
                         Toggle(isOn: bind.enabled) { Words(messages[one].title).font(.strong) }.tint(Look.gold)
                         if messages[one].enabled {
-                            DatePicker(
-                                "Goes out at",
-                                selection: Binding {
+                            DateRow(
+                                title: "Goes out at",
+                                date: Binding {
                                     time(messages[one].time)
                                 } set: {
                                     bind.wrappedValue.time = words($0)
-                                }, displayedComponents: .hourAndMinute
-                            ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+                                }, parts: .hourAndMinute)
                             Picker("To", selection: bind.role) { ForEach(DailyMessage.groups, id: \.id) { Text($0.title).tag($0.id) } }
                             TextField("Title", text: bind.title).sided(like: messages[one].title).named("Title")
                             TextField("Message", text: bind.description, axis: .vertical).sided(like: messages[one].description)

@@ -343,10 +343,13 @@ struct OldNews: View {
 
 struct KindTag: View {
     var type: WorkType?
+    /// For a kind of work that has no colour of its own.
+    var plain = Look.quiet
     var body: some View {
-        let kind = type?.kind ?? .other
-        Label(type?.shownName ?? "Task", systemImage: kind.icon).labelStyle(TightLabel()).font(.small).lineLimit(1).foregroundStyle(kind.color)
-            .padding(.horizontal, 10).padding(.vertical, 6).background(kind.color.opacity(0.14), in: .capsule).fixedSize()
+        let accent = type.map { $0.accent == Look.quiet ? plain : $0.accent } ?? plain
+        Text((type?.shownName ?? "Task").sided).font(.viola(12, .semibold, .caption1)).lineLimit(1).foregroundStyle(accent)
+            .padding(.horizontal, 8).padding(.vertical, 4).background(accent.opacity(0.1), in: .rect(cornerRadius: 7))
+            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(accent.opacity(0.19)) }.fixedSize()
     }
 }
 

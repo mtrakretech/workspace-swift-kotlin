@@ -131,6 +131,8 @@ public struct WorkspaceTask: Decodable, Sendable, Identifiable {
     public func isFor(_ personId: Int) -> Bool { userId == personId || assignees.contains { $0.id == personId } }
     public func status(_ phase: TaskPhase) -> TaskStatus { phases?[phase.rawValue].flatMap(TaskStatus.init) ?? .pending }
 
+    func mayFinish(_ phase: TaskPhase) -> Bool { canComplete.contains(phase.rawValue) }
+
     /// The steps this person can finish now, in the order the work happens.
     public var openSteps: [TaskPhase] {
         let steps: [TaskPhase] =
@@ -142,7 +144,7 @@ public struct WorkspaceTask: Decodable, Sendable, Identifiable {
             // The server has no way to finish a CGI day any more; old tasks still show it.
             case .cgi: []
             }
-        return steps.filter { canComplete.contains($0.rawValue) && status($0) == .pending }
+        return steps.filter { mayFinish($0) && status($0) == .pending }
     }
 }
 
@@ -265,9 +267,12 @@ public struct CalendarPage: Decodable, Sendable {
     /// The one client this month is about, with the colours for printing.
     public var previewClient: ClientRef?
     @Fallback<Empty<PastImport>> public var recentScheduleImports: [PastImport]
+    @PhpMap private var settings: [String: JSON]
+    /// The colour an administrator chose for the day of posting.
+    public var postColor: String? { settings["day_color_post"]?.words }
 
     enum CodingKeys: String, CodingKey {
-        case year, month, entries = "calendarOccurrencesByDate", days = "dayTasksByDate", calendarReminders, selectedUserId, selectedClientId
+        case settings, year, month, entries = "calendarOccurrencesByDate", days = "dayTasksByDate", calendarReminders, selectedUserId, selectedClientId
         case employees, clientPreviewClients, clients, workTypes, assignmentRoles, canCreateTasks, canFilterOverview, previewClient, recentScheduleImports
     }
 

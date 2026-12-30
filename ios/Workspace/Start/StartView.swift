@@ -5,7 +5,7 @@ import WorkspaceCore
 /// The steps before a person is in: sign in, a new account with its code and photo, and a forgotten password.
 @Observable
 final class StartModel {
-    enum Step { case welcome, signIn, signUp, signUpCode, forgot, forgotCode }
+    enum Step: String { case welcome, signIn, signUp, signUpCode, forgot, forgotCode }
 
     private(set) var step: Step
     var name = ""
@@ -137,6 +137,9 @@ struct StartView: View {
         }
         .animation(.smooth(duration: 0.3), value: model?.step)
         .onAppear { if model == nil { model = StartModel(app) } }
+        #if DEBUG
+        .task { await Demo.tour { if let step = StartModel.Step(rawValue: $0) { model?.go(step) } } }
+        #endif
     }
 }
 
@@ -164,17 +167,13 @@ struct StartForm: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if model.step != .signIn {
-                    Button("Back", systemImage: "chevron.left") { model.back() }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
-                } else {
-                    Color.clear.frame(height: 44)
+            VStack(spacing: 20) {
+                brand
+                VStack(spacing: 8) {
+                    if let title = heading.title { Text(title).font(.viola(29, .semibold, .largeTitle)).tracking(-0.6) }
+                    Text(heading.words).font(.note).foregroundStyle(Color(hex: 0xA5A8B2))
                 }
-                Image(.wordmark).resizable().scaledToFit().frame(height: 26).accessibilityLabel("Viola")
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(heading.title).font(.hero)
-                    Text(heading.words).font(.text).foregroundStyle(Look.quiet)
-                }
+                .multilineTextAlignment(.center)
                 if let problem = model.problem {
                     Message(text: problem, isProblem: true)
                 } else if let good = model.notice ?? (model.step == .signIn ? notice : nil) {
@@ -182,17 +181,34 @@ struct StartForm: View {
                 }
                 fields
             }
-            .padding(24).frame(maxWidth: 480).frame(maxWidth: .infinity)
+            .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
+            .id(model.step).modifier(Entering())
+        }
+        // In the middle while there is room, as on the website.
+        .defaultScrollAnchor(.center, for: .alignment)
+        .safeAreaInset(edge: .top, alignment: .leading) {
+            if model.step != .signIn {
+                Button("Back", systemImage: "chevron.left") { model.back() }.labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                    .padding(.horizontal, 20)
+            }
         }
         .scrollDismissesKeyboard(.interactively).scrollBounceBehavior(.basedOnSize)
         .animation(.smooth(duration: 0.25), value: model.problem)
         .sensoryFeedback(.error, trigger: model.problem) { _, now in now != nil }
     }
 
-    private var heading: (title: String, words: String) {
+    private var brand: some View {
+        VStack(spacing: 10) {
+            ViolaLogo().fill(Look.cream).frame(width: 44, height: 44)
+            Text("VIOLA WORKSPACE").font(.viola(10, .semibold, .caption2)).tracking(2).foregroundStyle(Look.cream)
+        }
+        .padding(.bottom, 4).accessibilityElement(children: .ignore).accessibilityLabel("Viola Workspace")
+    }
+
+    private var heading: (title: String?, words: String) {
         switch model.step {
-        case .welcome, .signIn: ("Welcome back", "Sign in to your workspace.")
-        case .signUp: ("Create your account", "An administrator says yes before you can come in.")
+        case .welcome, .signIn: ("Sign in to Viola", "Sign in to continue to your workspace.")
+        case .signUp: (nil, "Create an account to access your workspace.")
         case .signUpCode: ("Check your email", "We sent four digits to \(model.email).")
         case .forgot: ("Forgot your password?", "We send four digits to your email.")
         case .forgotCode: ("Choose a new password", "Enter the four digits from the email first.")
@@ -210,18 +226,24 @@ struct StartForm: View {
         case .welcome, .signIn:
             emailField(.username, then: .password)
             secret("Password", $model.password, .password, .password, done: act(model.signIn))
-            Button("Forgot password?") { model.go(.forgot) }.font(.strong).foregroundStyle(Look.cream).frame(maxWidth: .infinity, alignment: .trailing)
+            Button {
+                model.go(.forgot)
+            } label: {
+                Text("Forgot password?").font(.viola(13, .regular, .footnote)).foregroundStyle(Color(hex: 0xB4B0BB)).frame(minHeight: 44).contentShape(.rect)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing).padding(.vertical, -14)
             MainButton(title: "Sign in", isBusy: model.isBusy, action: act(model.signIn))
-            Button("Create an account") { model.go(.signUp) }.font(.strong).foregroundStyle(Look.quiet).frame(maxWidth: .infinity)
+            QuietButton(title: "Create an account", tint: Look.cream) { model.go(.signUp) }
         case .signUp:
             photoPicker
-            Field(label: "Name") {
+            Field(label: "Name", radius: 12) {
                 TextField("First and last name", text: $model.name).textContentType(.name).focused($focus, equals: .name).submitLabel(.next).onSubmit { focus = .email }
             }
             emailField(.username, then: .password)
             secret("Password", $model.password, .newPassword, .password) { focus = .repeated }
             secret("Password again", $model.repeated, .newPassword, .repeated, done: act(model.signUp))
             MainButton(title: "Continue", isBusy: model.isBusy, action: act(model.signUp))
+            QuietButton(title: "Back to sign in", tint: Look.cream) { model.go(.signIn) }
         case .signUpCode:
             CodeBoxes(code: $model.code).onChange(of: model.code) { if model.code.count == 4 { act(model.confirmSignUp)() } }
             MainButton(title: "Confirm", isBusy: model.isBusy, action: act(model.confirmSignUp))
@@ -238,14 +260,16 @@ struct StartForm: View {
     }
 
     private func emailField(_ type: UITextContentType, then next: Place?, done: @escaping () -> Void = {}) -> some View {
-        Field(label: "Email") {
+        Field(label: "Email", radius: 12) {
             TextField("you@example.com", text: $model.email).textContentType(type).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focus, equals: .email).submitLabel(next == nil ? .go : .next).onSubmit { if let next { focus = next } else { done() } }
         }
     }
 
     private func secret(_ label: String, _ text: Binding<String>, _ type: UITextContentType, _ place: Place, done: @escaping () -> Void) -> some View {
-        Field(label: label) { SecretInput(text: text).textContentType(type).focused($focus, equals: place).submitLabel(.go).onSubmit(done) }
+        Field(label: label, radius: 12) {
+            SecretInput(text: text, prompt: label == "Password" ? "Enter your password" : "").textContentType(type).focused($focus, equals: place).submitLabel(.go).onSubmit(done)
+        }
     }
 
     private var photoPicker: some View {
@@ -258,27 +282,46 @@ struct StartForm: View {
     }
 }
 
+/// Rises into its place once, as the website's sign-in does.
+private struct Entering: ViewModifier {
+    @State private var isHere = false
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+
+    func body(content: Content) -> some View {
+        content.opacity(isHere ? 1 : 0).scaleEffect(isHere || isCalm ? 1 : 0.97).offset(y: isHere || isCalm ? 0 : 12)
+            .onAppear { withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.32)) { isHere = true } }
+    }
+}
+
+extension EnvironmentValues {
+    /// What a field is filled with. On a glass sheet the dark one of the screens looks like a hole.
+    @Entry var fieldFill = Color(hex: 0x141517)
+}
+
 /// A field with its name above it, as on the website.
 struct Field<Input: View>: View {
     var label: String
+    var radius: CGFloat = 18
     @ViewBuilder var input: Input
+    @Environment(\.fieldFill) private var fill
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.small).foregroundStyle(Look.quiet)
-            input.font(.text).padding(.horizontal, 16).frame(minHeight: 54).background(Color(hex: 0x141517), in: .rect(cornerRadius: 18))
-                .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Look.line) }
+            input.font(.text).padding(.horizontal, 16).frame(minHeight: 54).background(fill, in: .rect(cornerRadius: radius))
+                .overlay { RoundedRectangle(cornerRadius: radius).strokeBorder(Look.line) }
         }
     }
 }
 
 struct SecretInput: View {
     @Binding var text: String
+    var prompt = ""
     @State private var isShown = false
 
     var body: some View {
         HStack {
-            Group { if isShown { TextField("", text: $text) } else { SecureField("", text: $text) } }.textInputAutocapitalization(.never).autocorrectionDisabled()
+            Group { if isShown { TextField(prompt, text: $text) } else { SecureField(prompt, text: $text) } }.textInputAutocapitalization(.never).autocorrectionDisabled()
             Button(isShown ? "Hide password" : "Show password", systemImage: isShown ? "eye.slash" : "eye") { isShown.toggle() }.labelStyle(.iconOnly).foregroundStyle(Look.quiet)
         }
     }
@@ -331,21 +374,22 @@ struct ApprovalView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        Panel(padding: 24) {
-            HStack(spacing: 14) {
-                person(session.pendingUser, "You")
-                ProgressView().controlSize(.large).tint(Look.cream)
-                person(session.administrator, "Administrator")
+        VStack(spacing: 20) {
+            Transfer(person: session.pendingUser, administrator: session.administrator)
+            Rectangle().fill(.white.opacity(0.06)).frame(height: 1)
+            VStack(spacing: 6) {
+                Text("Waiting for approval").font(.viola(21, .semibold, .title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                Text("Your email is verified. An administrator will review your account, and this opens by itself.").font(.note).foregroundStyle(Color(hex: 0xA5A8B2))
             }
-            .frame(maxWidth: .infinity).padding(.bottom, 24)
-            VStack(spacing: 8) {
-                Text("Waiting for approval").font(.heading)
-                Text("Your email is confirmed. An administrator will look at your account, and this opens by itself.").font(.note).foregroundStyle(Look.quiet)
-            }
-            .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.bottom, 20)
+            .multilineTextAlignment(.center)
             QuietButton(title: "Sign out", action: app.signOut)
         }
-        .frame(maxWidth: 440).padding(24)
+        .padding(.horizontal, 18).padding(.vertical, 24).background(Color(hex: 0x101418), in: .rect(cornerRadius: 20))
+        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color(hex: 0x2B3037)) }
+        .modifier(Entering()).frame(maxWidth: 390).padding(24)
+        #if DEBUG
+        .task { await Demo.tour { _ in } }
+        #endif
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
@@ -353,15 +397,97 @@ struct ApprovalView: View {
             }
         }
     }
+}
 
-    private func person(_ person: PersonCard?, _ role: String) -> some View {
-        let name = person?.name.isEmpty == false ? person!.name : "Viola"
-        return VStack(spacing: 6) {
-            Portrait(address: person?.avatarUrl, name: name, size: 68, ring: Look.cream)
-            Words(name).font(.strong).lineLimit(1)
-            Text(role).font(.small).foregroundStyle(Look.quiet)
+/// The new person and the administrator, with a light that runs round both photos and three signs that travel between them.
+private struct Transfer: View {
+    var person: PersonCard?
+    var administrator: PersonCard?
+    @Environment(\.accessibilityReduceMotion) private var still
+    private static let side: CGFloat = 60
+    private static let icons = ["message", "folder", "gearshape"]
+    private static let ease = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.4, y: 0), endControlPoint: UnitPoint(x: 0.6, y: 1))
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            one(person, "Your account", "Viola New User")
+            Color.clear.frame(width: 96, height: Self.side)
+            one(administrator, "Viola", "Administrator")
         }
-        .frame(width: 100)
+        .overlay(alignment: .top) {
+            GeometryReader { place in
+                let first = (place.size.width - 96) / 4
+                let road = first ... place.size.width - first
+                Path { path in
+                    path.move(to: CGPoint(x: road.lowerBound + Self.side / 2, y: Self.side / 2)); path.addLine(to: CGPoint(x: road.upperBound - Self.side / 2, y: Self.side / 2))
+                }
+                .stroke(.white.opacity(0.15))
+                TimelineView(.animation(paused: still)) { time in
+                    let now = time.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        if still {
+                            tile(Self.icons[1]).position(x: place.size.width / 2, y: Self.side / 2)
+                        } else {
+                            ForEach(0 ..< 2, id: \.self) { light(road, part: (now / 5 + Double($0) / 2).truncatingRemainder(dividingBy: 1)) }
+                            ForEach(0 ..< 3, id: \.self) { index in
+                                let part = (now / 4.8 + Double(index) / 3).truncatingRemainder(dividingBy: 1)
+                                let start = place.size.width / 2 - 48
+                                tile(Self.icons[index]).opacity(Self.between([(0, 0), (0.09, 1), (0.56, 1), (0.66, 0), (1, 0)], part))
+                                    .position(x: start + 96 * Self.ease.value(at: min(1, part / 0.66)), y: Self.side / 2)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: Self.side).accessibilityHidden(true)
+        }
+        .frame(maxWidth: 460)
+    }
+
+    private func one(_ person: PersonCard?, _ other: String, _ role: String) -> some View {
+        let name = person?.name.isEmpty == false ? person!.name : other
+        return VStack(spacing: 6) {
+            if role == "Administrator", person?.avatarUrl?.isEmpty != false {
+                ViolaLogo().fill(Look.cream).frame(width: Self.side * 0.48, height: Self.side * 0.48).frame(width: Self.side, height: Self.side)
+                    .background(Color(hex: 0x202425), in: .circle).overlay { Circle().strokeBorder(.white.opacity(0.11)) }.accessibilityHidden(true)
+            } else {
+                Portrait(address: person?.avatarUrl, name: name, size: Self.side, ring: .white.opacity(0.11)).accessibilityHidden(true)
+            }
+            Words(name).font(.strong).lineLimit(1)
+            Text(role).font(.viola(11, .regular, .caption2)).foregroundStyle(Color(hex: 0x96949B))
+        }
+        .frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+    }
+
+    private func tile(_ icon: String) -> some View {
+        Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Color(hex: 0xF4F2EC)).frame(width: 28, height: 28)
+            .background(Color(hex: 0x141617), in: .rect(cornerRadius: 9)).overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.14)) }
+    }
+
+    private func light(_ road: ClosedRange<CGFloat>, part: Double) -> some View {
+        Trail(road: road, radius: Self.side / 2).trim(from: max(0, part - 0.052), to: part)
+            .stroke(Look.cream, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).shadow(color: Look.cream.opacity(0.67), radius: 3)
+            .opacity(Self.between([(0, 0), (0.1, 0.8), (0.76, 0.8), (0.9, 0.4), (1, 0)], part))
+    }
+
+    private static func between(_ steps: [(at: Double, value: Double)], _ part: Double) -> Double {
+        guard let next = steps.firstIndex(where: { $0.at > part }), next > 0 else { return steps.last?.value ?? 0 }
+        let (a, b) = (steps[next - 1], steps[next])
+        return a.value + (b.value - a.value) * (part - a.at) / (b.at - a.at)
+    }
+
+    /// Once round the first photo, over to the second and once round that.
+    private nonisolated struct Trail: Shape {
+        var road: ClosedRange<CGFloat>
+        var radius: CGFloat
+
+        func path(in place: CGRect) -> Path {
+            Path { path in
+                path.addArc(center: CGPoint(x: road.lowerBound, y: radius), radius: radius, startAngle: .zero, endAngle: .degrees(-360), clockwise: true)
+                path.addLine(to: CGPoint(x: road.upperBound - radius, y: radius))
+                path.addArc(center: CGPoint(x: road.upperBound, y: radius), radius: radius, startAngle: .degrees(180), endAngle: .degrees(540), clockwise: false)
+            }
+        }
     }
 }
 
@@ -373,7 +499,7 @@ struct UpdateView: View {
         ZStack {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 10) {
-                ViolaFace().fill(Look.cream).frame(width: 64, height: 64).padding(.bottom, 10).accessibilityHidden(true)
+                ViolaLogo().fill(Look.cream).frame(width: 64, height: 64).padding(.bottom, 10).accessibilityHidden(true)
                 Text("Update Viola").font(.heading)
                 Text("A new version is ready. Update to go on.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
                 MainButton(title: "Update now", icon: "arrow.down.circle") {
@@ -387,21 +513,20 @@ struct UpdateView: View {
     }
 }
 
-/// The chosen photo, or where to press for one.
+/// The chosen photo, or where to press for one, on the website's banner.
 private struct PhotoCircle: View {
     var photo: UIImage?
     var body: some View {
         ZStack {
-            Circle().fill(Look.raised)
+            Circle().fill(Color(hex: 0x252727))
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill()
             } else {
-                VStack(spacing: 4) {
-                    Image(systemName: "camera").font(.system(size: 24)).foregroundStyle(Look.cream)
-                    Text("Add photo").font(.small).foregroundStyle(Look.quiet)
-                }
+                Image(systemName: "camera").font(.system(size: 22)).foregroundStyle(Color(hex: 0xC9C6BD))
             }
         }
-        .frame(width: 104, height: 104).clipShape(.circle).overlay { Circle().strokeBorder(photo == nil ? Look.line : Look.cream) }
+        .frame(width: 70, height: 70).clipShape(.circle).padding(3).overlay { Circle().strokeBorder(Look.cream.opacity(photo == nil ? 0.27 : 1)) }
+        .frame(maxWidth: .infinity, minHeight: 96).background(Color(hex: 0x101010), in: .rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color(hex: 0x242424)) }.contentShape(.rect)
     }
 }

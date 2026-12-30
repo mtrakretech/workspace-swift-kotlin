@@ -1,7 +1,9 @@
 import SwiftUI
 import WorkspaceCore
 
-private func options(_ clients: [ClientRef]) -> [ChoiceRow<Int>.Option] { clients.compactMap { one in one.id.map { .init(id: $0, name: one.name, picture: one.mainLogoUrl, isClient: true) } } }
+private func options(_ clients: [ClientRef]) -> [ChoiceRow<Int>.Option] {
+    clients.compactMap { one in one.id.map { .init(id: $0, name: one.name, picture: one.mainLogoUrl, isClient: true) } }
+}
 private func options(_ people: [Member]) -> [ChoiceRow<Int>.Option] { people.map { .init(id: $0.id, name: $0.name, picture: $0.avatarUrl) } }
 
 private struct WorkTypePicker: View {
@@ -216,7 +218,7 @@ struct ReminderForm: View {
             }
             Section {
                 TextField("What is it about?", text: $plan.note, axis: .vertical).sided(like: plan.note).font(.text).lineLimit(2 ... 8)
-                DatePicker("When", selection: $plan.at).font(.text).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+                DateRow(title: "When", date: $plan.at, parts: [.date, .hourAndMinute])
             } footer: {
                 Text("Erbil time").font(.small)
             }

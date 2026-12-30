@@ -239,14 +239,13 @@ struct PresentationLinkSheet: View {
                     }
                 ).tint(Look.gold)
                 if hasEnd {
-                    DatePicker(
-                        "Until",
-                        selection: Binding {
+                    DateRow(
+                        title: "Until",
+                        date: Binding {
                             wish.ends ?? .now
                         } set: {
                             wish.ends = $0
-                        }, in: Date.now...
-                    ).environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
+                        }, from: .now, parts: [.date, .hourAndMinute])
                 }
             }
         }

@@ -45,6 +45,23 @@ private func moment(_ text: String) -> Date { ErbilTime.moment(text)! }
     #expect(task.isPublished && task.canEdit && task.references.first?.name == "Moodboard")
 }
 
+@Test func everyFigureOfTheMonthShowsAsMuchWorkAsItCounts() throws {
+    let page: CalendarPage = try Fixtures.props("ios-calendar"), sum = page.summary
+    for focus in CalendarFocus.allCases { #expect(page.posts(focus).values.joined().count == sum.count(focus), "\(focus)") }
+    #expect(page.posts().values.joined().count == sum.total && sum.stories > 0 && sum.extraReels > 0)
+    #expect(page.postColor == "#7CFF6B")
+}
+
+@Test func finishedWorkIsYellowAndPublishedWorkGreen() throws {
+    let page: CalendarPage = try Fixtures.props("ios-calendar")
+    let posts = page.tasks(on: Day(2026, 12, 29)).post
+    #expect(Set(posts.map { $0.state(.post) }) == Set(WorkState.allCases))
+    #expect(posts.filter(\.canPublish).allSatisfy { $0.workType?.slug == "post" } && posts.contains(where: \.canPublish))
+    let kept: CalendarPage = try Fixtures.props("calendar")
+    let task = try #require(kept.tasks(on: Day(2026, 12, 1)).post.first)
+    #expect(task.state(.post) == .published && task.state(.prepare) == .open && task.state() == .published)
+}
+
 @Test func aMonthWithoutWorkArrivesAsEmptyLists() throws {
     let page: CalendarPage = try Fixtures.props("calendar-empty")
     #expect(page.entries.isEmpty && page.tasks(on: today).isEmpty && page.summary.total == 0)
@@ -68,6 +85,7 @@ private func moment(_ text: String) -> Date { ErbilTime.moment(text)! }
     let weather: Weather = try Fixtures.read("weather")
     #expect(weather.days.map(\.day) == [Day(2026, 12, 26), today])
     #expect(Sky("HeavyRain") == .rain && Sky("PartlyCloudy") == .partlyCloudy && Sky("IsolatedThunderstorms") == .thunder && Sky("BlowingSnow") == .snow && Sky("Clear") == .clear)
+    #expect(Sky("Hail") == .thunder && Sky("Hurricane") == .thunder && Sky("Sleet") == .rain && Sky("Hot") == .clear && Sky("New") == .unknown)
     #expect(Sky.words("HeavyRain") == "Heavy rain")
 }
 

@@ -5,79 +5,111 @@ struct ReportsView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
     @State private var isChoosing = false
+    @State private var high: CGFloat = 0
+    #if DEBUG
+    @State private var place = ScrollPosition()
+    #endif
 
     var body: some View {
         let model = person.reports!
         let showsTeam = !person.access.isClient
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                Text(model.range.words).font(.title).foregroundStyle(Look.cream).padding(.horizontal, 4)
+                months(model)
                 if showsTeam, model.clients.count > 1 { clientPicker(model) }
-                if let page = model.page.value {
+                if let page = model.page.value, !model.isStale || model.page.error == nil {
                     if let problem = model.page.error { OldNews(problem: problem) }
                     if let late = page.lateWork { LateRow(count: late) { navigator.open(.lateWork) } }
-                    PaperButtons(page: page, model: model)
-                    ToneTiles(
-                        kind: .design,
-                        tiles: [
-                            ("Total designs", page.designs.planned, .design), ("Completed designs", page.designs.completed, .done),
-                            ("Pending designs", page.designs.pending, .pending)
-                        ])
-                    ToneTiles(
-                        kind: .reel,
-                        tiles: [
-                            ("Total reels", page.reels.planned, .reel), ("Completed reels", page.reels.completed, .done), ("Edited, not posted", page.reels.edited, .edited),
-                            ("Pending reels", page.reels.pending, .pending)
-                        ])
-                    if page.reels.extra > 0 {
-                        Text("\(page.reels.extra) more \(page.reels.extra == 1 ? "reel" : "reels") than planned").font(.note).foregroundStyle(Look.quiet).padding(.horizontal, 4)
-                    }
-                    if showsTeam, !page.topClients.isEmpty, model.clientId == nil { Podium(top: page.topClients) }
-                    if page.timeline.count > 1 {
-                        ChartPanel(title: "Day by day") {
-                            TimelineChart(points: page.timeline)
-                            Legend(parts: [Part(name: "Designs", color: Look.design), Part(name: "Reels", color: Look.reel)]).padding(.top, 12)
-                        }
-                    }
-                    if !page.people.isEmpty { PeopleCard(people: page.people) }
-                    if !page.recordings.isEmpty { RecordingsCard(rows: page.recordings) }
-                    if !page.byType.isEmpty { KindsCard(page: page) }
-                    if !page.byClient.isEmpty, model.clientId == nil {
-                        ChartPanel(title: "Calendar tasks by client") {
-                            Longest(all: page.byClient) { one in
-                                NamedBar(name: one.name, end: "\(one.count)", parts: [Part(name: "tasks", count: one.count, color: Look.cream)], total: page.byClient[0].count)
-                            }
-                        }
-                    }
-                    if !page.clientPackages.isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
-                            SectionTitle(text: "Packages", count: page.clientPackages.count)
-                            Text("Planned work and filmed reels, against each package").font(.small).foregroundStyle(Look.quiet).padding(.leading, 4)
-                        }
-                        .padding(.top, 8)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 12)], spacing: 12) { ForEach(page.clientPackages) { PackageCard(one: $0) } }
-                    }
+                    PaperButtons(page: page, model: model).disabled(model.isStale)
+                    numbers(page, model, showsTeam).opacity(model.isStale ? 0.6 : 1).animation(.smooth, value: model.isStale)
                 } else if let problem = model.page.error {
-                    Quiet(icon: "wifi.slash", title: "The report could not be loaded", words: problem, retry: model.page.refreshSoon)
+                    Quiet(icon: "wifi.slash", title: "The report could not be loaded", words: problem, retry: { Task { await model.open() } })
                 } else {
                     ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: 260)
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: 760).frame(maxWidth: .infinity)
         }
-        .refreshable { await model.open() }
-        .navigationTitle("Reports")
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Month before", systemImage: "chevron.left") { model.choose(model.range.step(-1)) }
-                Button("Next month", systemImage: "chevron.right") { model.choose(model.range.step(1)) }
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) { Button("Choose the days", systemImage: "calendar") { isChoosing = true } }
+        .environment(\.arrivalHeight, high)
+        .background {
+            Color.clear.onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
+            } action: {
+                high = $0
+            }.ignoresSafeArea()
         }
+        .refreshable { await model.open() }
+        #if DEBUG
+        .scrollPosition($place)
+        .task(id: Demo.cards.reports) { await Demo.walk(model) { y in withAnimation(.smooth(duration: 0.8)) { place.scrollTo(y: y) } } }
+        #endif
+        .navigationTitle("Reports")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Choose the days", systemImage: "calendar") { isChoosing = true } } }
         .sheet(isPresented: $isChoosing) { DaysSheet(range: model.range, choose: model.choose) }
         .task { await model.open() }
         .sensoryFeedback(.selection, trigger: model.range)
+    }
+
+    @ViewBuilder private func numbers(_ page: ReportPage, _ model: ReportsModel, _ showsTeam: Bool) -> some View {
+        ToneTiles(
+            kind: .design,
+            tiles: [("Total designs", page.designs.planned, .design), ("Completed designs", page.designs.completed, .done), ("Pending designs", page.designs.pending, .pending)])
+        ToneTiles(
+            kind: .reel,
+            tiles: [
+                ("Total reels", page.reels.planned, .reel), ("Completed reels", page.reels.completed, .done), ("Edited, not posted", page.reels.edited, .edited),
+                ("Pending reels", page.reels.pending, .pending)
+            ])
+        if page.reels.extra > 0 {
+            HStack(spacing: 0) {
+                CountUp(value: page.reels.extra)
+                Text(" more \(page.reels.extra == 1 ? "reel" : "reels") than planned")
+            }
+            .font(.note).foregroundStyle(Look.quiet).padding(.horizontal, 4).accessibilityElement(children: .combine)
+        }
+        if showsTeam, !page.topClients.isEmpty, model.clientId == nil { Podium(top: page.topClients).cardArrives().padding(.top, 8) }
+        if !page.recordings.isEmpty { RecordingsCard(rows: page.recordings) }
+        if !page.people.isEmpty { PeopleCard(people: page.people) }
+        if page.timeline.count > 1 {
+            ChartPanel(title: "Daily timeline") {
+                TimelineChart(points: page.timeline)
+                Legend(parts: [Part(name: "Design tasks", color: Look.design), Part(name: "Reel tasks", color: Look.reelBar)]).padding(.top, 14)
+            }
+        }
+        PhasesCard(phases: page.phases)
+        if !page.byType.isEmpty { KindsCard(types: page.byType) }
+        if !page.byClient.isEmpty, model.clientId == nil {
+            let parts = page.byClient.map { Part(name: $0.name, count: $0.count, color: Color(server: $0.brand) ?? Color(hex: 0x737373)) }
+            ChartPanel(title: "Calendar tasks by client") {
+                Slices(kind: .pie, parts: parts)
+                Legend(parts: parts, hasCounts: true).padding(.top, 14)
+            }
+        }
+        if !page.people.isEmpty { RatioCard(people: page.people) }
+        if !page.clientPackages.isEmpty { Packages(all: page.clientPackages, days: page.packageMonth) }
+    }
+
+    /// The month between its two arrows. A tap on it chooses the days.
+    private func months(_ model: ReportsModel) -> some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                arrow("Month before", "chevron.left") { model.choose(model.range.step(-1)) }
+                Button {
+                    isChoosing = true
+                } label: {
+                    Text(model.range.words).font(.title).foregroundStyle(Look.cream).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                        .contentTransition(.numericText()).animation(.snappy, value: model.range).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 46)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).accessibilityHint("Chooses the days")
+                arrow("Next month", "chevron.right") { model.choose(model.range.step(1)) }
+            }
+        }
+    }
+
+    private func arrow(_ name: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(name, systemImage: icon, action: action).labelStyle(.iconOnly).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 46, height: 46).contentShape(.circle).buttonStyle(.plain).glassEffect(.regular.interactive(), in: .circle)
     }
 
     private func clientPicker(_ model: ReportsModel) -> some View {
@@ -117,8 +149,11 @@ private struct LateRow: View {
                     Image(systemName: "clock.badge.exclamationmark").font(.system(size: 21)).foregroundStyle(count > 0 ? Look.late : Look.done)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Late work").font(.title)
-                        Text(count == 0 ? "Nothing is late" : count == 1 ? "1 task is not marked done" : "\(count) tasks are not marked done").font(.small).foregroundStyle(
-                            Look.quiet)
+                        HStack(spacing: 0) {
+                            if count > 0 { CountUp(value: count) }
+                            Text(count == 0 ? "Nothing is late" : count == 1 ? " task is not marked done" : " tasks are not marked done")
+                        }
+                        .font(.small).foregroundStyle(Look.quiet)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Look.faint)
@@ -151,20 +186,25 @@ private struct ToneTiles: View {
     var body: some View {
         let across = tiles.count == 4 && width != .regular ? 2 : tiles.count
         VStack(alignment: .leading, spacing: 12) {
-            Label(kind == .design ? "Designs" : "Reels", systemImage: kind.icon).labelStyle(TightLabel()).font(.viola(20, .semibold, .title3)).foregroundStyle(.white, kind.color)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: across), spacing: 10) {
-                ForEach(tiles, id: \.name) { one in tile(one.name, one.count, one.tone.colors) }
+            HStack(spacing: 8) {
+                Image(systemName: kind == .design ? kind.icon : "video").foregroundStyle(kind == .design ? Look.design : Look.reelBar).accessibilityHidden(true)
+                Text(kind == .design ? "Designs" : "Reels")
+            }
+            .font(.viola(18, .semibold, .title3)).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: across), spacing: 8) {
+                ForEach(Array(tiles.enumerated()), id: \.element.name) { place, one in
+                    tile(one.name, one.count, one.tone.colors, Double(place) * 0.06).cardArrives(after: Double(place) * 0.06)
+                }
             }
         }
         .padding(.top, 10)
     }
 
-    private func tile(_ name: String, _ count: Int, _ colors: (from: UInt32, to: UInt32, line: UInt32, number: UInt32)) -> some View {
+    private func tile(_ name: String, _ count: Int, _ colors: (from: UInt32, to: UInt32, line: UInt32, number: UInt32), _ delay: Double) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name).font(.small).foregroundStyle(Color(hex: 0xE4E4E7)).lineLimit(2, reservesSpace: tiles.count == 3)
             Spacer(minLength: 0)
-            Text("\(count)").font(.viola(28, .bold, .title1)).foregroundStyle(Color(hex: colors.number)).contentTransition(.numericText())
+            CountUp(value: count, delay: delay).font(.viola(26, .bold, .title1)).foregroundStyle(Color(hex: colors.number))
         }
         .padding(12).frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .background(LinearGradient(colors: [Color(hex: colors.from), Color(hex: colors.to)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 14))
@@ -173,52 +213,32 @@ private struct ToneTiles: View {
     }
 }
 
-struct ChartPanel<Content: View>: View {
+private struct ChartPanel<Content: View>: View {
     var title: String
     var words: String?
     @ViewBuilder var content: Content
 
     var body: some View {
         Panel {
-            Text(title).font(.title).accessibilityAddTraits(.isHeader)
-            if let words { Text(words).font(.small).foregroundStyle(Look.quiet).padding(.top, 2) }
-            content.padding(.top, 14)
+            Text(title).font(.strong).accessibilityAddTraits(.isHeader)
+            if let words { Text(words).font(.small).foregroundStyle(Look.quiet).padding(.top, 3) }
+            content.padding(.top, 10)
         }
+        .cardArrives()
     }
 }
 
-/// The first eight, and the others on request.
-private struct Longest<Item, Row: View>: View {
-    var all: [Item]
-    @ViewBuilder var row: (Item) -> Row
-    @State private var isOpen = false
+private struct RecordingsCard: View {
+    var rows: [ReportPage.Recordings]
 
     var body: some View {
-        VStack(spacing: 14) {
-            ForEach(Array((isOpen ? all : Array(all.prefix(8))).enumerated()), id: \.offset) { row($0.element) }
-            if all.count > 8 { Button(isOpen ? "Show fewer" : "Show all \(all.count)") { withAnimation(.smooth) { isOpen.toggle() } }.font(.strong).tint(Look.cream) }
-        }
-    }
-}
-
-private struct NamedBar: View {
-    var name: String
-    var end: String
-    var parts: [Part]
-    var total: Int
-    var face: (address: String?, name: String)?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if let face { Portrait(address: face.address, name: face.name, size: 34) }
-            VStack(spacing: 7) {
-                HStack(spacing: 10) {
-                    Words(name).font(.note).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(end).font(.small).foregroundStyle(Look.quiet)
-                }
-                SplitBar(parts: parts, total: total, height: 8)
-            }
+        ChartPanel(title: "XAM", words: "Saved, named recordings within the selected dates") {
+            BarGroups(
+                rows: rows.map {
+                    .init(name: $0.name, counts: [$0.filmed, $0.edited, $0.posted], words: "\($0.name): \($0.filmed) recorded, \($0.edited) edited, \($0.posted) posted")
+                },
+                colors: [Look.reelBar, Look.edited, Look.done])
+            Legend(parts: [Part(name: "Recorded", color: Look.reelBar), Part(name: "Edited", color: Look.edited), Part(name: "Posted", color: Look.done)]).padding(.top, 14)
         }
     }
 }
@@ -227,154 +247,72 @@ private struct PeopleCard: View {
     var people: [ReportPage.Person]
 
     var body: some View {
-        ChartPanel(title: "Work by person") {
-            Longest(all: people) { one in
-                NamedBar(
-                    name: one.name, end: "\(one.done) of \(one.total) done",
-                    parts: [
-                        Part(name: "Designs", count: one.designs, color: Look.design), Part(name: "Reels", count: one.reels, color: Look.reel),
-                        Part(name: "Other", count: one.other, color: Look.faint)
-                    ], total: people[0].total, face: (one.avatar, one.name))
+        ChartPanel(title: "Design & video tasks by employee") {
+            BarGroups(rows: people.map { .init(name: $0.name, counts: [$0.designs, $0.reels], words: words($0)) }, colors: [Look.design, Look.reelBar])
+            Legend(parts: [Part(name: "Design tasks", color: Look.design), Part(name: "Reel tasks", color: Look.reelBar)]).padding(.top, 14)
+            FlowRow(spacing: 12, line: 8) {
+                ForEach(Array(people.enumerated()), id: \.offset) { _, one in
+                    HStack(spacing: 5) {
+                        Portrait(address: one.avatar, name: one.name, size: 22)
+                        Words(one.name).font(.small).lineLimit(1)
+                    }
+                }
             }
-            Legend(
-                parts: [Part(name: "Designs", color: Look.design), Part(name: "Reels", color: Look.reel)]
-                    + (people.contains { $0.other > 0 } ? [Part(name: "Other", color: Look.faint)] : [])
-            ).padding(.top, 16)
+            .padding(.top, 14).accessibilityHidden(true)
         }
+    }
+
+    private func words(_ one: ReportPage.Person) -> String {
+        "\(one.name): \(one.designs) designs, \(one.reels) reels" + (one.other > 0 ? ", \(one.other) other" : "") + ", \(one.done) of \(one.total) done"
     }
 }
 
-private struct RecordingsCard: View {
-    var rows: [ReportPage.Recordings]
+private struct PhasesCard: View {
+    var phases: (designs: Int, reels: Int, both: Int)
 
     var body: some View {
-        ChartPanel(title: "XAM", words: "Named recordings inside these days") {
-            Longest(all: rows) { one in
-                let edited = max(0, one.edited - one.posted)
-                NamedBar(
-                    name: one.name, end: "\(one.filmed) XAM",
-                    parts: [
-                        Part(name: "Posted", count: one.posted, color: Look.done), Part(name: "Edited", count: edited, color: Look.edited),
-                        Part(name: "XAM", count: max(0, one.filmed - one.posted - edited), color: Look.reel)
-                    ], total: rows[0].filmed)
+        let parts = [
+            Part(name: "Design tasks", count: phases.designs, color: Look.design), Part(name: "Both phases", count: phases.both, color: Look.both),
+            Part(name: "Reel tasks", count: phases.reels, color: Look.reelBar)
+        ]
+        if parts.contains(where: { $0.count > 0 }) {
+            ChartPanel(title: "Task distribution by phase") {
+                Slices(kind: .ring, parts: parts)
+                Legend(parts: parts, hasCounts: true).padding(.top, 14)
             }
-            Legend(parts: [Part(name: "Posted", color: Look.done), Part(name: "Edited, not posted", color: Look.edited), Part(name: "Only filmed", color: Look.reel)]).padding(
-                .top, 16)
         }
     }
 }
 
 private struct KindsCard: View {
-    var page: ReportPage
+    var types: [ReportPage.Amount]
 
     var body: some View {
-        let types = page.byType, phases = page.phases
-        ChartPanel(title: "Kinds of work") {
-            Longest(all: types) { one in NamedBar(name: one.name, end: "\(one.count)", parts: [Part(name: one.name, count: one.count, color: color(one))], total: types[0].count) }
-            if phases.designs + phases.reels + phases.both > 0 {
-                let parts = [
-                    Part(name: "Posting", count: phases.designs, color: Look.design), Part(name: "Production", count: phases.reels, color: Look.reel),
-                    Part(name: "Preparing and posting", count: phases.both, color: Look.both)
-                ]
-                Divider().overlay(.white.opacity(0.08)).padding(.vertical, 16)
-                SplitBar(parts: parts, total: phases.designs + phases.reels + phases.both)
-                Legend(parts: parts.filter { $0.count > 0 }, hasCounts: true).padding(.top, 12)
-            }
+        let parts = types.map { Part(name: $0.name, count: $0.count, color: color($0)) }
+        ChartPanel(title: "Top work types") {
+            Slices(kind: .polar, parts: parts)
+            Legend(parts: parts, hasCounts: true).padding(.top, 14)
         }
     }
 
     private func color(_ type: ReportPage.Amount) -> Color {
         let name = type.name.lowercased()
         if name.contains("design") { return Look.design }
-        if name.contains("reel") || name.contains("video") { return Look.reel }
+        if name.contains("reel") || name.contains("video") { return Look.reelBar }
         return Color(server: type.color) ?? Look.cream
     }
 }
 
-/// The five clients with the most planned work. The first three stand on steps.
-private struct Podium: View {
-    var top: [ReportPage.TopClient]
+private struct RatioCard: View {
+    var people: [ReportPage.Person]
 
     var body: some View {
-        ChartPanel(title: "Top clients", words: "By planned designs, reels and stories") {
-            HStack(alignment: .bottom, spacing: 8) {
-                ForEach([(1, 74.0), (0, 104.0), (2, 54.0)].filter { $0.0 < top.count }, id: \.0) { place, height in step(top[place], place + 1, height) }
-            }
-            if top.count > 3 {
-                VStack(spacing: 10) {
-                    ForEach(Array(top.enumerated().dropFirst(3)), id: \.element.id) { place, one in
-                        HStack(spacing: 12) {
-                            Text("\(place + 1)").font(.strong).foregroundStyle(Look.quiet).frame(width: 16)
-                            Logo(address: one.logo, name: one.name, size: 34)
-                            Words(one.name).font(.note).lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text("\(one.designs) · \(one.reels) · \(one.stories)").font(.small).foregroundStyle(Look.quiet)
-                        }
-                        .accessibilityElement(children: .ignore).accessibilityLabel("Place \(place + 1), \(one.name), \(words(one))")
-                    }
-                }
-                .padding(.top, 14)
-            }
-        }
-    }
-
-    private func words(_ one: ReportPage.TopClient) -> String { "\(one.designs) designs, \(one.reels) reels, \(one.stories) stories" }
-
-    private func step(_ one: ReportPage.TopClient, _ place: Int, _ height: CGFloat) -> some View {
-        let color = [Look.cream, Color(hex: 0xC9CDD2), Color(hex: 0xCB9A6B)][place - 1]
-        return VStack(spacing: 0) {
-            Logo(address: one.logo, name: one.name, size: place == 1 ? 62 : 50)
-            Words(one.name).font(.strong).lineLimit(1).padding(.top, 6).padding(.bottom, 8)
-            VStack(spacing: 2) {
-                Text("\(place)").font(.heading).foregroundStyle(color)
-                Text("\(one.designs) · \(one.reels) · \(one.stories)").font(.small).foregroundStyle(Look.quiet)
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 8).frame(maxWidth: .infinity).frame(height: height)
-            .background(
-                LinearGradient(colors: [color.opacity(0.32), color.opacity(0.06)], startPoint: .top, endPoint: .bottom),
-                in: .rect(topLeadingRadius: 16, bottomLeadingRadius: 8, bottomTrailingRadius: 8, topTrailingRadius: 16))
-        }
-        .accessibilityElement(children: .ignore).accessibilityLabel("Place \(place), \(one.name), \(words(one))")
-    }
-}
-
-private struct PackageCard: View {
-    var one: ReportPage.Package
-
-    var body: some View {
-        Panel(padding: 14) {
-            HStack(spacing: 14) {
-                Logo(address: one.logo, name: one.name, size: 50)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Words(one.name).font(.strong).lineLimit(1)
-                        Spacer(minLength: 0)
-                        if one.isCovered {
-                            Image(systemName: "checkmark.seal.fill").foregroundStyle(Look.done).accessibilityLabel("The package is covered")
-                        } else if one.hasPackage {
-                            Text("\(one.progress)%").font(.strong)
-                        }
-                    }
-                    if one.hasPackage {
-                        Capsule().fill(.white.opacity(0.08)).frame(height: 5)
-                            .overlay(alignment: .leading) {
-                                GeometryReader { space in
-                                    Capsule().fill(one.isCovered ? Look.done : Look.cream).frame(width: space.size.width * min(1, max(0, Double(one.progress) / 100)))
-                                }
-                            }
-                            .padding(.vertical, 5).accessibilityHidden(true)
-                        HStack(spacing: 14) {
-                            ForEach([("Designs", one.designs), ("Reels", one.reels), ("Stories", one.stories)].filter { $0.1.quota > 0 || $0.1.scheduled > 0 }, id: \.0) {
-                                name, count in
-                                Text("\(name) \(count.scheduled)/\(count.quota)").font(.small).foregroundStyle(count.scheduled >= count.quota ? Look.done : Look.quiet)
-                            }
-                        }
-                    } else {
-                        Text("No package set").font(.small).foregroundStyle(Look.quiet)
-                    }
-                }
-            }
+        let done = people.map(\.done), open = people.map { max(0, $0.total - $0.done) }
+        ChartPanel(title: "Completion vs pending ratio") {
+            RadarChart(names: people.map(\.name), sets: [(done, Look.done, Look.done.opacity(0.2)), (open, Look.cream, Color(hex: 0xD4A017).opacity(0.2))])
+            Legend(
+                parts: [Part(name: "Completed", count: done.reduce(0, +), color: Look.done), Part(name: "Pending", count: open.reduce(0, +), color: Look.cream)], hasCounts: true
+            ).padding(.top, 14)
         }
     }
 }

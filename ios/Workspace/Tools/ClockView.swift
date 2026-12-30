@@ -57,6 +57,9 @@ struct ClockView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: part)
+        #if DEBUG
+        .task(id: Demo.cards.part) { if Demo.cards.part?.hasPrefix("clock-") == true { adding = .correction } }
+        #endif
         .navigationTitle("Manage attendance").navigationBarTitleDisplayMode(.inline)
     }
 
@@ -64,14 +67,7 @@ struct ClockView: View {
 
     private func filters(_ book: ClockBook) -> some View {
         HStack(spacing: 10) {
-            DatePicker(
-                "Day",
-                selection: Binding {
-                    day.start
-                } set: {
-                    day = Day(at: $0)
-                }, displayedComponents: .date
-            ).labelsHidden().environment(\.timeZone, ErbilTime.zone)
+            DateField(isNamed: false, title: "Day", date: $day.moment)
             Menu {
                 Picker("Who", selection: $who) {
                     Text("Everyone").tag(String?.none); ForEach(book.employees) { Text($0.name).tag(String?.some($0.id)) }
@@ -79,7 +75,7 @@ struct ClockView: View {
             } label: {
                 HStack {
                     Words(who.map { name($0, book) } ?? "Everyone").lineLimit(1); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11))
-                }.font(.strong).foregroundStyle(who == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 40).background(Look.inset, in: .rect(cornerRadius: 12))
+                }.font(.strong).foregroundStyle(who == nil ? .white : Look.cream).padding(.horizontal, 14).frame(minHeight: 44).background(Look.inset, in: .rect(cornerRadius: 12))
             }
         }
     }
@@ -175,31 +171,15 @@ private struct TimeRow: View {
     @Binding var time: String
 
     var body: some View {
-        DatePicker(
-            name,
-            selection: Binding {
+        DateRow(
+            title: name,
+            date: Binding {
                 let parts = time.split(separator: ":").compactMap { Int($0) }
                 return ErbilTime.calendar.date(bySettingHour: parts.first ?? 10, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: .now) ?? .now
             } set: { date in
                 let parts = ErbilTime.calendar.dateComponents([.hour, .minute], from: date)
                 time = String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
-            }, displayedComponents: .hourAndMinute
-        ).environment(\.timeZone, ErbilTime.zone).font(.text)
-    }
-}
-
-private struct DayPick: View {
-    var name: String
-    @Binding var day: Day
-    var body: some View {
-        DatePicker(
-            name,
-            selection: Binding {
-                day.start
-            } set: {
-                day = Day(at: $0)
-            }, displayedComponents: .date
-        ).environment(\.timeZone, ErbilTime.zone).font(.text)
+            }, parts: .hourAndMinute)
     }
 }
 
@@ -256,8 +236,8 @@ private struct CorrectionForm: View {
                 Picker("Kind", selection: $plan.kind) { ForEach(ClockCorrection.Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             }
             Section {
-                DayPick(name: plan.kind.hasEnd ? "First day" : "Day", day: $plan.start).onChange(of: plan.start) { if plan.end < plan.start { plan.end = plan.start } }
-                if plan.kind.hasEnd { DayPick(name: "Last day", day: $plan.end) }
+                DateRow(title: plan.kind.hasEnd ? "First day" : "Day", date: $plan.start.moment).onChange(of: plan.start) { if plan.end < plan.start { plan.end = plan.start } }
+                if plan.kind.hasEnd { DateRow(title: "Last day", date: $plan.end.moment, from: plan.start.start) }
                 if plan.kind.hasArrival { TimeRow(name: "Arrival", time: $plan.arrival) }
                 if plan.kind.hasDeparture { TimeRow(name: "Departure", time: $plan.departure) }
                 if plan.kind == .hours { Stepper("\(plan.hours.formatted()) hours a day", value: $plan.hours, in: 0.5 ... 16, step: 0.5) }
@@ -344,8 +324,8 @@ private struct LeaveForm: View {
                 Picker("Kind", selection: $type) { ForEach(LeaveKind.all, id: \.self) { Text($0) } }
             }
             Section {
-                DayPick(name: "From", day: $first).onChange(of: first) { if last < first { last = first } }
-                DayPick(name: "Through", day: $last)
+                DateRow(title: "From", date: $first.moment).onChange(of: first) { if last < first { last = first } }
+                DateRow(title: "Through", date: $last.moment, from: first.start)
                 Stepper("\(minutes / 60) h \(minutes % 60) min a day", value: $minutes, in: 15 ... 1440, step: 15)
                 TextField("Note", text: $note, axis: .vertical).sided(like: note)
             }

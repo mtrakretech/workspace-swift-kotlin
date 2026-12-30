@@ -5,6 +5,7 @@ import Testing
 struct ReportsTests {
     @Test func theNumbersOfAMonthAreRead() throws {
         let report: ReportPage = try Fixtures.props("reports")
+        #expect(report.byClient.map(\.brand) == ["#1F6F54", "#1D4ED8", nil])
         #expect(report.lateWork == 7)
         #expect((report.designs.planned, report.designs.completed, report.designs.pending) == (23, 17, 6))
         #expect((report.reels.planned, report.reels.extra, report.reels.completed, report.reels.edited, report.reels.pending) == (20, 2, 9, 3, 11))

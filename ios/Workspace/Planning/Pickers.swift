@@ -116,18 +116,7 @@ private struct ChoiceList<ID: Hashable>: View {
 struct DayRow: View {
     var title: String
     @Binding var day: Day
-
-    var body: some View {
-        DatePicker(
-            title,
-            selection: Binding {
-                day.start
-            } set: {
-                day = Day(at: $0)
-            }, displayedComponents: .date
-        ).font(.text)
-            .environment(\.timeZone, ErbilTime.zone).environment(\.calendar, ErbilTime.calendar)
-    }
+    var body: some View { DateRow(title: title, date: $day.moment) }
 }
 
 /// Photos and files on their way to the server.

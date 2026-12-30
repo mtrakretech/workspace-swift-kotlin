@@ -65,8 +65,10 @@ public struct ReportPage: Decodable, Sendable {
         @Fallback<Zero> public var design: Int
         @Fallback<Zero> public var reel: Int
         public var color: String?
+        /// A client's own colour.
+        public var brand: String?
         fileprivate var avatar: String?
-        enum CodingKeys: String, CodingKey { case name, count, design, reel = "video", color, avatar = "avatar_url" }
+        enum CodingKeys: String, CodingKey { case name, count, design, reel = "video", color, brand = "primary_color", avatar = "avatar_url" }
     }
 
     public struct Point: Decodable, Sendable {

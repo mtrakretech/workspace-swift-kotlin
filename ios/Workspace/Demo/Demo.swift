@@ -19,8 +19,18 @@ enum Demo {
     }
 
     /// The cards of the Lock Screen, drawn inside the app because a picture of the Lock Screen cannot be asked for.
-    @Observable final class Cards { var isShown = false; var story: StoryStart?; var isFiltering = false }
+    @Observable final class Cards {
+        var isShown = false; var story: StoryStart?; var isFiltering = false; var focus: CalendarFocus?; var homePart: String?; var isFinishing = false
+        var folder: Int?; var isFolderHeld = false; var part: String?; var picks: String?; var reports = ""
+    }
     static let cards = Cards()
+
+    /// "reports-900" scrolls Reports down, and "reports-month" goes one month back.
+    static func walk(_ model: ReportsModel, _ scroll: (CGFloat) -> Void) async {
+        guard cards.reports.hasPrefix("reports-") else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        if let y = Double(cards.reports.dropFirst(8)) { scroll(y) } else { model.choose(model.range.step(-1)) }
+    }
 
     /// A logo wider than it is high, so a picture shows when one is cut. It stands in for every logo of the invented clients.
     static func picture(_ address: String?) -> UIImage? {
@@ -32,6 +42,27 @@ enum Demo {
             frame.stroke()
             ("CEDAR" as NSString).draw(at: CGPoint(x: 44, y: 60), withAttributes: [.font: UIFont.systemFont(ofSize: 92, weight: .heavy), .foregroundColor: UIColor.white])
         }
+    }
+
+    static var isOn: Bool { settings["VIOLA_DEMO"] != nil }
+
+    /// Invented icons: a whole square, and dark lines on nothing. Every other site has none. A picture never asks a website.
+    static func siteIcon(_ site: URL) -> SiteIcon? {
+        guard let host = site.host(), host.hasPrefix("studio") || host.hasPrefix("photos") else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let isWhole = host.hasPrefix("studio")
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 192, height: 192), format: format).pngData { page in
+            if isWhole {
+                UIColor(red: 0.24, green: 0.36, blue: 0.95, alpha: 1).setFill()
+                page.fill(CGRect(x: 0, y: 0, width: 192, height: 192))
+            }
+            (isWhole ? UIColor.white : UIColor.black).setStroke()
+            let ring = UIBezierPath(ovalIn: CGRect(x: 48, y: 48, width: 96, height: 96))
+            ring.lineWidth = 22
+            ring.stroke()
+        }
+        return SiteIcon(data)
     }
 
     /// The invented photos and the film of `contract/fixtures/stories`, named as the ones that came ahead: "303-media.mp4".
@@ -52,7 +83,7 @@ enum Demo {
             let opened = Date.now
             // Everything has arrived, and the movement that came with it is over.
             while Date.now.timeIntervalSince(opened) < least || Date.now.timeIntervalSince(lastAnswer.withLock { $0 }) < 2.5 { try? await Task.sleep(for: .milliseconds(200)) }
-            least = 3
+            least = screen.hasPrefix("reports") ? 6 : 3
             let mark = turn.appending(path: screen)
             try? Data().write(to: mark)
             while FileManager.default.fileExists(atPath: mark.path()) { try? await Task.sleep(for: .milliseconds(100)) }
@@ -60,11 +91,26 @@ enum Demo {
         try? Data().write(to: turn.appending(path: "end"))
     }
 
+    /// The same for the screens before somebody is in: `VIOLA_TOUR="welcome signIn signUp"`.
+    static func tour(_ show: (String) -> Void) async {
+        guard let screens = settings["VIOLA_TOUR"], let turn = settings["VIOLA_TURN"].map({ URL(filePath: $0) }) else { return }
+        for (place, screen) in screens.split(separator: " ").map(String.init).enumerated() {
+            show(screen)
+            try? await Task.sleep(for: .seconds(place == 0 ? 9 : 3))
+            let mark = turn.appending(path: screen)
+            try? Data().write(to: mark)
+            while !Task.isCancelled, FileManager.default.fileExists(atPath: mark.path()) { try? await Task.sleep(for: .milliseconds(100)) }
+        }
+    }
+
     private static func open(_ screen: String, _ navigator: Navigator, _ app: AppModel) {
         let areas: [String: Area] = [
             "inbox": .inbox, "search": .search, "calendar": .calendar, "tools": .tools, "profile": .profile, "production": .production, "clients": .clientAssets,
+            "clients-open": .clientAssets, "clients-press": .clientAssets,
             "reports": .reports, "late-work": .lateWork,
-            "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords, "support": .support,
+            "screen-time": .screenTime, "activity-log": .activityLog, "work-time": .teamAttendance, "talk": .attendanceRequests, "passwords": .passwords,
+            "password-accounts": .passwords, "password-one": .passwords, "password-another": .passwords, "password-found": .passwords, "talk-new": .attendanceRequests,
+            "talk-day": .attendanceRequests, "support": .support,
             "feedback": .feedback, "services": .services,
             "packages": .packages, "notes": .notes, "inspiration": .inspiration, "logo-brief": .logoBrief, "social-brief": .socialBrief, "sponsor": .liveSponsor,
             "monthly-report": .monthlyReport, "bio": .bioLink, "branding": .brandingPresentation, "font": .fontStudio, "users": .users, "roles": .roles,
@@ -75,7 +121,7 @@ enum Demo {
             "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
             "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]),
             "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]),
-            "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]),
+            "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]), "clock-form": (.tools, [.clock]), "clock-time": (.tools, [.clock]),
             "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []),
             "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
             "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]),
@@ -88,6 +134,24 @@ enum Demo {
         if case .signedIn(let person) = app.state { person.bio.editor("cedar-cafe").part = parts[screen] ?? .profile }
         app.pretendUpdate(screen == "update")
         (cards.story, cards.isFiltering) = (nil, screen == "calendar-clients")
+        // "calendar-reels" and the others: that figure is pressed, and the page stands at its end.
+        cards.focus = !cards.isFiltering && screen.hasPrefix("calendar-") ? CalendarFocus(rawValue: String(screen.dropFirst(9))) : nil
+        if cards.focus != nil { return navigator.open(.calendar) }
+        // The lower parts of Home, for which Home must be open already, and the question that comes before work is marked as done.
+        (cards.homePart, cards.isFinishing) = (["home-days": "reminders", "home-numbers": "numbers"][screen], screen == "day-finish")
+        // The folder is pressed when the list has come. "clients-open" lets it stay open for the picture,
+        // and "clients-press" goes into the client and comes back.
+        (cards.folder, cards.isFolderHeld) = (nil, screen == "clients-open")
+        if screen == "clients-open" || screen == "clients-press" {
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                cards.folder = 1
+                guard screen == "clients-press" else { return }
+                try? await Task.sleep(for: .seconds(2.5))
+                navigator.back()
+            }
+        }
+        (cards.part, cards.picks) = (screen, ["talk-day": "First day", "clock-time": "Arrival"][screen])
         if screen == "story-viewer" || screen == "story-camera", case .signedIn(let person) = app.state, let feed = person.home.value?.stories {
             person.poster.start = screen == "story-camera" ? StoryPoster.Start(feed: feed) : nil
             if screen == "story-viewer" { cards.story = StoryStart(feed: feed, person: 9) }
@@ -106,17 +170,31 @@ enum Demo {
         if screen == "assistant-talk", case .signedIn(let person) = app.state { Task { await person.assistant.open("t1") } }
         cards.isShown = screen == "reminder-card"
         if screen != "search" { navigator.closeSearch() }
-        if let area = areas[screen] {
+        cards.reports = screen
+        if let area = areas[screen] ?? (screen.hasPrefix("reports-") ? .reports : nil) {
             navigator.open(area)
             if area == .search { navigator.searchWords = "cedar" }
         } else if let (tab, stack) = places[screen] {
             (navigator.stacks[tab], navigator.tab) = (stack, tab)
-        } else if screen == "day" {
-            app.waitingLink = .calendarDay("2026-12-01")
+        } else if screen == "day" || screen == "day-finish" {
+            app.waitingLink = .calendarDay("2026-12-29")
         } else if screen == "client" {
             app.waitingLink = .clientAssets(1)
         } else if screen == "production-client" {
             app.waitingLink = .productionClient(1, month: "2026-12")
+        } else if ["production-jump", "production-finish", "production-end"].contains(screen), case .signedIn(let person) = app.state {
+            navigator.open(.production)
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                // As a press on a card of a queue, and then as one on "Posted". The invented server answers with the old row.
+                let board = person.production.board.value
+                person.production.aim = screen == "production-end" ? board?.pendingPosting.first : board?.pendingEditing.first
+                navigator.open(.clientProduction(id: 1, month: "2026-12"))
+                guard screen == "production-finish" else { return }
+                try? await Task.sleep(for: .seconds(4))
+                let client = person.production.client(1, month: "2026-12")
+                client.month?.rows.first { $0.position == 2 }.flatMap(client.editor)?.change { $0.posted = true }
+            }
         }
     }
 }
@@ -132,7 +210,16 @@ private nonisolated struct DemoTransport: Transport {
         func file(_ name: String) throws -> Answer { Answer(status: 200, body: try Data(contentsOf: folder.appending(path: "\(name).json"))) }
         func text(_ text: String) -> Answer { Answer(status: 200, body: Data(text.utf8)) }
         /// The first read of a page is a web page with the data inside.
-        func page(_ name: String) throws -> Answer {
+        func page(_ name: String, days: String? = nil) throws -> Answer {
+            if let days, case .object(var whole) = try JSONDecoder().decode(JSON.self, from: file(name).body), case .object(let props)? = whole["props"] {
+                // The work of the three days in every state, in place of the few pieces the tests read.
+                whole["props"] = .object(props.merging(try JSONDecoder().decode([String: JSON].self, from: file(days).body)) { $1 })
+                let body = try JSONEncoder().encode(whole)
+                if request.value(forHTTPHeaderField: "X-Inertia") != nil { return Answer(status: 200, body: body) }
+                return text(
+                    "<div id=\"app\" data-page=\"\(String(decoding: body, as: UTF8.self).replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;"))\"></div>"
+                )
+            }
             if request.value(forHTTPHeaderField: "X-Inertia") != nil { return try file(name) }
             let data = String(decoding: try file(name).body, as: UTF8.self)
             return text("<div id=\"app\" data-page=\"\(data.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;"))\"></div>")
@@ -148,16 +235,16 @@ private nonisolated struct DemoTransport: Transport {
         switch path {
         case _ where path.hasSuffix("workspace/session"): return text(session)
         case _ where path.hasSuffix("workspace/csrf"): return text(#"{"token":"demo"}"#)
-        case _ where path.hasSuffix("/dashboard"): return try page("dashboard")
-        case _ where path.hasSuffix("/calendar"): return try page("calendar")
+        case _ where path.hasSuffix("/dashboard"): return try page("dashboard", days: "ios-home-days")
+        case _ where path.hasSuffix("/calendar"): return try page("ios-calendar")
         case _ where path.hasSuffix("/clients"): return try page("clients")
         case _ where path.contains("/clients/"): return try page("client")
-        case _ where path.hasSuffix("/reports"): return try page("reports")
+        case _ where path.hasSuffix("/reports"): return try page(request.url?.query()?.contains("month=2026-11") == true ? "reports-before" : "reports")
         case _ where path.hasSuffix("/late-work"): return try page("late-work")
-        case _ where path.hasSuffix("/production-team"): return try page("production-board")
-        case _ where path.contains("/production-team/"): return try page("production-month")
+        case _ where path.hasSuffix("/production-team"): return try page("ios-production-board")
+        case _ where path.contains("/production-team/"): return try page("ios-production-month")
         case _ where path.hasSuffix("attendance/today"): return try file("attendance")
-        case _ where path.contains("/weather/"): return try file("weather")
+        case _ where path.contains("/weather/"): return try file("ios-weather")
         case _ where path.hasSuffix("notifications/inbox"): return try file("ios-inbox")
         case _ where path.hasSuffix("workspace/search"):
             return text(
@@ -170,7 +257,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("attendance/requests"): return try file("ios-attendance-requests")
         case _ where path.hasSuffix("requests/chat"): return try file("ios-attendance-chat")
         case _ where path.hasSuffix("attendance/manage"): return try file("ios-attendance-manage")
-        case _ where path.hasSuffix("workspace/passwords"): return try file("ios-passwords")
+        case _ where path.hasSuffix("workspace/passwords"): return try file("ios-passwords-many")
         case _ where path.hasSuffix("workspace/support"): return try file("ios-support")
         case _ where path.hasSuffix("workspace/feedback"): return try file("ios-feedback")
         case _ where path.hasSuffix("workspace/notes"): return try file("notes")

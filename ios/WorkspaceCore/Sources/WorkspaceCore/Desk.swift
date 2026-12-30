@@ -17,12 +17,6 @@ public struct Login: Decodable, Sendable, Identifiable, Equatable {
     public init() {}
     public static func == (left: Login, right: Login) -> Bool { left.id == right.id && left.body == right.body }
 
-    /// The icon of the service's own website.
-    public var icon: String? {
-        guard let site = URL(string: url), let host = site.host(), ["https", "http"].contains(site.scheme) else { return nil }
-        return "https://\(host)/favicon.ico"
-    }
-
     var body: [String: JSON] {
         func value(_ text: String) -> JSON { text.isEmpty ? .null : .string(text) }
         return [
