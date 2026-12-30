@@ -52,8 +52,11 @@ struct ShellView: View {
     private var top: Place? { navigator.stacks[navigator.tab]?.last }
     private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
     private var hasDock: Bool {
-        if case .space = top { return false }  // A board needs the whole screen.
-        return !isWriting && !navigator.isSearching
+        switch top {
+        case .space, .talk: return false  // A board needs the whole screen, and a conversation its lower edge for writing.
+        case nil where navigator.tab == .assistant: return false
+        default: return !isWriting && !navigator.isSearching
+        }
     }
 
     @ViewBuilder private func root(_ tab: AppTab) -> some View {
@@ -69,7 +72,7 @@ struct ShellView: View {
     private func stack(_ tab: AppTab) -> some View {
         NavigationStack(path: navigator.stack(tab)) {
             root(tab)
-                .page(hasTopBar: tab != .assistant)
+                .page(hasTopBar: tab != .assistant, hasDock: tab != .assistant)
                 .navigationDestination(for: Place.self) { place in
                     Group {
                         switch place {
@@ -86,7 +89,7 @@ struct ShellView: View {
                         case .myReminders: MyRemindersView()
                         case .alerts: AlertsView()
                         case .alertSounds: AlertSoundsView()
-                        case .storyArchive: StoryArchiveView()
+                        case .storyArchive: StoriesView()
                         case .screenTime: ScreenTimeView()
                         case .activityLog: ActivityLogView()
                         case .workTime: WorkTimeView()
@@ -120,7 +123,7 @@ struct ShellView: View {
                         case .announcements: AnnouncementsView()
                         case .dailyMessages: DailyMessagesView()
                         case .reminderText: ReminderTextView()
-                        case .storySettings: StorySettingsView()
+                        case .storySettings: StoriesView(part: .settings)
                         case .siteWords: SiteWordsView()
                         case .storage: StorageView()
                         case .spaces: SpacesView()
@@ -139,7 +142,7 @@ struct ShellView: View {
                         case .bioPage(let slug): BioEditorView(slug: slug)
                         }
                     }
-                    .page()
+                    .page(hasDock: place != .talk)
                 }
         }
     }

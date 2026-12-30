@@ -15,38 +15,45 @@ struct AssistantView: View {
         AssistantTalkView(model: model)
             .navigationTitle(model.title.ifEmpty("Viola AI")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Your talks", systemImage: "clock.arrow.circlepath") { isHistory = true } }
+                ToolbarItem(placement: .topBarLeading) { Button("Leave Viola AI", systemImage: "chevron.backward") { navigator.leaveAssistant() }.tint(.white) }
                 if !person.access.isClient {
                     ToolbarItem(placement: .principal) {
                         Picker(
                             "Kind of talk",
                             selection: Binding {
                                 model.isWork
-                            } set: {
-                                model.setWork($0)
+                            } set: { isOn in
+                                withAnimation(.smooth(duration: 0.3)) { model.setWork(isOn) }
                             }
                         ) {
-                            Text("Chat").tag(false); Text("Work").tag(true)
-                        }.pickerStyle(.segmented).frame(width: 168).disabled(model.isAnswering)
+                            Text("Chat").tag(false); Text("Client").tag(true)
+                        }.pickerStyle(.segmented).frame(width: 132).disabled(model.isAnswering)
                     }
+                }
+                // Only in a talk: on the first page there is nothing to leave behind.
+                if hasTalk {
+                    ToolbarItem(placement: .topBarTrailing) { Button("New talk", systemImage: "square.and.pencil", action: begin).tint(.white).disabled(model.isAnswering) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More", systemImage: "ellipsis") {
+                        Section {
+                            Button("New talk", systemImage: "square.and.pencil", action: begin).disabled(model.isAnswering || !hasTalk)
+                            Button("Your talks", systemImage: "clock.arrow.circlepath") { isHistory = true }
+                        }
                         if person.access.can("workspace-memory") { Button("Notes it remembers", systemImage: "brain") { navigator.open(.assistantNotes) } }
                         Button("How it answers", systemImage: "text.bubble") { navigator.open(.assistantRules) }
                         if person.access.can("workspace-developer") { Button("Keys for programs", systemImage: "key") { navigator.open(.assistantKeys) } }
                         if person.access.isAdmin { Button("Administration", systemImage: "shield") { navigator.open(.assistantAdmin) } }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("New talk", systemImage: "square.and.pencil") { withAnimation(.smooth) { model.new() } }.disabled(
-                        model.isAnswering || (model.isEmpty && model.talk == nil))
+                    }.tint(.white)
                 }
             }
             .sheet(isPresented: $isHistory) { AssistantHistoryView(model: model) }
             .task(id: person.moves(of: ["ai"])) { await model.follow() }
             .task(id: person.moves(of: ["clients", "tasks", "people"])) { if !person.access.isClient { await model.clients.refresh() } }
     }
+
+    private var hasTalk: Bool { !person.assistant.isEmpty || person.assistant.talk != nil }
+    private func begin() { withAnimation(.smooth) { person.assistant.new() } }
 }
 
 private struct AssistantTalkView: View {
@@ -111,7 +118,7 @@ private struct AssistantTalkView: View {
 
     private var welcome: some View {
         VStack(spacing: 8) {
-            ViolaBot(width: 280)
+            ViolaBot(width: 250)
             TypedLines().foregroundStyle(Look.cream)
             if model.isWork, model.client == nil {
                 Text("Choose a client. Viola AI then answers with what the team knows about them.").font(.note).foregroundStyle(Look.quiet).multilineTextAlignment(.center)
@@ -310,18 +317,8 @@ private struct AssistantComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.isWork {
-                ChoiceRow(
-                    title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) },
-                    one: Binding {
-                        model.client?.id
-                    } set: { id in
-                        model.client = model.clients.value?.first { $0.id == id }
-                    }
-                )
-                .disabled(model.talk != nil).padding(.horizontal, 16).padding(.vertical, 5).glassEffect(.regular, in: .capsule)
-            }
             VStack(alignment: .leading, spacing: 0) {
+                if model.isWork { ClientChip(model: model).padding([.leading, .top], 9).transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading))) }
                 if !model.files.isEmpty || model.isAttaching {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
@@ -419,6 +416,42 @@ private struct AssistantComposer: View {
     }
 }
 
+/// Whose talk this is, small and inside the box it belongs to. It is fixed once the talk has begun.
+private struct ClientChip: View {
+    @Bindable var model: AssistantModel
+    @State private var isOpen = false
+
+    var body: some View {
+        let one = model.client, isFixed = model.talk != nil
+        Button {
+            isOpen = true
+        } label: {
+            HStack(spacing: 7) {
+                if let one {
+                    Logo(address: one.logo, name: one.name, size: 22)
+                    Words(one.name).lineLimit(1)
+                } else {
+                    Image(systemName: "building.2").font(.system(size: 13))
+                    Text("Choose a client")
+                }
+                if !isFixed { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.7) }
+            }
+            .font(.note).foregroundStyle(one == nil ? Look.onCream : .white).padding(.horizontal, 12).frame(height: 36).frame(maxWidth: 260, alignment: .leading).fixedSize()
+            .background(one == nil ? AnyShapeStyle(Look.cream) : AnyShapeStyle(.white.opacity(0.1)), in: .capsule).frame(minHeight: 44).contentShape(.rect)
+        }
+        .buttonStyle(.press).disabled(isFixed).accessibilityLabel("Client").accessibilityValue(one?.name ?? "None")
+        .sheet(isPresented: $isOpen) {
+            ChoiceList(
+                title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) }, most: 1,
+                chosen: Binding {
+                    model.client.map { [$0.id] } ?? []
+                } set: { ids in
+                    withAnimation(.smooth(duration: 0.25)) { model.client = model.clients.value?.first { ids.contains($0.id) } }
+                })
+        }
+    }
+}
+
 private struct EditSheet: View {
     @State var text: String
     var send: (String) -> Void
@@ -461,7 +494,7 @@ private struct SummarySheet: View {
                     } header: {
                         Text("What will be saved")
                     } footer: {
-                        Text(model.isWork ? "The team can use it in Work." : "Only your own talks use it.")
+                        Text(model.isWork ? "The team can use it in Client." : "Only your own talks use it.")
                     }
                 } else if isBusy {
                     Section {
@@ -523,7 +556,7 @@ private struct AssistantHistoryView: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Words(talk.title).font(.text).foregroundStyle(.white).lineLimit(1);
                                         if let id = talk.workspaceClientId {
-                                            Text(model.clients.value?.first { $0.id == id }?.name ?? "Work").font(.small).foregroundStyle(Look.cream)
+                                            Text(model.clients.value?.first { $0.id == id }?.name ?? "Client").font(.small).foregroundStyle(Look.cream)
                                         }
                                     }; Spacer(); if talk.id == model.talk { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
                                 }

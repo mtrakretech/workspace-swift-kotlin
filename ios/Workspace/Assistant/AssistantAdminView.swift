@@ -206,7 +206,7 @@ private struct AssistantModels: View {
         Text("A person's own model comes first, then their role's, then everybody's.").font(.note).foregroundStyle(Look.quiet)
         Panel(padding: 15, radius: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Everybody").font(.title); row(page, "Chat", nil, bind.chat.everyone); row(page, "Work", "As in Chat (\(main))", bind.work.everyone);
+                Text("Everybody").font(.title); row(page, "Chat", nil, bind.chat.everyone); row(page, "Client", "As in Chat (\(main))", bind.work.everyone);
                 row(page, "When it fails", "Nothing else", bind.backup)
             }
         }
@@ -215,7 +215,7 @@ private struct AssistantModels: View {
             Panel(padding: 15, radius: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(role.name).font(.strong); row(page, "Chat", "As everybody", part(bind.chat.roles, role.slug));
-                    if role.slug != "client" { row(page, "Work", "As everybody", part(bind.work.roles, role.slug)) }
+                    if role.slug != "client" { row(page, "Client", "As everybody", part(bind.work.roles, role.slug)) }
                 }
             }
         }
@@ -230,7 +230,7 @@ private struct AssistantModels: View {
                             added.remove(one.id); var next = now; next.chat.people[one.id] = nil; next.work.people[one.id] = nil; draft = next
                         }.font(.note).foregroundStyle(Look.late)
                     }
-                    row(page, "Chat", "As their role", part(bind.chat.people, one.id)); row(page, "Work", "As their role", part(bind.work.people, one.id))
+                    row(page, "Chat", "As their role", part(bind.chat.people, one.id)); row(page, "Client", "As their role", part(bind.work.people, one.id))
                 }
             }
         }

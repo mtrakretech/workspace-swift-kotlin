@@ -12,30 +12,29 @@ struct ProfileView: View {
         ScrollView {
             VStack(spacing: 12) {
                 head
+                title("Account")
                 ProfileRow(icon: "person", title: "Personal Information", words: "Your name and contact details") { navigator.open(.personal) }
-                if access.canOpen(.storyArchive) { row(.storyArchive, "clock.arrow.circlepath", "Stories archive", "Your old stories, only you can see them") }
-
-                title("Account preferences")
                 ProfileRow(icon: "lock", title: "Security", words: "Account password") { navigator.open(.security) }
                 ProfileRow(icon: "bell", title: "Notifications", words: "Device alerts and permissions") { navigator.open(.alerts) }
 
-                title("Advanced Features")
-                row(.activityLog, "clock", "Activity log", "Your workspace actions")
+                title("Activity")
+                if access.canOpen(.storyArchive) || access.canOpen(.storySettings) {
+                    row(.storyArchive, "circle.dashed", "Stories", access.canOpen(.storySettings) ? "Your archive, and who can watch and post" : "Your old stories, only you can see them")
+                }
                 row(.screenTime, "hourglass", "Screen Time", access.isAdmin || access.canOpen(.teamAttendance) ? "Team workspace screen time" : "Your workspace screen time")
-                if access.canOpen(.announcements) { row(.announcements, "megaphone", "Announcements", "Manage workspace announcements") }
-                if access.canOpen(.calendarSettings) { row(.calendarSettings, "calendar.badge.checkmark", "Calendar settings", "Work types, colours and rules") }
+                // One log: the page itself shows everybody to those who may see everybody.
+                row(
+                    .activityLog, "list.bullet.clipboard", "Activity log", access.isAdmin ? "Review sign-ins and workspace activity" : "Your workspace actions",
+                    count: access.isAdmin ? person.updates.value?.counts["activity-log"] ?? 0 : 0)
 
+                if access.isAdmin || access.canOpen(.announcements) { title("Workspace") }
                 if access.isAdmin {
-                    title("Workspace administration")
                     row(.users, "person.2", "Users", "Manage workspace accounts", count: person.waiting.value?.count ?? 0)
                     row(.roles, "shield", "Roles", "Manage roles and permissions")
-                    row(
-                        .activityLog, "list.bullet.clipboard", "Activity log", "Review sign-ins and workspace activity", count: person.updates.value?.counts["activity-log"] ?? 0
-                    )
-                    row(.storySettings, "circle.dashed", "Stories", "Who can watch, post and manage stories")
-                    row(.telegram, "paperplane", "Telegram", "Messages the workspace sends")
-                    row(.seo, "globe", "SEO Viola", "Browser tab and link previews")
                 }
+                if access.canOpen(.announcements) { row(.announcements, "megaphone", "Announcements", "Manage workspace announcements") }
+
+                title("App")
                 ProfileRow(icon: "internaldrive", title: "Storage", words: access.isAdmin ? "What fills this phone and the server" : "What this phone keeps") {
                     navigator.open(.storage)
                 }
@@ -43,7 +42,6 @@ struct ProfileView: View {
                     .confirmationDialog("Log out of Viola? Everything saved on this phone for your account is removed.", isPresented: $isAsking, titleVisibility: .visible) {
                         Button("Log Out", role: .destructive, action: app.signOut)
                     }
-                    .padding(.top, 8)
                 Text("Viola \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
                     .font(.small).foregroundStyle(Look.faint).padding(.vertical, 8)
             }

@@ -4,7 +4,6 @@ import WorkspaceCore
 struct ProductionView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
-    @State private var isPast = false
 
     var body: some View {
         let model = person.production!
@@ -14,8 +13,8 @@ struct ProductionView: View {
                 Heading(range: model.range, choose: model.choose)
                 if let page = board.value {
                     if let problem = board.error { OldNews(problem: problem) }
-                    if !page.pendingEditing.isEmpty { Queue(title: "XAM Waiting for Editing", videos: page.pendingEditing, tone: .red) }
-                    if !page.pendingPosting.isEmpty { Queue(title: "Edited Waiting for Posting", videos: page.pendingPosting, tone: .blue) }
+                    if !page.pendingEditing.isEmpty { Queue(title: "XAM", videos: page.pendingEditing, tone: .red) }
+                    if !page.pendingPosting.isEmpty { Queue(title: "Edited", videos: page.pendingPosting, tone: .blue) }
                     let clients = page.clients.filter(\.isActive)
                     if clients.isEmpty {
                         Quiet(icon: "movieclapper", title: "No production in these days")
@@ -37,24 +36,10 @@ struct ProductionView: View {
             .padding(.horizontal, 14).padding(.vertical, 8).frame(maxWidth: 1000).frame(maxWidth: .infinity)
         }
         .refreshable { await board.refresh() }
-        .onScrollGeometryChange(for: Bool.self) {
-            $0.contentOffset.y + $0.contentInsets.top > 60
-        } action: {
-            isPast = $1
-        }
         .navigationTitle("Production Team").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // The page has the title on its first card, and the bar says it once that is scrolled away.
-            ToolbarItem(placement: .principal) {
-                Text("Production Team").font(.title).opacity(isPast ? 1 : 0).animation(.smooth(duration: 0.2), value: isPast).accessibilityHidden(!isPast)
-            }
             if model.range.month != .now {
                 ToolbarItem(placement: .topBarTrailing) { Button("This month", systemImage: "arrow.uturn.backward") { model.choose(.init(.now)) } }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Month before", systemImage: "chevron.left") { model.choose(model.range.step(-1)) }
-                Button("Next month", systemImage: "chevron.right") { model.choose(model.range.step(1)) }
             }
         }
         .task { await model.open() }
@@ -62,7 +47,8 @@ struct ProductionView: View {
     }
 }
 
-/// The name of the page with its two days, which move each other so that the first is never after the last.
+/// One line for the days on the page: a month back, the month, a month on. Under its name are other days to choose,
+/// which move each other so that the first is never after the last.
 private struct Heading: View {
     private enum End: String, Identifiable {
         case from = "From"
@@ -74,22 +60,26 @@ private struct Heading: View {
     @State private var chosen: End?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    LineIcon(kind: .camera, size: 25)
-                    Text("Production Team").font(.viola(23, .bold, .title2)).lineLimit(1).minimumScaleFactor(0.7)
+        let days = "\(Clock.shortDay(range.from.start)) – \(Clock.shortDay(range.to.start))"
+        HStack(spacing: 0) {
+            step("Month before", "chevron.left", -1)
+            Menu {
+                Button("From \(Clock.shortDay(range.from.start))", systemImage: "calendar") { chosen = .from }
+                Button("Through \(Clock.shortDay(range.to.start))", systemImage: "calendar") { chosen = .through }
+            } label: {
+                VStack(spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(range.month.map { Clock.month($0.first.start) } ?? "Chosen days").font(.viola(17, .semibold, .headline)).foregroundStyle(.white)
+                        Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Look.cream)
+                    }
+                    Text(days).font(.viola(12, .regular, .caption1)).foregroundStyle(Look.quiet).monospacedDigit()
                 }
-                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                Text("Track recordings and editing.").font(.note).foregroundStyle(Color(hex: 0xA7A7A7))
+                .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText()).frame(maxWidth: .infinity, minHeight: 58).contentShape(.rect)
             }
-            HStack(spacing: 12) {
-                field(.from, range.from)
-                field(.through, range.to)
-            }
+            .accessibilityLabel("Days").accessibilityValue(days)
+            step("Next month", "chevron.right", 1)
         }
-        .foregroundStyle(.white).padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Color(hex: 0x161616), in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.08)) }
+        .padding(.horizontal, 6).glassEffect(.regular, in: .capsule).animation(.smooth(duration: 0.3), value: range)
         .sheet(item: $chosen) { end in
             ProductionDaySheet(end.rawValue, day: end == .from ? range.from : range.to) { day in
                 choose(end == .from ? DayRange(day, max(day, range.to)) : DayRange(min(day, range.from), day))
@@ -97,30 +87,10 @@ private struct Heading: View {
         }
     }
 
-    private func field(_ end: End, _ day: Day) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(end.rawValue).font(.viola(12, .semibold, .caption1)).foregroundStyle(Color(hex: 0xAEAEAE)).padding(.leading, 2).accessibilityHidden(true)
-            Button {
-                chosen = end
-            } label: {
-                HStack(spacing: 4) {
-                    Text(day.start, format: .viola.day(.twoDigits).month(.twoDigits).year()).font(.text).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).contentTransition(
-                        .numericText())
-                    Spacer(minLength: 0)
-                    LineIcon(kind: .calendar, size: 18)
-                }
-                .padding(.horizontal, 11).frame(minHeight: 44).background(Color(hex: 0x212121), in: .rect(cornerRadius: 13))
-                .overlay { RoundedRectangle(cornerRadius: 13).strokeBorder(Color(hex: 0x3A3A3A)) }.contentShape(.rect)
-            }
-            .buttonStyle(.press).accessibilityLabel(end.rawValue).accessibilityValue(Clock.day(day.start))
-        }
-        .frame(maxWidth: .infinity).animation(.smooth, value: day)
+    private func step(_ name: String, _ icon: String, _ months: Int) -> some View {
+        Button(name, systemImage: icon) { choose(range.step(months)) }.labelStyle(.iconOnly).font(.system(size: 16, weight: .semibold)).foregroundStyle(Look.cream)
+            .frame(width: 48, height: 48).contentShape(.circle).buttonStyle(.press)
     }
-}
-
-private extension FormatStyle where Self == Date.FormatStyle {
-    /// Day before month, as the website shows dates here.
-    static var viola: Date.FormatStyle { Date.FormatStyle(locale: Locale(identifier: "en_GB"), calendar: ErbilTime.calendar, timeZone: ErbilTime.zone) }
 }
 
 /// What waits, two beside each other, the oldest first.

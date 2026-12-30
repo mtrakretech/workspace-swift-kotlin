@@ -91,7 +91,9 @@ enum AppTab: String, Hashable, CaseIterable {
 /// One stack for each tab, so a tab is where the person left it.
 @Observable
 final class Navigator {
-    var tab = AppTab.home
+    var tab = AppTab.home { didSet { if tab == .assistant, oldValue != .assistant { beforeAssistant = oldValue } } }
+    /// Where Back goes from Viola AI, which stands without the dock.
+    @ObservationIgnored private var beforeAssistant = AppTab.home
     var stacks: [AppTab: [Place]] = [:]
     /// Calendar's small menu of the parts beside it.
     var isMenuOpen = false
@@ -181,6 +183,8 @@ final class Navigator {
     }
 
     func back() { _ = stacks[tab]?.popLast() }
+
+    func leaveAssistant() { tab = beforeAssistant }
 
     func open(_ area: Area) {
         if area == .search { return search() }

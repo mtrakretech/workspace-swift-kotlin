@@ -64,7 +64,7 @@ extension ChoiceRow {
     }
 }
 
-private struct ChoiceList<ID: Hashable>: View {
+struct ChoiceList<ID: Hashable>: View {
     var title: String
     var options: [ChoiceRow<ID>.Option]
     var most: Int

@@ -5,14 +5,11 @@ import WorkspaceCore
 struct ClientsView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
-    @Environment(\.accessibilityReduceMotion) private var isCalm
     @Environment(\.accessibilityVoiceOverEnabled) private var isSpoken
     @State private var search = ""
     @State private var editing: ClientDraft?
     @State private var deleting: Client?
     @State private var opened: Int?
-    @State private var opening: Task<Void, Never>?
-    @State private var isSeen = false
     @State private var arrivals = FolderArrivals()
 
     var body: some View {
@@ -22,7 +19,7 @@ struct ClientsView: View {
                 if let page = remote.value {
                     if let problem = remote.error { OldNews(problem: problem) }
                     let fitting = page.clients.filter { search.isEmpty || $0.name.localizedStandardContains(search) }
-                    if !person.access.isClient { bar(page.clients.count) }
+                    if !person.access.isClient { bar(page.clients.count).animation(.smooth(duration: 0.3)) { $0.opacity(aside) } }
                     if page.clients.isEmpty {
                         Quiet(icon: "folder", title: "No clients yet")
                     } else if fitting.isEmpty {
@@ -31,7 +28,7 @@ struct ClientsView: View {
                     ForEach([true, false], id: \.self) { active in
                         let group = fitting.filter { $0.isActive == active }
                         if !group.isEmpty {
-                            if !person.access.isClient { heading(active ? "Active clients" : "Inactive clients", group.count) }
+                            if !person.access.isClient { heading(active ? "Active clients" : "Inactive clients", group.count).animation(.smooth(duration: 0.3)) { $0.opacity(aside) } }
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 24)], spacing: 24) {
                                 ForEach(Array(group.enumerated()), id: \.element.id) { folder($1, page, $0) }
                             }
@@ -45,6 +42,7 @@ struct ClientsView: View {
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: 1000).frame(maxWidth: .infinity)
+            .contentShape(.rect).onTapGesture { opened = nil }
         }
         .searchable(text: $search, prompt: "Client")
         .refreshable { await remote.refresh() }
@@ -65,20 +63,19 @@ struct ClientsView: View {
         }
         .task { await remote.refresh() }
         // Whoever comes back sees the folder close again.
-        .onAppear { (isSeen, opened) = (true, nil) }
-        .onDisappear {
-            isSeen = false
-            opening?.cancel()
-        }
+        .onAppear { opened = nil }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: opened) { _, now in now != nil }
         #if DEBUG
         .onChange(of: Demo.cards.folder, initial: true) { _, id in
             guard let id, let page = remote.value, let client = page.clients.first(where: { $0.id == id }) else { return }
             Demo.cards.folder = nil
-            if Demo.cards.isFolderHeld { opened = id } else { press(client, page.filled(client).count) }
+            if Demo.cards.isFolderHeld { opened = id } else { press(client) }
         }
         #endif
     }
+
+    /// While a folder is open, everything around it steps back so its names can be read.
+    private var aside: Double { opened == nil ? 1 : 0.3 }
 
     private func bar(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -110,38 +107,27 @@ struct ClientsView: View {
     private func folder(_ client: Client, _ page: ClientsPage, _ place: Int) -> some View {
         let sections = page.filled(client)
         return ClientFolder(
-            client: client, sections: sections, unread: person.updates.value?.clients["\(client.id)"] ?? 0, isOpen: opened == client.id, isSeen: isSeen,
-            open: { press(client, sections.count) }, choose: { go(.clientFiles(id: client.id, section: $0)) }
+            client: client, sections: sections, unread: person.updates.value?.clients["\(client.id)"] ?? 0, isOpen: opened == client.id,
+            open: { press(client) },
+            choose: { navigator.open(.clientFiles(id: client.id, section: $0)) }
         ) {
+            Button("Manage files", systemImage: "folder") { navigator.open(.client(id: client.id)) }
             if person.access.isAdmin {
-                Button("Manage files", systemImage: "folder") { go(.client(id: client.id)) }
                 Button("Edit client", systemImage: "pencil") { editing = ClientDraft(client) }
                 Button("Delete client", systemImage: "trash", role: .destructive) { deleting = client }
             }
         }
+        .animation(.smooth(duration: 0.3)) { $0.opacity(opened == client.id ? 1 : aside) }
         .modifier(FolderArriving(id: client.id, place: place, arrivals: arrivals))
         // Its labels fly over the folders around it.
         .zIndex(opened == client.id ? 2 : 0)
     }
 
-    /// The folder opens first, and the client follows when the last label is out. A second press does not wait for that.
-    private func press(_ client: Client, _ labels: Int) {
-        let place = Place.client(id: client.id)
-        guard opened != client.id, !isCalm, !isSpoken else { return go(place) }
-        opening?.cancel()
-        opened = client.id
-        let tab = navigator.tab
-        opening = Task {
-            try? await Task.sleep(for: FolderMotion.whole(labels))
-            // The person may have gone somewhere else meanwhile.
-            guard !Task.isCancelled, navigator.tab == tab, navigator.stacks[tab]?.last == .clients else { return }
-            go(place)
-        }
-    }
-
-    private func go(_ place: Place) {
-        opening?.cancel()
-        navigator.open(place)
+    /// The names fly out of the folder and stay until one is chosen. Pressing again, or beside it, closes the folder.
+    private func press(_ client: Client) {
+        // The names are read out as actions of the folder; the page has them all in order.
+        if isSpoken { return navigator.open(.client(id: client.id)) }
+        opened = opened == client.id ? nil : client.id
     }
 }
 

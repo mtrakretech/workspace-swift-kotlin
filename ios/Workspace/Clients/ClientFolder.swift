@@ -5,12 +5,9 @@ import WorkspaceCore
 enum FolderMotion {
     static let out = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.52)
     static let back = Animation.timingCurve(0.23, 1, 0.32, 1, duration: 0.312)
-    static let step = 0.045
-
-    static func label(_ place: Int) -> Animation { .timingCurve(0.34, 1.57, 0.64, 1, duration: 0.52).delay(Double(place) * step) }
-    static func labelBack(_ place: Int, of count: Int) -> Double { Double(count - 1 - place) * step / 2 }
-    /// Until the last label is out.
-    static func whole(_ labels: Int) -> Duration { .milliseconds(520 + max(0, labels - 1) * 45) }
+    /// Each name flies on its own, a moment after the one before, and lands softly.
+    static func label(_ turn: Int) -> Animation { .spring(duration: 0.55, bounce: 0.24).delay(0.05 + Double(turn) * 0.05) }
+    static func labelBack(_ turn: Int) -> Animation { .smooth(duration: 0.26).delay(Double(turn) * 0.02) }
 }
 
 /// Leans something around its lower edge, seen from the website's distance.
@@ -52,8 +49,6 @@ struct ClientFolder<Menu: View>: View {
     var sections: [ClientSection]
     var unread: Int
     var isOpen: Bool
-    /// False while another screen lies over the list, so nothing moves under it.
-    var isSeen: Bool
     var open: () -> Void
     var choose: (ClientSection) -> Void
     @ViewBuilder var menu: Menu
@@ -73,14 +68,23 @@ struct ClientFolder<Menu: View>: View {
         .accessibilityValue([used, unread > 0 ? "\(unread) unread" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityActions { ForEach(sections) { section in Button(section.rawValue) { choose(section) } } }
         .overlay(alignment: .top) {
-            if hasLabels { FolderLabels(sections: sections, isOpen: isOpen, isMoving: isOpen && isSeen && !isCalm, choose: choose).padding(.top, 16) }
+            if hasLabels {
+                GeometryReader { room in
+                    FolderLabels(
+                        // An empty client shows all of them, so that something can be put in.
+                        sections: sections.isEmpty ? ClientSection.allCases : sections, isOpen: isOpen, choose: choose,
+                        middle: room.frame(in: .scrollView).midX, width: room.bounds(of: .scrollView)?.width ?? 0, top: room.frame(in: .global).minY + 16
+                    )
+                    .padding(.top, 16).frame(maxWidth: .infinity)
+                }
+            }
         }
         .overlay(alignment: .topTrailing) { Unread(count: unread).padding(2).allowsHitTesting(false).accessibilityHidden(true) }
         .padding(.horizontal, 6)
         .task(id: isOpen) {
             if isOpen { return hasLabels = true }
             guard hasLabels else { return }
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: .milliseconds(520))
             if !Task.isCancelled { hasLabels = false }
         }
     }
@@ -139,61 +143,57 @@ private struct PeekingLogo: View {
     }
 }
 
-/// The names of the filled folders, flying out over the folder. Each one opens its part of the client.
+/// The names of the filled folders. They fly out of the folder one by one and stay there. Each one opens its part of the client.
 private struct FolderLabels: View {
     var sections: [ClientSection]
     var isOpen: Bool
-    var isMoving: Bool
     var choose: (ClientSection) -> Void
+    /// Where the folder was when it opened: its middle, the width of the page, and how far down the screen the labels begin.
+    @State var middle: CGFloat
+    @State var width: CGFloat
+    @State var top: CGFloat
     @State private var isOut = false
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
-    private struct Spot { var x = 0.0, y = 0.0, turn = 0.0 }
-
     var body: some View {
-        let spots = Self.spots(sections.map { ($0.rawValue as NSString).size(withAttributes: [.font: Self.font]).width + 28 })
-        TimelineView(.animation(paused: !isMoving)) { time in
-            ZStack(alignment: .top) {
-                ForEach(Array(sections.enumerated()), id: \.element) { place, section in
-                    label(section, place, spots[place]).offset(y: isMoving ? Self.drift(time.date, place) : 0)
-                }
-            }
+        let spots = spots(sections.map { ($0.rawValue as NSString).size(withAttributes: [.font: Self.font]).width + 28 })
+        ZStack(alignment: .top) {
+            ForEach(Array(sections.enumerated()), id: \.element) { place, section in label(section, place, spots[place]) }
         }
         // They take no room, so the folder stays as large as it is.
         .frame(width: 0, height: 0, alignment: .top)
         .allowsHitTesting(isOpen).accessibilityHidden(true)
-        .onAppear { isOut = true }
+        .onAppear { isOut = isOpen }
         .onChange(of: isOpen) { isOut = isOpen }
     }
 
-    private func label(_ section: ClientSection, _ place: Int, _ spot: Spot) -> some View {
-        let wait = FolderMotion.labelBack(place, of: sections.count)
+    private func label(_ section: ClientSection, _ place: Int, _ spot: CGPoint) -> some View {
         let isThere = isOut || isCalm
         return Button {
             choose(section)
         } label: {
             Text(section.rawValue).font(Font(Self.font)).foregroundStyle(Color(hex: 0x18181B)).fixedSize().padding(.horizontal, 14).frame(height: 34)
-                .background(Color(hex: 0xF5F5F5), in: .capsule).shadow(color: .black.opacity(0.14), radius: 6, y: 4)
-                .contentShape(.rect.inset(by: -5))
+                .background(Color(hex: 0xF5F5F5), in: .capsule).contentShape(.rect.inset(by: -5))
         }
         .buttonStyle(.press)
-        .animation(isOut ? FolderMotion.label(place) : FolderMotion.back.delay(wait)) {
-            $0.scaleEffect(isThere ? 1 : 0.6).rotationEffect(.degrees(isThere ? spot.turn : 0)).offset(x: isThere ? spot.x : 0, y: isThere ? spot.y : 44)
-        }
-        .animation(.easeInOut(duration: 0.16).delay(isOut ? Double(place) * FolderMotion.step : wait + 0.14)) { $0.opacity(isOut ? 1 : 0) }
+        // The highest one leaves first and goes back last, so none flies through another.
+        .rotationEffect(.degrees(isThere ? Self.tilt(place) : 0)).scaleEffect(isThere ? 1 : 0.5).offset(x: isThere ? spot.x : 0, y: isThere ? spot.y : 40)
+        .animation(isOut ? FolderMotion.label(sections.count - 1 - place) : FolderMotion.labelBack(place), value: isOut)
+        .opacity(isOut ? 1 : 0)
+        .animation(.easeOut(duration: 0.1).delay(isOut ? 0.05 + Double(sections.count - 1 - place) * 0.05 : 0.12 + Double(place) * 0.02), value: isOut)
+    }
+
+    /// Each one lies a little differently, always the same way.
+    private static func tilt(_ place: Int) -> Double {
+        let chance = sin(Double(place) * 12.9898 + 4.1414) * 43758.5453
+        return 10 * (chance - chance.rounded(.down) - 0.5)
     }
 
     private static var font: UIFont { .viola(13, .medium).withSize(13) }
 
-    /// Three points up and down in 3.2 seconds, each label at another moment.
-    private static func drift(_ now: Date, _ place: Int) -> Double {
-        let time = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.2) + Double(place) * 0.7
-        return -1.5 * (1 - cos(time * 2 * .pi / 3.2))
-    }
-
-    /// Where the website puts them: rows of at most 200 points, each a little out of line.
-    private static func spots(_ widths: [CGFloat]) -> [Spot] {
-        let gap = 12.0, most = 200.0
+    /// Rows of at most 200 points over the middle of the folder, the first one lowest. They stay on the screen and under its title.
+    private func spots(_ widths: [CGFloat]) -> [CGPoint] {
+        let gap = 8.0, most = 200.0, step = 45.0
         var rows: [(places: [Int], width: Double)] = []
         for (place, width) in widths.enumerated() {
             if let last = rows.last, last.width + gap + width <= most {
@@ -202,13 +202,14 @@ private struct FolderLabels: View {
                 rows.append(([place], width))
             }
         }
-        var spots = [Spot](repeating: Spot(), count: widths.count)
+        var spots = [CGPoint](repeating: .zero, count: widths.count)
+        let lower = max(0, 116 - (top - 32 - Double(rows.count - 1) * step))
         for (number, row) in rows.enumerated() {
-            var x = -row.width / 2
+            let edge = row.width / 2 + 12
+            // The whole row moves in from the edge, so its names keep their distance.
+            var x = (width > 2 * edge ? min(max(0, edge - middle), width - edge - middle) : 0) - row.width / 2
             for place in row.places {
-                let chance = sin(Double(place) * 12.9898 + 4.1414) * 43758.5453, loose = chance - chance.rounded(.down)
-                spots[place] = Spot(
-                    x: x + widths[place] / 2 + (number.isMultiple(of: 2) ? -10 : 10) + (loose - 0.5) * 6, y: -26 - Double(number) * 52 - loose * 6, turn: 8 * (loose * 2 - 1))
+                spots[place] = CGPoint(x: x + widths[place] / 2, y: lower - 32 - Double(number) * step)
                 x += widths[place] + gap
             }
         }

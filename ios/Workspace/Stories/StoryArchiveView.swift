@@ -33,7 +33,7 @@ struct StoryArchiveView: View {
         }
         .refreshable { await load(fresh: true) }
         .task { if page == nil { await load(fresh: true) } }
-        .navigationTitle("Stories archive").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Stories").navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $start, onDismiss: { Task { await load(fresh: true) } }) { StoryViewer(start: $0) }
     }
 
@@ -66,5 +66,22 @@ struct StoryArchiveView: View {
             let known = fresh ? [] : Set(stories.map(\.id))
             (page, stories, problem) = (next, (fresh ? [] : stories) + next.stories.filter { !known.contains($0.id) }, nil)
         } catch { problem = error.localizedDescription }
+    }
+}
+
+/// Everything about stories in one place: the person's own old ones, and the rules for those who set them.
+struct StoriesView: View {
+    enum Part: String, CaseIterable { case archive = "Archive", settings = "Settings" }
+    @State var part = Part.archive
+    @Environment(SignedIn.self) private var person
+
+    var body: some View {
+        let access = person.access, parts = Part.allCases.filter { access.canOpen($0 == .archive ? .storyArchive : .storySettings) }
+        Group {
+            if (parts.contains(part) ? part : parts.first) == .settings { StorySettingsView() } else { StoryArchiveView() }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if parts.count > 1 { Choices(all: parts.map { ($0, $0.rawValue) }, chosen: $part).padding(.horizontal, 16).padding(.vertical, 8) }
+        }
     }
 }

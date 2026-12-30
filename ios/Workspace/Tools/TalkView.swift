@@ -21,7 +21,8 @@ struct TalkView: View {
     var body: some View {
         let timeline = TalkEntry.timeline(chat, requests)
         ScrollView {
-            LazyVStack(spacing: 10) {
+            // Not lazy: guessed heights let the page start below its last message, on an empty screen.
+            VStack(spacing: 10) {
                 if hasOlderChat || page < pages { Button("Older messages") { Task { await older() } }.font(.strong).buttonStyle(.glass).padding(.vertical, 8) }
                 ForEach(Array(timeline.enumerated()), id: \.element.id) { index, entry in
                     let day = Day(at: entry.at)

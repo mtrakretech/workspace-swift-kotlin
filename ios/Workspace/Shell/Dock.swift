@@ -213,6 +213,7 @@ nonisolated private struct BellPlace: PreferenceKey {
 /// Every screen on a tab: the page behind it, the room for the floating bars, and what scrolling does to the dock.
 struct Page: ViewModifier {
     var hasTopBar: Bool
+    var hasDock: Bool
     @Environment(Navigator.self) private var navigator
 
     func body(content: Content) -> some View {
@@ -224,12 +225,12 @@ struct Page: ViewModifier {
             }
             .contentMargins(.bottom, 16, for: .scrollContent)
             .safeAreaInset(edge: .top, spacing: 0) { if hasTopBar { Color.clear.frame(height: TopBar.height + 14) } }
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.height + 6) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if hasDock { Color.clear.frame(height: Dock.height + 6) } }
             .background { Look.night.ignoresSafeArea() }
             .toolbar(hasTopBar ? .hidden : .automatic, for: .navigationBar).toolbarTitleDisplayMode(.inline)
     }
 }
 
 extension View {
-    func page(hasTopBar: Bool = false) -> some View { modifier(Page(hasTopBar: hasTopBar)) }
+    func page(hasTopBar: Bool = false, hasDock: Bool = true) -> some View { modifier(Page(hasTopBar: hasTopBar, hasDock: hasDock)) }
 }

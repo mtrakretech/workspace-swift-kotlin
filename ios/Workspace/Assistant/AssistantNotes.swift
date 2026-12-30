@@ -27,7 +27,7 @@ struct AssistantNotesView: View {
             if shown.isEmpty {
                 Quiet(
                     icon: "brain", title: "Nothing noted yet",
-                    words: client == nil ? "Viola AI writes here what you want it to remember." : "Save a good answer from Work, or write a note.")
+                    words: client == nil ? "Viola AI writes here what you want it to remember." : "Save a good answer from Client, or write a note.")
             }
             ForEach(shown) { note in
                 Button {
