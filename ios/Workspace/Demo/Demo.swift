@@ -176,7 +176,7 @@ enum Demo {
             "campaign": (.tools, [.sponsor, .campaign(id: "101", days: SponsorDays())]),
             "report-client": (.tools, [.monthlyReport, .reportClient(id: "old-lana")]), "personal": (.profile, [.personal]), "alerts": (.profile, [.alerts]),
             "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]),
-            "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]), "clock-form": (.tools, [.clock]), "clock-time": (.tools, [.clock]),
+            "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]), "clock-form": (.tools, [.clock]), "clock-time": (.tools, [.clock]), "work-totals": (.tools, [.workTime, .workTotals]),
             "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.assistant, []),
             "assistant-talk": (.assistant, []), "assistant-notes": (.assistant, [.assistantNotes]),
             "assistant-admin": (.assistant, [.assistantAdmin]), "assistant-models": (.assistant, [.assistantAdmin, .assistantPart(.models)]),
@@ -323,7 +323,14 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("attendance/team-today"): return try file("team-today")
         case _ where path.hasSuffix("attendance/requests"): return try file("ios-attendance-requests")
         case _ where path.hasSuffix("requests/chat"): return try file("ios-attendance-chat")
-        case _ where path.hasSuffix("attendance/manage"): return try file("ios-attendance-manage")
+        case _ where path.hasSuffix("attendance/manage"):
+            // Days that are over differ from each other, so the totals of a month have something to show.
+            guard let day = Day(request.url?.query()?.replacingOccurrences(of: "date=", with: "")), day < Day(at: .now) else { return try file("ios-attendance-manage") }
+            let records = ["7", "9"].enumerated().map { place, id in
+                #"{"employee_id":"\#(id)","arrival":"\#(day)T10:03:00","departure":"\#(day)T18:20:00","seconds":\#(25_200 + (day.day * (place + 3) % 7) * 1500),"status":"Checked out"}"#
+            }
+            let people = #""employees":[{"employee_id":"7","name":"Karo"},{"employee_id":"9","name":"Lana Test"}]"#
+            return text("{\(people),\"records\":[\(day.weekday == 6 ? "" : records.joined(separator: ","))]}")
         case _ where path.hasSuffix("workspace/passwords"): return try file("ios-passwords-many")
         case _ where path.hasSuffix("workspace/support"): return try file("ios-support")
         case _ where path.hasSuffix("workspace/feedback"): return try file("ios-feedback")

@@ -144,7 +144,7 @@ case ${3:-all} in start | all)
 esac
 case ${3:-all} in client | all) tour client "home tools profile social-form support feedback services packages monthly-report" ;; esac
 # The camera comes last: the phone asks whether the app may use it, and that question stays over everything after it.
-case ${3:-all} in team | all) tour admin "home update story-editor story-editor-stickers story-editor-sound late-work story-editor-words clients calendar story-viewer production calendar-clients production-client day reports client profile work-time talk clock personal alerts my-reminders story-archive screen-time story-camera" ;; esac
+case ${3:-all} in team | all) tour admin "home update story-editor story-editor-stickers story-editor-sound late-work story-editor-words clients calendar story-viewer production calendar-clients production-client day reports client profile work-time work-totals talk clock personal alerts my-reminders story-archive screen-time story-camera" ;; esac
 case ${3:-all} in tools | all) tour admin "tools notes inspiration logo-brief logo-brief-sent logo-form social-brief sponsor campaign monthly-report report-client" ;; esac
 case ${3:-all} in pages | all) tour admin "bio bio-profile bio-links bio-looks bio-numbers branding presentation font passwords" ;; esac
 case ${3:-all} in admin | all) tour admin "activity-log alert-sounds reminder-card users roles mail announcements daily story-settings seo storage telegram calendar-settings spaces board assistant assistant-talk assistant-notes assistant-admin assistant-models assistant-use" ;; esac

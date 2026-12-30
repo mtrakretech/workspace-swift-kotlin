@@ -21,6 +21,7 @@ struct WorkTimeView: View {
                     Button("Manage") { navigator.open(.clock) }.font(.strong).buttonStyle(.glass).tint(Look.cream)
                 }
                 .padding(.top, 10).padding(.horizontal, 4)
+                Button { navigator.open(.workTotals) } label: { totals }.buttonStyle(.press)
                 if day.items.isEmpty { Quiet(icon: "person.2.slash", title: "Nobody is linked to the clock yet") }
                 ForEach(Array(day.items.enumerated()), id: \.element.id) { index, one in row(one, index) }
             }
@@ -64,6 +65,22 @@ struct WorkTimeView: View {
         if person.access.canOpen(.attendanceRequests) || person.access.canOpen(.teamAttendance) {
             QuietButton(title: "Talk with Manager", icon: "bubble.left.and.bubble.right", tint: Look.cream) { navigator.open(.attendanceRequests) }
         }
+    }
+
+    private var totals: some View {
+        Panel(padding: 14, radius: 18) {
+            HStack(spacing: 12) {
+                Image(systemName: "chart.bar.xaxis").font(.system(size: 17, weight: .semibold)).foregroundStyle(Look.cream).frame(width: 42, height: 42)
+                    .background(Look.cream.opacity(0.12), in: .circle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Work totals").font(.strong).foregroundStyle(.white)
+                    Text("Each person by week, month or dates").font(.small).foregroundStyle(Look.quiet)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func row(_ one: TeamDay.Person, _ index: Int) -> some View {

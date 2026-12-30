@@ -83,6 +83,7 @@ enum Ahead {
                 if access.canOpen(.production), !isOver() { _ = try await workspace.production(from: days.from, to: days.to) }
                 if access.canOpen(.reports), !isOver() { _ = try await workspace.report(from: days.from, through: days.to, client: nil) }
                 if access.canOpen(.lateWork), !isOver() { _ = try await workspace.lateWork() }
+                if access.canOpen(.teamAttendance) { try await workspace.clockAhead(today: Day(at: .now), isOver: isOver) }
             }
         } catch {
             // Signed out, offline, or not allowed. The open app says so when it matters.

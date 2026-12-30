@@ -23,6 +23,7 @@ enum Place: Hashable {
     case activityLog
     case workTime
     case clock
+    case workTotals
     case talk
     case passwords
     case support

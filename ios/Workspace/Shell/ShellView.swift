@@ -95,6 +95,7 @@ struct ShellView: View {
                         case .activityLog: ActivityLogView()
                         case .workTime: WorkTimeView()
                         case .clock: ClockView()
+                        case .workTotals: WorkTotalsView()
                         case .talk: TalkView()
                         case .passwords: PasswordsView()
                         case .support: SupportView()
