@@ -88,7 +88,7 @@ private struct AssistantPeople: View {
         }
         .beside { _, remote in
             Color.clear
-                .sheet(item: $opened) { AssistantAccountSheet(account: $0, status: $0.status, isAdmin: $0.isAdmin) { remote.refreshSoon() } }
+                .appSheet(item: $opened) { AssistantAccountSheet(account: $0, status: $0.status, isAdmin: $0.isAdmin) { remote.refreshSoon() } }
         }
         .searchable(text: $search, prompt: "Name or email").navigationTitle("People").navigationBarTitleDisplayMode(.inline)
     }
@@ -455,13 +455,13 @@ private struct PersonNotes: View {
             }
         }
         .task { await load() }
-        .sheet(item: $opened) { one in
+        .appSheet(item: $opened) { one in
             NoteSheet(
                 note: one.note, load: { try await person.workspace.note(one.path, of: owner) }, history: { try await person.workspace.revisions(one.path, of: owner) },
                 save: { try await person.workspace.saveNote($0, $1, of: owner) }, restore: { try await person.workspace.restoreNote(one.path, $0, of: owner) }
             ) { Task { await load() } }
         }
-        .sheet(item: $copying) { one in
+        .appSheet(item: $copying) { one in
             FormSheet(
                 title: "Copy to others", action: "Copy", problem: { targets.isEmpty ? "Choose at least one person." : nil },
                 send: {
@@ -530,7 +530,7 @@ private struct AssistantFolders: View {
         }
         .beside { _, remote in
             Color.clear
-                .sheet(item: $opened) { FolderSheet(folder: $0, isShared: $0.isShared) { remote.refreshSoon() } }
+                .appSheet(item: $opened) { FolderSheet(folder: $0, isShared: $0.isShared) { remote.refreshSoon() } }
         }
         .navigationTitle("Its own clients").navigationBarTitleDisplayMode(.inline)
     }
@@ -571,7 +571,7 @@ private struct FolderSheet: View {
             }
             .font(.text).navigationTitle(folder.name).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
-            .sheet(item: $opened) { one in
+            .appSheet(item: $opened) { one in
                 NoteSheet(note: one, load: { one }, history: { [] }, save: { try await person.workspace.saveFolderNote($0, $1, in: folder.id) }) { Task { await load() } }
             }
         }

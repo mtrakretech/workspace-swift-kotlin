@@ -39,7 +39,7 @@ struct ChoiceRow<ID: Hashable>: View {
             }
             .frame(minHeight: 36).contentShape(.rect)
         }
-        .sheet(isPresented: $isOpen) { ChoiceList(title: title, options: options, most: most, chosen: $chosen) }
+        .appSheet(isPresented: $isOpen) { ChoiceList(title: title, options: options, most: most, chosen: $chosen) }
     }
 }
 

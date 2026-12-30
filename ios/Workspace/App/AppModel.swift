@@ -29,8 +29,8 @@ final class AppModel {
     static let site = URL(string: "https://workspace.violakrd.com/")!
 
     private(set) var state = State.starting
-    /// This build is older than the server allows. It covers everything else.
-    private(set) var needsUpdate = false
+    /// This build is older than the server allows. It covers everything else, open sheets too.
+    private(set) var needsUpdate = false { didSet { if needsUpdate != oldValue { UpdateCover.shared.show(needsUpdate) } } }
     let workspace: Workspace
     let fonts = BrandFonts()
     private let answers: SavedAnswers
@@ -58,6 +58,8 @@ final class AppModel {
     func begin() async {
         guard !begun else { return }
         begun = true
+        // What the server said last still counts, so an old app does not open without a connection either.
+        needsUpdate = AppVersions.stops(build: Self.build, oldest: UserDefaults.standard.object(forKey: Self.oldestKey) as? Int)
         await Browser.takeOverOldLogin(for: Self.site)
         if Browser.hasSession(for: Self.site), let known = workspace.keptSession?.user { enter(known) }
         async let session: Void = checkNow()
@@ -101,9 +103,13 @@ final class AppModel {
         waitingLink = Destination(link)
     }
 
+    private static let oldestKey = "oldest-build"
+    private static var build: String? { Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
+
     func lookForUpdate() async {
-        guard let build = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""), let oldest = try? await workspace.versions().ios?.oldest else { return }
-        needsUpdate = build < oldest
+        guard let oldest = try? await workspace.versions().ios?.oldest else { return }
+        UserDefaults.standard.set(oldest, forKey: Self.oldestKey)
+        needsUpdate = AppVersions.stops(build: Self.build, oldest: oldest)
     }
     #if DEBUG
     /// Shows the card about a new version for a picture of it.

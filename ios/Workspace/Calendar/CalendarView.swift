@@ -48,14 +48,14 @@ struct CalendarView: View {
         #endif
         .refreshable { await model.refresh() }
         .navigationTitle("Calendar")
-        .sheet(item: $printing) { PrintSheet(page: $0.page, client: $0.client) }
-        .sheet(isPresented: $isImporting) { if let lists = model.lists { ImportForm(lists: lists, month: model.shown) } }
-        .sheet(item: $day) { DaySheet(day: $0) }
+        .appSheet(item: $printing) { PrintSheet(page: $0.page, client: $0.client) }
+        .appSheet(isPresented: $isImporting) { if let lists = model.lists { ImportForm(lists: lists, month: model.shown) } }
+        .appSheet(item: $day) { DaySheet(day: $0) }
         // A link or a notification led somewhere else, so nothing of this page stays open over it.
         .onChange(of: navigator.tab) { if navigator.tab != .calendar { (day, adding, choosing, printing, isImporting) = (nil, nil, nil, nil, false) } }
         .onChange(of: navigator.stacks[.calendar]?.count) { if navigator.stacks[.calendar]?.isEmpty == false { day = nil } }
-        .sheet(item: $adding) { $0.form(person.calendar.lists) }
-        .sheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
+        .appSheet(item: $adding) { $0.form(person.calendar.lists) }
+        .appSheet(item: $choosing) { what in if let page = remote?.value { FilterSheet(page: page, what: what) } }
         .onChange(of: model.dayToOpen, initial: true) {
             guard let wanted = model.dayToOpen else { return }
             model.dayToOpen = nil
@@ -420,11 +420,11 @@ struct DaySheet: View {
                 .padding(.horizontal, 16).padding(.bottom, 24)
             }
         }
-        .sheet(item: $adding) { $0.form(person.calendar.lists) }
+        .appSheet(item: $adding) { $0.form(person.calendar.lists) }
         .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
-        .sheet(item: $task) { TaskSheet(task: $0) }
-        .sheet(item: $finishing) { FinishSheet(task: $0.task, phase: $0.phase) }
-        .sheet(item: $reminder) { ReminderSheet(reminder: $0) }
+        .appSheet(item: $task) { TaskSheet(task: $0) }
+        .appSheet(item: $finishing) { FinishSheet(task: $0.task, phase: $0.phase) }
+        .appSheet(item: $reminder) { ReminderSheet(reminder: $0) }
         .task {
             // A day at the edge of the grid belongs to another month.
             if remote == nil { person.calendar.show(Month(of: day)) }

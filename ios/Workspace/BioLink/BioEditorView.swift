@@ -58,8 +58,8 @@ struct BioEditorView: View {
         .onDisappear { editor.save() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation(.snappy) { isTyping = true } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.snappy) { isTyping = false } }
-        .fullScreenCover(isPresented: $isPreviewing) { BioPreview(page: editor.page) }
-        .sheet(isPresented: $isCoding) {
+        .appCover(isPresented: $isPreviewing) { BioPreview(page: editor.page) }
+        .appSheet(isPresented: $isCoding) {
             QRSheet(title: editor.page.title, slug: slug, address: link, photo: editor.page.photo, text: editor.page[.text], panel: editor.page[.panel])
         }
     }
@@ -192,7 +192,7 @@ struct BioPictureMenu: View {
                     if !$0, source == .files { source = nil }
                 }, take: send)
         )
-        .sheet(
+        .appSheet(
             isPresented: Binding {
                 source == .client
             } set: {

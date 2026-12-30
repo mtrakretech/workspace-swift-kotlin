@@ -56,54 +56,86 @@ final class ProductionModel {
     }
 }
 
-/// One client's month. Every row saves itself a moment after the last change to it.
+/// One client's month with all its rows, which the server gives in pages. Every row saves itself a moment after the last change to it.
 @Observable
 final class ClientProduction {
     let id: Int
     private(set) var month: ProductionMonth?
     private(set) var error: String?
     private(set) var isAdding = false
-    @ObservationIgnored private var asked: (month: String, page: Int)
+    /// The first rows are there, and more are on their way.
+    private(set) var isLoadingMore = false
+    @ObservationIgnored private var asked: String
+    /// What the server gave, by the number of the page. A row is saved into the page it came from.
+    @ObservationIgnored private var pages: [Int: ProductionMonth] = [:]
+    /// Goes up with every answer to a save, so a slower reading does not bring an old row back.
+    @ObservationIgnored private var saves: [Int: Int] = [:]
+    @ObservationIgnored private var turn = 0
     @ObservationIgnored private var editors: [String: RowEditor] = [:]
     @ObservationIgnored fileprivate unowned let person: SignedIn
 
-    init(person: SignedIn, id: Int, month: String) { (self.person, self.id, asked) = (person, id, (month, 1)) }
+    init(person: SignedIn, id: Int, month: String) { (self.person, self.id, asked) = (person, id, month) }
 
     func refresh() async {
         // A save under way brings the month with it.
         guard !editors.values.contains(where: \.isSaving) else { return }
-        await open(asked.month, page: asked.page)
+        await open(asked)
     }
 
     /// The server answers with another month when this one has no videos and older ones still wait.
-    func open(_ month: String, page: Int = 1) async {
-        asked = (month, page)
+    func open(_ month: String) async {
+        turn += 1
+        asked = month
         // Held until this is done: a sign-out meanwhile must not take the person away from under it.
-        let person = person
+        let (person, turn, before, id) = (person, turn, saves, id)
+        // Only the last thing that was asked for is shown.
+        defer { if turn == self.turn { isLoadingMore = false } }
         do {
-            let fresh = try await person.workspace.production(client: id, month: month, page: page)
-            // Someone may have pressed again while this answer was on its way.
-            if asked == (month, page) { show(fresh) }
+            let first = try await person.workspace.production(client: id, month: month)
+            guard turn == self.turn else { return }
+            asked = first.month
+            if first.month != self.month?.month { (pages, saves) = ([:], [:]) }
+            pages = pages.filter { $0.key <= max(1, first.pageCount) }
+            take(first, unlessSavedSince: before)
+            guard first.pageCount > 1 else { return }
+            isLoadingMore = pages.count < first.pageCount
+            let rest = try await person.workspace.production(client: id, month: first.month, pages: 2 ... first.pageCount)
+            guard turn == self.turn else { return }
+            for page in rest where page.month == first.month { take(page, unlessSavedSince: before) }
         } catch WorkspaceError.signedOut {
             person.app.expired()
         } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            if turn == self.turn { self.error = error.localizedDescription }
         }
     }
 
     func step(_ months: Int) async {
-        guard let from = Month(month?.month ?? asked.month) else { return }
+        guard let from = Month(month?.month ?? asked) else { return }
         await open(from.adding(months).text)
     }
 
-    fileprivate func show(_ fresh: ProductionMonth) {
+    private func take(_ fresh: ProductionMonth, unlessSavedSince before: [Int: Int]) {
+        if saves[fresh.page, default: 0] == before[fresh.page, default: 0] || pages[fresh.page] == nil { show(fresh) }
+    }
+
+    fileprivate func showSaved(_ fresh: ProductionMonth) {
+        guard month?.month == fresh.month else { return }
+        saves[fresh.page, default: 0] += 1
+        show(fresh)
+    }
+
+    private func show(_ fresh: ProductionMonth) {
         for row in fresh.rows {
             let key = "\(fresh.month)-\(row.position)"
             if let editor = editors[key] { editor.take(row, since: RowDraft(editor.row)) } else { editors[key] = RowEditor(row, in: self) }
         }
-        (month, error, asked) = (fresh, nil, (fresh.month, fresh.page))
+        pages[fresh.page] = fresh
+        (month, error) = (.whole(Array(pages.values), newest: fresh), nil)
     }
+
+    /// The page of the server that holds this row.
+    fileprivate func page(of row: ProductionRow) -> ProductionMonth? { pages.values.first { $0.rows.contains { $0.position == row.position } } }
 
     func editor(_ row: ProductionRow) -> RowEditor? { month.flatMap { editors["\($0.month)-\(row.position)"] } }
 
@@ -114,8 +146,7 @@ final class ClientProduction {
         isAdding = true
         defer { isAdding = false }
         guard await person.change("An extra video is added.", { try await person.workspace.addExtraVideo(client: id, month: month.month) }) else { return nil }
-        // The new one is the last row, which can be on a page of its own.
-        await open(month.month, page: (month.rowCount + 20) / 20)
+        await open(month.month)
         person.production.board.refreshSoon()
         return self.month?.rows.last?.position
     }
@@ -153,14 +184,14 @@ final class RowEditor {
     }
 
     private func send(_ client: ClientProduction, _ person: SignedIn) async {
-        guard let month = client.month, !isSaving else { return }
+        guard let month = client.page(of: row), !isSaving else { return }
         let (start, sent) = (RowDraft(row), draft)
         isSaving = true
         do {
             let fresh = try await person.workspace.save(sent, from: start, position: row.position, in: month)
             isSaving = false
             if let saved = fresh.rows.first(where: { $0.position == row.position }) { take(saved, since: sent) }
-            if client.month?.month == fresh.month, client.month?.page == fresh.page { client.show(fresh) }
+            client.showSaved(fresh)
             person.production.board.refreshSoon()
             save(after: .milliseconds(650))
         } catch WorkspaceError.signedOut {

@@ -333,7 +333,7 @@ struct StoryEditor: View {
         .ignoresSafeArea(.keyboard)
         .task { await model.begin() }
         .onDisappear { model.close() }
-        .sheet(item: $model.tray) { tray in
+        .appSheet(item: $model.tray) { tray in
             switch tray {
             case .stickers: StickerTray(model: model)
             case .sound: SoundTray(model: model)

@@ -21,6 +21,12 @@ public struct Boot: Decodable, Sendable {
 public struct AppVersions: Decodable, Sendable {
     public struct Platform: Decodable, Sendable { public var oldest: Int }
     public var ios: Platform?
+
+    /// Whether an app must be updated before it can be used. A build without a number is never stopped.
+    public static func stops(build: String?, oldest: Int?) -> Bool {
+        guard let build = build.flatMap(Int.init), let oldest else { return false }
+        return build < oldest
+    }
 }
 
 /// The numbers behind the live updates. They are only compared, never read.

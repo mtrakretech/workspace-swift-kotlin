@@ -136,8 +136,8 @@ struct IdeasView: View {
                 }
             }
             .padding(.vertical, 6).accessibilityElement(children: .combine)
-            .sheet(isPresented: $isAdding, onDismiss: remote.refreshSoon) { IdeaForm(category: now) }
-            .sheet(item: $writing, onDismiss: remote.refreshSoon) { IdeaForm(category: now, idea: $0) }
+            .appSheet(isPresented: $isAdding, onDismiss: remote.refreshSoon) { IdeaForm(category: now) }
+            .appSheet(item: $writing, onDismiss: remote.refreshSoon) { IdeaForm(category: now, idea: $0) }
             .alert("Rename category", isPresented: $isRenaming) {
                 TextField("Category name", text: $name)
                 Button("Cancel", role: .cancel) {}
@@ -190,7 +190,7 @@ struct IdeasView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { Button("Add inspiration", systemImage: "plus") { isAdding = true } }
         }
-        .fullScreenCover(item: $shown) { PictureViewer(pictures: $0.pictures, shown: $0.place) }
+        .appCover(item: $shown) { PictureViewer(pictures: $0.pictures, shown: $0.place) }
     }
 
     private func open(_ idea: Idea, in ideas: [Idea]) {

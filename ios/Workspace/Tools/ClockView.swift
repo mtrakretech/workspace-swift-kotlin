@@ -23,7 +23,7 @@ struct ClockView: View {
             try await person.workspace.clockBook(on: day)
         } content: { book, remote in
             Choices(all: Part.allCases.filter { $0 != .device || person.access.isAdmin }.map { ($0, $0.rawValue) }, chosen: $part)
-                .sheet(item: $adding) { what in
+                .appSheet(item: $adding) { what in
                     Group {
                         switch what {
                         case .correction: CorrectionForm(plan: ClockCorrection(day: day, employee: who), people: book.employees)

@@ -46,9 +46,9 @@ struct PresentationView: View {
             if remote == nil { let workspace = person.workspace, id = id; remote = Remote(person.app) { try await workspace.presentation(id) } }
             await remote?.refresh()
         }
-        .sheet(isPresented: $isEditing) { if let page = remote?.value { PresentationDetailsSheet(presentation: page.presentation) { _ in remote?.refreshSoon() } } }
-        .sheet(isPresented: $isLinking) { PresentationLinkSheet(presentationId: id, title: remote?.value?.presentation.title ?? "", link: nil) { remote?.refreshSoon() } }
-        .fullScreenCover(isPresented: $isShowing) { if let page = remote?.value { PresentationShow(page: page) } }
+        .appSheet(isPresented: $isEditing) { if let page = remote?.value { PresentationDetailsSheet(presentation: page.presentation) { _ in remote?.refreshSoon() } } }
+        .appSheet(isPresented: $isLinking) { PresentationLinkSheet(presentationId: id, title: remote?.value?.presentation.title ?? "", link: nil) { remote?.refreshSoon() } }
+        .appCover(isPresented: $isShowing) { if let page = remote?.value { PresentationShow(page: page) } }
         .confirmationDialog("Archive this presentation?", isPresented: $isArchiving, titleVisibility: .visible) {
             Button("Archive", role: .destructive) {
                 Task { if await person.change("The presentation is archived.", { try await person.workspace.archivePresentation(id) }) { dismiss() } }

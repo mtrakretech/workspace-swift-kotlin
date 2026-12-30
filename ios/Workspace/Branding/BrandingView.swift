@@ -16,7 +16,7 @@ struct BrandingView: View {
             .searchable(text: $search, prompt: "Presentation or client")
             .navigationTitle("Branding").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New presentation", systemImage: "plus") { isMaking = true } } }
-            .sheet(isPresented: $isMaking) { PresentationDetailsSheet(presentation: nil) { navigator.open(.presentation(id: $0)) } }
+            .appSheet(isPresented: $isMaking) { PresentationDetailsSheet(presentation: nil) { navigator.open(.presentation(id: $0)) } }
     }
 
     private var library: some View {
@@ -171,7 +171,7 @@ struct PresentationLinkRow: View {
             }
         }
         .opacity(isOpen ? 1 : 0.7)
-        .sheet(isPresented: $isEditing) { PresentationLinkSheet(presentationId: link.presentationId, title: link.presentation, link: link) { changed() } }
+        .appSheet(isPresented: $isEditing) { PresentationLinkSheet(presentationId: link.presentationId, title: link.presentation, link: link) { changed() } }
         .confirmationDialog("Close this link?", isPresented: $isRevoking, titleVisibility: .visible) {
             Button("Close the link", role: .destructive) {
                 Task {

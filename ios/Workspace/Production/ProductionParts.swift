@@ -164,15 +164,3 @@ struct ProductionDaySheet: View {
         .presentationDetents([.medium, .large])
     }
 }
-
-/// Four small bars in the colours of the steps: named, day known, edited, posted.
-struct Steps: View {
-    var video: any Video
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(VideoStep.allCases, id: \.self) { step in Capsule().fill(video.has(step) ? step.color : .white.opacity(0.14)).frame(height: 4) }
-        }
-        .accessibilityElement().accessibilityLabel("\(VideoStep.allCases.count(where: video.has)) of 4 steps done")
-    }
-}

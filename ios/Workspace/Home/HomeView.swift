@@ -30,9 +30,9 @@ struct HomeView: View {
             #endif
             .overlay(alignment: .top) { NewStoriesPill(feed: person.home.value?.stories) { withAnimation(.smooth(duration: 0.5)) { reader.scrollTo("stories", anchor: .bottom) } } }
         }
-        .sheet(item: $task) { TaskSheet(task: $0) }
-        .sheet(item: $reminder) { ReminderSheet(reminder: $0) }
-        .fullScreenCover(item: $watching) { StoryViewer(start: $0) }
+        .appSheet(item: $task) { TaskSheet(task: $0) }
+        .appSheet(item: $reminder) { ReminderSheet(reminder: $0) }
+        .appCover(item: $watching) { StoryViewer(start: $0) }
     }
 
     @ViewBuilder private func cards(_ page: DashboardPage) -> some View {

@@ -1,11 +1,15 @@
 import SwiftUI
 import WorkspaceCore
 
+/// One calm set of colors for Reports: gold for designs, coral for reels, mint for what is done. Everything else is dark.
 extension Look {
-    static let edited = Color(hex: 0x3B82F6)
-    static let both = Color(hex: 0xF97316)
-    /// The reel's red inside a chart, as on the website.
-    static let reelBar = Color(hex: 0xEF4444)
+    static let designBar = Color(hex: 0xEFC25A)
+    static let reelBar = Color(hex: 0xEE6C75)
+    static let doneBar = Color(hex: 0x55CDA5)
+    static let edited = Color(hex: 0x78A9F5)
+    static let both = Color(hex: 0xE99A63)
+    /// What is still open in a bar.
+    static let rest = Color(hex: 0x34343A)
 }
 
 /// What a color in a chart stands for.
@@ -179,134 +183,72 @@ struct BarGroups: View {
     }
 }
 
-/// A whole in slices: a pie, a ring, or slices of one width whose length is the number.
-struct Slices: View {
-    enum Kind { case pie, ring, polar }
-    var kind: Kind
+/// One line in parts, which fills from the left when it comes on screen. What the parts leave stays dark.
+struct PartBar: View {
     var parts: [Part]
+    var whole: Int
+    var height: CGFloat = 10
     @State private var isIn = false
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        let total = max(1, parts.reduce(0) { $0 + $1.count }), steps = AxisSteps(parts.map(\.count).max() ?? 0), time = isIn || isCalm ? Arrival.chart : 0
-        ZStack {
-            if kind == .polar {
-                ForEach(steps.all.dropFirst(), id: \.self) { step in
-                    Circle().strokeBorder(.white.opacity(0.1)).frame(width: side * CGFloat(step) / CGFloat(steps.top), height: side * CGFloat(step) / CGFloat(steps.top))
-                }
+        let shown = parts.filter { $0.count > 0 }, all = CGFloat(max(1, whole, parts.reduce(0) { $0 + $1.count }))
+        GeometryReader { space in
+            HStack(spacing: 2) {
+                ForEach(shown) { part in Rectangle().fill(part.color).frame(width: max(2, space.size.width * CGFloat(part.count) / all - 2)) }
             }
-            ForEach(Array(parts.enumerated()), id: \.offset) { place, part in
-                let before = parts.prefix(place).reduce(0) { $0 + $1.count }
-                let from = kind == .polar ? Double(place) / Double(parts.count) : Double(before) / Double(total)
-                let to = kind == .polar ? Double(place + 1) / Double(parts.count) : Double(before + part.count) / Double(total)
-                let slice = Slice(time: time, place: place, from: from, to: to, hole: kind == .ring ? 0.5 : 0, reach: kind == .polar ? Double(part.count) / Double(steps.top) : 1)
-                slice.fill(part.color.opacity(kind == .polar ? 0.73 : 1))
-                    .overlay { slice.stroke(kind == .polar ? part.color : .white.opacity(0.1), lineWidth: kind == .polar ? 1 : 0.5) }
-                    .animation(time > 0 ? .linear(duration: Arrival.chart) : nil, value: time)
-            }
+            .frame(width: space.size.width, alignment: .leading)
+            .mask(alignment: .leading) { Rectangle().frame(width: isIn || isCalm ? space.size.width : 0) }
+            .animation(isIn ? Arrival.rise(1.1) : nil, value: isIn)
         }
-        .frame(width: side, height: side).frame(maxWidth: .infinity)
-        .arrives($isIn, key: parts.map(\.count))
-        .accessibilityHidden(true)
+        .frame(height: height).background(Look.rest).clipShape(.capsule).arrives($isIn, key: parts.map(\.count)).accessibilityHidden(true)
     }
-    private var side: CGFloat { 188 }
+}
 
-    private nonisolated struct Slice: Shape {
-        var time: Double
-        var place: Int
-        var from: Double, to: Double, hole: Double, reach: Double
-        var animatableData: Double {
-            get { time }
-            set { time = newValue }
-        }
+/// Names under each other, the longest line first, each with its number.
+struct ShareRows: View {
+    var parts: [Part]
 
-        func path(in rect: CGRect) -> Path {
-            let part = Arrival.part(time, place), radius = rect.width / 2 * part, center = CGPoint(x: rect.midX, y: rect.midY)
-            guard part > 0, to > from, reach > 0 else { return Path() }
-            let start = Angle.degrees(360 * from * part - 90), end = Angle.degrees(360 * to * part - 90)
-            var path = Path()
-            path.addArc(center: center, radius: radius * reach, startAngle: start, endAngle: end, clockwise: false)
-            if hole > 0 { path.addArc(center: center, radius: radius * hole, startAngle: end, endAngle: start, clockwise: true) } else { path.addLine(to: center) }
-            path.closeSubpath()
-            return path
+    var body: some View {
+        let sorted = parts.sorted { $0.count > $1.count }, most = max(1, sorted.first?.count ?? 1)
+        VStack(spacing: 14) {
+            ForEach(Array(sorted.enumerated()), id: \.offset) { _, part in
+                VStack(spacing: 7) {
+                    HStack(spacing: 10) {
+                        Words(part.name).font(.note).foregroundStyle(Color(hex: 0xE2E2E5)).lineLimit(1)
+                        Spacer(minLength: 0)
+                        CountUp(value: part.count, alignment: .trailing).font(.strong)
+                    }
+                    PartBar(parts: [part], whole: most, height: 7)
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel("\(part.name): \(part.count)")
+            }
         }
     }
 }
 
-/// Finished and open work of everybody, on one axis for each person.
-struct RadarChart: View {
-    var names: [String]
-    var sets: [(counts: [Int], color: Color, fill: Color)]
+/// How much is done, as a ring with the percent in it.
+struct DoneRing: View {
+    var done: Int
+    var whole: Int
+    var color: Color
+    var size: CGFloat = 78
     @State private var isIn = false
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        let steps = AxisSteps(sets.flatMap(\.counts).max() ?? 0), time = isIn || isCalm ? Arrival.chart : 0
-        GeometryReader { space in
-            let center = CGPoint(x: space.size.width / 2, y: space.size.height / 2), radius = min(space.size.width / 2 - 62, space.size.height / 2 - 24)
-            ZStack {
-                Path { path in
-                    for step in steps.all.dropFirst() {
-                        path.addPath(Web(time: Arrival.chart, set: 0, shares: names.map { _ in Double(step) / Double(steps.top) }).path(in: box(center, radius)))
-                    }
-                    for place in names.indices {
-                        path.move(to: center)
-                        path.addLine(to: Web.point(center, radius, place, names.count))
-                    }
-                }
-                .stroke(.white.opacity(0.1))
-                ForEach(sets.indices, id: \.self) { set in
-                    let web = Web(time: time, set: set, shares: sets[set].counts.map { Double($0) / Double(steps.top) })
-                    ZStack {
-                        web.fill(sets[set].fill)
-                        web.stroke(sets[set].color, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-                        Web(time: time, set: set, shares: web.shares, hasDots: true).fill(sets[set].color)
-                    }
-                    .frame(width: radius * 2, height: radius * 2).position(center)
-                    .animation(time > 0 ? .linear(duration: Arrival.chart) : nil, value: time)
-                }
-                ForEach(names.indices, id: \.self) { place in
-                    let spot = Web.point(center, radius + 12, place, names.count), side = spot.x - center.x
-                    Text(names[place].sided).font(.viola(11, .regular, .caption2)).foregroundStyle(Color(hex: 0xD6D6D6)).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(width: 74, alignment: abs(side) < 8 ? .center : side > 0 ? .leading : .trailing)
-                        .position(x: spot.x + (abs(side) < 8 ? 0 : side > 0 ? 35 : -35), y: spot.y)
-                }
+        let share = whole > 0 ? min(1, Double(done) / Double(whole)) : 0
+        ZStack {
+            Circle().stroke(Look.rest, lineWidth: 8)
+            Circle().trim(from: 0, to: isIn || isCalm ? share : 0).stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
+                .opacity(share > 0 ? 1 : 0).animation(isIn ? Arrival.rise(1.3) : nil, value: isIn).animation(Arrival.rise(0.9), value: share)
+            HStack(spacing: 0) {
+                CountUp(value: Int((share * 100).rounded()))
+                Text("%")
             }
+            .font(.viola(17, .bold, .headline)).dynamicTypeSize(...DynamicTypeSize.large)
         }
-        .frame(height: 240)
-        .arrives($isIn, key: sets.map(\.counts))
-        .accessibilityHidden(true)
-    }
-
-    private func box(_ center: CGPoint, _ radius: CGFloat) -> CGRect { CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2) }
-
-    private nonisolated struct Web: Shape {
-        var time: Double
-        var set: Int
-        var shares: [Double]
-        var hasDots = false
-        var animatableData: Double {
-            get { time }
-            set { time = newValue }
-        }
-
-        static func point(_ center: CGPoint, _ radius: CGFloat, _ place: Int, _ count: Int) -> CGPoint {
-            let angle = Double(place) / Double(max(1, count)) * 2 * .pi - .pi / 2
-            return CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
-        }
-
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            let points = shares.enumerated().map { place, share in Self.point(center, rect.width / 2 * share * Arrival.part(time, place, set: set), place, shares.count) }
-            if hasDots {
-                for point in points { path.addEllipse(in: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6)) }
-            } else if !points.isEmpty {
-                path.addLines(points)
-                path.closeSubpath()
-            }
-            return path
-        }
+        .padding(4).frame(width: size, height: size).arrives($isIn, key: [done, whole]).accessibilityHidden(true)
     }
 }
 

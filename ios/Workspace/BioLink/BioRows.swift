@@ -232,7 +232,7 @@ struct BioLinkRows: View {
         } footer: {
             Text("Hold a link and drag it to another place. Swipe one away to remove it. The first link is seen the most.")
         }
-        .sheet(item: $opened) { BioLinkSheet(id: $0.id, editor: editor) }
+        .appSheet(item: $opened) { BioLinkSheet(id: $0.id, editor: editor) }
         Section {
             Toggle(
                 "3 dots on each link",
@@ -569,6 +569,6 @@ struct BioMoreRows: View {
                 }
             }
         }
-        .sheet(item: $isAddressing) { page in BioAddressSheet(page: page) { Task { await editor.load() } } }
+        .appSheet(item: $isAddressing) { page in BioAddressSheet(page: page) { Task { await editor.load() } } }
     }
 }

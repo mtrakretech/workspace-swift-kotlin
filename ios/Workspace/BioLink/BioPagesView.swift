@@ -30,12 +30,12 @@ struct BioPagesView: View {
         }
         .beside { pages, remote in
             Color.clear
-                .sheet(isPresented: $isMaking) {
+                .appSheet(isPresented: $isMaking) {
                     NewBioPageSheet(pages: pages) { slug in
                         remote.refreshSoon(); navigator.open(.bioPage(slug: slug))
                     }
                 }
-                .sheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
+                .appSheet(item: $addressing) { page in BioAddressSheet(page: page) { remote.refreshSoon() } }
                 .confirmationDialog(
                     deleting.map { "Delete \($0.title)?" } ?? "",
                     isPresented: Binding {
@@ -54,7 +54,7 @@ struct BioPagesView: View {
                     Text("The page at \(address(page)) stops working and its visit numbers are removed. This cannot be undone.")
                 }
         }
-        .sheet(item: $coding) { page in
+        .appSheet(item: $coding) { page in
             QRSheet(title: page.title, slug: page.slug, address: page.link(person.workspace.site), photo: page.photo, text: page.colour(.text), panel: page.colour(.panel))
         }
         .searchable(text: $search, prompt: "Search pages")

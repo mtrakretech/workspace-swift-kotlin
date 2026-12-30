@@ -21,6 +21,17 @@ struct ProductionTests {
         #expect(month.rows[1].isBlank && month.rows[2].extra)
     }
 
+    @Test func theRowsOfAllPagesStandUnderEachOtherOnce() throws {
+        var first = try month(), second = first, other = first
+        for place in second.rows.indices { second.rows[place].position += 20 }
+        (second.page, other.month) = (2, "2026-11")
+        let whole = ProductionMonth.whole([first, second, other], newest: second)
+        #expect(whole.rows.map(\.position) == first.rows.map(\.position) + second.rows.map(\.position) && whole.page == 2)
+        // A row that was just saved wins over its older self.
+        first.rows[0].recordingName = "Saved"
+        #expect(ProductionMonth.whole([try month(), second], newest: first).rows[0].recordingName == "Saved")
+    }
+
     @Test func aDraftIsSentWithItsVersionAndNeedsANameForADay() throws {
         let month = try month()
         var draft = RowDraft(month.rows[1])

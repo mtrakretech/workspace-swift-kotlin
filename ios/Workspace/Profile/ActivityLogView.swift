@@ -47,7 +47,7 @@ struct ActivityLogView: View {
         .refreshable { await load() }
         .searchable(text: $filter.search, prompt: "Person, client, action")
         .navigationTitle("Activity log").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $opened) { EntrySheet(one: $0) }
+        .appSheet(item: $opened) { EntrySheet(one: $0) }
         .task {
             guard book == nil else { return }
             book = try? await person.workspace.activityBook()

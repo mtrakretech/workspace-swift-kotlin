@@ -80,7 +80,7 @@ struct CardSheet: View {
                 Text(now.assets.isEmpty ? "Its lines go away too." : "Its files and lines go away too.")
             }
             .quickLookPreview($previewed)
-            .fullScreenCover(item: $pictures) { PictureViewer(pictures: $0.all, shown: $0.shown) }
+            .appCover(item: $pictures) { PictureViewer(pictures: $0.all, shown: $0.shown) }
         }
         .presentationDetents([.large])
         .onAppear { (title, text, colour) = (card.title ?? "", card.content ?? "", card.colour) }

@@ -44,7 +44,7 @@ struct AssistantNotesView: View {
         }
         .beside { _, remote in
             Color.clear
-                .sheet(item: $opened) { note in
+                .appSheet(item: $opened) { note in
                     NoteSheet(
                         note: note, load: { try await person.workspace.assistantNote(note.path) }, history: { try await person.workspace.assistantRevisions(note.path) },
                         save: { try await person.workspace.saveNote($0, $1) }, restore: { try await person.workspace.restoreNote(note.path, $0) },
@@ -256,7 +256,7 @@ struct AssistantKeysView: View {
         }
         .beside { _, remote in
             Color.clear
-                .sheet(isPresented: $isMaking) {
+                .appSheet(isPresented: $isMaking) {
                     KeySheet {
                         made = $0; remote.refreshSoon()
                     }

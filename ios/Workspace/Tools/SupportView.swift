@@ -60,7 +60,7 @@ struct SupportView: View {
             Color.clear.onChange(of: isWriting) { if !isWriting { remote.refreshSoon() } }
         }
         .navigationTitle("Support").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $isWriting) { SupportForm(isManager: !person.access.isClient) { id in navigator.open(.supportTalk(id: id)) } }
+        .appSheet(isPresented: $isWriting) { SupportForm(isManager: !person.access.isClient) { id in navigator.open(.supportTalk(id: id)) } }
     }
 
     private func way(_ icon: String, _ title: String, _ words: String, isMain: Bool = false, isOff: Bool = false, _ press: @escaping () -> Void) -> some View {
@@ -143,7 +143,7 @@ struct SupportTalkView: View {
                 try? await Task.sleep(for: .seconds(8))
             }
         }
-        .sheet(isPresented: $isChoosing) {
+        .appSheet(isPresented: $isChoosing) {
             PeopleSheet(title: "Who looks after it", button: "Accept", withClients: false) { roles, users in
                 try await person.workspace.acceptSupport(id, roles: roles, users: users); await load()
             }
@@ -207,7 +207,7 @@ private struct SupportForm: View {
             MainButton(title: isManager ? "Send" : language.send, icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(
                 text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (isManager && roles.isEmpty && users.isEmpty))
         }
-        .sheet(isPresented: $isChoosing) { PeopleSheet(title: "Write to", button: "Done", withClients: true, roles: roles, users: users) { (roles, users) = ($0, $1) } }
+        .appSheet(isPresented: $isChoosing) { PeopleSheet(title: "Write to", button: "Done", withClients: true, roles: roles, users: users) { (roles, users) = ($0, $1) } }
     }
 
     private func send() async {

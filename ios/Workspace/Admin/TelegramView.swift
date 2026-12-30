@@ -88,7 +88,7 @@ private struct TelegramRules: View {
                 if now.hasToken { QuietButton(title: isBusy ? "Asking Telegram" : "Check the bot", icon: "checkmark.shield") { check() } }
             }
         }
-        .sheet(isPresented: $isOpen) { TelegramRulesSheet(settings: page.settings, places: page.places) { again("The rules are saved.") } }
+        .appSheet(isPresented: $isOpen) { TelegramRulesSheet(settings: page.settings, places: page.places) { again("The rules are saved.") } }
     }
     private func line(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -224,7 +224,7 @@ private struct TelegramPlaces: View {
             QuietButton(title: "Add", icon: "plus") { opened = Opened(place: TelegramPlace()) }
             QuietButton(title: isLooking ? "Looking" : "Find chats", icon: "magnifyingglass") { look() }
         }
-        .sheet(item: $opened) { TelegramPlaceSheet(place: $0.place, layouts: page.layouts, saved: again) }
+        .appSheet(item: $opened) { TelegramPlaceSheet(place: $0.place, layouts: page.layouts, saved: again) }
         ForEach(page.found.filter { one in !page.places.contains { $0.chat == one.chat } }) { one in
             Panel(padding: 14, radius: 18, line: Look.cream.opacity(0.4)) {
                 HStack {
@@ -344,7 +344,7 @@ private struct TelegramLayouts: View {
 
     var body: some View {
         QuietButton(title: "New layout", icon: "plus") { opened = Opened(layout: TelegramLayout(text: page.start)) }
-            .sheet(item: $opened) { TelegramLayoutView(layout: $0.layout, page: page, saved: again) }
+            .appSheet(item: $opened) { TelegramLayoutView(layout: $0.layout, page: page, saved: again) }
         if page.layouts.isEmpty { Quiet(icon: "text.alignleft", title: "No layouts yet", words: "Groups get the usual message until you make one.") }
         ForEach(page.layouts) { layout in
             let users = page.places.filter { $0.layout == layout.id }
@@ -531,7 +531,7 @@ private struct TelegramNames: View {
             }
             if !chosen.isEmpty { QuietButton(title: "Add to \(chosen.count)", icon: "at", tint: Look.cream) { isAdding = true } }
         }
-        .sheet(item: $opened) { one in
+        .appSheet(item: $opened) { one in
             TelegramNameSheet(title: one.name, text: one.names.joined(separator: ", "), footer: "Remove a name to stop mentioning it. Ten names at most.") { names in
                 try await person.workspace.saveTelegramNames(names, of: one.id); again("\(one.name)'s names are saved.")
             }
@@ -559,7 +559,7 @@ private struct TelegramNames: View {
             .opacity(one.isActive ? 1 : 0.6)
         }
         QuietButton(title: "Remove every name", icon: "trash", tint: Look.late) { isClearing = true }
-            .sheet(isPresented: $isAdding) {
+            .appSheet(isPresented: $isAdding) {
                 TelegramNameSheet(title: "Add names", text: "", footer: "They are added to \(chosen.count) people. The names they have stay.") { names in
                     try await person.workspace.addTelegramNames(names, to: chosen); chosen = []; again("The names are added.")
                 }

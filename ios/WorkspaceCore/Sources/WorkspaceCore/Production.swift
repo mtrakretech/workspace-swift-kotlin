@@ -202,6 +202,14 @@ public struct ProductionMonth: Decodable, Sendable {
     @Fallback<No> public var canFill: Bool
 
     public var waiting: [Place] { allXams.filter { !$0.archived && !$0.cancelled && !$0.posted && $0.has(.named) } }
+
+    /// The rows of every page under each other, each once. What stands above them comes from `newest`.
+    public static func whole(_ pages: [ProductionMonth], newest: ProductionMonth) -> ProductionMonth {
+        var all = newest, seen = Set(newest.rows.map(\.position))
+        for page in pages where page.month == newest.month { all.rows += page.rows.filter { seen.insert($0.position).inserted } }
+        all.rows.sort { $0.position < $1.position }
+        return all
+    }
 }
 
 /// What a person typed into a row. It is saved a moment after they stop.
@@ -259,6 +267,16 @@ public extension Workspace {
 
     func production(client: Int, month: String, page: Int = 1) async throws -> ProductionMonth {
         try await http.page("production-team/\(client)", query: ["month": month, "page": "\(page)"])
+    }
+
+    /// Several pages of a month, asked for at the same time.
+    func production(client: Int, month: String, pages: ClosedRange<Int>) async throws -> [ProductionMonth] {
+        try await withThrowingTaskGroup(of: ProductionMonth.self) { group in
+            for page in pages { group.addTask { try await self.production(client: client, month: month, page: page) } }
+            var all: [ProductionMonth] = []
+            for try await one in group { all.append(one) }
+            return all
+        }
     }
 
     /// Saves what was typed into the row that looked like `from`, and answers the month as it is now. When somebody else

@@ -47,7 +47,7 @@ struct ClientsView: View {
         .searchable(text: $search, prompt: "Client")
         .refreshable { await remote.refresh() }
         .navigationTitle("Client Assets")
-        .sheet(item: $editing) { ClientForm(draft: $0) }
+        .appSheet(item: $editing) { ClientForm(draft: $0) }
         .confirmationDialog(
             "Delete \(deleting?.name ?? "")?",
             isPresented: Binding {
@@ -199,8 +199,8 @@ struct ClientView: View {
                 ToolbarItem(placement: .topBarTrailing) { Button("Edit client", systemImage: "pencil") { editing = ClientDraft(client) } }
             }
         }
-        .sheet(item: $editing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0) }
-        .sheet(item: $printing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0, isPrintOnly: true) }
+        .appSheet(item: $editing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0) }
+        .appSheet(item: $printing, onDismiss: model.page.refreshSoon) { ClientForm(draft: $0, isPrintOnly: true) }
         .task { await model.open() }
     }
 

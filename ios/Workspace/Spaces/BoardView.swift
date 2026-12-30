@@ -74,7 +74,7 @@ private struct Board: View {
                 ToolbarItem(placement: .topBarTrailing) { Button("Redo", systemImage: "arrow.uturn.forward") { model.play(back: false) }.disabled(!model.canRedo) }
             }
         }
-        .sheet(item: $opened) { one in
+        .appSheet(item: $opened) { one in
             switch one {
             case .card(let id): if let card = model.board?.card(id) { CardSheet(model: model, card: card) }
             case .task(let card): if let board = model.board { SpaceTaskSheet(model: model, board: board, card: card.flatMap(board.card)) }

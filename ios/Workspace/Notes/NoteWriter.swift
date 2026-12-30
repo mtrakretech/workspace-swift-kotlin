@@ -123,6 +123,7 @@ struct NoteWriter: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
+        view.showsVerticalScrollIndicator = false
         view.backgroundColor = .clear
         view.isScrollEnabled = false
         view.textContainerInset = .zero

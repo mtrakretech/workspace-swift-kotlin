@@ -79,7 +79,7 @@ private struct StoryStage: View {
         .onChange(of: isPicking) { player.hold(.picking, isPicking) }
         .onChange(of: sheet?.id) { player.hold(.sheet, sheet != nil) }
         .onChange(of: phase) { player.hold(.away, phase != .active) }
-        .sheet(item: $sheet) { sheet in
+        .appSheet(item: $sheet) { sheet in
             switch sheet {
             case .activity: StoryActivityView(player: player)
             case .song(let song): SongCard(song: song)

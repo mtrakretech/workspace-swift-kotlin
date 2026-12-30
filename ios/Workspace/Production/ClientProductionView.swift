@@ -18,14 +18,6 @@ struct ClientProductionView: View {
                     if let model, let page = model.month {
                         if let problem = model.error { OldNews(problem: problem) }
                         ClientHeading(page: page) { months in Task { await model.step(months) } }
-                        if !page.waiting.isEmpty {
-                            WaitingPlaces(places: page.waiting) { place in
-                                Task {
-                                    await model.open(place.month, page: place.page)
-                                    goTo = place.position
-                                }
-                            }
-                        }
                         if page.rows.isEmpty { Quiet(icon: "movieclapper", title: "No videos are planned", words: "A client's package, or an extra video, brings rows here.") }
                         ForEach(groups(page), id: \.month) { group in
                             // The page is one month, so only a video that was filmed in another one needs a word above it.
@@ -40,7 +32,7 @@ struct ClientProductionView: View {
                                 }
                             }
                         }
-                        if page.pageCount > 1 { pages(page, model) }
+                        if model.isLoadingMore { ProgressView().frame(maxWidth: .infinity, minHeight: 60) }
                     } else if let problem = model?.error {
                         Quiet(icon: "wifi.slash", title: "This client could not be loaded", words: problem) { Task { await model?.refresh() } }
                     } else {
@@ -96,7 +88,7 @@ struct ClientProductionView: View {
             let opened = model ?? person.production.client(id, month: month)
             model = opened
             if let aim = person.production.takeAim(id) {
-                await opened.open(aim.month, page: (aim.position + 19) / 20)
+                await opened.open(aim.month)
                 goTo = aim.position
             } else {
                 await opened.refresh()
@@ -108,15 +100,6 @@ struct ClientProductionView: View {
     private func groups(_ page: ProductionMonth) -> [(month: Month?, rows: [ProductionRow])] {
         Dictionary(grouping: page.rows) { $0.day.map(Month.init(of:)) }.map { (month: $0.key, rows: $0.value) }
             .sorted { left, right in left.month.map { one in right.month.map { one.first > $0.first } ?? true } ?? false }
-    }
-
-    private func pages(_ page: ProductionMonth, _ model: ClientProduction) -> some View {
-        HStack(spacing: 12) {
-            if page.page > 1 { Button("Previous rows") { Task { await model.open(page.month, page: page.page - 1) } } }
-            Text("Page \(page.page) of \(page.pageCount)").foregroundStyle(Look.quiet).monospacedDigit()
-            if page.page < page.pageCount { Button("Next rows") { Task { await model.open(page.month, page: page.page + 1) } } }
-        }
-        .font(.strong).buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large).frame(maxWidth: .infinity).padding(.top, 12)
     }
 }
 
@@ -151,46 +134,5 @@ private struct ClientHeading: View {
         )
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.08)) }
         if !page.canFill { Text("You can look here. An administrator can let you fill the rows.").font(.small).foregroundStyle(Look.quiet).padding(.horizontal, 4) }
-    }
-}
-
-/// Every video of this client that is not posted yet, from all months. A press goes to its row.
-private struct WaitingPlaces: View {
-    var places: [ProductionMonth.Place]
-    var open: (ProductionMonth.Place) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Not posted yet").font(.viola(15, .semibold, .subheadline))
-                Spacer(minLength: 8)
-                Text("\(places.count)").font(.viola(12, .bold, .caption1)).monospacedDigit().foregroundStyle(Color(hex: 0xFFB2BE)).padding(.horizontal, 6).frame(
-                    minWidth: 28, minHeight: 28
-                )
-                .background(Color(hex: 0x49232C), in: .capsule).overlay { Capsule().strokeBorder(Color(hex: 0xFD8297).opacity(0.27)) }
-            }
-            .padding(.horizontal, 14).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 8) {
-                    ForEach(places) { place in
-                        Button {
-                            open(place)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Paragraph(place.recordingName).font(.viola(14, .semibold, .subheadline)).lineLimit(1)
-                                Text(place.day.map { Clock.shortDay($0.start) } ?? "No recording date").font(.small).foregroundStyle(Look.quiet)
-                                Steps(video: place).padding(.top, 6)
-                            }
-                            .foregroundStyle(.white).padding(12).frame(width: 176).background(Color(hex: 0x303030), in: .rect(cornerRadius: 14))
-                            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.09)) }.contentShape(.rect(cornerRadius: 14))
-                        }
-                        .buttonStyle(.press)
-                    }
-                }
-                .padding(.horizontal, 14)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .padding(.vertical, 14).background(Color(hex: 0x242424), in: .rect(cornerRadius: 22)).overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.125)) }
     }
 }

@@ -124,12 +124,12 @@ struct PhotoButton: View {
                 }
             }
         }
-        .fullScreenCover(isPresented: $isTaking) {
+        .appCover(isPresented: $isTaking) {
             CameraView { picture in
                 isTaking = false; if let picture { cutting = Cutting(picture: picture) }
             }.ignoresSafeArea()
         }
-        .fullScreenCover(item: $cutting) { one in
+        .appCover(item: $cutting) { one in
             CircleCut(picture: one.picture) { jpeg in
                 cutting = nil
                 if let jpeg { Task { await send("Your new photo is saved.") { try await person.workspace.savePhoto(jpeg) } } }

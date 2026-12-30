@@ -47,7 +47,7 @@ struct AssistantView: View {
                     }.tint(.white)
                 }
             }
-            .sheet(isPresented: $isHistory) { AssistantHistoryView(model: model) }
+            .appSheet(isPresented: $isHistory) { AssistantHistoryView(model: model) }
             .task(id: person.moves(of: ["ai"])) { await model.follow() }
             .task(id: person.moves(of: ["clients", "tasks", "people"])) { if !person.access.isClient { await model.clients.refresh() } }
     }
@@ -111,9 +111,9 @@ private struct AssistantTalkView: View {
         .animation(.snappy, value: isAtEnd)
         .safeAreaInset(edge: .bottom, spacing: 0) { AssistantComposer(model: model).padding(.horizontal, 14).padding(.bottom, 8).frame(maxWidth: 760) }
         .overlay { if model.isLoading, model.messages.isEmpty { ProgressView().controlSize(.large) } }
-        .sheet(item: $editing) { message in EditSheet(text: message.content) { model.ask(again: message, $0) } }
-        .sheet(item: $saving) { SummarySheet(model: model, message: $0) }
-        .sheet(item: $paper) { one in if let talk = model.talk { PaperSheet(name: one.name, talk: talk) } }
+        .appSheet(item: $editing) { message in EditSheet(text: message.content) { model.ask(again: message, $0) } }
+        .appSheet(item: $saving) { SummarySheet(model: model, message: $0) }
+        .appSheet(item: $paper) { one in if let talk = model.talk { PaperSheet(name: one.name, talk: talk) } }
     }
 
     private var welcome: some View {
@@ -281,7 +281,7 @@ private struct FileShelf: View {
                 }.buttonStyle(.press)
             }
         }
-        .fullScreenCover(item: $shown) { PictureViewer(pictures: $0.all, shown: $0.id) }.quickLookPreview($previewed)
+        .appCover(item: $shown) { PictureViewer(pictures: $0.all, shown: $0.id) }.quickLookPreview($previewed)
     }
 }
 
@@ -440,7 +440,7 @@ private struct ClientChip: View {
             .background(one == nil ? AnyShapeStyle(Look.cream) : AnyShapeStyle(.white.opacity(0.1)), in: .capsule).frame(minHeight: 44).contentShape(.rect)
         }
         .buttonStyle(.press).disabled(isFixed).accessibilityLabel("Client").accessibilityValue(one?.name ?? "None")
-        .sheet(isPresented: $isOpen) {
+        .appSheet(isPresented: $isOpen) {
             ChoiceList(
                 title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) }, most: 1,
                 chosen: Binding {
@@ -670,7 +670,7 @@ struct PaperSheet: View {
                     if isBusy { ProgressView() } else { Button("Save", systemImage: "checkmark", role: .confirm) { save() }.disabled(paper == nil || text == paper?.content) }
                 }
             }
-            .quickLookPreview($previewed).sheet(item: $shared) { ShareSheet(items: [$0.id]) }
+            .quickLookPreview($previewed).appSheet(item: $shared) { ShareSheet(items: [$0.id]) }
         }
         .task { do { paper = try await person.workspace.assistantPaper(name, in: talk); text = paper?.content ?? "" } catch { problem = error.localizedDescription } }
     }

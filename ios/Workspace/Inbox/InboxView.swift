@@ -46,6 +46,7 @@ struct InboxView: View {
     }
 }
 
+/// A new one is bright with a cream edge. One that was read is gray as a whole, its logo too.
 private struct InboxRow: View {
     var item: InboxItem
     /// The client that the notification is about.
@@ -53,26 +54,32 @@ private struct InboxRow: View {
 
     var body: some View {
         // A Kurdish notification stands on the right as a whole, its time too.
-        let isRight = (item.body.isEmpty ? item.title : item.body).readsFromRight
-        Panel(padding: 14) {
+        let isRight = (item.body.isEmpty ? item.title : item.body).readsFromRight, isNew = item.isUnread
+        Panel(padding: 14, fill: isNew ? Self.bright : AnyShapeStyle(Color(hex: 0x101011)), line: isNew ? Look.cream.opacity(0.38) : .white.opacity(0.05)) {
             HStack(alignment: .top, spacing: 12) {
-                if let logo {
-                    Logo(address: logo, name: item.title, size: 42)
-                } else {
-                    Image(systemName: item.isReminder ? "alarm" : "bell").foregroundStyle(Look.cream).frame(width: 42, height: 42)
+                Group {
+                    if let logo {
+                        Logo(address: logo, name: item.title, size: 42)
+                    } else {
+                        Image(systemName: item.isReminder ? "alarm" : isNew ? "bell.badge" : "bell").foregroundStyle(isNew ? Look.cream : Look.faint).frame(width: 42, height: 42)
+                    }
                 }
+                .grayscale(isNew ? 0 : 1).opacity(isNew ? 1 : 0.5)
                 VStack(alignment: isRight ? .trailing : .leading, spacing: 4) {
-                    Words(item.title).font(.strong).foregroundStyle(item.isUnread ? .white : Look.quiet)
-                    if !item.body.isEmpty { Words(item.body).font(.note).foregroundStyle(Look.quiet).lineLimit(6) }
+                    Words(item.title).font(isNew ? .viola(15, .bold, .subheadline) : .viola(15, .medium, .subheadline)).foregroundStyle(isNew ? .white : Color(hex: 0x8E8E92))
+                    if !item.body.isEmpty { Words(item.body).font(.note).foregroundStyle(isNew ? Color(hex: 0xE2E0D8) : Look.faint).lineLimit(6) }
                     if let at = ErbilTime.moment(item.createdRaw) {
-                        TimelineView(.everyMinute) { Text(Clock.distance(from: $0.date, to: at)).font(.small).foregroundStyle(Look.faint) }
+                        TimelineView(.everyMinute) { Text(Clock.distance(from: $0.date, to: at)).font(.small).foregroundStyle(isNew ? Look.cream : Look.faint) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: isRight ? .trailing : .leading)
-                if item.isUnread { Circle().fill(Look.reel).frame(width: 9, height: 9).padding(.top, 6).accessibilityLabel("Unread") }
+                if isNew { Circle().fill(Look.reel).frame(width: 10, height: 10).padding(.top, 5).accessibilityLabel("Unread") }
             }
         }
+        .animation(.smooth(duration: 0.3), value: isNew)
     }
+
+    private static var bright: AnyShapeStyle { AnyShapeStyle(LinearGradient(colors: [Color(hex: 0x37342A), Color(hex: 0x262521)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
 }
 
 nonisolated extension Sequence where Element: Hashable {

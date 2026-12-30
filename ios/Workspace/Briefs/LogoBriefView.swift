@@ -217,8 +217,8 @@ struct LogoBriefView: View {
                         }
                     }
                 }
-                .sheet(isPresented: $isSharing) { ShareBriefSheet(id: id) }
-                .fullScreenCover(
+                .appSheet(isPresented: $isSharing) { ShareBriefSheet(id: id) }
+                .appCover(
                     item: Binding {
                         shown.map(Place.init)
                     } set: {
@@ -441,7 +441,7 @@ struct FormLinksView: View {
             Text("Give a client the address and the PIN separately. They fill the questionnaire in without an account.").font(.note).foregroundStyle(Look.quiet).padding(
                 .horizontal, 4
             )
-            .sheet(item: $editing, onDismiss: remote.refreshSoon) { FormLinkForm(link: $0.link) }
+            .appSheet(item: $editing, onDismiss: remote.refreshSoon) { FormLinkForm(link: $0.link) }
             .confirmationDialog(
                 "“\(ending?.label ?? "")” stops opening at once. Its saved draft stays until you delete the link.",
                 isPresented: Binding {

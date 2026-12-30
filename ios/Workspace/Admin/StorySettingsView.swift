@@ -37,7 +37,7 @@ struct StorySettingsView: View {
         .font(.text).scrollContentBackground(.hidden).disabled(isBusy)
         .navigationTitle("Stories").navigationBarTitleDisplayMode(.inline)
         .task { await load() }
-        .sheet(item: $opened) { one in if let rules { StoryRuleSheet(name: one.name, rule: one.rule, rules: rules) { self.rules = $0 } } }
+        .appSheet(item: $opened) { one in if let rules { StoryRuleSheet(name: one.name, rule: one.rule, rules: rules) { self.rules = $0 } } }
         .confirmationDialog(
             "Replace all rules?",
             isPresented: Binding {

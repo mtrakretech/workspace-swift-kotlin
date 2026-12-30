@@ -227,7 +227,7 @@ struct ShareFileButton: View {
     struct SharedFile: Identifiable { var id: URL }
 
     var body: some View {
-        QuietButton(title: title, icon: icon) { file = make().map(SharedFile.init) }.sheet(item: $file) {
+        QuietButton(title: title, icon: icon) { file = make().map(SharedFile.init) }.appSheet(item: $file) {
             ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea()
         }
     }

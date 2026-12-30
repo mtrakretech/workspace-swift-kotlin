@@ -34,7 +34,7 @@ struct StoryArchiveView: View {
         .refreshable { await load(fresh: true) }
         .task { if page == nil { await load(fresh: true) } }
         .navigationTitle("Stories").navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(item: $start, onDismiss: { Task { await load(fresh: true) } }) { StoryViewer(start: $0) }
+        .appCover(item: $start, onDismiss: { Task { await load(fresh: true) } }) { StoryViewer(start: $0) }
     }
 
     private func tile(_ story: Story) -> some View {

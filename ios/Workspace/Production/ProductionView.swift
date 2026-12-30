@@ -80,7 +80,7 @@ private struct Heading: View {
             step("Next month", "chevron.right", 1)
         }
         .padding(.horizontal, 6).glassEffect(.regular, in: .capsule).animation(.smooth(duration: 0.3), value: range)
-        .sheet(item: $chosen) { end in
+        .appSheet(item: $chosen) { end in
             ProductionDaySheet(end.rawValue, day: end == .from ? range.from : range.to) { day in
                 choose(end == .from ? DayRange(day, max(day, range.to)) : DayRange(min(day, range.from), day))
             }

@@ -491,17 +491,40 @@ private struct Transfer: View {
     }
 }
 
-/// A newer version is out: a card over the app. A sheet that is open can still be finished first. It stays until the new version is on the phone.
+/// Holds the card about a new version in a window of its own, over every sheet, story and keyboard. Nothing under it can be used.
+@MainActor
+final class UpdateCover {
+    static let shared = UpdateCover()
+    private var window: UIWindow?
+
+    func show(_ isOut: Bool) {
+        guard isOut else {
+            window?.isHidden = true
+            return window = nil
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard window == nil, let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
+        scene.windows.forEach { $0.endEditing(true) }
+        let cover = UIWindow(windowScene: scene), page = UIHostingController(rootView: UpdateView().font(.text).tint(Look.cream).preferredColorScheme(.dark))
+        page.view.backgroundColor = .clear
+        (cover.windowLevel, cover.rootViewController, cover.alpha) = (.alert + 1, page, 0)
+        cover.makeKeyAndVisible()
+        UIView.animate(withDuration: 0.3) { cover.alpha = 1 }
+        window = cover
+    }
+}
+
+/// A newer version is out: a card over the app. It stays until the new version is on the phone.
 struct UpdateView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55).ignoresSafeArea()
+            Color.black.opacity(0.72).ignoresSafeArea()
             VStack(spacing: 10) {
                 ViolaLogo().fill(Look.cream).frame(width: 64, height: 64).padding(.bottom, 10).accessibilityHidden(true)
                 Text("Update Viola").font(.heading)
-                Text("A new version is ready. Update to go on.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
+                Text("This version is too old. Update to go on using Viola.").font(.text).foregroundStyle(Look.quiet).multilineTextAlignment(.center).padding(.bottom, 14)
                 MainButton(title: "Update now", icon: "arrow.down.circle") {
                     if let link = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/6838056416") { openURL(link) }
                 }

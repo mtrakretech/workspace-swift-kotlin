@@ -42,7 +42,7 @@ struct PresentationShow: View {
             .labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).glassEffect(.regular.interactive(), in: .capsule).padding(12)
         }
         .preferredColorScheme(.dark)
-        .fullScreenCover(
+        .appCover(
             isPresented: Binding {
                 zoomed != nil
             } set: {

@@ -181,11 +181,11 @@ private struct StudioView: View {
                 .disabled(model.studio == nil)
             }
         }
-        .sheet(isPresented: $isChoosing) {
+        .appSheet(isPresented: $isChoosing) {
             DaysSheet(range: DayRange(model.settings.from ?? Month.now.first, model.settings.to ?? Day(at: .now))) { model.settings.choose(from: $0.from, to: $0.to) }
         }
-        .sheet(isPresented: $isAdding) { ReportClientSheet(client: nil) }
-        .sheet(isPresented: $isSettings) { ReportSettingsSheet() }
+        .appSheet(isPresented: $isAdding) { ReportClientSheet(client: nil) }
+        .appSheet(isPresented: $isSettings) { ReportSettingsSheet() }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
             guard case .success(let file) = result else { return }
             let isOpen = file.startAccessingSecurityScopedResource()

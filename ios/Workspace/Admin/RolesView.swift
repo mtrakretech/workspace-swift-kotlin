@@ -15,7 +15,7 @@ struct RolesView: View {
         }
         .beside { page, remote in
             Color.clear
-                .sheet(item: $opened) { RoleSheet(role: $0.role, groups: page.groups) { remote.refreshSoon() } }
+                .appSheet(item: $opened) { RoleSheet(role: $0.role, groups: page.groups) { remote.refreshSoon() } }
         }
         .navigationTitle("Roles").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("New role", systemImage: "plus") { opened = Opened() } } }

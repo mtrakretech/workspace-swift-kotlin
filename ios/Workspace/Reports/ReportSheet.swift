@@ -77,8 +77,8 @@ enum ReportSheet: Drawn {
     }
 }
 
-/// Paper and the table, above the numbers.
-struct PaperButtons: View {
+/// Paper and the table, behind one button in the bar.
+struct PaperMenu: View {
     var page: ReportPage
     var model: ReportsModel
     @Environment(SignedIn.self) private var person
@@ -86,15 +86,13 @@ struct PaperButtons: View {
     @State private var table: URL?
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                QuietButton(title: "Print data", icon: "printer") { print(isPackages: false) }
-                QuietButton(title: "Print packages", icon: "printer") { print(isPackages: true) }
-            }
-            if person.access.canExportProduction { QuietButton(title: "Production table", icon: "tablecells", tint: Look.cream) { fetch() } }
+        Menu("Print and export", systemImage: "printer") {
+            Button("Print data", systemImage: "printer") { print(isPackages: false) }
+            Button("Print packages", systemImage: "shippingbox") { print(isPackages: true) }
+            if person.access.canExportProduction { Button("Production table", systemImage: "tablecells") { fetch() } }
         }
         .disabled(isBusy)
-        .sheet(
+        .appSheet(
             isPresented: Binding {
                 table != nil
             } set: {

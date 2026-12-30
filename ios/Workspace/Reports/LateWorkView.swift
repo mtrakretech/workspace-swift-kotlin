@@ -51,7 +51,7 @@ struct LateWorkView: View {
         ) {
             Button("Mark done") { send { await person.reports.finish(picked) } }
         }
-        .sheet(isPresented: $isGiving) {
+        .appSheet(isPresented: $isGiving) {
             GiveSheet(
                 title: "Give \(count(picked)) to", from: late.value?.people.first { $0.id == who }, people: (late.value?.employees ?? []).filter { $0.id != who }, isBusy: isBusy
             ) { one in

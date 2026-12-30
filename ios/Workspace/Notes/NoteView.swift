@@ -57,7 +57,7 @@ struct NoteView: View {
         .confirmationDialog("Delete this note? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
             Button("Delete note", role: .destructive) { Task { await delete() } }
         }
-        .fullScreenCover(item: $adding) { what in
+        .appCover(item: $adding) { what in
             switch what {
             case .camera:
                 CameraView { picture in

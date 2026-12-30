@@ -24,7 +24,7 @@ struct TimelineChart: View {
                 .foregroundStyle(.clear)
                 if let shown {
                     RuleMark(x: .value("Day", shown.day.start)).foregroundStyle(Look.quiet).lineStyle(StrokeStyle(lineWidth: 1))
-                    PointMark(x: .value("Day", shown.day.start), y: .value("Designs", shown.designs)).foregroundStyle(Look.design).symbolSize(90)
+                    PointMark(x: .value("Day", shown.day.start), y: .value("Designs", shown.designs)).foregroundStyle(Look.designBar).symbolSize(90)
                     PointMark(x: .value("Day", shown.day.start), y: .value("Reels", shown.reels)).foregroundStyle(Look.reelBar).symbolSize(90)
                 }
             }
@@ -47,7 +47,7 @@ struct TimelineChart: View {
                 GeometryReader { space in
                     if let plot = chart.plotFrame.map({ space[$0] }) {
                         ZStack {
-                            wave(points.map(\.designs), steps.top, 0, Look.design)
+                            wave(points.map(\.designs), steps.top, 0, Look.designBar)
                             wave(points.map(\.reels), steps.top, 1, Look.reelBar)
                         }
                         .frame(width: plot.width, height: plot.height).offset(x: plot.minX, y: plot.minY)

@@ -67,7 +67,7 @@ struct SocialBriefsView: View {
         }
         .beside { _, remote in
             Color.clear
-                .sheet(isPresented: $isInviting, onDismiss: remote.refreshSoon) { InvitationForm(brief: nil, link: nil) }
+                .appSheet(isPresented: $isInviting, onDismiss: remote.refreshSoon) { InvitationForm(brief: nil, link: nil) }
                 .confirmationDialog(
                     "Delete this brief with its files for good?",
                     isPresented: Binding {
@@ -205,7 +205,7 @@ struct SocialBriefView: View {
                 }
             }
         }
-        .sheet(item: $editing, onDismiss: remote.refreshSoon) { InvitationForm(brief: id, link: $0.link) }
+        .appSheet(item: $editing, onDismiss: remote.refreshSoon) { InvitationForm(brief: id, link: $0.link) }
         .confirmationDialog(
             "The old address stops working and a new one takes its place.",
             isPresented: Binding {

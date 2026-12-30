@@ -38,7 +38,7 @@ struct MembersView: View {
         }
         .beside { page, remote in
             Color.clear
-                .sheet(item: $opened) {
+                .appSheet(item: $opened) {
                     MemberSheet(member: $0.member, page: page) {
                         remote.refreshSoon(); person.waiting.refreshSoon()
                     }

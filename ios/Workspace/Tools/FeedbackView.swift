@@ -37,7 +37,7 @@ struct FeedbackView: View {
             }
         }
         .beside { wall, remote in
-            Color.clear.sheet(isPresented: $isWriting, onDismiss: remote.refreshSoon) { FeedbackForm(own: wall.own, isNew: !wall.hasSubmitted) }
+            Color.clear.appSheet(isPresented: $isWriting, onDismiss: remote.refreshSoon) { FeedbackForm(own: wall.own, isNew: !wall.hasSubmitted) }
         }
         .navigationTitle("Feedback").navigationBarTitleDisplayMode(.inline)
         .task { await person.seen(.feedback) }

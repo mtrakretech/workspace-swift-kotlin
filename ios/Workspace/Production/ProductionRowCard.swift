@@ -79,7 +79,7 @@ struct ProductionRowCard: View {
         }
         .sensoryFeedback(.error, trigger: shakes)
         .accessibilityElement(children: .contain).accessibilityLabel(number)
-        .sheet(isPresented: $isPicking) {
+        .appSheet(isPresented: $isPicking) {
             ProductionDaySheet("Recording day", day: draft.day) {
                 editor.change { $0.day = nil }
             } choose: { day in

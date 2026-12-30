@@ -59,7 +59,7 @@ struct ReportClientView: View {
                         }
                     }
                 }
-                .sheet(isPresented: $isEditing) { ReportClientSheet(client: client) }
+                .appSheet(isPresented: $isEditing) { ReportClientSheet(client: client) }
                 .confirmationDialog("Delete \(client.name) and its \(client.posts.count) posts from the report?", isPresented: $isDeleting, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) {
                         Task {

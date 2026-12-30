@@ -202,7 +202,7 @@ struct FontStudioView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .sheet(item: $fetched) { ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea() }
+        .appSheet(item: $fetched) { ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea() }
     }
     @State private var fetched: ShareFileButton.SharedFile?
 
@@ -296,7 +296,7 @@ private struct FileOut: View {
         Button("Share \(name)", systemImage: "square.and.arrow.up") { file = Paper.file(data, named: FontFile.safe(name)).map(ShareFileButton.SharedFile.init) }.labelStyle(
             .iconOnly
         ).buttonStyle(.plain).foregroundStyle(Look.cream)
-            .sheet(item: $file) { ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea() }
+            .appSheet(item: $file) { ShareSheet(items: [$0.id]).presentationDetents([.medium, .large]).ignoresSafeArea() }
     }
 }
 

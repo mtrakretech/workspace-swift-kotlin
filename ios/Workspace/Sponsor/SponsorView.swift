@@ -131,7 +131,7 @@ struct SponsorDaysBar: View {
             .onAppear { reader.scrollTo(days.span?.rawValue ?? "", anchor: .center) }
             .onChange(of: days) { withAnimation(.snappy(duration: 0.25)) { reader.scrollTo(days.span?.rawValue ?? "", anchor: .center) } }
         }
-        .sheet(isPresented: $isChoosing) {
+        .appSheet(isPresented: $isChoosing) {
             DaysSheet(range: DayRange(days.span == .all ? Month(of: days.to).first : days.from, days.to)) { range in
                 days.span = nil; (days.from, days.to) = (range.from, range.to)
             }
@@ -468,7 +468,7 @@ struct SponsorSettingsView: View {
             }
         }
         .navigationTitle("Sponsor settings").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $opened) { SponsorPagesSheet(client: $0) }
+        .appSheet(item: $opened) { SponsorPagesSheet(client: $0) }
     }
 
     private func run(_ work: @escaping () async throws -> Void) {

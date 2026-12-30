@@ -234,6 +234,8 @@ private nonisolated struct DemoTransport: Transport {
         }
         switch path {
         case _ where path.hasSuffix("workspace/session"): return text(session)
+        // Put such a file into a copy of the fixtures to try the card about a new version. Without it there is no answer.
+        case _ where path.hasSuffix("app-versions.json"): return try file("app-versions")
         case _ where path.hasSuffix("workspace/csrf"): return text(#"{"token":"demo"}"#)
         case _ where path.hasSuffix("/dashboard"): return try page("dashboard", days: "ios-home-days")
         case _ where path.hasSuffix("/calendar"): return try page("ios-calendar")
@@ -242,7 +244,16 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("/reports"): return try page(request.url?.query()?.contains("month=2026-11") == true ? "reports-before" : "reports")
         case _ where path.hasSuffix("/late-work"): return try page("late-work")
         case _ where path.hasSuffix("/production-team"): return try page("ios-production-board")
-        case _ where path.contains("/production-team/"): return try page("ios-production-month")
+        case _ where path.contains("/production-team/"):
+            let answer = try page("ios-production-month")
+            guard request.httpMethod == "GET", request.url?.query()?.contains("page=2") == true else { return answer }
+            // The same rows again, as those of the second page.
+            var words = String(decoding: answer.body, as: UTF8.self)
+            for mark in ["\"", "&quot;"] {
+                words = words.replacing(try Regex("(\(mark)page\(mark): ?)1(?=[,}])", as: (Substring, Substring).self)) { "\($0.output.1)2" }
+                words = words.replacing(try Regex("(\(mark)position\(mark): ?)([0-9]+)", as: (Substring, Substring, Substring).self)) { "\($0.output.1)2\($0.output.2)" }
+            }
+            return text(words)
         case _ where path.hasSuffix("attendance/today"): return try file("attendance")
         case _ where path.contains("/weather/"): return try file("ios-weather")
         case _ where path.hasSuffix("notifications/inbox"): return try file("ios-inbox")

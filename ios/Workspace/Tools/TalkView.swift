@@ -61,8 +61,8 @@ struct TalkView: View {
                 try? await Task.sleep(for: .seconds(15))
             }
         }
-        .sheet(isPresented: $isAsking) { AskSheet { await load() } }
-        .sheet(item: $opened) { RequestSheet(one: $0) }
+        .appSheet(isPresented: $isAsking) { AskSheet { await load() } }
+        .appSheet(item: $opened) { RequestSheet(one: $0) }
         #if DEBUG
         .task(id: Demo.cards.part) { if Demo.cards.part == "talk-new" || Demo.cards.part == "talk-day" { isAsking = true } }
         #endif
@@ -369,7 +369,7 @@ private struct AskSheet: View {
             MainButton(title: "Send request", icon: "paperplane", isBusy: isBusy) { Task { await send() } }.disabled(
                 note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kind.needsPhoto && photo == nil))
         }
-        .fullScreenCover(isPresented: $isTaking) {
+        .appCover(isPresented: $isTaking) {
             CameraView { picture in
                 isTaking = false; if let picture { photo = picture }
             }.ignoresSafeArea()

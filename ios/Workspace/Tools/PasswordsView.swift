@@ -46,8 +46,8 @@ struct PasswordsView: View {
         .searchable(text: $search, prompt: "Name or email")
         .navigationTitle("Password Manager").navigationBarTitleDisplayMode(.inline)
         .toolbar { if person.access.isAdmin { ToolbarItem(placement: .topBarTrailing) { Button("Add account", systemImage: "plus") { isAdding = true } } } }
-        .sheet(item: $opened) { ServiceSheet(service: $0.service, chosen: $0.account) }
-        .sheet(isPresented: $isAdding) { LoginForm(login: Login()) }
+        .appSheet(item: $opened) { ServiceSheet(service: $0.service, chosen: $0.account) }
+        .appSheet(isPresented: $isAdding) { LoginForm(login: Login()) }
         .task { await person.seen(.passwords) }
     }
 }
@@ -209,7 +209,7 @@ private struct ServiceSheet: View {
         #endif
         // Another account starts with its secrets hidden.
         .onChange(of: chosen) { isShown = false }
-        .sheet(item: $writing) { what in
+        .appSheet(item: $writing) { what in
             LoginForm(login: what == .edit ? login : service.another, service: what == .edit ? nil : service) { saved in Task { await reload(after: saved) } }
         }
     }

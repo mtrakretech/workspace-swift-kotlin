@@ -49,7 +49,7 @@ struct AnnouncementsView: View {
             }
         }
         .navigationTitle("Announcements").navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $opened) { AnnouncementSheet(announcement: $0) }
+        .appSheet(item: $opened) { AnnouncementSheet(announcement: $0) }
         .onAppear {
             let parts = draft.components(separatedBy: "\u{1F}"); if parts.count == 2, title.isEmpty, message.isEmpty { (title, message) = (parts[0], parts[1]) }
         }

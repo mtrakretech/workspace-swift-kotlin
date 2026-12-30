@@ -210,7 +210,7 @@ struct TaskSheet: View {
         }
         .interactiveDismissDisabled(busy != nil)
         .quickLookPreview($previewed)
-        .sheet(isPresented: $isEditing) { EditForm(task: task, lists: person.calendar.lists) }
+        .appSheet(isPresented: $isEditing) { EditForm(task: task, lists: person.calendar.lists) }
         .confirmationDialog("Delete this task with its files? This cannot be undone.", isPresented: $isAsking, titleVisibility: .visible) {
             Button("Delete the task", role: .destructive) { Task { if await person.delete(task) { dismiss() } } }
         }
@@ -345,7 +345,7 @@ struct ReminderSheet: View {
                     QuietButton(title: "Delete", icon: "trash", tint: Look.late) { isAsking = true }
                 }
                 .disabled(isBusy)
-                .sheet(isPresented: $isEditing) { ReminderEditor(reminder: reminder) }
+                .appSheet(isPresented: $isEditing) { ReminderEditor(reminder: reminder) }
                 .confirmationDialog("Delete this reminder for everyone?", isPresented: $isAsking, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { run { await person.delete(reminder) } }
                 }
