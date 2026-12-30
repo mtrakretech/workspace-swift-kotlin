@@ -79,6 +79,19 @@ class AheadTest {
         assertTrue(remote.isFresh)
     }
 
+    @Test fun `a page the server refuses is deleted from the phone, in the app and in the background`() {
+        runBlocking { graph.pages.write("test", Inbox.serializer(), Inbox(unreadCount = 3)) }
+        val remote = Remote(person, Remote.Saved(graph.pages, "test", Inbox.serializer())) { throw WorkspaceError.NotAllowed("No") }
+        runBlocking { remote.refreshNow() }
+        assertNull(remote.value)
+        assertNull(graph.pages.read("test", Inbox.serializer()))
+
+        runBlocking { graph.pages.write("home", DashboardPage.serializer(), DashboardPage()) }
+        web.answer("GET /clients-calendar/dashboard", """{"message":"No"}""", 403)
+        runBlocking { graph.ahead.load() }
+        assertNull(graph.pages.read("home", DashboardPage.serializer()))
+    }
+
     @Test fun `what the server said about old apps is remembered, and taken back`() {
         graph.settings.version = PlatformVersion(130, "app.apk")
         assertEquals("app.apk", graph.settings.version.updateFor(121))

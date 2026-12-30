@@ -53,7 +53,7 @@ class Ahead(private val context: Context, private val graph: AppGraph) {
         suspend fun <T> keep(name: String, type: KSerializer<T>, isFor: Boolean = true, ask: suspend () -> T): T? {
             // The person opened the app or left it in the meantime.
             if (!isFor || isWatched || turn != graph.pages.turn) return null
-            return try { ask().also { graph.pages.write(name, type, it, turn) } } catch (_: WorkspaceError.NotAllowed) { null }
+            return try { ask().also { graph.pages.write(name, type, it, turn) } } catch (_: WorkspaceError.NotAllowed) { if (turn == graph.pages.turn) graph.pages.remove(name); null }
         }
         try {
             keep("home", DashboardPage.serializer()) { server.dashboard() }?.let { TodayWidget.draw(context, it) }

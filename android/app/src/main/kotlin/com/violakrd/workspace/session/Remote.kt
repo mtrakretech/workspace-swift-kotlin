@@ -84,6 +84,8 @@ class Remote<T : Any>(
             refused = true
             value = null
             error = problem.message
+            // What is not for the person any more does not stay on the phone either.
+            saved?.let { it.pages.remove(it.name()) }
         } catch (problem: WorkspaceError) {
             error = problem.message
         } finally {
