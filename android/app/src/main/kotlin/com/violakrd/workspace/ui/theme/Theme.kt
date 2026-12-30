@@ -15,12 +15,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.violakrd.workspace.R
 
 /** The workspace is dark for everyone, with one cream accent. Designs are yellow and reels are red wherever they appear. */
 object Viola {
@@ -59,9 +61,16 @@ private val shapes = Shapes(
     large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(34.dp),
 )
 
-/** Viola Eng for Latin and Viola Krd for Kurdish and Arabic. Until they are on the phone its own fonts stand in. */
+/** The website writes in Outfit, which is free for everybody and comes with the app, as on the iPhone. */
+val latinFiles: List<Pair<Int, FontWeight>> = listOf(
+    R.font.outfit_light to FontWeight.Light, R.font.outfit_regular to FontWeight.Normal, R.font.outfit_medium to FontWeight.Medium,
+    R.font.outfit_semibold to FontWeight.SemiBold, R.font.outfit_bold to FontWeight.Bold,
+)
+val Outfit = FontFamily(latinFiles.map { (file, weight) -> Font(file, weight) })
+
+/** Outfit for Latin and Viola Krd for Kurdish and Arabic. Until that one is on the phone its own Kurdish letters stand in. */
 @Immutable
-class Brand(val latin: FontFamily = FontFamily.Default, val arabic: FontFamily = FontFamily.Default)
+class Brand(val latin: FontFamily = Outfit, val arabic: FontFamily = FontFamily.Default)
 
 val LocalBrand = staticCompositionLocalOf { Brand() }
 

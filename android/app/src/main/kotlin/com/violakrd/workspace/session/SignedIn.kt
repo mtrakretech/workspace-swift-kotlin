@@ -183,6 +183,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
             if (access.canOpen(Area.Inspiration)) add(inspiration.board)
             if (access.canOpen(Area.TeamAttendance)) add(workTime.team)
             if (access.canOpen(Area.Assistant)) add(assistant.chats)
+            // Last, because it is a question for every day of the month.
+            if (access.canOpen(Area.TeamAttendance)) add(workTime.totals)
         }
         for (page in pages) if (!page.isFresh) page.refresh().join()
     }

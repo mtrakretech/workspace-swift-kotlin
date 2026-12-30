@@ -156,7 +156,7 @@ internal class StoryLens(private val context: Context, private val studio: Story
         return file
     }
 
-    /** [onDone] gets the film, or null when it was too short, or what to tell when it did not work. */
+    /** [onDone] gets the film, or null when it was too short to be one, or what to tell when it did not work. */
     @SuppressLint("MissingPermission")
     fun record(seconds: Int, hasSound: Boolean, onDone: (File?, String?) -> Unit) {
         if (isRecording || !isReady) return
@@ -229,7 +229,11 @@ internal fun StoryCamera(feed: StoryFeed, studio: StoryStudio, isBusy: Boolean, 
     fun film() {
         if (!can.video || !lens.isReady || isBusy) return
         val hasSound = allowed(Manifest.permission.RECORD_AUDIO)
-        lens.record(can.videoSeconds, hasSound) { file, problem -> note = ""; if (file != null) { view.tick(); onFilm(file) } else if (problem != null) onError(problem) }
+        lens.record(can.videoSeconds, hasSound) { file, problem ->
+            note = ""
+            // Too short to be a film, so a photo was meant. Nobody presses this button for nothing.
+            if (file != null) { view.tick(); onFilm(file) } else if (problem != null) onError(problem) else if (can.photo) photo()
+        }
         // The lamp waits until it is clear that this is no photo.
         if (flash == FlashWay.On || flash == FlashWay.Auto && dark()) scope.launch { delay(300); if (lens.isRecording) lens.light(true) }
         if (!hasSound) note = "No sound: allow the microphone in your settings."
@@ -244,7 +248,7 @@ internal fun StoryCamera(feed: StoryFeed, studio: StoryStudio, isBusy: Boolean, 
     }
 
     CameraLook(
-        lens.isRecording, lens.isLit, flash, lens.problem.ifEmpty { note }, lens.problem.isNotEmpty(), label, isBusy || isTaking, can, lastChosen, { lens.zoom },
+        lens.isRecording, lens.isLit, flash, lens.problem.ifEmpty { note }, lens.problem.isNotEmpty(), label, isBusy || isTaking || !lens.isReady && !lens.isRecording, can, lastChosen, { lens.zoom },
         onTryAgain = {
             if (allowed(Manifest.permission.CAMERA)) open(lens.isBack)
             // When the phone does not ask any more, only its settings help.
@@ -359,9 +363,9 @@ private fun Shutter(isRecording: Boolean, isOn: Boolean, can: StoryFeed.Can, zoo
                 val down = awaitFirstDown(); down.consume()
                 if (onlyFilms || !can.video) { if (waitForUpOrCancellation() != null) if (!onlyFilms) photo() else if (records) stop(false) else film(); return@awaitEachGesture }
                 val from = zoom()
-                // Filming begins almost at once. Who lifts the finger early after all gets the photo that was meant.
+                // A usual tap is over by now and is a photo at once. Who lifts the finger a little later still gets the photo that was meant.
                 isDown = true
-                val up = try { withTimeoutOrNull(110) { waitForUpOrCancellation() ?: down } } finally { isDown = false }
+                val up = try { withTimeoutOrNull(200) { waitForUpOrCancellation() ?: down } } finally { isDown = false }
                 if (up != null) { photo(); return@awaitEachGesture }
                 view.tick(); film()
                 var held = 0L

@@ -1,5 +1,11 @@
 package com.violakrd.workspace.ui.tools
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -45,7 +51,7 @@ import kotlinx.coroutines.launch
 
 val Tool.icon: ImageVector get() = when (this) {
     Tool.WorkTimer -> Icons.Timer
-    Tool.Inspiration -> Icons.Brain
+    Tool.Inspiration -> Icons.Bulb
     Tool.Passwords -> Icons.Key
     Tool.MonthlyReport -> Icons.Chart
     Tool.ClientAssets -> Icons.Drive
@@ -183,19 +189,27 @@ private val movable = setOf(ToolGroup.Workspace, ToolGroup.Clients)
 private val adminFill = Brush.linearGradient(listOf(Color(0xFF321B22), Color(0xFF211519)))
 private val cardShape = RoundedCornerShape(18.dp)
 
+/** A card is as high as it is wide, unless the letters are so large that they need more. */
+@Composable
+private fun square() = Modifier.fillMaxWidth().then(if (LocalDensity.current.fontScale > 1.3f) Modifier.heightIn(min = 152.dp) else Modifier.aspectRatio(1f))
+
+@Composable
+private fun inside() = Modifier.fillMaxWidth().then(if (LocalDensity.current.fontScale > 1.3f) Modifier.heightIn(min = 132.dp) else Modifier.fillMaxHeight())
+
 @Composable
 private fun ToolCard(tool: Tool, group: ToolGroup, unread: Int, isLater: Boolean, onClick: (() -> Unit)?) {
     val isAdmin = group == ToolGroup.Admin
     val isSoon = group == ToolGroup.ComingSoon
-    val color = when { isSoon -> Color(0xFF62656D); isAdmin -> Color(0xFFE7A4B1); else -> Viola.cream }
+    val color = when { isSoon -> Color(0xFF62656D); isAdmin -> Color(0xFFE7A4B1); tool == Tool.Inspiration -> Color(0xFFFFC2CB); else -> Color(0xFFC9E5EE) }
+    val back = if (isSoon) color.copy(alpha = 0.09f) else if (isAdmin || tool == Tool.Inspiration) Color(0xFF7A2430) else Color(0xFF2B5561)
     Box {
         Panel(
-            Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp),
+            square(), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp),
             fill = if (isAdmin) adminFill else if (isSoon) SolidColor(Color(0xFF101113)) else null, line = if (isAdmin) Color(0x4DA34B57) else if (isSoon) Color(0x0FFFFFFF) else null,
         ) {
-            Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Column(inside(), Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 val tile = RoundedCornerShape(12.dp)
-                Box(Modifier.size(44.dp).clip(tile).background(if (isAdmin) Color(0x299E4053) else color.copy(alpha = if (isSoon) 0.03f else 0.10f)).border(1.dp, color.copy(alpha = if (isSoon) 0.10f else 0.20f), tile), Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(tile).background(back.copy(alpha = back.alpha * 0.34f)).border(1.dp, back.copy(alpha = back.alpha * 0.5f), tile), Alignment.Center) {
                     Icon(tool.icon, null, Modifier.size(24.dp), color)
                 }
                 Text(tool.title, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center, color = if (isSoon) Color(0xFF8C8F98) else Viola.text)
@@ -216,19 +230,26 @@ private fun TimerCard(attendance: Attendance?, at: Long, onTalk: (() -> Unit)?, 
     val overtime = seconds >= com.violakrd.workspace.core.WorkDay.overtime
     val color = if (overtime) Color(0xFFF07171) else Viola.cream
     Box {
-        Panel(Modifier.fillMaxWidth().heightIn(min = 152.dp), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp)) {
-            Column(Modifier.fillMaxWidth().heightIn(min = 132.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+        Panel(square(), onClick = onClick, shape = cardShape, padding = PaddingValues(10.dp)) {
+            Column(inside(), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Box(Modifier.size(54.dp), Alignment.Center) {
                     val part = (seconds / (8f * 3600)).coerceIn(0f, 1f)
                     CircularProgressIndicator({ part }, Modifier.fillMaxSize(), color, 5.dp, color.copy(alpha = 0.16f), StrokeCap.Round, 0.dp)
                     Icon(Icons.Timer, null, Modifier.size(18.dp), color)
                 }
                 val time = if (attendance?.state == AttendanceState.Unlinked) "Link attendance" else workTime(seconds)
-                Text(time, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, color = if (overtime) color else Viola.text)
+                Text(time, style = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"), textAlign = TextAlign.Center, color = if (overtime) color else Viola.text)
                 Text("Work Timer", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = Viola.text)
             }
         }
-        if (onTalk != null) RoundButton(Icons.Message, "Talk with Manager", Modifier.align(Alignment.TopEnd).padding(4.dp), 44.dp, Viola.cream, onClick = onTalk)
+        // Small to look at, and still easy to touch.
+        if (onTalk != null) Box(
+            Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onTalk).semantics { contentDescription = "Talk with Manager" }, Alignment.Center,
+        ) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(Viola.cream.copy(alpha = 0.12f)).border(1.dp, Viola.cream.copy(alpha = 0.3f), CircleShape), Alignment.Center) {
+                Icon(Icons.Message, null, Modifier.size(14.dp), Viola.cream)
+            }
+        }
     }
 }
 

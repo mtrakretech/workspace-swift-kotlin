@@ -95,6 +95,14 @@ object DockIcons {
     }
 }
 
+/** The Viola logo, in the same shape as on the iPhone. */
+val ViolaLogo: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+    ImageVector.Builder("ViolaLogo", 24.dp, 24.dp, 520.04f, 520.04f)
+        .addGroup(translationY = 50.9f)
+        .addPath(addPathNodes("M520.04 43.31L520.04 251.65L261.06 418.21L0 251.65L0 43.31L123.41 124.32L123.41 195.62L261.06 285.42L397.6 195.62L397.6 124.32ZM397.6 0.02L397.6 124.32L261.06 214.68L123.41 124.32L123.41 0L261.06 86.62Z"), fill = SolidColor(Color.Black))
+        .clearGroup().build()
+}
+
 /** The Viola AI face. */
 val ViolaFace: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
     ImageVector.Builder("ViolaFace", 24.dp, 24.dp, 880f, 880f).apply {

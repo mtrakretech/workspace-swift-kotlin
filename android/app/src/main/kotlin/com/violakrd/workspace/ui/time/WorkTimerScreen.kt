@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,7 +33,7 @@ import kotlinx.coroutines.delay
 import java.time.Instant
 
 @Composable
-fun WorkTimerScreen(person: SignedIn, onManage: () -> Unit, onTalk: () -> Unit, onBack: () -> Unit) {
+fun WorkTimerScreen(person: SignedIn, onManage: () -> Unit, onTalk: () -> Unit, onTotals: () -> Unit, onBack: () -> Unit) {
     val model = person.workTime
     val seesTeam = person.access.canOpen(Area.TeamAttendance)
     val now by rememberNow()
@@ -46,14 +47,14 @@ fun WorkTimerScreen(person: SignedIn, onManage: () -> Unit, onTalk: () -> Unit, 
     WorkTimerContent(
         if (person.access.hasAttendance) person.home.attendance.value else null, person.home.attendanceAt, person.access.hasAttendance, person.home.attendance.error != null,
         model.team.value, model.team.error, model.answeredAt, now, seesTeam, onBack,
-        onManage = if (seesTeam) onManage else null, onTalk = if (person.access.canOpen(Area.AttendanceRequests)) onTalk else null, onRetry = { model.team.refresh() },
+        onManage = if (seesTeam) onManage else null, onTalk = if (person.access.canOpen(Area.AttendanceRequests)) onTalk else null, onRetry = { model.team.refresh() }, onTotals = onTotals,
     )
 }
 
 @Composable
 fun WorkTimerContent(
     own: Attendance?, ownAt: Long, isLinked: Boolean, ownFailed: Boolean, team: TeamDay?, problem: String?, teamAt: Long, now: Instant, seesTeam: Boolean, onBack: () -> Unit,
-    onManage: (() -> Unit)?, onTalk: (() -> Unit)?, onRetry: () -> Unit,
+    onManage: (() -> Unit)?, onTalk: (() -> Unit)?, onRetry: () -> Unit, onTotals: () -> Unit = {},
 ) {
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
@@ -70,6 +71,7 @@ fun WorkTimerContent(
                 item("day") { Box(Modifier.widthIn(max = 720.dp)) { AttendanceCard(own, ownFailed) } }
             } else if (!seesTeam) item("unlinked") { Quiet(Icons.Fingerprint, "Your account has no attendance yet", "Ask your manager to link it to the fingerprint clock.") }
             if (!seesTeam) return@LazyColumn
+            item("totals") { TotalsDoor(onTotals) }
             if (team == null) {
                 item("wait") { if (problem != null) Quiet(Icons.Offline, "Work time could not be loaded", problem, retry = onRetry) else Waiting() }
                 return@LazyColumn
@@ -94,6 +96,18 @@ private fun OwnRing(own: Attendance?, at: Long, now: Instant) {
             Text(workTime(seconds), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = if (isOver) color else Viola.text)
             Text(if (isOver) "Overtime" else "of 8 hours", style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
         }
+    }
+}
+
+@Composable
+private fun TotalsDoor(onClick: () -> Unit) = Panel(Modifier.fillMaxWidth().widthIn(max = 720.dp), onClick = onClick, padding = PaddingValues(14.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Viola.cream.copy(alpha = 0.12f)), Alignment.Center) { Icon(Icons.Chart, null, Modifier.size(20.dp), Viola.cream) }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            Text("Work totals", style = MaterialTheme.typography.titleSmall)
+            Text("Each person by week, month or dates", style = MaterialTheme.typography.bodySmall, color = Viola.quiet)
+        }
+        Icon(Icons.Right, null, Modifier.size(14.dp), Viola.faint)
     }
 }
 

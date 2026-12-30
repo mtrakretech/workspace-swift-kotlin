@@ -140,7 +140,7 @@ fun AssistantContent(talk: Talk, access: Access, isWork: Boolean, clients: List<
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding().padding(bottom = if (isTyping) 8.dp else room.calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
             val hasRoom = maxWidth >= 330.dp
-            RoundButton(Icons.Back, "Leave Viola AI", Modifier.align(Alignment.CenterStart), 44.dp, onClick = actions.onLeave)
+            RoundButton(Icons.Left, "Leave Viola AI", Modifier.align(Alignment.CenterStart), 44.dp, onClick = actions.onLeave)
             if (access.canWorkWithAi) Tabs(isWork, Modifier.align(Alignment.Center), actions.onTab)
             else Text("Viola AI", Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.align(Alignment.CenterEnd), Arrangement.spacedBy(6.dp)) {

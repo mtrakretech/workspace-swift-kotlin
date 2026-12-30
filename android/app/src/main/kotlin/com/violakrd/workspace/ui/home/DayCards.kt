@@ -34,20 +34,20 @@ fun AttendanceCard(attendance: Attendance?, failed: Boolean = false) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Panel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), padding = PaddingValues(0.dp)) {
             Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) {
+                    Icon(Icons.Fingerprint, null, Modifier.size(24.dp), Viola.onCream)
+                }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Words(if (attendance == null && failed) AttendanceWords.unavailable else AttendanceWords.headline(attendance), style = MaterialTheme.typography.titleMedium, maxLines = 3)
                     parseWorkspaceDay(attendance?.date)?.let { Words(AttendanceWords.day(it), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = Color(0xFFBCBCBC)) }
-                }
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0x0DFFFFFF)).padding(4.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) {
-                    Icon(Icons.Fingerprint, null, Modifier.size(25.dp), Viola.onCream)
                 }
             }
             val ready = attendance?.takeIf { it.state == AttendanceState.Ready }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
                 Cell(AttendanceWords.shift, "${AttendanceWords.from} – ${AttendanceWords.until}", Icons.Clock, Viola.cream, Modifier.fillMaxWidth())
                 Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp)) {
-                    Cell(AttendanceWords.arrival, if (ready == null) "—" else AttendanceWords.time(ready.arrival), Icons.SignIn, Color(0xFF86D6A2), Modifier.weight(1f).fillMaxHeight())
-                    Cell(AttendanceWords.departure, if (ready == null) "—" else AttendanceWords.time(ready.departure), Icons.SignOut, Color(0xFFEF929E), Modifier.weight(1f).fillMaxHeight())
+                    Cell(AttendanceWords.arrival, if (ready == null) "—" else AttendanceWords.time(ready.arrival), Icons.Fingerprint, Color(0xFF86D6A2), Modifier.weight(1f).fillMaxHeight())
+                    Cell(AttendanceWords.departure, if (ready == null) "—" else AttendanceWords.time(ready.departure), Icons.Fingerprint, Color(0xFFEF929E), Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }

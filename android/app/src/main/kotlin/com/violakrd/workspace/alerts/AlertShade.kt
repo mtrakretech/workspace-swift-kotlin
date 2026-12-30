@@ -93,6 +93,20 @@ class AlertShade(private val context: Context) {
         }
     }
 
+    /** A new version of the app is out. False when this phone shows no alerts. */
+    fun showUpdate(): Boolean {
+        if (!isAllowed) return false
+        val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val note = NotificationCompat.Builder(context, channel(false)).setSmallIcon(R.drawable.ic_notification).setColor(0xFFF4E8BE.toInt())
+            .setContentTitle("Update Viola").setContentText("A new version is ready. Tap to update.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setDefaults(NotificationCompat.DEFAULT_ALL).setAutoCancel(true).setOnlyAlertOnce(true)
+            .setContentIntent(PendingIntent.getActivity(context, UPDATE.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        lendSound()
+        return try { shade.notify(UPDATE, 1, note.build()); true } catch (_: SecurityException) { false }
+    }
+
+    fun clearUpdate() = shade.cancel(UPDATE, 1)
+
     /** The person sees them in the app now. The reminder card stays. */
     fun clear() {
         shade.activeNotifications.filter { it.tag?.startsWith(ALERT) == true }.forEach { shade.cancel(it.tag, it.id) }
@@ -152,5 +166,6 @@ class AlertShade(private val context: Context) {
         const val SILENT = "workspace_alerts_silent"
         const val SOUND = "alerts_snd_"
         private const val ALERT = "alert-"
+        private const val UPDATE = "update"
     }
 }

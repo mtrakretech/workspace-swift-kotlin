@@ -190,7 +190,7 @@ fun OldNews(problem: String) {
     }
 }
 
-private val doneFill = Brush.linearGradient(0f to Color(0xFF20362B), 0.55f to Color(0xFF17251E), 1f to Color(0xFF171B18))
+private val doneFill = Brush.linearGradient(listOf(Color(0xFF111B18), Color(0xFF111111)))
 
 @Composable
 private fun Stats(stats: DashboardStats, wide: Boolean) {
@@ -210,11 +210,12 @@ private fun Tile(name: String, count: Int, accent: Color?, fill: Brush?, modifie
     Panel(
         modifier.heightIn(min = 96.dp), shape = RoundedCornerShape(24.dp),
         fill = accent?.let { SolidColor(it.copy(alpha = 0.08f)) } ?: fill,
-        line = accent?.copy(alpha = 0.25f) ?: Color(0x5553735E),
+        line = accent?.copy(alpha = 0.25f) ?: Color(0x6653735E),
     ) {
-        Text("${counting(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = accent ?: Color(0xFFC6E6CE))
-        Spacer(Modifier.height(5.dp))
-        Text(name.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold), color = Viola.quiet)
+        Column(Modifier.fillMaxWidth().heightIn(min = 68.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Text("${counting(count)}", style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold), color = accent ?: Color(0xFFC6E6CE))
+            Text(name.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.6.sp), color = Viola.quiet, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -227,7 +228,7 @@ private fun DayCard(day: DayOfWork, index: Int, state: HomeState, onOpen: (Works
     val tasks = remember(day.tasks, state.account) { if (state.access.isClient) day.tasks else day.tasks.inOrderFor(state.account) }
     Panel(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(day.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = if (isToday) Color(0xFFD4A017) else Viola.text)
+            Text(day.title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = if (isToday) Viola.cream else Viola.text)
             GoldCount(tasks.size)
         }
         if (tasks.isEmpty()) Column(Modifier.fillMaxWidth().padding(vertical = 22.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {

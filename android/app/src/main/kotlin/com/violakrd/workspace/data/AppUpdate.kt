@@ -33,7 +33,8 @@ class AppUpdate(private val context: Context, private val client: OkHttpClient, 
 
     var step: Step by mutableStateOf(Step.Ready)
         private set
-    private var loaded: File? = null
+    /** The file on the phone, and the address it came from: a still newer version is loaded anew. */
+    private var loaded: Pair<HttpUrl, File>? = null
 
     private val mayInstall: Boolean get() = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
@@ -50,8 +51,8 @@ class AppUpdate(private val context: Context, private val client: OkHttpClient, 
             return
         }
         step = Step.Loading(0)
-        val app = loaded?.takeIf { it.exists() } ?: load(address)
-        loaded = app
+        val app = loaded?.takeIf { it.first == address && it.second.exists() }?.second ?: load(address)
+        loaded = app?.let { address to it }
         step = if (app != null && install(app)) Step.Installing else Step.Failed
     }
 

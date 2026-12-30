@@ -54,7 +54,7 @@ fun Root(graph: AppGraph) {
                 owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                     while (true) {
                         graph.session.lookForUpdate()
-                        delay(60_000)
+                        delay(10_000)
                     }
                 }
             }
@@ -69,28 +69,31 @@ fun Root(graph: AppGraph) {
                 onStopOrDispose {}
             }
             val faces = rememberIntroFaces(graph, wanted = intro || !graph.settings.hasUsedAccount)
-            AnimatedContent(
-                targetState = graph.session.state,
-                // The same person with fresh data is the same screen.
-                contentKey = { if (it is SessionState.In) it.person else it::class },
-                transitionSpec = { fadeIn(tween(320)) + scaleIn(tween(320), 0.985f) togetherWith fadeOut(tween(160)) },
-                label = "session",
-            ) { state ->
-                when (state) {
-                    SessionState.Starting -> Box(Modifier.fillMaxSize(), Alignment.Center) { Waiting() }
-                    is SessionState.Unreachable -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-                        Quiet(Icons.Offline, "Could not reach your workspace", state.message, retry = graph.session::check)
+            val update = graph.session.updateFile
+            // An app that is too old stops here: whatever was open is closed, with its films, its sound and its questions to the server.
+            if (update == null) {
+                AnimatedContent(
+                    targetState = graph.session.state,
+                    // The same person with fresh data is the same screen.
+                    contentKey = { if (it is SessionState.In) it.person else it::class },
+                    transitionSpec = { fadeIn(tween(320)) + scaleIn(tween(320), 0.985f) togetherWith fadeOut(tween(160)) },
+                    label = "session",
+                ) { state ->
+                    when (state) {
+                        SessionState.Starting -> Box(Modifier.fillMaxSize(), Alignment.Center) { Waiting() }
+                        is SessionState.Unreachable -> Box(Modifier.fillMaxSize(), Alignment.Center) {
+                            Quiet(Icons.Offline, "Could not reach your workspace", state.message, retry = graph.session::check)
+                        }
+                        is SessionState.SignedOut -> StartScreen(remember { SignInModel(graph) }, state.notice, faces)
+                        is SessionState.Waiting -> ApprovalScreen(state.session, graph.session)
+                        is SessionState.In -> Shell(state.person)
                     }
-                    is SessionState.SignedOut -> StartScreen(remember { SignInModel(graph) }, state.notice, faces)
-                    is SessionState.Waiting -> ApprovalScreen(state.session, graph.session)
-                    is SessionState.In -> Shell(state.person)
                 }
-            }
-            AnimatedVisibility(intro, enter = EnterTransition.None, exit = fadeOut(tween(260))) {
-                BackHandler { intro = false }
-                Intro(returning = true, faces, onContinue = { intro = false })
-            }
-            graph.session.updateFile?.let { UpdatePopup(graph.update, it) }
+                AnimatedVisibility(intro, enter = EnterTransition.None, exit = fadeOut(tween(260))) {
+                    BackHandler { intro = false }
+                    Intro(returning = true, faces, onContinue = { intro = false })
+                }
+            } else UpdatePopup(graph.update, update)
         }
     }
 }

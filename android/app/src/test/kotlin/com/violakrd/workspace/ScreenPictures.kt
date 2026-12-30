@@ -265,6 +265,17 @@ class ScreenPictures : Pictures() {
     @Test fun workTimerStaff() = picture("6-timer-staff", Tab.Tools) {
         com.violakrd.workspace.ui.time.WorkTimerContent(plain("attendance", Attendance.serializer()).copy(seconds = 31_000), 0, true, false, null, null, 0, noon, false, {}, null, {}, {})
     }
+    private val someTotals by lazy {
+        val month = com.violakrd.workspace.ui.planning.DayRange.of(java.time.YearMonth.of(2026, 12)); val today = LocalDate.of(2026, 12, 28)
+        val people = listOf(ManagedDay.Employee("7", "Karo"), ManagedDay.Employee("9", "Lana Test"))
+        month to WorkTotals(month.from, month.to, today, WorkTotals.days(month.from, today).associateWith { day ->
+            ManagedDay(people, if (day.dayOfWeek == java.time.DayOfWeek.FRIDAY) emptyList() else people.mapIndexed { place, one -> ManagedDay.Record(one.id, "${day}T10:03:00", "${day}T18:20:00", 25_200 + (day.dayOfMonth * (place + 3) % 7) * 1500, "Checked out") })
+        })
+    }
+    @Test fun workTotals() = picture("6-totals", Tab.Tools) {
+        com.violakrd.workspace.ui.time.WorkTotalsContent(someTotals.second, emptyList(), com.violakrd.workspace.ui.time.TotalsSpan.Month, someTotals.first, someTotals.second.today, null, false, {}, {}, {}, {}, {}, {})
+    }
+    @Test fun workTotalsPerson() = picture("6-totals-person", Tab.Tools) { com.violakrd.workspace.ui.time.PersonTotals(someTotals.second.people[0], null, someTotals.second.today, someTotals.first.words) }
     private fun manage(name: String, part: com.violakrd.workspace.ui.time.ManagePart) = picture(name, Tab.Tools) {
         com.violakrd.workspace.ui.time.ManageAttendanceContent(plain("attendance-manage", ManagedDay.serializer()), null, LocalDate.of(2026, 12, 28), true, false, {}, {}, {}, startsWith = part)
     }

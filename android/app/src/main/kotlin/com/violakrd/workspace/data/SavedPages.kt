@@ -76,6 +76,11 @@ class Settings(context: Context) {
         get() = store.getLong("intro-seen-at", 0)
         set(value) = store.edit { putLong("intro-seen-at", value) }
 
+    /** The version whose update was already told in the phone's alerts, so it is told once. */
+    var toldUpdate: Int
+        get() = store.getInt("told-update", 0)
+        set(value) = store.edit { putInt("told-update", value) }
+
     /** The camera for stories opens on the side that was used last. */
     var filmsBack: Boolean
         get() = store.getBoolean("films-back", false)

@@ -1,5 +1,6 @@
 package com.violakrd.workspace.ui.calendar
 
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -143,20 +144,23 @@ private fun DayButtons(lists: CalendarPage?, access: Access, onAdd: (extra: Bool
 internal enum class Picking(val title: String) { Clients("Clients"), Team("Team") }
 
 private val control = RoundedCornerShape(12.dp)
-private val controlFill = Brush.linearGradient(listOf(Color(0xFF232323), Color(0xFF141414)))
+private val controlFill = Brush.verticalGradient(listOf(Color(0xFF323232), Color(0xFF1C1C1C)))
 
 /** A field or button of the calendar's head. */
 @Composable
-private fun Control(words: String, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 40.dp, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+private fun Control(words: String, modifier: Modifier = Modifier, height: androidx.compose.ui.unit.Dp = 40.dp, fill: Brush = controlFill, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val view = LocalView.current
     // The website's height, inside a place that is easy to touch.
     Box(modifier.heightIn(min = 48.dp).clip(control).clickable(role = Role.Button, onClickLabel = words) { view.tick(); onClick() }.semantics { contentDescription = words }, Alignment.Center) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = height).clip(control).background(controlFill).border(1.dp, Color(0x1AFFFFFF), control).padding(horizontal = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = height).clip(control).background(fill).border(1.dp, Color(0x1AFFFFFF), control).padding(horizontal = 10.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content = content,
         )
     }
 }
+
+@Composable
+private fun HeadWords(words: String, color: Color = Viola.text) = Text(words, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = color, maxLines = 1, softWrap = false)
 
 @Composable
 internal fun CalendarHeader(
@@ -165,7 +169,7 @@ internal fun CalendarHeader(
 ) {
     Panel(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Control("Previous month", Modifier.width(44.dp), 36.dp, { onTurn(-1) }) { Icon(Icons.Left, null, Modifier.size(18.dp)) }
+            Control("Previous month", Modifier.width(44.dp), onClick = { onTurn(-1) }) { Icon(Icons.Back, null, Modifier.size(18.dp)) }
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(control).clickable(!isNow, "Go to this month", Role.Button, onClick = onNow),
                 Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
@@ -175,20 +179,22 @@ internal fun CalendarHeader(
                     Text("${month.year}", Modifier.alignByBaseline(), Viola.quiet, style = MaterialTheme.typography.titleSmall)
                 }
             }
-            Control("Next month", Modifier.width(44.dp), 36.dp, { onTurn(1) }) { Icon(Icons.Right, null, Modifier.size(18.dp)) }
+            Control("Next month", Modifier.width(44.dp), onClick = { onTurn(1) }) { Icon(Icons.Back, null, Modifier.size(18.dp).rotate(180f)) }
         }
-        if (lists?.canCreateTasks == true) Box(
-            Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 44.dp).clip(control).background(Viola.cream).clickable(role = Role.Button, onClick = onAdd), Alignment.Center,
-        ) { Text("+ Add Task", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color(0xFF111111)) }
-        if (lists?.canFilterOverview == true && !isClient) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
+        val buttons = listOfNotNull<@Composable (Modifier) -> Unit>(
+            onPrint?.let { print -> { place -> Control("Print this month", place, onClick = print) { HeadWords("Print") } } },
+            onImport?.let { import -> { place -> Control("Import a schedule from a PDF", place, onClick = import) { HeadWords("Import PDF") } } },
+            if (lists?.canCreateTasks == true) ({ place -> Control("Add Task", place, fill = SolidColor(Viola.cream), onClick = onAdd) { HeadWords("+ Add Task", Viola.onCream) } }) else null,
+        )
+        // With very large letters each button gets its own line.
+        for (row in buttons.chunked(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) 1 else 3)) Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp)) {
+            for (button in row) button(Modifier.weight(1f))
+        }
+        if (lists?.canFilterOverview == true && !isClient) Row(Modifier.padding(top = 0.dp), Arrangement.spacedBy(8.dp)) {
             val client = (lists.clientPreviewClients.ifEmpty { lists.clients }).firstOrNull { it.id == filter.clientId }
             val person = lists.employees.firstOrNull { it.id == filter.personId }
             PickerField(Picking.Clients, client?.name, client?.mainLogoUrl, Modifier.weight(1f), onClear) { onPick(Picking.Clients) }
             PickerField(Picking.Team, person?.name, person?.avatarUrl, Modifier.weight(1f), onClear) { onPick(Picking.Team) }
-        }
-        if (onPrint != null || onImport != null) Row(Modifier.padding(top = if (lists?.canFilterOverview == true && !isClient) 0.dp else 6.dp), Arrangement.spacedBy(8.dp)) {
-            if (onPrint != null) Control("Print this month", Modifier.weight(1f), onClick = onPrint) { Icon(Icons.Printer, null, Modifier.size(17.dp), Viola.cream); Text("Print", style = MaterialTheme.typography.labelLarge, color = Viola.cream) }
-            if (onImport != null) Control("Import a schedule from a PDF", Modifier.weight(1f), onClick = onImport) { Icon(Icons.Upload, null, Modifier.size(17.dp), Viola.cream); Text("Import PDF", style = MaterialTheme.typography.labelLarge, color = Viola.cream, maxLines = 1) }
         }
     }
 }
@@ -197,7 +203,7 @@ internal fun CalendarHeader(
 private fun PickerField(which: Picking, name: String?, picture: String?, modifier: Modifier, onClear: () -> Unit, onOpen: () -> Unit) = Row(modifier, Arrangement.spacedBy(6.dp)) {
     Control(if (name == null) which.title else "${which.title}: $name", Modifier.weight(1f), onClick = onOpen) {
         if (name != null) { if (which == Picking.Clients) Logo(picture, name, 26.dp) else Portrait(picture, name, 26.dp) }
-        Words(name ?: which.title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Viola.cream, maxLines = 1)
+        Words(name ?: which.title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp), color = if (name == null) Viola.text else Viola.cream, maxLines = 1)
         if (name == null) Icon(Icons.Down, null, Modifier.size(16.dp), Viola.quiet)
     }
     if (name != null) Control("Show all", Modifier.width(44.dp), onClick = onClear) { Icon(Icons.Close, null, Modifier.size(16.dp)) }
@@ -205,6 +211,7 @@ private fun PickerField(which: Picking, name: String?, picture: String?, modifie
 
 private val week = listOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY)
 private val fridayText = Color(0xFFFCA5A5)
+private val todayFill = Brush.linearGradient(listOf(Viola.cream.copy(alpha = 0.34f), Viola.cream.copy(alpha = 0.14f)))
 
 @Composable
 fun MonthContent(
@@ -221,18 +228,18 @@ fun MonthContent(
         Column(Modifier.widthIn(max = 860.dp), Arrangement.spacedBy(12.dp)) {
             header()
             if (problem != null && page != null) OldNews(problem)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
                     for (day in week) {
                         val isFriday = day == DayOfWeek.FRIDAY
                         val shape = RoundedCornerShape(10.dp)
                         Box(
-                            Modifier.weight(1f).clip(shape).background(if (isFriday) Color(0xFF2A1518) else Color(0xFF171717))
-                                .border(1.dp, if (isFriday) Color(0x33EF4444) else Viola.cream.copy(alpha = 0.32f), shape).padding(vertical = 7.dp),
+                            Modifier.weight(1f).clip(shape).background(if (isFriday) Color(0xFF3A1518) else Viola.cream.copy(alpha = 0.1f))
+                                .border(1.dp, if (isFriday) Color(0x59F87171) else Viola.cream.copy(alpha = 0.4f), shape).padding(vertical = 7.dp),
                             Alignment.Center,
                         ) {
                             Text(
-                                day.name.take(1) + day.name.substring(1, 3).lowercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                day.name.take(3), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (isFriday) fridayText else Viola.cream, maxLines = 1, softWrap = false,
                             )
                         }
@@ -240,7 +247,7 @@ fun MonthContent(
                 }
                 val before = month.atDay(1).dayOfWeek.value % 7
                 repeat((before + month.lengthOfMonth() + 6) / 7) { row ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp)) {
                         repeat(7) { column ->
                             val number = row * 7 + column - before + 1
                             if (number !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f))
@@ -272,18 +279,18 @@ fun MonthContent(
 
 @Composable
 private fun DayCell(date: LocalDate, isToday: Boolean, entries: List<CalendarEntry>, reminders: Int, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(9.dp)
     val isFriday = date.dayOfWeek == DayOfWeek.FRIDAY
     val words = "${date.format(Clock.day)}, ${entries.size} tasks, ${entries.count { it.status == TaskStatus.Completed }} done" + if (reminders > 0) ", $reminders reminders" else ""
     Column(
-        modifier.height(60.dp).clip(shape).background(if (isFriday) Color(0xFF211114) else Color(0xFF171717))
-            .border(1.dp, if (isToday) Viola.cream else if (isFriday) Color(0xFF442E31) else Color(0xFF292929), shape)
+        modifier.aspectRatio(1f).clip(shape).background(if (isToday) todayFill else SolidColor(if (isFriday) Color(0xFF211114) else Color(0xFF151515)))
+            .border(1.dp, if (isToday) Viola.cream else if (isFriday) Color(0x47F87171) else Color(0x17FFFFFF), shape)
             .clickable(role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onClick(); true } }.padding(3.dp),
         Arrangement.spacedBy(2.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Box(
-                Modifier.size(17.dp).clip(CircleShape).background(if (isToday) { if (isFriday) fridayText else Viola.cream } else if (isFriday) Color(0x1AF87171) else Color(0x10FFFFFF)),
+                Modifier.size(17.dp).clip(CircleShape).background(if (isToday) { if (isFriday) fridayText else Viola.cream } else if (isFriday) Color(0xFF4A2024) else Color(0xFF333333)),
                 Alignment.Center,
             ) {
                 // The circle is part of the picture of a month, so its number keeps its size.

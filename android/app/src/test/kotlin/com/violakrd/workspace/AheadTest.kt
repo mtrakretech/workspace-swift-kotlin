@@ -40,6 +40,24 @@ class AheadTest {
         assertTrue(calls.toString(), calls.none { Regex("clients/\\d|notes|passwords|chat|sponsor|attendance|support").containsMatchIn(it) })
     }
 
+    @Test fun `a new version is told once while the app is closed`() {
+        val manager = org.robolectric.RuntimeEnvironment.getApplication().getSystemService(android.app.NotificationManager::class.java)
+        org.robolectric.Shadows.shadowOf(manager).setNotificationsEnabled(true)
+        fun words() = manager.activeNotifications.map { it.notification.extras.getCharSequence("android.title").toString() }
+        web.answer("GET /app-versions.json", """{"android":{"oldest":123,"file":"/downloads/a.apk"}}""")
+        runBlocking { graph.ahead.lookForUpdate(123, "com.violakrd.workspace") }
+        assertTrue("this one is new enough", words().isEmpty())
+        runBlocking { graph.ahead.lookForUpdate(122, "com.violakrd.workspace") }
+        assertEquals(listOf("Update Viola"), words())
+        assertEquals("/downloads/a.apk", graph.settings.version.updateFor(122))
+        manager.cancelAll()
+        runBlocking { graph.ahead.lookForUpdate(122, "com.violakrd.workspace") }
+        assertTrue("told once", words().isEmpty())
+        web.answer("GET /app-versions.json", """{"android":{"oldest":124,"file":"/downloads/b.apk"}}""")
+        runBlocking { graph.ahead.lookForUpdate(122, "com.violakrd.workspace") }
+        assertEquals("and again for the next one", listOf("Update Viola"), words())
+    }
+
     @Test fun `asks nothing while the app is on the screen or nobody is signed in`() {
         graph.ahead.isWatched = true
         assertTrue(runBlocking { graph.ahead.load() })

@@ -14,53 +14,53 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.content.res.ResourcesCompat
+import com.violakrd.workspace.R
 import com.violakrd.workspace.core.WorkspaceHttp
 import com.violakrd.workspace.ui.theme.Brand
+import com.violakrd.workspace.ui.theme.Outfit
+import com.violakrd.workspace.ui.theme.latinFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
 
-/** One weight of the brand: a Latin file, and a Kurdish file for the letters that the first one does not have. */
+/** One weight of the brand: a Latin font of the app, and a Kurdish file for the letters that the first one does not have. */
 @RequiresApi(29)
-private data class Letters(val latin: File, val arabic: File, override val weight: FontWeight) : AndroidFont(FontLoadingStrategy.Blocking, Loader, FontVariation.Settings()) {
+private data class Letters(val latin: Int, val arabic: File, override val weight: FontWeight) : AndroidFont(FontLoadingStrategy.Blocking, Loader, FontVariation.Settings()) {
     override val style = FontStyle.Normal
 
     private object Loader : TypefaceLoader {
         override fun loadBlocking(context: Context, font: AndroidFont): Typeface? = try {
             val letters = font as Letters
-            fun family(file: File) = android.graphics.fonts.FontFamily.Builder(android.graphics.fonts.Font.Builder(file).build()).build()
-            Typeface.CustomFallbackBuilder(family(letters.latin)).addCustomFallback(family(letters.arabic)).build()
+            fun family(font: android.graphics.fonts.Font.Builder) = android.graphics.fonts.FontFamily.Builder(font.build()).build()
+            Typeface.CustomFallbackBuilder(family(android.graphics.fonts.Font.Builder(context.resources, letters.latin)))
+                .addCustomFallback(family(android.graphics.fonts.Font.Builder(letters.arabic))).build()
         } catch (_: IOException) { null }
         override suspend fun awaitLoad(context: Context, font: AndroidFont): Typeface? = loadBlocking(context, font)
     }
 }
 
 /**
- * The brand's fonts are not in this public repository. The app gets them once from the website it belongs to and keeps
- * them; until then the phone's own fonts stand in.
+ * The brand's Kurdish font is not in this public repository. The app gets it once from the website it belongs to and keeps
+ * it; until then the phone's own Kurdish letters stand in. The Latin one is free and comes with the app.
  */
 class BrandFonts(private val context: Context, private val http: WorkspaceHttp) {
     private val folder = context.noBackupFilesDir.resolve("fonts")
-    private val latin = listOf(
-        "ViolaEng-Light" to FontWeight.Light, "ViolaEng-Regular" to FontWeight.Normal, "ViolaEng-Medium" to FontWeight.Medium,
-        "ViolaEng-SemiBold" to FontWeight.SemiBold, "ViolaEng-Bold" to FontWeight.Bold,
-    )
     private val arabic = listOf("ViolaKrd-Regular" to FontWeight.Normal, "ViolaKrd-Bold" to FontWeight.Bold)
 
     var brand: Brand by mutableStateOf(read())
         private set
 
-    private fun read() = Brand(if (Build.VERSION.SDK_INT >= 29) both() else family(latin), family(arabic))
+    private fun read() = Brand(if (Build.VERSION.SDK_INT >= 29) both() else Outfit, family(arabic))
 
     /** The Latin letters with the Kurdish ones behind them, so a field or a button never falls back to the phone's own Arabic font. */
     @RequiresApi(29)
     private fun both(): FontFamily {
-        fun files(all: List<Pair<String, FontWeight>>) = all.map { (name, weight) -> folder.resolve("$name.ttf") to weight }
-        val first = files(latin); val second = files(arabic)
-        if ((first + second).any { !it.first.exists() }) return family(latin)
-        return FontFamily(first.map { (file, weight) -> Letters(file, second.last { it.second <= weight || it == second[0] }.first, weight) })
+        val second = arabic.map { (name, weight) -> folder.resolve("$name.ttf") to weight }
+        if (second.any { !it.first.exists() }) return Outfit
+        return FontFamily(latinFiles.map { (file, weight) -> Letters(file, second.last { it.second <= weight || it == second[0] }.first, weight) })
     }
 
     private fun family(files: List<Pair<String, FontWeight>>): FontFamily {
@@ -70,7 +70,8 @@ class BrandFonts(private val context: Context, private val http: WorkspaceHttp) 
 
     /** For drawing on paper. */
     fun typeface(isArabic: Boolean, isBold: Boolean): Typeface {
-        val file = folder.resolve((if (isArabic) "ViolaKrd" else "ViolaEng") + (if (isBold) "-Bold" else "-Regular") + ".ttf")
+        if (!isArabic) ResourcesCompat.getFont(context, if (isBold) R.font.outfit_bold else R.font.outfit_regular)?.let { return it }
+        val file = folder.resolve(if (isBold) "ViolaKrd-Bold.ttf" else "ViolaKrd-Regular.ttf")
         return if (file.exists()) Typeface.createFromFile(file) else if (isBold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
@@ -89,7 +90,7 @@ class BrandFonts(private val context: Context, private val http: WorkspaceHttp) 
     }
 
     suspend fun fetchMissing() {
-        val missing = (latin + arabic).map { it.first }.filter { !folder.resolve("$it.ttf").exists() }
+        val missing = arabic.map { it.first }.filter { !folder.resolve("$it.ttf").exists() }
         if (missing.isEmpty()) return
         withContext(Dispatchers.IO) { folder.mkdirs(); missing.forEach(::fetch) }
         brand = read()

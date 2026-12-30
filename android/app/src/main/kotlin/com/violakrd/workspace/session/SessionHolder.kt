@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import coil3.annotation.ExperimentalCoilApi
 import com.violakrd.workspace.BuildConfig
 import com.violakrd.workspace.core.Account
+import com.violakrd.workspace.core.PlatformVersion
 import com.violakrd.workspace.core.Session
 import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.data.AppGraph
@@ -40,6 +41,9 @@ class SessionHolder(private val graph: AppGraph) {
     /** Set when this build is older than the server allows. It covers everything else. */
     var updateFile: String? by mutableStateOf(null)
         private set
+
+    /** What the server said last about old apps since this one was opened. */
+    private var heard: PlatformVersion? = null
 
     fun start() {
         if (started) return
@@ -97,10 +101,15 @@ class SessionHolder(private val graph: AppGraph) {
         scope.launch {
             try {
                 val known = graph.workspace.versions().android
+                // The same word again changes nothing.
+                if (known == heard) return@launch
+                heard = known
                 graph.settings.version = known
                 updateFile = known.updateFor(BuildConfig.VERSION_CODE)
+                // Whoever sees the popup needs no alert about it, and an alert about a version that is here now goes away.
+                if (updateFile != null) graph.settings.toldUpdate = known.oldest else graph.shade.clearUpdate()
             } catch (_: WorkspaceError) {
-                // Asked again at the next start or when the server says that a new app is out.
+                // Asked again in a few seconds.
             }
         }
     }

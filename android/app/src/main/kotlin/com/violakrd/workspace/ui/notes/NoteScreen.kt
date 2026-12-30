@@ -187,7 +187,7 @@ fun NoteContent(
     val isTyping = WindowInsets.ime.getBottom(density) > 0
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.Back, "Back to notes", size = 44.dp, onClick = onBack)
+            RoundButton(Icons.Left, "Back to notes", size = 44.dp, onClick = onBack)
             Spacer(Modifier.weight(1f))
             RoundButton(Icons.Undo, "Undo", size = 44.dp, tint = if (draft.canUndo) Viola.text else Viola.faint) { if (draft.canUndo) draft.undo() }
             RoundButton(Icons.Share, "Share", size = 44.dp, onClick = onShare)

@@ -60,7 +60,7 @@ import com.violakrd.workspace.ui.brand.ViolaMark
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.ViolaFace
+import com.violakrd.workspace.ui.theme.ViolaLogo
 import com.violakrd.workspace.ui.theme.Words
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -108,7 +108,7 @@ fun StartForm(step: StartStep, model: SignInModel, notice: String?) {
     }
     Box(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(24.dp), Arrangement.spacedBy(18.dp)) {
-            if (step != StartStep.SignIn) RoundButton(Icons.Back, "Back", size = 44.dp) { model.back() } else Spacer(Modifier.height(44.dp))
+            if (step != StartStep.SignIn) RoundButton(Icons.Left, "Back", size = 44.dp) { model.back() } else Spacer(Modifier.height(44.dp))
             Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
                 ViolaMark(Modifier.size(58.dp, 47.dp), Viola.cream)
                 Text("VIOLA WORKSPACE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.em), color = Viola.cream)
@@ -286,16 +286,14 @@ fun UpdateContent(step: AppUpdate.Step, onStart: () -> Unit) {
     val percent = (step as? AppUpdate.Step.Loading)?.percent
     val shape = RoundedCornerShape(30.dp)
     Column(Modifier.widthIn(max = 380.dp).fillMaxWidth().clip(shape).background(Viola.raised).border(1.dp, Viola.line, shape).verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(ViolaFace, null, Modifier.size(60.dp), Viola.cream)
+        Icon(ViolaLogo, null, Modifier.size(64.dp), Viola.cream)
         Spacer(Modifier.height(18.dp))
-        Text("Update Viola", style = MaterialTheme.typography.headlineMedium, color = Viola.cream)
+        Text("Update Viola", style = MaterialTheme.typography.headlineMedium, color = Viola.text)
         Text("New version of the app is ready.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, textAlign = TextAlign.Center)
-        Words("ڤیۆلا نوێ بکەرەوە", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleLarge, color = Viola.cream, align = TextAlign.Center)
-        Words("وەشانێکی نوێی ئەپەکە ئامادەیە.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = Viola.quiet, align = TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(24.dp))
         if (percent != null) LinearProgressIndicator({ percent / 100f }, Modifier.widthIn(max = 380.dp).fillMaxWidth().padding(bottom = 14.dp), Viola.cream, Viola.line)
         MainButton(
-            if (percent != null) "Downloading $percent%" else if (step == AppUpdate.Step.Failed) "Try again" else "Update Now",
+            if (percent != null) "Downloading $percent%" else if (step == AppUpdate.Step.Failed) "Try again" else "Update now",
             Modifier.widthIn(max = 380.dp).fillMaxWidth(), enabled = percent == null, icon = Icons.Download, onClick = onStart,
         )
         val words = when (step) {

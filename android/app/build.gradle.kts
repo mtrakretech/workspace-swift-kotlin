@@ -81,6 +81,25 @@ kotlin {
 // works and gets no alerts. These are the four values the app needs, under the names Firebase looks for.
 val firebase = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
 
+// The free font Outfit lies in this repository once, with the iPhone app. Android wants small letters in the names of its files.
+abstract class OutfitFont : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
+    @get:OutputDirectory abstract val res: DirectoryProperty
+    @get:OutputDirectory abstract val assets: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val fonts = res.get().dir("font").asFile.apply { deleteRecursively(); mkdirs() }
+        for (font in from.get().asFile.listFiles { file -> file.extension == "ttf" }!!) font.copyTo(fonts.resolve(font.name.lowercase().replace('-', '_')))
+        from.get().file("OFL.txt").asFile.copyTo(assets.get().file("outfit-licence.txt").asFile, overwrite = true)
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val outfit = tasks.register<OutfitFont>("outfitFont${variant.name.replaceFirstChar { it.uppercase() }}") { from = rootDir.resolve("../ios/Workspace/Look/Outfit") }
+    variant.sources.res?.addGeneratedSourceDirectory(outfit, OutfitFont::res)
+    variant.sources.assets?.addGeneratedSourceDirectory(outfit, OutfitFont::assets)
+}
+
 androidComponents.onVariants { variant ->
     val name = variant.applicationId.get()
     val client = (firebase?.get("client") as? List<*>).orEmpty().map { it as Map<*, *> }.firstOrNull { client ->

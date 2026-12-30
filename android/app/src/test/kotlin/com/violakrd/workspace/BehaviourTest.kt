@@ -91,6 +91,24 @@ class BehaviourTest {
         assertTrue(draft.html, "one" in draft.html && "two" !in draft.html)
     }
 
+    @Test fun `every press of the capture button is a photo or a film, never nothing`() {
+        val done = mutableListOf<String>()
+        val films = mutableStateOf(false)
+        rule.setContent { ViolaTheme { com.violakrd.workspace.ui.stories.CameraLook(
+            films.value, false, com.violakrd.workspace.ui.stories.FlashWay.Off, "", false, "", false, StoryFeed.Can(post = true, photo = true, video = true), null, { 1f }, {}, {},
+            onPhoto = { done += "photo" }, onFilm = { films.value = true; done += "film" }, onStop = { isShort -> films.value = false; done += if (isShort) "photo instead" else "end" }, onZoom = {}, onFlip = {}, onGallery = {}, onClose = {},
+        ) {} } }
+        fun press(milliseconds: Long): List<String> {
+            done.clear()
+            rule.onNodeWithContentDescription("Take a photo, hold for video").performTouchInput { down(center); advanceEventTime(milliseconds); up() }
+            rule.mainClock.advanceTimeBy(1_000); rule.waitForIdle()
+            return done.toList()
+        }
+        for (one in listOf(20L, 90L, 150L, 190L)) assertEquals("$one ms", listOf("photo"), press(one))
+        assertEquals(listOf("film", "photo instead"), press(300))
+        assertEquals(listOf("film", "end"), press(1_500))
+    }
+
     @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     fun `a touch on a box ticks it and one on its words does not`() {
         val draft = openNote(NoteBody.PREFIX + "<div><input type=\"checkbox\">Book the boat</div>")

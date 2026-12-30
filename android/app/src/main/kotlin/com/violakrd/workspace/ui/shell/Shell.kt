@@ -1,5 +1,8 @@
 package com.violakrd.workspace.ui.shell
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.animation.core.Animatable
@@ -80,6 +83,7 @@ import com.violakrd.workspace.ui.notes.NotesScreen
 import com.violakrd.workspace.ui.time.ManageAttendanceScreen
 import com.violakrd.workspace.ui.time.TalkScreen
 import com.violakrd.workspace.ui.time.WorkTimerScreen
+import com.violakrd.workspace.ui.time.WorkTotalsScreen
 import com.violakrd.workspace.ui.spaces.BoardScreen
 import com.violakrd.workspace.ui.spaces.SpacesScreen
 import com.violakrd.workspace.ui.sponsor.*
@@ -115,10 +119,7 @@ fun Shell(person: SignedIn) {
     // An answer of Viola AI goes on while the person looks at something else.
     LifecycleStartEffect(person) { AnswerService.seen(person.graph.context); onStopOrDispose { if (person.assistant.isAnswering) AnswerService.begin(person.graph.context) } }
     val link by person.graph.links.waiting.collectAsStateWithLifecycle()
-    // Nothing may open over the card about a new version.
-    val isStopped = person.graph.session.updateFile != null
-    LaunchedEffect(link, isStopped) {
-        if (isStopped) return@LaunchedEffect
+    LaunchedEffect(link) {
         val destination = person.graph.links.take() ?: return@LaunchedEffect
         val opened = navigator.follow(
             destination, person.access,
@@ -129,9 +130,9 @@ fun Shell(person: SignedIn) {
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
-    if (!isStopped) AlertsOffer(person)
+    AlertsOffer(person)
     val shared by person.graph.shared.collectAsStateWithLifecycle()
-    shared?.takeIf { !isStopped }?.let { given ->
+    shared?.let { given ->
         ShareScreen(
             person, given, onFiles = { client, section -> navigator.open(Area.ClientAssets); navigator.open(Place.ClientFolders(client)); navigator.open(Place.ClientFiles(client, section)) },
             onNote = { navigator.open(Area.Notes); navigator.open(Place.OneNote(it)) }, onChat = navigator::chat,
@@ -280,7 +281,8 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Sponsor -> SponsorScreen(person, { navigator.open(Place.Campaign(it)) }, { navigator.open(Place.SponsorSettings) }, navigator::back)
         is Place.Campaign -> CampaignScreen(person, place.id, navigator::back)
         Place.SponsorSettings -> SponsorSettingsScreen(person, navigator::back)
-        Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, navigator::back)
+        Place.WorkTimer -> WorkTimerScreen(person, { navigator.open(Place.ManageAttendance) }, { navigator.open(Place.TalkWithManager) }, { navigator.open(Place.WorkTotals) }, navigator::back)
+        Place.WorkTotals -> WorkTotalsScreen(person, navigator::back)
         Place.ManageAttendance -> ManageAttendanceScreen(person, navigator::back)
         Place.TalkWithManager -> TalkScreen(person, navigator::back)
         Place.Production -> ProductionScreen(person, { id, month -> navigator.open(Place.ClientProduction(id, month)) }, navigator::back)
@@ -323,16 +325,30 @@ fun NoticeCard(text: String, isProblem: Boolean) {
     }
 }
 
-/** The first line of a screen without the floating bar. */
+/** The first line of a screen without the floating bar: the name in the middle, as on the iPhone, or between the buttons when it is long. */
 @Composable
 fun Header(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-    ) {
-        if (onBack != null) RoundButton(Icons.Back, "Back", size = 44.dp, onClick = onBack)
-        Words(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-        actions()
+    Layout(
+        {
+            Box { if (onBack != null) RoundButton(Icons.Left, "Back", size = 44.dp, onClick = onBack) }
+            Box(contentAlignment = Alignment.Center) { Words(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), maxLines = 1, align = TextAlign.Center) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        },
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    ) { (back, name, buttons), limits ->
+        val free = limits.copy(minWidth = 0, minHeight = 0)
+        val gap = 10.dp.roundToPx()
+        val first = back.measure(free)
+        val last = buttons.measure(free)
+        val from = if (first.width > 0) first.width + gap else 0
+        val until = limits.maxWidth - if (last.width > 0) last.width + gap else 0
+        val middle = name.measure(free.copy(maxWidth = (until - from).coerceAtLeast(0)))
+        val height = maxOf(first.height, middle.height, last.height, 44.dp.roundToPx())
+        layout(limits.maxWidth, height) {
+            first.placeRelative(0, (height - first.height) / 2)
+            middle.placeRelative(((limits.maxWidth - middle.width) / 2).coerceAtMost(until - middle.width).coerceAtLeast(from), (height - middle.height) / 2)
+            last.placeRelative(limits.maxWidth - last.width, (height - last.height) / 2)
+        }
     }
 }
 

@@ -73,6 +73,7 @@ sealed interface Place : NavKey {
     @Serializable data object SponsorSettings : Place
     @Serializable data object WorkTimer : Place
     @Serializable data object ManageAttendance : Place
+    @Serializable data object WorkTotals : Place
     @Serializable data object TalkWithManager : Place
     @Serializable data object Fonts : Place
     @Serializable data object LogoBriefs : Place

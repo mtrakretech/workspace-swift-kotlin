@@ -32,7 +32,7 @@ fun standsBeside(list: NavKey, detail: NavKey): Boolean = when (list) {
     Place.Inspiration -> detail is Place.Ideas
     Place.Support -> detail is Place.SupportTalk
     Place.Sponsor -> detail is Place.Campaign || detail == Place.SponsorSettings
-    Place.WorkTimer -> detail == Place.ManageAttendance || detail == Place.TalkWithManager
+    Place.WorkTimer -> detail == Place.ManageAttendance || detail == Place.WorkTotals || detail == Place.TalkWithManager
     Place.Production -> detail is Place.ClientProduction
     Place.LogoBriefs -> detail is Place.OneLogoBrief
     Place.SocialBriefs -> detail is Place.OneSocialBrief

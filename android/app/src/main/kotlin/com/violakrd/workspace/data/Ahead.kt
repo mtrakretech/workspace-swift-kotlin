@@ -6,6 +6,7 @@ import androidx.work.*
 import coil3.annotation.ExperimentalCoilApi
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.violakrd.workspace.BuildConfig
 import com.violakrd.workspace.ViolaApp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.widget.TodayWidget
@@ -43,6 +44,7 @@ class Ahead(private val context: Context, private val graph: AppGraph) {
     /** False when the connection was lost and it is worth trying again. */
     suspend fun load(): Boolean {
         if (isWatched || graph.cookies.isEmpty) return true
+        lookForUpdate()
         val access = Access(graph.pages.read("account", Account.serializer()) ?: return true)
         val turn = graph.pages.turn
         val server = graph.workspace
@@ -73,6 +75,16 @@ class Ahead(private val context: Context, private val graph: AppGraph) {
         }
         if (!context.savesData) pictures(logos.filterNotNull()) { turn == graph.pages.turn }
         return true
+    }
+
+    /** One short alert for every version that is out, while the app is closed. The app itself opens with the popup then, also without internet. */
+    internal suspend fun lookForUpdate(build: Int = BuildConfig.VERSION_CODE, app: String = BuildConfig.APPLICATION_ID) {
+        // The preview has its own numbers.
+        if (app != "com.violakrd.workspace") return
+        val known = try { graph.workspace.versions().android } catch (_: WorkspaceError) { return }
+        graph.settings.version = known
+        if (known.updateFor(build) == null || graph.settings.toldUpdate >= known.oldest) return
+        if (graph.shade.showUpdate()) graph.settings.toldUpdate = known.oldest
     }
 
     /** Only onto the disk, and only those that are not there. A phone in a pocket needs none of them in its memory. */

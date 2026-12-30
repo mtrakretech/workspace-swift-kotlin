@@ -9,6 +9,7 @@ import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.Remote
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
+import com.violakrd.workspace.ui.planning.DayRange
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -29,15 +30,67 @@ class WorkTimeModel(private val person: SignedIn) {
         managed.startOver()
     }
 
+    // Work totals: the clock's days stay in memory, so another month and back costs nothing.
+    private val shelf = ClockShelf { person.workspace.managedDay(it) }
+    var span by mutableStateOf(TotalsSpan.Month)
+        private set
+    var range by mutableStateOf(DayRange.thisMonth())
+        private set
+    var pulling by mutableStateOf(false)
+        private set
+    val totals = Remote(person) { LocalDate.now(WorkspaceZone).let { today -> WorkTotals(range.from, range.to, today, shelf.read(range.from, range.to, today)) } }
+
+    private fun look(span: TotalsSpan, range: DayRange) {
+        this.span = span
+        if (range == this.range) return
+        this.range = range
+        // Other days begin empty, so nobody reads one month's hours under another month's name.
+        totals.startOver()
+    }
+
+    fun show(span: TotalsSpan) {
+        // The week of the clock begins on Saturday.
+        val first = LocalDate.now(WorkspaceZone).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.SATURDAY))
+        look(span, if (span == TotalsSpan.Week) DayRange(first, first.plusDays(6)) else DayRange.thisMonth())
+    }
+
+    fun step(steps: Long) {
+        val days = range.from.until(range.to, java.time.temporal.ChronoUnit.DAYS) + 1
+        look(span, if (range.month != null) range.step(steps) else DayRange(range.from.plusDays(steps * days), range.to.plusDays(steps * days)))
+    }
+
+    fun choose(new: DayRange) {
+        val fits = maxOf(new.from, new.to.minusDays(MOST_DAYS - 1))
+        if (fits != new.from) person.tell("Three months at most. Showing the last $MOST_DAYS of these days.")
+        DayRange(fits, new.to).let { look(if (it.month == null) TotalsSpan.Dates else TotalsSpan.Month, it) }
+    }
+
+    /** A pull asks for all days again, also those that are over. */
+    fun pull() {
+        if (pulling) return
+        pulling = true
+        shelf.clear()
+        person.scope.launch { totals.refresh().join(); pulling = false }
+    }
+
+    private companion object {
+        /** The server gives one day at a time, so a year would be hundreds of questions. */
+        const val MOST_DAYS = 93L
+    }
+
     fun refresh() {
         if (team.value != null) team.refresh()
         if (managed.value != null) managed.refresh()
+        if (totals.value != null) totals.refresh()
     }
 
     /** After a correction. The person's own timer can change with it too. */
     fun changed() {
         managed.refresh()
         team.refresh()
+        // It can be about any day.
+        shelf.clear()
+        if (totals.value != null) totals.refresh()
         person.home.refreshAttendance()
     }
 }

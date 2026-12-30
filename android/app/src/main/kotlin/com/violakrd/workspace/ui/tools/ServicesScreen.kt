@@ -174,7 +174,7 @@ fun PackagesScreen(onBack: () -> Unit) {
             }
         }
         // The page has its title in the frame at its top, so the bar does not say it again.
-        RoundButton(Icons.Back, "Back", Modifier.padding(start = 20.dp, top = room.calculateTopPadding() + 12.dp), 44.dp, onClick = onBack)
+        RoundButton(Icons.Left, "Back", Modifier.padding(start = 20.dp, top = room.calculateTopPadding() + 12.dp), 44.dp, onClick = onBack)
     }
 }
 
