@@ -21,6 +21,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
@@ -95,11 +97,11 @@ fun ManageAttendanceContent(
     fun shows(id: String) = employee == null || employee == id
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Manage attendance", onBack = onBack)
-        Chips(ManagePart.entries.filter { it != ManagePart.Sync || isAdmin }.map { it to it.title }, part) { part = it }
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 8.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            item("parts") { Chips(ManagePart.entries.filter { it != ManagePart.Sync || isAdmin }.map { it to it.title }, part) { part = it } }
             if (part != ManagePart.Sync) item("which") {
                 Panel(Modifier.fillMaxWidth().widthIn(max = 720.dp), shape = RoundedCornerShape(20.dp), padding = PaddingValues(4.dp)) {
                     DayRow("Day", day, onChange = onDay)

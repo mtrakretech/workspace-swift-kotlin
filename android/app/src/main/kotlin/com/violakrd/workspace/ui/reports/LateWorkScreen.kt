@@ -31,6 +31,8 @@ import com.violakrd.workspace.ui.planning.ChoiceRow
 import com.violakrd.workspace.ui.planning.Chips
 import com.violakrd.workspace.ui.planning.Option
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
@@ -111,7 +113,7 @@ fun LateWorkContent(
         Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
             Header("Late work", onBack = onBack)
             LazyColumn(
-                Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = room.calculateBottomPadding() + 100.dp),
+                Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 100.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (page == null) {

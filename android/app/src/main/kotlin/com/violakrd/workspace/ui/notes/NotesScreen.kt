@@ -16,6 +16,8 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
@@ -56,17 +58,17 @@ fun NotesContent(
                 if (problem != null) Quiet(Icons.Offline, "Your notes could not be loaded", problem, retry = onRetry) else Waiting()
                 return@Column
             }
-            if (notes.notes.isNotEmpty()) OutlinedTextField(
-                search, { search = it.take(100) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Search notes", color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
-                leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) }, singleLine = true, shape = CircleShape,
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
-            )
-            if (problem != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { OldNews(problem) }
             val groups = remember(notes, search, now) { notes.groups(search, now) }
             LazyColumn(
-                Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, room.calculateBottomPadding() + 88.dp),
+                Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 8.dp, room.calculateBottomPadding() + 88.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (notes.notes.isNotEmpty()) item("search") { OutlinedTextField(
+                    search, { search = it.take(100) }, Modifier.fillMaxWidth(), placeholder = { Text("Search notes", color = Viola.faint) }, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
+                    leadingIcon = { Icon(Icons.Search, null, Modifier.size(20.dp), Viola.quiet) }, singleLine = true, shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Viola.cream, unfocusedBorderColor = Viola.line, cursorColor = Viola.cream),
+                ) }
+                if (problem != null) item("old") { OldNews(problem) }
                 if (notes.notes.isEmpty()) item("none") { Quiet(Icons.Note, "A little space for your ideas", "Only you can see your notes.") }
                 else if (groups.isEmpty()) item("nothing") { Quiet(Icons.Search, "Nothing found") }
                 for ((title, some) in groups) {

@@ -37,6 +37,8 @@ import com.violakrd.workspace.ui.planning.FormRow
 import com.violakrd.workspace.ui.planning.asItIs
 import com.violakrd.workspace.ui.profile.ProfilePage
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.stories.hex
 import com.violakrd.workspace.ui.theme.Icons
@@ -64,7 +66,7 @@ internal fun ListPage(title: String, onBack: () -> Unit, actions: @Composable Ro
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header(title, onBack = onBack, actions = actions)
         LazyColumn(
-            Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize().imePadding(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content,
         )
     }

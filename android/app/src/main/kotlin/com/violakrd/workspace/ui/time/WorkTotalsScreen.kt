@@ -41,6 +41,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -77,20 +79,22 @@ fun WorkTotalsContent(
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Work totals", onBack = onBack)
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            Spans(span, onSpan)
-            Days(range, today, onStep, onDays)
-        }
         val pull = rememberPullToRefreshState()
         PullToRefreshBox(
             pulling, onPull, Modifier.fillMaxSize(), pull,
             indicator = { PullToRefreshDefaults.LoadingIndicator(pull, pulling, Modifier.align(Alignment.TopCenter), color = Viola.cream, containerColor = Viola.raised) },
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+                Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 8.dp, room.calculateBottomPadding() + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val wide = Modifier.fillMaxWidth().widthIn(max = 720.dp)
+                item("span") {
+                    Column(wide, Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+                        Spans(span, onSpan)
+                        Days(range, today, onStep, onDays)
+                    }
+                }
                 if (totals == null) {
                     item("wait") { if (problem != null) Quiet(Icons.Offline, "Work totals could not be loaded", problem, retry = onRetry) else Waiting() }
                     return@LazyColumn

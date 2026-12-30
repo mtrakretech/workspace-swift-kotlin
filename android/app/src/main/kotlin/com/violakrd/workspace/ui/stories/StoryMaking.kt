@@ -50,8 +50,14 @@ internal class StoryMaking {
     var lines by mutableStateOf(emptyList<StoryExtras.Line>())
     var tags by mutableStateOf(emptyList<StoryExtras.Tag>())
     var tune: Tune? by mutableStateOf(null)
+    /** A film without its own sound. A song beside it still plays. */
+    var isMuted by mutableStateOf(false)
+        private set
     var error by mutableStateOf("")
     private var count = 0
+
+    /** Beside a song the film can have been turned down to nothing, and then "on" would not be heard. */
+    fun mute(off: Boolean) { isMuted = off; if (!off) tune?.let { if (it.original == 0) tune = it.copy(original = 40) } }
 
     /** What goes out, once it is posted. */
     var ready: NewStory? = null
@@ -70,13 +76,13 @@ internal class StoryMaking {
 
     /** Words with a picture of one's own on them go out as a photo. */
     fun story(can: StoryFeed.Can, crop: StoryCrop?): NewStory = NewStory(
-        if (kind == StoryKind.Text && pictures.isNotEmpty()) StoryKind.Photo else kind ?: StoryKind.Text, caption.trim(), packed, extras, tune?.let { NewStory.Sound(it.song.id, it.plays, it.start, it.volume, it.original) }, crop, NewStory.hours(can), NewStory.audience(can),
+        if (kind == StoryKind.Text && pictures.isNotEmpty()) StoryKind.Photo else kind ?: StoryKind.Text, caption.trim(), packed, extras, tune?.let { NewStory.Sound(it.song.id, it.plays, it.start, it.volume, if (isMuted) 0 else it.original) }, crop, NewStory.hours(can), NewStory.audience(can),
     )
 
     /** Back to the camera with nothing on it. */
     fun clear() {
         forget(); given = emptyList(); kind = null; source = null; look = 0; view = StoryView(); seconds = null; caption = ""; words = StoryWords(); at = START
-        stickers.clear(); lines = emptyList(); tags = emptyList(); tune = null; error = ""; ready = null
+        stickers.clear(); lines = emptyList(); tags = emptyList(); tune = null; isMuted = false; error = ""; ready = null
     }
 
     /** The file that is sent. An earlier one that was made for this is not needed any more. */

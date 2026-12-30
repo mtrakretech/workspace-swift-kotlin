@@ -26,6 +26,8 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.stories.Segments
 import com.violakrd.workspace.ui.theme.Icons
@@ -56,7 +58,7 @@ fun ScreenTimeContent(page: ScreenTime?, problem: String?, isTeam: Boolean, peri
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Screen Time", onBack = onBack)
         LazyColumn(
-            Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize().imePadding(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item("words") { Text(if (isTeam) "Team active time in Viola Workspace" else "Your active time in Viola Workspace", column.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }

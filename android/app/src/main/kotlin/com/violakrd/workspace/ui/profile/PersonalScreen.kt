@@ -22,6 +22,8 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -34,7 +36,7 @@ internal fun ProfilePage(title: String, words: String?, onBack: () -> Unit, cont
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header(title, onBack = onBack)
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.reachesUp().fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = underHeader(), bottom = room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
                 if (words != null) Text(words, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
                 content()

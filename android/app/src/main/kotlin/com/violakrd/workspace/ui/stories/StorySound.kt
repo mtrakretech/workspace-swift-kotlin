@@ -84,9 +84,10 @@ internal fun BoxScope.SoundSheet(shown: Boolean, making: StoryMaking, length: Do
     }
     MusicPage(shown && tune == null, person, onClose, onSilent) { song -> onSilent(false); making.tune = tuneOf(song, length, isFilm); onRestart() }
     StorySheet(shown && tune != null, "Audio Editor", { onSilent(false); onClose() }, back = PaneGround) {
-        if (tune != null) TuneEditor(tune, person.stories.wave(tune.song.id), length, isFilm, isSilent, error, onSilent, { onSilent(false); making.tune = null }, { onSilent(false); onClose() }) { next ->
+        if (tune != null) TuneEditor(if (making.isMuted) tune.copy(original = 0) else tune, person.stories.wave(tune.song.id), length, isFilm, isSilent, error, onSilent, { onSilent(false); making.tune = null }, { onSilent(false); onClose() }) { next ->
             val isMoved = next.start != tune.start || next.plays != tune.plays
             making.tune = next
+            if (isFilm) making.mute(next.original == 0)
             if (isMoved) onRestart()
         }
     }

@@ -33,6 +33,8 @@ import com.violakrd.workspace.ui.parts.RoundButton
 import com.violakrd.workspace.ui.parts.Waiting
 import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -135,18 +137,20 @@ fun StoryArchiveContent(
     val view = LocalView.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
         Header("Stories", onBack = onBack)
-        chooser()
-        Row(Modifier.widthIn(max = 940.dp).fillMaxWidth().height(52.dp).drawBehind { drawLine(Color(0x1FFFFFFF), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
-            listOf("Stories" to Icons.Pictures, "Calendar" to Icons.Calendar).forEachIndexed { index, (name, icon) ->
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { view.tick(); onTab(index) }.semantics { contentDescription = name; selected = index == tab }
-                        .drawBehind { if (index == tab) drawLine(Color.White, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx()) },
-                    Alignment.Center,
-                ) { Icon(icon, null, Modifier.size(24.dp), if (index == tab) Color.White else Color(0xFF85858F)) }
+        val head = @Composable { Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            chooser()
+            Row(Modifier.widthIn(max = 940.dp).fillMaxWidth().height(52.dp).drawBehind { drawLine(Color(0x1FFFFFFF), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }) {
+                listOf("Stories" to Icons.Pictures, "Calendar" to Icons.Calendar).forEachIndexed { index, (name, icon) ->
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { view.tick(); onTab(index) }.semantics { contentDescription = name; selected = index == tab }
+                            .drawBehind { if (index == tab) drawLine(Color.White, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx()) },
+                        Alignment.Center,
+                    ) { Icon(icon, null, Modifier.size(24.dp), if (index == tab) Color.White else Color(0xFF85858F)) }
+                }
             }
-        }
-        if (tab == 0) ArchiveGrid(stories, more, error, today, poster, onMore, onRetry, onOpen)
-        else ArchiveMonth(month, inMonth, error, today, poster, onMonth, onRetry, onOpen)
+        } }
+        if (tab == 0) ArchiveGrid(head, stories, more, error, today, poster, onMore, onRetry, onOpen)
+        else ArchiveMonth(head, month, inMonth, error, today, poster, onMonth, onRetry, onOpen)
     }
 }
 
@@ -155,7 +159,8 @@ private val longMonth = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 private val longDay = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
 
 @Composable
-private fun ArchiveGrid(stories: List<Story>?, more: Boolean, error: String?, today: LocalDate, poster: (Story) -> Any?, onMore: () -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit) {
+private fun ArchiveGrid(head: @Composable () -> Unit, stories: List<Story>?, more: Boolean, error: String?, today: LocalDate, poster: (Story) -> Any?, onMore: () -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit) {
+    if (stories == null || stories.isEmpty() && !more) head()
     if (stories == null) return if (error == null) Waiting() else Quiet(Icons.Offline, "The archive could not be loaded", error, retry = onRetry)
     if (stories.isEmpty() && !more) return Quiet(Icons.Archive, "No stories here yet", "Your stories stay here for 7 days after they leave Home. Save the ones you want to keep.")
     val view = LocalView.current
@@ -164,9 +169,10 @@ private fun ArchiveGrid(stories: List<Story>?, more: Boolean, error: String?, to
     val isNear by remember(stories.size, more) { derivedStateOf { more && (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= stories.size - 9 } }
     LaunchedEffect(isNear, stories.size) { if (isNear) onMore() }
     LazyVerticalGrid(
-        GridCells.Fixed(3), Modifier.widthIn(max = 940.dp).fillMaxSize(), grid, contentPadding = PaddingValues(bottom = LocalRoom.current.calculateBottomPadding() + 16.dp),
+        GridCells.Fixed(3), Modifier.reachesUp().widthIn(max = 940.dp).fillMaxSize(), grid, contentPadding = PaddingValues(top = underHeader(), bottom = LocalRoom.current.calculateBottomPadding() + 16.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        item("head", span = { GridItemSpan(maxLineSpan) }) { head() }
         itemsIndexed(stories, { _, story -> story.id }) { index, story ->
             val day = story.day
             Box(Modifier.aspectRatio(9 / 16f).clickable(role = Role.Button) { view.tick(); onOpen(stories, story) }.clearAndSetSemantics { contentDescription = "Story from ${day.format(longDay)}"; onClick { onOpen(stories, story); true } }) {
@@ -188,10 +194,10 @@ private fun ArchiveGrid(stories: List<Story>?, more: Boolean, error: String?, to
 }
 
 @Composable
-private fun ArchiveMonth(month: YearMonth, stories: List<Story>?, error: String?, today: LocalDate, poster: (Story) -> Any?, onMonth: (YearMonth) -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit) {
+private fun ArchiveMonth(head: @Composable () -> Unit, month: YearMonth, stories: List<Story>?, error: String?, today: LocalDate, poster: (Story) -> Any?, onMonth: (YearMonth) -> Unit, onRetry: () -> Unit, onOpen: (List<Story>, Story) -> Unit) {
     val view = LocalView.current
     val days = remember(stories) { stories.orEmpty().sortedWith(compareBy({ it.createdRaw }, { it.id })).groupBy { it.day.dayOfMonth } }
-    Column(Modifier.widthIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(14.dp, 10.dp).padding(bottom = LocalRoom.current.calculateBottomPadding() + 16.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.reachesUp().fillMaxSize().verticalScroll(rememberScrollState()).padding(top = underHeader(), bottom = LocalRoom.current.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) { head(); Column(Modifier.widthIn(max = 560.dp).padding(14.dp, 10.dp), Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Left, "Previous month", size = 44.dp) { view.tick(); onMonth(month.minusMonths(1)) }
             Text(month.format(longMonth), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -219,5 +225,5 @@ private fun ArchiveMonth(month: YearMonth, stories: List<Story>?, error: String?
         }
         if (stories == null) if (error != null) Quiet(Icons.Offline, "This month could not be loaded", error, retry = onRetry) else Waiting()
         else if (stories.isEmpty()) Hint("No stories in this month.", Modifier.align(Alignment.CenterHorizontally))
-    }
+    } }
 }

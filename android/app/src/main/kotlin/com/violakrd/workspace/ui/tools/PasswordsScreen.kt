@@ -53,6 +53,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -201,7 +203,7 @@ fun PasswordsContent(groups: List<LoginGroup>?, problem: String?, onBack: () -> 
         }
         val found = groups.map { it to it.found(search) }.filter { it.second.isNotEmpty() }
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (problem != null) item { OldNews(problem) }
@@ -277,11 +279,11 @@ fun LoginContent(
             if (onEdit != null) RoundButton(Icons.Pencil, "Edit", size = 44.dp, onClick = onEdit)
             if (onDelete != null) RoundButton(Icons.Trash, "Delete", size = 44.dp, tint = Viola.late, onClick = onDelete)
         }
-        if (isMany) Box(Modifier.padding(top = 2.dp, bottom = 12.dp)) { AccountSwitch(service.logins, login, onChoose) }
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (isMany) item("accounts") { AccountSwitch(service.logins, login, onChoose) }
             item {
                 Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                     ServiceIcon(service.url, service.name, 54.dp)

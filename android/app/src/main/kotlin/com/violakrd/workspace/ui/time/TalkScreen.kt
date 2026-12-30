@@ -35,6 +35,8 @@ import com.violakrd.workspace.ui.planning.DayField
 import com.violakrd.workspace.ui.planning.FormSheet
 import com.violakrd.workspace.ui.planning.smaller
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
@@ -90,14 +92,14 @@ fun TalkContent(
     LaunchedEffect(lines.firstOrNull()?.key) { if (isAtEnd || list.firstVisibleItemIndex == 1) list.scrollToItem(0) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-            Header("Talk with Manager", onBack = onBack) { members.firstOrNull { it.id == me }?.let { Portrait(it.avatar, it.name, 42.dp) } }
+            Header("Talk with Manager", onBack = onBack, alwaysFloats = lines.isNotEmpty()) { members.firstOrNull { it.id == me }?.let { Portrait(it.avatar, it.name, 42.dp) } }
             if (!isLoaded) {
                 if (problem != null) Quiet(Icons.Offline, "The conversation could not be loaded", problem, retry = onRetry) else Waiting()
                 return@Column
             }
             if (problem != null) Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { OldNews(problem) }
             LazyColumn(
-                Modifier.fillMaxSize(), list, contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, room.calculateBottomPadding() + 84.dp), reverseLayout = true,
+                Modifier.reachesUp().fillMaxSize(), list, contentPadding = roomUnderHeader(16.dp, 8.dp, room.calculateBottomPadding() + 84.dp), reverseLayout = true,
                 verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (lines.isEmpty()) item("none") { Quiet(Icons.Message, "Nothing here yet", "Ask for time off, or record a punch from outside the office.") }

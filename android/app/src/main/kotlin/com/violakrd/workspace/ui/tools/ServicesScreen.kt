@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.ui.brand.ViolaMark
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.ArrowOut
 import com.violakrd.workspace.ui.theme.Icons
@@ -73,7 +75,7 @@ fun ServicesScreen(onBack: () -> Unit, startsWith: Int = -1) {
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Services", onBack = onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = underHeader(4.dp), bottom = room.calculateBottomPadding() + 16.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally,
         ) {
             services.forEachIndexed { place, service -> ServiceCard(service, place == open, Modifier.widthIn(max = 640.dp).fillMaxWidth().arriving(place)) { open = if (place == open) -1 else place } }

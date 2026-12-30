@@ -31,6 +31,8 @@ import com.violakrd.workspace.core.readsFromRight
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -69,7 +71,7 @@ fun InboxContent(items: List<InboxItem>, now: Instant, waiting: List<Applicant> 
     val shown = items.filter { it.isReminder == (kind == Kind.Reminders) }
     val room = LocalRoom.current
     LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 12.dp),
+        Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item("kinds") {

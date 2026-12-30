@@ -50,7 +50,7 @@ import java.io.File
 import java.io.IOException
 
 internal enum class StoryTool(val title: String, val icon: ImageVector?) {
-    Text("Text", null), Stickers("Stickers", Icons.Smile), Audio("Audio", Icons.Music), Effects("Effects", null), Draw("Draw", Icons.Pencil), Save("Save", Icons.Download)
+    Text("Text", null), Stickers("Stickers", Icons.Smile), Audio("Audio", Icons.Music), Sound("Sound", Icons.Speaker), Effects("Effects", null), Draw("Draw", Icons.Pencil), Save("Save", Icons.Download)
 }
 
 /** The camera, and what comes after it: words, stickers, music, colours and drawing on a photo, a film or a coloured ground. */
@@ -161,9 +161,9 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
     StoryExportHost(exporter)
     val keep = rememberKeeper(person)
     /** The film with [top] and one's own stickers in it, for sending or keeping. */
-    suspend fun burn(film: File, top: android.graphics.Bitmap?): File {
+    suspend fun burn(film: File, top: android.graphics.Bitmap?, hasSound: Boolean): File {
         made = 0
-        return burnFilm(context, film, studio.room("mp4"), making.ratio, making.view.crop(making.ratio, hands.ratio), filmSheet(making.pictures, top, hands.ratio)) { made = it }
+        return burnFilm(context, film, studio.room("mp4"), making.ratio, making.view.crop(making.ratio, hands.ratio), filmSheet(making.pictures, top, hands.ratio), hasSound) { made = it }
     }
     fun save() {
         if (isSaving || isSending) return
@@ -173,8 +173,8 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
                 val file = making.file
                 val top = if (!making.hasLayers) null else exporter.draw { StoryLayers(making.caption, making.packed, making.extras) }
                 val saved = if (isFilm) file?.let { film ->
-                    if (top == null && making.pictures.isEmpty() && making.view.zoom <= 1f) return@let person.graph.downloads.keep("story.mp4", film)
-                    val made = burn(film, top)
+                    if (top == null && making.pictures.isEmpty() && making.view.zoom <= 1f && !making.isMuted) return@let person.graph.downloads.keep("story.mp4", film)
+                    val made = if (top == null && making.pictures.isEmpty() && making.view.zoom <= 1f) silentFilm(context, film, studio.room("mp4")) else burn(film, top, !making.isMuted)
                     try { person.graph.downloads.keep("story.mp4", made) } finally { made.delete() }
                 } else {
                     val photo = if (making.kind == StoryKind.Photo) studio.seen(making, hands.ratio) else null
@@ -199,7 +199,8 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
                 val own = making.pictures
                 val file = when (making.kind) {
                     StoryKind.Photo -> if (own.isNotEmpty()) studio.write(burned(studio.seen(making, hands.ratio), emptyList(), own, hands.ratio)) else if (making.look == 0 && making.view.zoom <= 1f) making.file else studio.write(studio.seen(making, hands.ratio))
-                    StoryKind.Video -> if (own.isEmpty()) making.file else making.file?.let { burn(it, null) }?.also { if (it.length() > can.videoMegabytes * 1024L * 1024) { it.delete(); throw IOException("With your stickers this video is larger than ${can.videoMegabytes} MB. Please use a shorter one.") } }
+                    // With a song the server turns the film's own sound down to nothing. Alone, the sound is not even sent.
+                    StoryKind.Video -> if (own.isEmpty()) making.file?.let { if (making.isMuted && making.tune == null) silentFilm(context, it, studio.room("mp4")) else it } else making.file?.let { burn(it, null, !making.isMuted || making.tune != null) }?.also { if (it.length() > can.videoMegabytes * 1024L * 1024) { it.delete(); throw IOException("With your stickers this video is larger than ${can.videoMegabytes} MB. Please use a shorter one.") } }
                     else -> if (own.isEmpty()) null else studio.write(burned(null, StoryWords.backs[making.words.back].split(','), own, hands.ratio))
                 }
                 making.sends(file)
@@ -223,6 +224,7 @@ internal fun StoryComposer(person: SignedIn, making: StoryMaking) {
         note = ""; hasTools = false
         if (tool == StoryTool.Effects) { isLooking = wasOpen || !isLooking; return }
         if (tool == StoryTool.Save) { save(); return }
+        if (tool == StoryTool.Sound) { making.mute(!making.isMuted); return }
         isLooking = false
         when (tool) { StoryTool.Text -> isTyping = true; StoryTool.Stickers -> tray = true; StoryTool.Audio -> isTuning = true; else -> isDrawing = true }
     }
@@ -282,7 +284,7 @@ private fun TuneAlong(making: StoryMaking, film: StoryPlayer, song: StoryPlayer,
     LaunchedEffect(isFilm, file) { film.show(file?.takeIf { isFilm }?.let { Uri.fromFile(it).toString() }, loops = true) }
     LaunchedEffect(isAway, isFilm, film.player) { film.play(isFilm && !isAway) }
     val tune = making.tune
-    val original = if (isSilent) 0f else (tune?.original ?: 100) / 100f
+    val original = if (isSilent || making.isMuted) 0f else (tune?.original ?: 100) / 100f
     LaunchedEffect(original, film.player) { film.volume(original) }
     val from = tune?.start ?: 0.0; val lasts = tune?.lasts(length) ?: 0.0
     LaunchedEffect(tune?.song?.id, from, lasts, isSilent, isFilm) {
@@ -340,11 +342,13 @@ internal fun BoxScope.EditorBars(
     }
 }
 
-private fun StoryMaking.isUsing(tool: StoryTool, isLooking: Boolean) = tool == StoryTool.Audio && tune != null || tool == StoryTool.Effects && (isLooking || kind == StoryKind.Photo && look > 0)
-private fun StoryMaking.has(tool: StoryTool) = tool != StoryTool.Effects || kind != StoryKind.Video
+private fun StoryMaking.isUsing(tool: StoryTool, isLooking: Boolean) = tool == StoryTool.Audio && tune != null || tool == StoryTool.Sound && isMuted || tool == StoryTool.Effects && (isLooking || kind == StoryKind.Photo && look > 0)
+private fun StoryMaking.has(tool: StoryTool) = when (tool) { StoryTool.Effects -> kind != StoryKind.Video; StoryTool.Sound -> kind == StoryKind.Video; else -> true }
+private fun StoryMaking.titleOf(tool: StoryTool) = if (tool == StoryTool.Sound && isMuted) "No sound" else tool.title
+private fun StoryMaking.iconOf(tool: StoryTool) = if (tool == StoryTool.Sound && isMuted) Icons.SpeakerOff else tool.icon
 
 @Composable
-private fun ToolPicture(tool: StoryTool, tint: Color) { if (tool == StoryTool.Effects) EffectsPicture() else if (tool.icon != null) Icon(tool.icon, null, Modifier.size(24.dp), tint) else Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.Medium), color = tint) }
+private fun ToolPicture(tool: StoryTool, icon: ImageVector?, tint: Color) { if (tool == StoryTool.Effects) EffectsPicture() else if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint) else Text("Aa", style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, fontWeight = FontWeight.Medium), color = tint) }
 
 /** Three colours that mix where they meet, as light does. */
 @Composable
@@ -368,8 +372,8 @@ private fun ToolBar(making: StoryMaking, isLooking: Boolean, isSaving: Boolean, 
                 Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(18.dp)).background(if (isOn) Viola.cream else Color.Transparent).clickable(role = Role.Button) { view.tick(); onTool(tool) }.semantics(mergeDescendants = true) { selected = isOn },
                 Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.height(26.dp), Alignment.Center) { ToolPicture(tool, if (isOn) OnCream else Color.White) }
-                Text(tool.title, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = if (isOn) OnCream else Color.White, maxLines = 1, softWrap = false)
+                Box(Modifier.height(26.dp), Alignment.Center) { ToolPicture(tool, making.iconOf(tool), if (isOn) OnCream else Color.White) }
+                Text(making.titleOf(tool), style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = if (isOn) OnCream else Color.White, maxLines = 1, softWrap = false)
             }
         }
         Box(Modifier.padding(start = 4.dp).size(1.dp, 34.dp).background(Color(0x40FFFFFF)))
@@ -389,8 +393,8 @@ internal fun BoxScope.ToolTray(shown: Boolean, making: StoryMaking, isLooking: B
             val isOn = making.isUsing(tool, isLooking); val waits = tool == StoryTool.Save && isSaving
             Column(Modifier.weight(1f).clickable(enabled = !waits, role = Role.Button) { view.tick(); onTool(tool) }.semantics(mergeDescendants = true) { selected = isOn }, Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally) {
                 val shape = RoundedCornerShape(18.dp)
-                Box(Modifier.fillMaxWidth().height(68.dp).then(if (isOn) Modifier.clip(shape).background(Color(0x33F4E8BE)).border(1.dp, Viola.cream, shape) else Modifier.pane(shape)), Alignment.Center) { ToolPicture(tool, Color.White) }
-                Text(if (waits) "Saving…" else tool.title, style = MaterialTheme.typography.labelMedium, color = Color.White)
+                Box(Modifier.fillMaxWidth().height(68.dp).then(if (isOn) Modifier.clip(shape).background(Color(0x33F4E8BE)).border(1.dp, Viola.cream, shape) else Modifier.pane(shape)), Alignment.Center) { ToolPicture(tool, making.iconOf(tool), Color.White) }
+                Text(if (waits) "Saving…" else making.titleOf(tool), style = MaterialTheme.typography.labelMedium, color = Color.White)
             }
         }
         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

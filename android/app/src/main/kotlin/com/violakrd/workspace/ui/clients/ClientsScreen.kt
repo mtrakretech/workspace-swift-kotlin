@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,9 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -100,11 +104,13 @@ fun ClientsContent(
     val aside = animateFloatAsState(if (opened == null) 1f else 0.3f, tween(300), label = "aside")
     fun Modifier.steppingBack(isIt: Boolean = false) = graphicsLayer { alpha = if (isIt) 1f else aside.value; compositingStrategy = CompositingStrategy.ModulateAlpha }
     val list = remember { mutableStateOf(Rect.Zero) }
+    // The names of an open folder must not fly under the header, where they could not be read or pressed.
+    val head = with(LocalDensity.current) { underHeader().toPx() }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Client Assets", onBack = onBack)
         LazyVerticalGrid(
-            GridCells.Adaptive(150.dp), Modifier.fillMaxSize().onGloballyPositioned { list.value = it.boundsInRoot() }.then(if (opened == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { onClose() } }),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = room.calculateBottomPadding() + 16.dp),
+            GridCells.Adaptive(150.dp), Modifier.reachesUp().fillMaxSize().onGloballyPositioned { list.value = it.boundsInRoot().let { all -> all.copy(top = all.top + head) } }.then(if (opened == null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { onClose() } }),
+            contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             fun whole(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.steppingBack()) { content() } }
@@ -228,8 +234,8 @@ fun ClientFoldersScreen(person: SignedIn, clientId: Int, name: String, onOpen: (
 fun ClientFoldersContent(page: com.violakrd.workspace.core.ClientPage, problem: String?, onPrint: (() -> Unit)? = null, onOpen: (ClientSection) -> Unit) {
     val client = page.client
     LazyVerticalGrid(
-        GridCells.Adaptive(140.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalRoom.current.calculateBottomPadding() + 16.dp),
+        GridCells.Adaptive(140.dp), Modifier.reachesUp().fillMaxSize(),
+        contentPadding = roomUnderHeader(16.dp, 0.dp, LocalRoom.current.calculateBottomPadding() + 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (problem != null) item(span = { GridItemSpan(maxLineSpan) }) { OldNews(problem) }

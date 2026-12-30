@@ -34,6 +34,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Paragraph
 import com.violakrd.workspace.ui.theme.Icons
@@ -85,7 +87,7 @@ fun InspirationContent(board: InspirationBoard?, problem: String?, onBack: () ->
             return@Column
         }
         LazyVerticalGrid(
-            GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            GridCells.Adaptive(156.dp), Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) item(span = { GridItemSpan(maxLineSpan) }) { Row { OldNews(problem) } }
@@ -193,7 +195,7 @@ fun IdeasContent(
             return@Column
         }
         LazyVerticalGrid(
-            GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            GridCells.Adaptive(156.dp), Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) item(span = { GridItemSpan(maxLineSpan) }) { Row { OldNews(problem) } }

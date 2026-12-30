@@ -48,6 +48,8 @@ import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.planning.DaysSheet
 import com.violakrd.workspace.ui.planning.Option
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -95,8 +97,8 @@ fun ReportsContent(
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Reports", onBack = onBack) { paper() }
         LazyVerticalStaggeredGrid(
-            StaggeredGridCells.Adaptive(330.dp), Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
+            StaggeredGridCells.Adaptive(330.dp), Modifier.reachesUp().fillMaxSize(),
+            contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalItemSpacing = 12.dp,
         ) {
             fun whole(key: String, content: @Composable () -> Unit) = item(key, span = StaggeredGridItemSpan.FullLine) { content() }

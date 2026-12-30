@@ -304,6 +304,9 @@ class ScreenPictures : Pictures() {
     }
     @Test fun clientNotes() = picture("5-client-notes", Tab.Tools) { ClientFilesContent(props("client", ClientPage.serializer()), null, ClientSection.Notes, false, FileActions(), {}, {}) }
 
+    @Test fun productionScrolled() = pictureScrolled("4-production-scrolled", Tab.Calendar) {
+        ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {})
+    }
     @Test fun production() = picture("4-production", Tab.Calendar) {
         ProductionContent(DayRange.of(YearMonth.of(2026, 12)), props("production-board", ProductionBoard.serializer()), null, {}, { _, _ -> }, {}, {})
     }

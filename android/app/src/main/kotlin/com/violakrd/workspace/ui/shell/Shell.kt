@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.shell
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.Layout
@@ -163,7 +165,10 @@ fun Shell(person: SignedIn) {
                     top = bars.calculateTopPadding() + if (place in withTopBar && (hasTopBar || !isWide)) 72.dp else 0.dp,
                     bottom = bars.calculateBottomPadding() + if (withoutDock(place)) 0.dp else 96.dp,
                 )
-                CompositionLocalProvider(LocalRoom provides room) { Screen(place as Place, person, navigator) }
+                val head = rememberSaveable(saver = HeaderFold.saver) { HeaderFold() }
+                CompositionLocalProvider(LocalRoom provides room, LocalHeaderFold provides head) {
+                    Box(Modifier.nestedScroll(head), propagateMinConstraints = true) { Screen(place as Place, person, navigator) }
+                }
             }
         }
         NavDisplay(
@@ -327,14 +332,17 @@ fun NoticeCard(text: String, isProblem: Boolean) {
 
 /** The first line of a screen without the floating bar: the name in the middle, as on the iPhone, or between the buttons when it is long. */
 @Composable
-fun Header(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Layout(
+fun Header(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, alwaysFloats: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
+    // A chat begins at its end, so its older lines are under the name from the start: [alwaysFloats].
+    // Nothing lies behind it: the page scrolls up under it, and then the name and the buttons float, as the bar of Home does.
+    val floats by animateFloatAsState(if (alwaysFloats || LocalHeaderFold.current?.isOver == true) 1f else 0f, tween(180), label = "header")
+    CompositionLocalProvider(LocalFloating provides { floats }) { Layout(
         {
             Box { if (onBack != null) RoundButton(Icons.Left, "Back", size = 44.dp, onClick = onBack) }
-            Box(contentAlignment = Alignment.Center) { Words(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), maxLines = 1, align = TextAlign.Center) }
+            Box(Modifier.floating(CircleShape).padding(horizontal = 14.dp, vertical = 8.dp), Alignment.Center) { Words(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), maxLines = 1, align = TextAlign.Center) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
         },
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.zIndex(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
     ) { (back, name, buttons), limits ->
         val free = limits.copy(minWidth = 0, minHeight = 0)
         val gap = 10.dp.roundToPx()
@@ -349,7 +357,7 @@ fun Header(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? =
             middle.placeRelative(((limits.maxWidth - middle.width) / 2).coerceAtMost(until - middle.width).coerceAtLeast(from), (height - middle.height) / 2)
             last.placeRelative(limits.maxWidth - last.width, (height - last.height) / 2)
         }
-    }
+    } }
 }
 
 /** Stands in for a screen that is still being built. */

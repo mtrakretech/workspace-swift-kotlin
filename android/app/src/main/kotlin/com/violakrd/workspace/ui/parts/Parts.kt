@@ -1,5 +1,7 @@
 package com.violakrd.workspace.ui.parts
 
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.stateDescription
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -199,13 +201,26 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? 
     }
 }
 
+/** How much the page has gone under what lies here, from 0 to 1. */
+val LocalFloating = compositionLocalOf<() -> Float> { { 0f } }
+
+/** A dark ground that comes when the page goes under it, so it can still be read. */
+@Composable
+fun Modifier.floating(shape: Shape): Modifier {
+    val share = LocalFloating.current
+    return drawBehind {
+        val now = share()
+        if (now > 0f) drawOutline(shape.createOutline(size, layoutDirection, this), Color(0xFF1B1C1E), alpha = 0.86f * now)
+    }
+}
+
 /** A round glass button for the bars. */
 @Composable
 fun RoundButton(icon: ImageVector, words: String, modifier: Modifier = Modifier, size: Dp = 48.dp, tint: Color = Viola.text, badge: Int = 0, onClick: () -> Unit) {
     val view = LocalView.current
     Box(modifier) {
         Box(
-            Modifier.size(size).clip(CircleShape).background(Color(0x14FFFFFF)).border(1.dp, Viola.line, CircleShape)
+            Modifier.size(size).floating(CircleShape).clip(CircleShape).background(Color(0x14FFFFFF)).border(1.dp, Viola.line, CircleShape)
                 .clickable(role = Role.Button, onClickLabel = words) { view.tick(); onClick() }
                 .semantics { contentDescription = if (badge > 0) "$words, $badge unread" else words },
             Alignment.Center,

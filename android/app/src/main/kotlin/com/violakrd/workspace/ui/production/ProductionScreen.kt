@@ -29,6 +29,8 @@ import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.DayDialog
 import com.violakrd.workspace.ui.planning.DayRange
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Paragraph
@@ -62,7 +64,7 @@ fun ProductionContent(
         }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val across = if (maxWidth >= 700.dp) 3 else if (isLargeText) 1 else 2
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp)) {
+            LazyColumn(Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(14.dp, 4.dp, room.calculateBottomPadding() + 16.dp)) {
                 item("days") { Heading(range, onRange) }
                 if (problem != null && board != null) item("old") { Box(Modifier.padding(top = 12.dp)) { OldNews(problem) } }
                 when {

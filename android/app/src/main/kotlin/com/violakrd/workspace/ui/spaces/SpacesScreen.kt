@@ -19,6 +19,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.FormSheet
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
@@ -75,7 +77,7 @@ fun SpacesContent(
             return@Column
         }
         LazyVerticalGrid(
-            if (isList) GridCells.Adaptive(340.dp) else GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            if (isList) GridCells.Adaptive(340.dp) else GridCells.Adaptive(156.dp), Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) item(span = { GridItemSpan(maxLineSpan) }) { Row { OldNews(problem) } }

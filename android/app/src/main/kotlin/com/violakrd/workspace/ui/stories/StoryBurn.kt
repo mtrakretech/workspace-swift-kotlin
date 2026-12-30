@@ -94,24 +94,37 @@ internal fun soft(picture: Bitmap): Bitmap = if (picture.config == Bitmap.Config
 /** Writes [film] again as it is seen on this screen, with [sheet] on every picture. [ratio] is the film's own shape. */
 @OptIn(UnstableApi::class)
 @Throws(IOException::class)
-internal suspend fun burnFilm(context: Context, film: File, into: File, ratio: Float, crop: StoryCrop?, sheet: Bitmap, onShare: (Int) -> Unit): File = withContext(Dispatchers.Main.immediate) {
+internal suspend fun burnFilm(context: Context, film: File, into: File, ratio: Float, crop: StoryCrop?, sheet: Bitmap, hasSound: Boolean = true, onShare: (Int) -> Unit): File = withContext(Dispatchers.Main.immediate) {
     val effects = buildList<Effect> {
         if (crop != null) add(Crop((crop.x * 2 - 1).toFloat(), ((crop.x + crop.w) * 2 - 1).coerceAtMost(1.0).toFloat(), (1 - (crop.y + crop.h) * 2).coerceAtLeast(-1.0).toFloat(), (1 - crop.y * 2).toFloat()))
         val shown = if (crop != null) ratio * (crop.w / crop.h).toFloat() else ratio
         add(Presentation.createForWidthAndHeight(sheet.width, sheet.height, if (shown < .8f) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))
         add(OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(sheet))))
     }
-    val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(film))).setEffects(Effects(emptyList(), effects)).build()
-    val order = Composition.Builder(EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item)))
+    val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(film))).setEffects(Effects(emptyList(), effects)).setRemoveAudio(!hasSound).build()
+    val order = Composition.Builder(if (hasSound) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item)) else EditedMediaItemSequence.withVideoFrom(listOf(item)))
         // The stickers keep their colours on a film with more light than usual.
         .setHdrMode(if (Build.VERSION.SDK_INT >= 29) Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL else Composition.HDR_MODE_KEEP_HDR).build()
+    write(Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC), order, into, NOT_MADE, onShare)
+}
+
+/** The same [film] without its sound. The pictures are only copied, so it is quick and nothing gets worse. */
+@OptIn(UnstableApi::class)
+@Throws(IOException::class)
+internal suspend fun silentFilm(context: Context, film: File, into: File): File = withContext(Dispatchers.Main.immediate) {
+    val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(film))).setRemoveAudio(true).build()
+    write(Transformer.Builder(context), Composition.Builder(EditedMediaItemSequence.withVideoFrom(listOf(item))).build(), into, NOT_SILENT) {}
+}
+
+@OptIn(UnstableApi::class)
+private suspend fun write(how: Transformer.Builder, order: Composition, into: File, problem: String, onShare: (Int) -> Unit): File {
     val done = CompletableDeferred<Unit>()
-    val maker = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).addListener(object : Transformer.Listener {
+    val maker = how.addListener(object : Transformer.Listener {
         override fun onCompleted(composition: Composition, result: ExportResult) { done.complete(Unit) }
-        override fun onError(composition: Composition, result: ExportResult, problem: ExportException) { done.completeExceptionally(IOException(NOT_MADE)) }
+        override fun onError(composition: Composition, result: ExportResult, trouble: ExportException) { done.completeExceptionally(IOException(problem)) }
     }).build()
     var isWhole = false
-    try {
+    return try {
         maker.start(order, into.path)
         coroutineScope {
             val look = launch { val share = ProgressHolder(); while (true) { delay(250); if (maker.getProgress(share) == Transformer.PROGRESS_STATE_AVAILABLE) onShare(share.progress) } }
@@ -119,8 +132,9 @@ internal suspend fun burnFilm(context: Context, film: File, into: File, ratio: F
         }
         isWhole = true
         into
-    } catch (stopped: CancellationException) { throw stopped } catch (_: IllegalStateException) { throw IOException(NOT_MADE) } finally { if (!isWhole) { maker.cancel(); into.delete() } }
+    } catch (stopped: CancellationException) { throw stopped } catch (_: IllegalStateException) { throw IOException(problem) } finally { if (!isWhole) { maker.cancel(); into.delete() } }
 }
 
 internal const val FILM_LONGEST = 1920
+private const val NOT_SILENT = "The sound could not be taken out of this video. Please try again."
 private const val NOT_MADE = "Your stickers could not be put on this story. Please try again, or remove them."

@@ -42,6 +42,10 @@ import com.violakrd.workspace.ui.reports.LateWorkContent
 import com.violakrd.workspace.ui.reports.ReportsContent
 import com.violakrd.workspace.ui.shell.Dock
 import com.violakrd.workspace.ui.shell.LocalRoom
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.TopBar
 import com.violakrd.workspace.ui.shell.calendarSections
@@ -107,6 +111,23 @@ abstract class Pictures {
         rule.onRoot().captureRoboImage("build/pictures/$name.png")
         val problems = rule.touchProblems()
         assertTrue("$name: ${problems.joinToString("\n")}", problems.isEmpty())
+    }
+
+    /** The same page after a finger has moved it up: it goes on under the header, up to the edge. */
+    protected fun pictureScrolled(name: String, tab: Tab? = null, content: @Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        val head = com.violakrd.workspace.ui.shell.HeaderFold()
+        rule.setContent {
+            Whole(tab, false, false, false, Area.Calendar) {
+                CompositionLocalProvider(com.violakrd.workspace.ui.shell.LocalHeaderFold provides head) { Box(Modifier.fillMaxSize().nestedScroll(head)) { content() } }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        assertTrue("$name: at rest nothing floats", !head.isOver)
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, height * 0.75f), Offset(centerX, height * 0.55f), 600) }
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onRoot().captureRoboImage("build/pictures/$name.png")
+        assertTrue("$name: the page went under its header", head.isOver)
     }
 
     @Composable

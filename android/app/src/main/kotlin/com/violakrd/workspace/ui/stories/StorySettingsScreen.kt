@@ -36,6 +36,8 @@ import com.violakrd.workspace.session.attempt
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -102,8 +104,10 @@ private fun Page(title: String, onBack: () -> Unit, chooser: @Composable () -> U
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Header(title, onBack = onBack)
-        chooser()
-        Column(Modifier.widthIn(max = 720.dp).weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 4.dp).padding(bottom = room.calculateBottomPadding() + 16.dp), Arrangement.spacedBy(20.dp), content = content)
+        Column(Modifier.weight(1f).reachesUp().verticalScroll(rememberScrollState()).padding(top = underHeader(), bottom = room.calculateBottomPadding() + 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            chooser()
+            Column(Modifier.widthIn(max = 720.dp).padding(16.dp, 4.dp), Arrangement.spacedBy(20.dp), content = content)
+        }
     }
 }
 

@@ -14,6 +14,8 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -101,8 +103,8 @@ fun ClientProductionContent(
             return@Column
         }
         LazyColumn(
-            Modifier.fillMaxSize(), list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = room.calculateBottomPadding() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.reachesUp().fillMaxSize(), list,
+            contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item("month") { MonthBar(page, onStep) { if (problem != null) OldNews(problem) } }
             if (page.rows.isEmpty()) item("empty") { Quiet(Icons.Clapper, "No videos are planned", "A client's package, or an extra video, brings rows here.") }

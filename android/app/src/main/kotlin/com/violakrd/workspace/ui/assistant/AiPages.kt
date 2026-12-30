@@ -26,6 +26,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.spaces.MenuItem
 import com.violakrd.workspace.ui.theme.Icons
@@ -40,7 +42,7 @@ internal fun AiList(title: String, onBack: () -> Unit, actions: @Composable RowS
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Header(title, onBack = onBack, actions = actions)
         LazyColumn(
-            Modifier.weight(1f).widthIn(max = 760.dp).fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
+            Modifier.weight(1f).reachesUp().widthIn(max = 760.dp).fillMaxWidth(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
         )
     }

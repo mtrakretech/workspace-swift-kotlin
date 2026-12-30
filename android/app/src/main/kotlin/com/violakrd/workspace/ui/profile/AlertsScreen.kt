@@ -30,6 +30,8 @@ import com.violakrd.workspace.ui.parts.Panel
 import com.violakrd.workspace.ui.parts.Question
 import com.violakrd.workspace.ui.parts.QuietButton
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.underHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -82,7 +84,7 @@ fun AlertsContent(state: AlertState, isBusy: Boolean, problem: String?, onBack: 
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Notifications", onBack = onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = underHeader(4.dp), bottom = room.calculateBottomPadding() + 16.dp),
             Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
         ) {
             Panel(Modifier.widthIn(max = 620.dp).fillMaxWidth()) {

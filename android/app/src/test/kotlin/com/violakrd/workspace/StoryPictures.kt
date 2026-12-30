@@ -71,6 +71,16 @@ class StoryPictures : Pictures() {
         EditorBars(making, hands, isLooking, false, false, message, message.isNotEmpty(), {}, {}, {}, {}, {}, {})
     }
     @Test fun editorPhoto() = editor("e14-editor-photo", decorated())
+    @Test fun editorFilm() = editor("e14-editor-film", making(StoryKind.Video).apply { caption = "Good morning" })
+    @Test fun editorFilmMuted() = editor("e14-editor-film-muted", making(StoryKind.Video).apply { caption = "Good morning"; mute(true) })
+    @Test fun aFilmWithoutItsSoundKeepsItsSong() {
+        val made = making(StoryKind.Video).apply { tune = tuneOf(songs[0], 20.0, true); mute(true) }
+        org.junit.Assert.assertEquals(0, made.story(feed.can, null).sound?.original)
+        made.mute(false)
+        org.junit.Assert.assertEquals(40, made.story(feed.can, null).sound?.original)
+        made.mute(true); made.tune = null
+        org.junit.Assert.assertNull(made.story(feed.can, null).sound)
+    }
     @Test fun editorWords() = editor("e14-editor-empty", making(StoryKind.Text))
     @Test fun editorBackgrounds() = editor("e14-editor-backgrounds", making(StoryKind.Text).apply { caption = "Good morning"; words = StoryWords(back = 2) }, isLooking = true)
     @Test fun editorProblem() = editor("e14-editor-problem", decorated(), message = "You're offline.")
@@ -118,6 +128,9 @@ class StoryPictures : Pictures() {
         StoryArchiveContent(tab, {}, list, false, error, today, YearMonth.of(2026, 12), list, { null }, {}, {}, {}, { _, _ -> }, {})
     }
     @Test fun archiveGrid() = archive("e14-archive", 0)
+    @Test fun archiveScrolled() = pictureScrolled("e14-archive-scrolled", Tab.Profile) {
+        StoryArchiveContent(0, {}, List(5) { round -> archive.stories.map { it.copy(id = it.id + round * 1000) } }.flatten(), false, null, today, YearMonth.of(2026, 12), archive.stories, { null }, {}, {}, {}, { _, _ -> }, {})
+    }
     @Test fun archiveMonth() = archive("e14-archive-month", 1)
     @Test fun archiveEmpty() = archive("e14-archive-empty", 0, emptyList())
     @Test fun archiveOffline() = archive("e14-archive-offline", 0, null, "You're offline.")

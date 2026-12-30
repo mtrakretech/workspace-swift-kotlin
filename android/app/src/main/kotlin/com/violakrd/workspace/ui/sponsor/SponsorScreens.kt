@@ -31,6 +31,8 @@ import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -94,16 +96,17 @@ fun SponsorScreen(person: SignedIn, onOpen: (String) -> Unit, onSettings: () -> 
 }
 
 @Composable
-private fun SponsorHead(title: String, moment: Instant?, isOld: Boolean, loading: Boolean, onBack: () -> Unit, onFresh: () -> Unit, onSettings: (() -> Unit)? = null) = Column {
-    Header(title, onBack = onBack) {
-        RoundButton(Icons.Refresh, "Refresh now", size = 44.dp, tint = if (loading) Viola.faint else Viola.text) { if (!loading) onFresh() }
-        if (onSettings != null) RoundButton(Icons.Settings, "Sponsor settings", size = 44.dp, onClick = onSettings)
-    }
-    Text(
-        if (loading) "Updating…" else if (moment == null) "Meta Ads" else "${if (isOld) "Last saved" else "Updated"} ${Clock.local(moment).format(asked)}",
-        Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet,
-    )
+private fun SponsorHead(title: String, loading: Boolean, onBack: () -> Unit, onFresh: () -> Unit, onSettings: (() -> Unit)? = null) = Header(title, onBack = onBack) {
+    RoundButton(Icons.Refresh, "Refresh now", size = 44.dp, tint = if (loading) Viola.faint else Viola.text) { if (!loading) onFresh() }
+    if (onSettings != null) RoundButton(Icons.Settings, "Sponsor settings", size = 44.dp, onClick = onSettings)
 }
+
+/** When Meta was last asked. */
+@Composable
+private fun SponsorMoment(moment: Instant?, isOld: Boolean, loading: Boolean, modifier: Modifier) = Text(
+    if (loading) "Updating…" else if (moment == null) "Meta Ads" else "${if (isOld) "Last saved" else "Updated"} ${Clock.local(moment).format(asked)}",
+    modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = Viola.quiet,
+)
 
 @Composable
 fun SponsorContent(
@@ -126,12 +129,13 @@ fun SponsorContent(
     val shown = remember(found, status, order, now) { order.sort(if (status.isEmpty()) found else found.filter { it.status == status }, now) }
     val sum = remember(shown) { SponsorSum.of(shown) }
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        SponsorHead("Live Sponsor", data?.moment, data?.stale == true || problem != null, loading, onBack, onFresh, onSettings)
+        SponsorHead("Live Sponsor", loading, onBack, onFresh, onSettings)
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val wide = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+            item("moment") { SponsorMoment(data?.moment, data?.stale == true || problem != null, loading, wide) }
             item("period") { Box(wide) { Chips(SponsorPeriod.entries.map { it to if (it == SponsorPeriod.Custom && period == it) range.words else it.title }, period) { if (it == SponsorPeriod.Custom) choosesDays = true else onPeriod(it, DayRange(it.days(LocalDate.now(WorkspaceZone)).first, it.days(LocalDate.now(WorkspaceZone)).second)) } } }
             if (data == null) {
                 item("none") { if (problem != null) Quiet(Icons.Megaphone, "The campaigns could not be loaded", problem, retry = onFresh) else Waiting() }
@@ -258,17 +262,18 @@ fun CampaignScreen(person: SignedIn, id: String, onBack: () -> Unit) {
 fun CampaignContent(report: CampaignReport?, problem: String?, loading: Boolean, period: SponsorPeriod, range: DayRange, now: Instant, onBack: () -> Unit, onFresh: () -> Unit) {
     val room = LocalRoom.current
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
-        SponsorHead("Campaign", report?.moment, report?.stale == true || problem != null, loading, onBack, onFresh)
+        SponsorHead("Campaign", loading, onBack, onFresh)
         if (report == null) {
             if (problem != null) Quiet(Icons.Megaphone, "The report could not be loaded", problem, retry = onFresh) else Waiting()
             return@Column
         }
         val it = report.campaign
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val wide = Modifier.widthIn(max = 720.dp).fillMaxWidth()
+            item("moment") { SponsorMoment(report.moment, report.stale || problem != null, loading, wide) }
             if (problem != null) item { OldNews(problem) }
             item { Panel(wide) { CampaignName(it, now) } }
             if (it.issues.isNotEmpty()) item { Column(wide, Arrangement.spacedBy(8.dp)) { Issues(it) } }
@@ -403,7 +408,7 @@ fun SponsorSettingsContent(
             return@Column
         }
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 4.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val wide = Modifier.widthIn(max = 640.dp).fillMaxWidth()

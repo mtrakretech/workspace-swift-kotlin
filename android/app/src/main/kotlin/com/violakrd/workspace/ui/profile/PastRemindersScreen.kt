@@ -35,6 +35,8 @@ import com.violakrd.workspace.ui.planning.ChoiceRow
 import com.violakrd.workspace.ui.planning.Chips
 import com.violakrd.workspace.ui.planning.Option
 import com.violakrd.workspace.ui.shell.Header
+import com.violakrd.workspace.ui.shell.reachesUp
+import com.violakrd.workspace.ui.shell.roomUnderHeader
 import com.violakrd.workspace.ui.shell.LocalRoom
 import com.violakrd.workspace.ui.stories.Segments
 import com.violakrd.workspace.ui.theme.Icons
@@ -93,7 +95,7 @@ fun PastRemindersContent(
     Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding())) {
         Header("Reminders", onBack = onBack)
         LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, room.calculateBottomPadding() + 16.dp),
+            Modifier.reachesUp().fillMaxSize(), contentPadding = roomUnderHeader(16.dp, 0.dp, room.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item("words") { Text("What you were asked, and what happened", column.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet) }
