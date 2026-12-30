@@ -288,6 +288,8 @@ public struct StoryDraft: Identifiable, Sendable {
     public enum File: Sendable { case photo(Data), video(URL) }
     public var id = UUID(), file: File?, caption = "", words = StoryWords(), stickers: [StoryExtras.Sticker] = [], lines: [StoryExtras.Line] = [], tags: [StoryExtras.Tag] = [],
         sound: StorySound?, crop: StoryCrop?, view = StoryView()
+    /// A video without its own sound. A song beside it still plays.
+    public var isMuted = false
     public init(_ file: File? = nil) { self.file = file }
     public var kind: Story.Kind {
         switch file {
@@ -315,7 +317,10 @@ public struct StoryDraft: Identifiable, Sendable {
         if kind == .video, let crop { all["crop"] = crop.json }
         if kind == .text || !text.isEmpty { all["background"] = .string(words.packed) }
         if !extras.isEmpty { all["extras"] = .object(extras) }
-        if let sound { all["sound"] = sound.json }
+        if var sound {
+            if isMuted { sound.original = 0 }
+            all["sound"] = sound.json
+        }
         return all
     }
 }

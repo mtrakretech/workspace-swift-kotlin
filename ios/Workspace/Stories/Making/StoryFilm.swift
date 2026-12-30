@@ -5,7 +5,25 @@ import WorkspaceCore
 
 /// Draws a still picture over a whole video and makes it the size of a story, exactly as it stood in the editor.
 enum StoryFilm {
-    static func burn(_ file: URL, view: StoryView, over: UIImage) async throws -> URL {
+    /// The same video without its sound. The pictures are only copied, so it is quick and nothing gets worse.
+    static func silent(_ file: URL) async throws -> URL {
+        let film = AVURLAsset(url: file), quiet = AVMutableComposition()
+        guard let track = try await film.loadTracks(withMediaType: .video).first, let place = quiet.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw Trouble("This video cannot be opened here.")
+        }
+        let (range, turn) = try await track.load(.timeRange, .preferredTransform)
+        try place.insertTimeRange(range, of: track, at: .zero)
+        place.preferredTransform = turn
+        guard let work = AVAssetExportSession(asset: quiet, presetName: AVAssetExportPresetPassthrough) else { throw Trouble("The video could not be made.") }
+        work.shouldOptimizeForNetworkUse = true
+        let made = URL.temporaryDirectory.appending(path: "story-\(UUID().uuidString).mp4")
+        try await work.export(to: made, as: .mp4)
+        return made
+    }
+
+    static func burn(_ whole: URL, view: StoryView, over: UIImage, isMuted: Bool = false) async throws -> URL {
+        let file = isMuted ? try await silent(whole) : whole
+        defer { if isMuted { try? FileManager.default.removeItem(at: file) } }
         let film = AVURLAsset(url: file), screen = CGSize(width: 1080, height: 1920)
         guard let track = try await film.loadTracks(withMediaType: .video).first, let top = over.cgImage else { throw Trouble("This video cannot be opened here.") }
         let (size, turn) = try await track.load(.naturalSize, .preferredTransform)

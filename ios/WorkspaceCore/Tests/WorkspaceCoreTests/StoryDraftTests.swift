@@ -91,6 +91,19 @@ struct StoryDraftTests {
         #expect(sound.start == 185 && StorySound(track, isVideo: true, length: 60).lasts(60) == 60)
     }
 
+    @Test func aVideoWithoutItsSoundKeepsItsSong() throws {
+        let feed = try JSONDecoder().decode(StoryFeed.self, from: Data(#"{"me":{"id":1,"name":"Rona Test"},"people":[],"can":{"post":true,"share":["team"],"share_default":["team"],"hours":[24]},"settings":{}}"#.utf8))
+        let track = try JSONDecoder().decode(StoryTrack.self, from: Data(#"{"id":4,"title":"Slow Rain","artist":"Test Band","seconds":200,"image":null,"saved":false}"#.utf8))
+        var draft = StoryDraft(.video(URL(filePath: "/film.mp4")))
+        draft.sound = StorySound(track, isVideo: true, length: 20)
+        func original() -> JSON? { if case .object(let sound)? = draft.body(upload: "u", can: feed.can)["sound"] { sound["original"] } else { nil } }
+        #expect(original() == .int(40))
+        draft.isMuted = true
+        #expect(original() == .int(0) && draft.sound?.original == 40)
+        draft.sound = nil
+        #expect(draft.body(upload: "u", can: feed.can)["sound"] == nil)
+    }
+
     @Test func addressesAndCollages() {
         #expect(
             webAddress("example.com/menu")?.absoluteString == "https://example.com/menu" && webAddress("hello") == nil && webAddress("two words.com") == nil

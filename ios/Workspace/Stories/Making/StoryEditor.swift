@@ -89,7 +89,14 @@ import WorkspaceCore
         let isOther = sound?.track.id != draft.sound?.track.id || sound?.start != draft.sound?.start || sound?.plays != draft.sound?.plays; draft.sound = sound;
         if isOther { restart() } else { level() }
     }
-    private func level() { music.volume = Float(draft.sound?.volume ?? 100) / 100; film?.volume = isSilent ? 0 : Float(draft.sound?.original ?? 100) / 100 }
+    private func level() { music.volume = Float(draft.sound?.volume ?? 100) / 100; film?.volume = isSilent || draft.isMuted ? 0 : Float(draft.sound?.original ?? 100) / 100 }
+    /// The video's own sound, off or on. Off, it is also taken out of what is posted and saved.
+    func mute(_ isMuted: Bool) {
+        draft.isMuted = isMuted
+        // Beside a song it can have been turned down to nothing, and then "on" would not be heard.
+        if !isMuted, draft.sound?.original == 0 { draft.sound?.original = 40 }
+        level()
+    }
     private func playSound() {
         loop?.cancel()
         level()
@@ -149,7 +156,7 @@ import WorkspaceCore
             (only.stickers, only.words.back) = (own, draft.words.back)
             if case .video(let file) = draft.file {
                 guard let over = StoryPrint(draft: only, back: .clear).picture() else { throw Trouble("The stickers could not be drawn.") }
-                let made = try await StoryFilm.burn(file, view: draft.view, over: over)
+                let made = try await StoryFilm.burn(file, view: draft.view, over: over, isMuted: draft.isMuted && draft.sound == nil)
                 ready.file = .video(try await StoryFind.video(made, can: can))
             } else if let picture {
                 guard let over = StoryPrint(draft: only, back: .clear).picture() else { throw Trouble("The stickers could not be drawn.") }
@@ -164,6 +171,8 @@ import WorkspaceCore
         }
         let crop = draft.view.crop(ratio: ratio, screen: 9 / 16)
         if let picture { ready.file = .photo(await Self.finished(picture, crop, StoryLook.all[look].layers)); ready.view = StoryView() } else if film != nil { ready.crop = crop }
+        // With a song the server turns the video's own sound down to nothing. Alone, the sound is not even sent.
+        if draft.isMuted, draft.sound == nil, case .video(let file) = draft.file { ready.file = .video(try await StoryFilm.silent(file)) }
         return ready
     }
     func share(_ send: (StoryDraft) -> Void) async {
@@ -222,12 +231,14 @@ import WorkspaceCore
         do {
             if case .video(let file) = draft.file {
                 if stickers.isEmpty, !hasWords, draft.lines.isEmpty, draft.view.zoom <= 1 {
-                    try await PhotoAlbum.add(film: file)
+                    let quiet = draft.isMuted ? try await StoryFilm.silent(file) : nil
+                    defer { if let quiet { try? FileManager.default.removeItem(at: quiet) } }
+                    try await PhotoAlbum.add(film: quiet ?? file)
                 } else {
                     var all = draft
                     (all.stickers, all.tags) = (stickers.map(\.sticker), tags)
                     guard let over = StoryPrint(draft: all, back: .clear).picture() else { throw Trouble("The video could not be made.") }
-                    let made = try await StoryFilm.burn(file, view: draft.view, over: over)
+                    let made = try await StoryFilm.burn(file, view: draft.view, over: over, isMuted: draft.isMuted)
                     defer { try? FileManager.default.removeItem(at: made) }
                     try await PhotoAlbum.add(film: made)
                 }
@@ -406,6 +417,11 @@ struct StoryEditor: View {
                 tool("Text", "textformat") { model.isTyping = true }
                 tool("Stickers", "face.smiling") { model.tray = .stickers }
                 tool("Audio", "music.note", isOn: model.draft.sound != nil) { model.tray = .sound }
+                if model.film != nil {
+                    let isMuted = model.draft.isMuted
+                    tool(isMuted ? "No sound" : "Sound", isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", isOn: isMuted) { model.mute(!isMuted) }
+                        .accessibilityLabel("The video's own sound").accessibilityValue(isMuted ? "Off" : "On").sensoryFeedback(.selection, trigger: isMuted)
+                }
                 if model.film == nil { tool("Effects", nil, isOn: model.hasLooks || model.look > 0) { withAnimation(.snappy) { model.hasLooks.toggle() } } }
                 tool("Draw", "scribble.variable") {
                     model.hasLooks = false; model.isDrawing = true

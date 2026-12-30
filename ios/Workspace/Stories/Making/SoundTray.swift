@@ -280,8 +280,9 @@ private struct SongEditor: View {
                             new.volume = value
                             model.setSound(new)
                         }
-                        level("The video's own sound", sound.original) { value in
+                        level("The video's own sound", model.draft.isMuted ? 0 : sound.original) { value in
                             guard var new = model.draft.sound else { return }
+                            model.draft.isMuted = value == 0
                             new.original = value
                             model.setSound(new)
                         }
