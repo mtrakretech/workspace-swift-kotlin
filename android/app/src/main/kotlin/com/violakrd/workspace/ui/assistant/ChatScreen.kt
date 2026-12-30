@@ -375,9 +375,10 @@ private fun Composer(talk: Talk, actions: ChatActions, modifier: Modifier) {
                 talk.words, actions.onWords, Modifier.weight(1f).semantics { contentDescription = "Message" }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFFF6F2ED)), maxLines = 7, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
                 cursorBrush = SolidColor(Viola.cream), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 decorationBox = { field ->
+                    // As wide as the field, so Kurdish begins on the right.
                     Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 10.dp), Alignment.CenterStart) {
                         if (talk.words.isEmpty()) Text("Ask Viola AI…", style = MaterialTheme.typography.bodyLarge, color = Color(0x99F6F2ED))
-                        field()
+                        Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { field() }
                     }
                 },
             )

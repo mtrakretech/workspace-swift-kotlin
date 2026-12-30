@@ -60,6 +60,7 @@ class AssistantPictures : Pictures() {
     }
 
     @Test fun welcome() = chat("d13-welcome", designer, id = null)
+    @Test fun writingKurdish() = chat("d13-writing-kurdish", designer, id = null) { words = "سڵاو، سێ بیرۆکەم بۆ پۆستی ئەم هەفتەیە پێ بڵێ" }
     @Test fun welcomeOfClient() = chat("d13-welcome-client", client, id = null)
     @Test @Config(fontScale = 1.5f) fun welcomeLarge() = chat("d13-welcome-large", designer, id = null)
     @Test fun work() = chat("d13-work", admin, id = null, isWork = true)

@@ -94,6 +94,8 @@ class StoryPictures : Pictures() {
     private fun tray(name: String, own: List<java.io.File>? = emptyList(), error: String? = null) = full(name) {
         Column(Modifier.fillMaxSize().background(PaneGround).padding(16.dp, 40.dp), Arrangement.spacedBy(14.dp)) { StickerShelves(own, error, false, {}, {}, {}) {} }
     }
+    /** The first picture is opened alone: the drawing library of these tests stops the whole run when two threads open its first ones together. */
+    @org.junit.Before fun warm() { android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ownPicture())) }
     @Test fun trayWhole() = tray("e14-tray", listOf(ownPicture(), ownPicture()))
     @Test fun trayWithoutOwn() = tray("e14-tray-clients", null)
     @Test fun trayProblem() = tray("e14-tray-problem", error = "This picture cannot be opened here. Try a PNG.")
