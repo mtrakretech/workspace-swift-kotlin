@@ -53,7 +53,6 @@ final class ChatSender {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         UserDefaults.standard.set(person, forKey: Self.personKey)
         jobs = ((try? Data(contentsOf: folder.appending(path: "jobs.json"))).flatMap { try? JSONDecoder().decode([ChatJob].self, from: $0) } ?? []).map { var one = $0; one.message = one.message.moved(to: home); return one }
-        for one in jobs where one.isBig && !one.isStopped { percents[one.id] = 0 }
         if signs.isEmpty {
             signs = [(UIApplication.didEnterBackgroundNotification, true), (UIApplication.didBecomeActiveNotification, false)].map { name, isAway in
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in MainActor.assumeIsolated { ChatSender.shared.went(isAway) } }
@@ -250,6 +249,7 @@ final class ChatSender {
         let sent = try await workspace.announce(job.message, upload: upload, poster: poster, in: job.chat)
         try await check(job, workspace)
         edit(job.id) { $0.isShown = true; $0.hold(sent.media.map(\.key)) }
+        ChatKeeper.shared.rename(job.message.media, to: sent.media)
         desk?.arrived(sent, in: job.chat)
         ring()
     }
