@@ -21,6 +21,7 @@ struct ChatsView: View {
     @State private var isTyping = false
     @State private var chosen: Set<String> = []
     @State private var isNew = false
+    @State private var isStorage = false
     @State private var leaving: Set<String>?
     /// The card that is pulled to a side. It is a card of its own then, and nothing looks out behind its corners.
     @State private var pulled: String?
@@ -74,6 +75,7 @@ struct ChatsView: View {
         }
         .animation(.snappy(duration: 0.3), value: isEditing).environment(\.portraitGround, ChatLook.face)
         .toolbarVisibility(.hidden, for: .navigationBar)
+        .appSheet(isPresented: $isStorage) { ChatStorageView() }
         .appSheet(isPresented: $isNew) { NewGroupView { id in navigator.open(.chat(id: id)) } }
         .confirmationDialog("Leave \(leaving?.count == 1 ? "this chat" : "\(leaving?.count ?? 0) chats")?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } }, titleVisibility: .visible) {
             Button("Leave and delete", role: .destructive) { withAnimation(.snappy) { desk.leave(leaving ?? []) }; stopEditing() }
@@ -152,6 +154,7 @@ struct ChatsView: View {
                     Menu {
                         if !person.access.isClient { Button("New group", systemImage: "person.2.badge.plus") { isNew = true } }
                         Button("Manage", systemImage: "checkmark.circle") { withAnimation(.snappy(duration: 0.3)) { navigator.isChoosingChats = true } }
+                        Button("Storage", systemImage: "internaldrive") { isStorage = true }
                     } label: {
                         Image(systemName: person.access.isClient ? "ellipsis" : "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(.white).frame(width: ChatLook.key, height: ChatLook.key).contentShape(.circle)
                     }

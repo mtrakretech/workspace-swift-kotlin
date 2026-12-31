@@ -111,12 +111,18 @@ private struct MemberSheet: View {
     @State private var isPhotos = false
     @State private var isFiles = false
     @State private var isDeleting = false
+    /// How many GB the phone of this person may keep, and what is chosen: nothing stands for a number of one's own.
+    @State private var storage: Int?
+    @State private var storageChoice: Int?
+    @State private var storageWords = ""
+    private static let storages = [5, 20, 50, 100]
+    private var storageWish: Int? { storageChoice ?? ChatLimits.gigabytes(storageWords) }
 
     var body: some View {
         let isClient = wish.isClient(page.roles)
         FormSheet(
             title: member == nil ? "New account" : member?.isWaiting == true ? "Let them in" : "Account", action: "Save",
-            problem: { wish.problem(isNew: member == nil, page.roles) }, send: save
+            problem: { wish.problem(isNew: member == nil, page.roles) ?? (storage != nil && storageWish == nil ? "Write a number from 1 to 1000." : nil) }, send: save
         ) {
             Section {
                 HStack(spacing: 16) {
@@ -187,6 +193,19 @@ private struct MemberSheet: View {
                     Text("People who are joined with another account are left out.")
                 }
             }
+            if storage != nil {
+                Section {
+                    Picker("Phone may keep", selection: $storageChoice) {
+                        ForEach(Self.storages, id: \.self) { Text("\($0) GB").tag(Int?.some($0)) }
+                        Text("Own number").tag(Int?.none)
+                    }
+                    if storageChoice == nil { TextField("GB", text: $storageWords.limited(to: 4)).keyboardType(.numberPad).named("GB") }
+                } header: {
+                    Text("Chat storage on phone")
+                } footer: {
+                    Text("How much of the chats’ photos, videos and files this person’s phone keeps. The oldest go first.")
+                }
+            }
             Section {
                 TextField("@name, @other", text: $wish.telegram).textInputAutocapitalization(.never).autocorrectionDisabled()
             } header: {
@@ -197,6 +216,11 @@ private struct MemberSheet: View {
             if let member, !member.isAdmin { Section { Button("Delete this account", role: .destructive) { isDeleting = true } } }
         }
         .onAppear { if let member { wish = MemberWish(member); if member.isWaiting { wish.isActive = true } } }
+        .task {
+            // Older servers do not know it, and then the choice is not there.
+            guard person.access.isAdmin, let member, let now = try? await person.workspace.chatStorage()[member.id] else { return }
+            (storageChoice, storageWords, storage) = (Self.storages.contains(now) ? now : nil, "\(now)", now)
+        }
         .task { do { clock = try await person.workspace.clockPeople() } catch { clockProblem = true } }
         .confirmationDialog("Delete \(member?.name ?? "")?", isPresented: $isDeleting, titleVisibility: .visible) {
             Button("Delete the account", role: .destructive) {
@@ -221,6 +245,10 @@ private struct MemberSheet: View {
     private func save() async throws {
         if let member {
             try await person.workspace.saveMember(member.id, wish, page.roles, photo: photo)
+            if let storage, let new = storageWish, new != storage {
+                try await person.workspace.setChatStorage(member.id, to: new)
+                self.storage = new
+            }
         } else {
             try await person.workspace.addMember(wish, page.roles, photo: photo)
         }

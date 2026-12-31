@@ -91,7 +91,14 @@ final class ChatPlayer {
         let turn = turn
         (self.track, isLoading, part, length) = (track, true, start, track.media.seconds ?? 0)
         Task {
-            let file = await Self.file(track.media)
+            ChatKeeper.shared.heard = track.media.key
+            let file: URL?
+            do { file = try await Self.file(track.media) } catch {
+                guard turn == self.turn else { return }
+                stop()
+                if !(error is CancellationError) { failed() }
+                return
+            }
             guard turn == self.turn else { return }
             guard let file, let made = try? AVAudioPlayer(contentsOf: file) else { stop(); return failed() }
             await Self.wake()
@@ -129,6 +136,7 @@ final class ChatPlayer {
     }
     private func silence() {
         turn += 1
+        ChatKeeper.shared.heard = nil
         clock?.cancel()
         player?.stop()
         (player, track, isPaused, isLoading, part, length, clock, isSeeking, wasInterrupted) = (nil, nil, false, false, 0, 0, nil, false, false)
@@ -213,30 +221,18 @@ final class ChatPlayer {
 
     // MARK: Files
 
-    private nonisolated static let folder = URL.temporaryDirectory.appending(path: "chat-sound", directoryHint: .isDirectory)
-
     /// What was heard once is on this phone and starts at once.
-    private static func file(_ media: ChatMedia) async -> URL? {
+    private static func file(_ media: ChatMedia) async throws -> URL? {
         #if DEBUG
         if media.address == "sample:voice" { return ChatSamples.voice() }
         #endif
-        guard let url = URL(string: media.address, relativeTo: AppModel.site)?.absoluteURL else { return nil }
-        if url.isFileURL { return url }
-        let kind = (media.name as NSString).pathExtension, kept = folder.appending(path: "\(media.source ?? media.id).\(kind.isEmpty ? "m4a" : kind)")
-        if FileManager.default.fileExists(atPath: kept.path()) { return kept }
-        guard let file = try? await Downloads.file(url, named: "sound") else { return nil }
-        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // Two presses may bring the same file twice.
-        try? FileManager.default.moveItem(at: file, to: kept)
-        return FileManager.default.fileExists(atPath: kept.path()) ? kept : nil
+        return try await ChatKeeper.shared.bring(media)
     }
 
-    /// Nothing of a person stays, neither the sound nor the files.
+    /// Nothing of a person is heard or seen any more.
     static func forget() {
         current?.stop()
         FilmRoom.close()
-        try? FileManager.default.removeItem(at: folder)
     }
     /// Something else is about to be heard.
     static func rest() { current?.pause() }
@@ -249,11 +245,14 @@ final class FilmRoom: NSObject, AVPlayerViewControllerDelegate, UIGestureRecogni
     private let page = AVPlayerViewController()
     private var watch: NSKeyValueObservation?
     private var isSmall = false
+    /// What brings the film while it plays.
+    private var hold: AnyObject?
 
-    static func show(_ asset: AVURLAsset, title: String, words: String, failed: @escaping @MainActor @Sendable () -> Void) {
+    static func show(_ asset: AVURLAsset, title: String, words: String, hold: AnyObject? = nil, failed: @escaping @MainActor @Sendable () -> Void) {
         close()
         ChatPlayer.rest()
         let room = FilmRoom(), item = AVPlayerItem(asset: asset), player = AVPlayer(playerItem: item)
+        room.hold = hold
         item.externalMetadata = [(AVMetadataIdentifier.commonIdentifierTitle, title), (.iTunesMetadataTrackSubTitle, words)].filter { !$0.1.isEmpty }.map { name, text in
             let one = AVMutableMetadataItem()
             (one.identifier, one.value, one.extendedLanguageTag) = (name, text as NSString, "und")
@@ -283,6 +282,7 @@ final class FilmRoom: NSObject, AVPlayerViewControllerDelegate, UIGestureRecogni
     static func close() {
         guard let room = now else { return }
         now = nil
+        ChatKeeper.shared.watched = nil
         room.page.player?.pause()
         if room.page.presentingViewController != nil { room.page.dismiss(animated: true) }
         room.quiet()
@@ -305,6 +305,7 @@ final class FilmRoom: NSObject, AVPlayerViewControllerDelegate, UIGestureRecogni
     private func quiet() {
         watch = nil
         page.player?.replaceCurrentItem(with: nil)
+        hold = nil
         Task.detached { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 

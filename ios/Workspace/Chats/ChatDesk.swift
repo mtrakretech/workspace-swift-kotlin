@@ -26,10 +26,14 @@ final class ChatDesk {
     private(set) var problem: String?
     /// True while the chats are invented and nothing leaves this phone.
     private(set) var isSample = false
+    /// How large a file may be.
+    private(set) var limits = ChatLimits()
     /// The chat on the screen. New messages in it count as read.
     @ObservationIgnored private(set) var shown: String?
 
     @ObservationIgnored private weak var person: SignedIn?
+    var app: AppModel? { person?.app }
+    private let keeper = ChatKeeper.shared, sender = ChatSender.shared
     @ObservationIgnored private let workspace: Workspace
     @ObservationIgnored private var drafts: [String: String] = [:]
     /// Changes on their way. While there are any, the list of the server may still be the old one.
@@ -75,7 +79,13 @@ final class ChatDesk {
             return
         }
         #endif
-        Task { await warm() }
+        keeper.enter(me)
+        sender.enter(me, workspace)
+        sender.desk = self
+        Task {
+            await warm()
+            goOn()
+        }
     }
 
     #if DEBUG
@@ -100,8 +110,28 @@ final class ChatDesk {
         let ids = chats.map(\.id)
         let kept = await Task.detached { ids.compactMap { id in workspace.keptTalk(id).map { (id, $0) } } }.value
         for (id, talk) in kept where talks[id] == nil {
+            var talk = talk
+            for place in talk.messages.indices where talk.messages[place].seq == nil { talk.messages[place] = talk.messages[place].moved(to: ChatKeeper.folder(of: me)) }
             talks[id] = talk
             settle(id)
+        }
+    }
+
+    /// Files that were on their way when the app was closed.
+    private func goOn() {
+        for job in sender.jobs {
+            if messages(job.chat).contains(where: { $0.id == job.id }) {
+                edit(job.id, in: job.chat) { one in
+                    one.state = job.isStopped ? .failed : job.isShown ? .sent : .sending
+                    if !job.isShown { one.media = job.message.media }
+                }
+            } else if !job.isShown {
+                var one = job.message
+                one.state = job.isStopped ? .failed : .sending
+                talks[job.chat, default: ChatTalk()].messages.append(one)
+                settle(job.chat)
+            }
+            if !job.isStopped { post(job.id, in: job.chat) }
         }
     }
 
@@ -126,6 +156,11 @@ final class ChatDesk {
         player.next = { [weak self] track in
             guard let self, track.media.kind == .voice, let chat = track.chat, let one = talks[chat]?.voice(after: track.media.id), let media = one.media.first(where: { $0.kind == .voice }) else { return nil }
             return self.track(media, of: one, in: chat)
+        }
+        keeper.chat = { [weak self] in self?.place(of: $0)?.chat }
+        keeper.left = { [weak self] gone in
+            guard let self else { return }
+            for id in talks.keys { talks[id]?.letGo(gone) }
         }
         player.failed = { [weak self] in self?.person?.tell("This could not be played. Check your connection.", isProblem: true) }
     }
@@ -175,6 +210,7 @@ final class ChatDesk {
             take(list)
             problem = nil
             sendWaiting()
+            sender.wake()
             fetchAhead()
             return true
         } catch {
@@ -189,7 +225,8 @@ final class ChatDesk {
     }
 
     private func take(_ list: ChatList) {
-        people = list.people
+        (people, limits) = (list.people, list.limits)
+        keeper.set(limit: list.limits.phone)
         chats = list.chats.map { one in
             var chat = one
             chat.draft = drafts[one.id] ?? ""
@@ -229,12 +266,17 @@ final class ChatDesk {
         do {
             let page = try await workspace.talk(id, since: talks[id].flatMap { $0.revision > 0 ? $0.revision : nil })
             var talk = talks[id] ?? ChatTalk()
+            let isNews = talk.revision > 0
+            let lost = Set(page.gone), files = talk.messages.filter { lost.contains($0.id) }.flatMap(\.media).map(\.key)
             talk.take(page)
+            for one in page.gone { sender.drop(one) }
+            keeper.remove(files)
             if talks[id] != talk { withAnimation(talks[id] == nil ? nil : .snappy(duration: 0.3)) { talks[id] = talk; settle(id) }; save(id) }
             if id == shown, page.messages.contains(where: { $0.from != me && !$0.isNote }) { readShown() }
             // Who has just sent something is not writing any more.
             let done = Set(page.messages.compactMap(\.from))
             if doing.contains(where: { $0.chat == id && done.contains($0.person) }) { withAnimation(.snappy(duration: 0.3)) { doing.removeAll { $0.chat == id && done.contains($0.person) } } }
+            if isNews || id == shown { keeper.wish(page.messages.suffix(30).reversed().flatMap(\.media)) }
             let pictures = page.messages.suffix(12).flatMap(\.media).compactMap { $0.preview ?? ($0.kind == .photo ? $0.address : nil) }
             if !pictures.isEmpty { Task(priority: .utility) { await Pictures.shared.fetch(pictures, until: .now + 60) } }
             return true
@@ -304,6 +346,8 @@ final class ChatDesk {
         defer { fetching.remove(id) }
         guard let page = try? await workspace.talk(id, before: before, to: message) else { return false }
         talks[id]?.take(page, isOlder: true)
+        // A far way back is only passed through.
+        if message == nil, id == shown { keeper.wish(page.messages.suffix(30).reversed().flatMap(\.media)) }
         return !page.messages.isEmpty
     }
 
@@ -387,6 +431,7 @@ final class ChatDesk {
             // The list does not tell how far the others have read.
             Task { await sync(id) }
         }
+        keeper.wish(messages(id).suffix(30).reversed().flatMap(\.media))
         guard let chat = chat(id) else { return nil }
         let unread = chat.unread > 0 ? messages(id).filter { $0.from != me && !$0.isNote }.suffix(chat.unread).first?.id : nil
         if chat.unread > 0 || chat.isMarkedUnread { read([id], asksAfter: false) }
@@ -543,8 +588,14 @@ final class ChatDesk {
         talks[chat]?.messages.removeAll { ids.contains($0.id) }
         settle(chat)
         save(chat)
+        let unsent = gone.flatMap { sender.job($0.id).map { Array($0.held) } ?? ($0.seq == nil ? $0.media.filter { $0.source == nil }.map(\.id) : []) }, files = there.flatMap(\.media).map(\.key)
+        for one in gone { sender.drop(one.id) }
+        keeper.remove(unsent)
         guard !there.isEmpty else { return }
-        act(in: chat, undo: { for one in there { self.talks[chat]?.confirm(one) }; self.settle(chat) }) { try await $0.delete(there.map(\.id), in: chat) }
+        act(in: chat, undo: { for one in there { self.talks[chat]?.confirm(one) }; self.settle(chat) }) {
+            try await $0.delete(there.map(\.id), in: chat)
+            ChatKeeper.shared.remove(files)
+        }
     }
 
     func send(_ message: ChatMessage, in chat: String) {
@@ -553,9 +604,19 @@ final class ChatDesk {
         said = nil
         var message = message
         message.state = .sending
+        guard isSample else {
+            // Too large ones are left out, and the others still go.
+            let problems = message.media.filter { $0.source == nil }.compactMap(limits.problem)
+            if let first = problems.first {
+                person?.tell(first, isProblem: true)
+                message.media.removeAll { $0.source == nil && limits.problem($0) != nil }
+                if message.media.isEmpty, message.text.isEmpty { return }
+            }
+            for one in message.apart(limits) { sendOne(one, in: chat) }
+            return
+        }
         talks[chat, default: ChatTalk()].messages.append(message)
         settle(chat)
-        guard isSample else { return post(message.id, in: chat) }
         Task {
             try? await Task.sleep(for: .milliseconds(450))
             edit(message.id, in: chat) { $0.state = .sent }
@@ -563,6 +624,22 @@ final class ChatDesk {
             guard let other = self.chat(chat)?.people.first(where: { $0.id != me && $0.isOnline }) else { return }
             edit(message.id, in: chat) { $0.seen[other.id] = .now }
         }
+    }
+
+    private func sendOne(_ message: ChatMessage, in chat: String) {
+        var message = message
+        message.state = .sending
+        message.media = message.media.map { keeper.take($0, of: chat) }
+        talks[chat, default: ChatTalk()].messages.append(message)
+        settle(chat)
+        if note(message, in: chat) { save(chat) }
+        post(message.id, in: chat)
+    }
+    /// Writes down what has files to send, so that it goes on after the app was closed. Older servers cannot say which parts are missing.
+    private func note(_ message: ChatMessage, in chat: String) -> Bool {
+        guard limits.isNew, sender.job(message.id) == nil, message.media.contains(where: { $0.source == nil }) else { return false }
+        sender.add(ChatJob(chat: chat, message: message, isBig: message.media.contains(where: limits.waits)))
+        return true
     }
 
     func send(_ parcel: Parcel, from names: (ChatMessage) -> String, in chat: String) {
@@ -578,6 +655,7 @@ final class ChatDesk {
 
     func sendAgain(_ id: String, in chat: String) {
         edit(id, in: chat) { $0.state = .sending }
+        if let one = message(id, in: chat), one.seq == nil { _ = note(one, in: chat) }
         post(id, in: chat)
     }
 
@@ -591,6 +669,10 @@ final class ChatDesk {
     }
 
     private func deliver(_ id: String, in chat: String) async {
+        if let job = sender.job(id) {
+            // Others see the large ones already, with the percent on them.
+            return await saying(job.isBig ? nil : job.message.media.first { $0.source == nil }?.kind.doing, in: chat) { await sender.begin(id) }
+        }
         func isWanted() -> ChatMessage? { messages(chat).last { $0.id == id && $0.state == .sending } }
         guard let message = isWanted() else { return }
         do {
@@ -600,19 +682,30 @@ final class ChatDesk {
             // It may have been deleted while its files were on their way.
             guard isWanted() != nil else { return }
             let sent = try await patiently { try await self.workspace.send(message, uploads: uploads, in: chat) }
-            // The server ended it with the message.
-            if said?.chat == chat, said?.what != nil { said = nil }
-            talks[chat]?.confirm(sent)
-            settle(chat)
-            save(chat)
+            keeper.rename(message.media, to: sent.media)
+            arrived(sent, in: chat)
         } catch WorkspaceError.offline {
             waiting.append((id, chat))
-        } catch {
-            edit(id, in: chat) { $0.state = .failed }
-            say(nil, in: chat)
-            save(chat)
-            report(error)
-        }
+        } catch { failed(id, in: chat, error) }
+    }
+    /// The server has it, with its file or before it.
+    func arrived(_ sent: ChatMessage, in chat: String) {
+        // The server ended it with the message.
+        if said?.chat == chat, said?.what != nil { said = nil }
+        talks[chat]?.confirm(sent)
+        settle(chat)
+        save(chat)
+    }
+    func failed(_ id: String, in chat: String, _ error: any Error) {
+        edit(id, in: chat) { $0.state = .failed }
+        say(nil, in: chat)
+        save(chat)
+        report(error)
+    }
+    /// Its file came to the server, and nothing could be made of it.
+    func broken(_ words: String, in chat: String) {
+        person?.tell(words, isProblem: true)
+        Task { await sync(chat) }
     }
 
     private func sendWaiting() {
@@ -633,7 +726,7 @@ final class ChatDesk {
     /// The name under which the server has the whole file.
     private func upload(_ media: ChatMedia) async throws -> String {
         guard let file = URL(string: media.address), file.isFileURL, let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0 else { throw Trouble("This file is not on this phone any more.") }
-        guard size <= media.kind.mostMegabytes << 20 else { throw Trouble("This is larger than \(media.kind.mostMegabytes) MB.") }
+        guard size <= limits.megabytes(media.kind) << 20 else { throw Trouble("The file is larger than \(limits.megabytes(media.kind)) MB.") }
         let name = ChatMessage.newId()
         var offset = 0
         while offset < size {

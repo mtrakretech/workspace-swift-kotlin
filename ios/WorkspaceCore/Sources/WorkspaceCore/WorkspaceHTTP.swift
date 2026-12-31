@@ -434,8 +434,19 @@ public actor WorkspaceHTTP {
     private func json(_ path: String, _ query: [String: String?]) -> URLRequest {
         var request = URLRequest(url: address(path, query))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if path.hasPrefix("workspace/chats") { request.setValue(Self.chatMark.value, forHTTPHeaderField: Self.chatMark.name) }
         return request
     }
+
+    /// A change whose body iOS sends from a file, by itself.
+    public func signed(_ path: String, type: String) async throws -> URLRequest {
+        var request = json(path, [:])
+        request.httpMethod = "POST"
+        for (name, value) in [("Content-Type", type), ("X-CSRF-TOKEN", try await csrf()), ("User-Agent", userAgent)] { request.setValue(value, forHTTPHeaderField: name) }
+        return request
+    }
+    /// The server did not take the token of such a change. The next one asks for a new one.
+    public func forgetToken() { token = nil }
 
     private func send(_ original: URLRequest, afterCheck: Bool = false) async throws -> Answer {
         if Kept.mode == .replaying { throw WorkspaceError.offline }

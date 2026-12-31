@@ -8,6 +8,18 @@ struct BubbleActions {
     var openReply: (String) -> Void = { _ in }
     var openMedia: (ChatMedia) -> Void = { _ in }
     var openSpot: (ChatSpot) -> Void = { _ in }
+    /// Takes back a message whose file is still on its way.
+    var cancel: () -> Void = {}
+}
+
+/// A file that others see before it is on the server.
+struct ChatWay {
+    var percent: Int
+    var isBroken = false
+    /// Only the sender can stop it.
+    var cancel: (() -> Void)?
+    /// All of it is there, and the server prepares it.
+    var isDone: Bool { percent >= 100 }
 }
 
 struct ChatBubble: View {
@@ -26,6 +38,11 @@ struct ChatBubble: View {
     private var others: [ChatMedia] { message.media.filter { !$0.isSeen } }
     /// Pictures alone fill the whole bubble, and the time stands on them.
     private var isBare: Bool { !seen.isEmpty && others.isEmpty && message.text.isEmpty && message.reactions.isEmpty }
+    private var way: ChatWay? {
+        let mine = isMine ? ChatSender.shared.percents[message.id] : nil, there = message.media.first { $0.waiting != nil }?.waiting
+        guard let percent = mine ?? there else { return nil }
+        return ChatWay(percent: percent, isBroken: percent < 0, cancel: isMine ? actions.cancel : nil)
+    }
     private var hasTimeInWords: Bool { !message.text.isEmpty && message.reactions.isEmpty }
     private var hasHead: Bool { (isFirst && !isMine) || message.forwardedFrom != nil || quoted != nil }
 
@@ -55,7 +72,7 @@ struct ChatBubble: View {
                 }
                 .padding(.horizontal, 16).padding(.top, 11)
             }
-            if !seen.isEmpty { ChatMosaic(media: seen, wide: Self.wide, open: actions.openMedia) }
+            if !seen.isEmpty { ChatMosaic(media: seen, wide: Self.wide, way: way, open: actions.openMedia) }
             if !others.isEmpty || message.poll != nil || message.spot != nil || message.card != nil { things }
             if !message.text.isEmpty { words }
             if !hasTimeInWords, !isBare { foot }
@@ -162,7 +179,7 @@ struct ChatBubble: View {
     private var things: some View {
         HugStack(spacing: 8) {
             ForEach(others) { one in
-                if one.kind == .voice { VoiceRow(media: one, player: player) } else { FileRow(media: one, player: player) { actions.openMedia(one) } }
+                if one.kind == .voice { VoiceRow(media: one, player: player) } else { FileRow(media: one, player: player, way: way) { actions.openMedia(one) } }
             }
             if let poll = message.poll { PollView(poll: poll, chat: chat, me: me, vote: actions.vote).frame(width: Self.wide - 32) }
             if let spot = message.spot {
@@ -223,6 +240,7 @@ enum ChatText {
 private struct ChatMosaic: View {
     var media: [ChatMedia]
     var wide: CGFloat
+    var way: ChatWay?
     var open: (ChatMedia) -> Void
 
     private var rows: [[ChatMedia]] {
@@ -252,15 +270,59 @@ private struct ChatMosaic: View {
             open(one)
         } label: {
             ChatPicture(address: one.preview ?? one.address)
-                .overlay { if one.kind == .video { Image(systemName: "play.fill").font(.system(size: 19)).frame(width: 48, height: 48).background(.black.opacity(0.45), in: .circle) } }
-                .overlay(alignment: .topLeading) {
-                    if one.kind == .video, let seconds = one.seconds {
-                        Text(ChatWords.length(seconds)).font(.viola(12, .medium)).padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.5), in: .capsule).padding(6)
-                    }
-                }
+                .overlay { if way != nil { Color.black.opacity(0.35) } else if one.kind == .video { Image(systemName: "play.fill").font(.system(size: 19)).frame(width: 48, height: 48).background(.black.opacity(0.45), in: .circle) } }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(one.kind == .video ? "Video" : "Photo")
+        .overlay(alignment: .topLeading) {
+            if one.kind == .video {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let seconds = one.seconds { Text(ChatWords.length(seconds)).font(.viola(12, .medium)).padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.5), in: .capsule).allowsHitTesting(false) }
+                    if way == nil { BringKey(media: one) }
+                }.padding(6)
+            }
+        }
+        .overlay { if let way { WaySign(way: way) } }
+    }
+}
+
+/// How far a photo or video is on its way to the server, over its preview.
+private struct WaySign: View {
+    var way: ChatWay
+    var body: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle().fill(.black.opacity(0.45))
+                if way.isBroken { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 24)) } else {
+                    ChatRing(percent: way.percent, size: 64, line: 4)
+                    Text("\(way.percent)%").font(.viola(15, .semibold)).monospacedDigit().contentTransition(.numericText())
+                }
+            }.frame(width: 64, height: 64).allowsHitTesting(false).accessibilityElement(children: .ignore).accessibilityLabel(way.isBroken ? "Could not be prepared" : "On its way, \(way.percent) percent")
+            if way.isBroken { label("Could not be prepared") } else if way.isDone { label("Getting ready") } else if let cancel = way.cancel { Button { cancel() } label: { label("Cancel") }.buttonStyle(.press) }
+        }.foregroundStyle(.white)
+    }
+    private func label(_ words: String) -> some View { Text(words).font(.viola(13, .semibold)).padding(.horizontal, 14).frame(height: 30).background(.black.opacity(0.5), in: .capsule).contentShape(.capsule) }
+}
+
+/// A video that is not on this phone: how large it is, and while it comes how far it is. It plays without this too.
+private struct BringKey: View {
+    var media: ChatMedia
+    @Environment(SignedIn.self) private var person: SignedIn?
+    var body: some View {
+        let keeper = ChatKeeper.shared, coming = keeper.coming[media.key]
+        if !keeper.isHere(media), media.bytes > 0 {
+            Button {
+                do { try keeper.press(media) } catch { person?.tell(error.localizedDescription, isProblem: true) }
+            } label: {
+                HStack(spacing: 4) {
+                    if coming == nil { Image(systemName: "arrow.down").font(.system(size: 10, weight: .bold)) }
+                    Text(coming.map { "\($0.percent)%" } ?? ChatWords.size(media.bytes)).font(.viola(12, .medium)).monospacedDigit().contentTransition(.numericText())
+                    if coming != nil { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
+                }
+                // The finger has more room than the eye sees.
+                .foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 3).background(.black.opacity(0.5), in: .capsule).padding(.trailing, 12).padding(.bottom, 12).contentShape(.rect)
+            }.buttonStyle(.plain).accessibilityLabel(coming.map { "Stop the download, \($0.percent) percent" } ?? "Download, \(ChatWords.size(media.bytes))")
+        }
     }
 }
 
@@ -288,29 +350,48 @@ struct VoiceRow: View {
 struct FileRow: View {
     var media: ChatMedia
     var player: ChatPlayer?
+    var way: ChatWay?
     var open: () -> Void
 
     var body: some View {
-        let song = media.kind == .music ? player : nil, isOn = song?.playing == media.id
+        let song = media.kind == .music && way == nil ? player : nil, isOn = song?.playing == media.id
+        // A song comes only for whoever pressed it. Its key plays, also while the phone brings it by itself.
+        let keeper = ChatKeeper.shared, coming = song == nil || isOn && song?.isLoading == true ? keeper.coming[media.key] : nil
         HStack(spacing: 11) {
             Button {
-                if let song { song.press(media) } else { open() }
+                if coming != nil { keeper.cancel(media) } else if let song { song.press(media) } else { open() }
             } label: {
-                if let song { SoundKey(player: song, isOn: isOn) } else {
-                    Image(systemName: "arrow.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Look.onCream).frame(width: 46, height: 46).background(Look.cream, in: .circle)
+                if let way {
+                    ZStack {
+                        if way.isBroken { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 20)) } else {
+                            ChatRing(percent: way.percent, size: 46, line: 3.5, track: 0.22)
+                            Text("\(way.percent)").font(.viola(12, .semibold)).monospacedDigit().contentTransition(.numericText())
+                        }
+                    }.foregroundStyle(.white).frame(width: 46, height: 46)
+                } else if let coming {
+                    ZStack { ChatRing(percent: coming.percent, size: 46, line: 3.5, track: 0.22); Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(.white) }.contentShape(.circle)
+                } else if let song { SoundKey(player: song, isOn: isOn) } else {
+                    Image(systemName: keeper.isHere(media) ? "doc.fill" : "arrow.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Look.onCream).frame(width: 46, height: 46).background(Look.cream, in: .circle)
                 }
             }
-            .buttonStyle(.press).accessibilityHidden(song == nil).accessibilityLabel(isOn && song?.isPaused == false ? "Pause" : "Play")
+            .buttonStyle(.press).accessibilityHidden(song == nil && coming == nil).accessibilityLabel(coming != nil ? "Stop the download" : isOn && song?.isPaused == false ? "Pause" : "Play")
             VStack(alignment: .leading, spacing: isOn ? 0 : 2) {
                 Text(media.name.sided).font(.strong).foregroundStyle(Look.cream).lineLimit(1).truncationMode(.middle).frame(maxWidth: 190, alignment: .leading)
-                if let song, isOn {
+                if let way {
+                    HStack(spacing: 10) {
+                        Text(way.isBroken ? "Could not be prepared" : way.isDone ? "Getting ready" : "On its way • \(ChatWords.size(media.bytes))").font(.note).foregroundStyle(ChatLook.soft)
+                        if !way.isBroken, !way.isDone, let cancel = way.cancel { Button { cancel() } label: { Text("Cancel").font(.viola(13, .semibold)).foregroundStyle(Look.cream).padding(.vertical, 6).contentShape(.rect) }.buttonStyle(.press) }
+                    }
+                } else if let coming {
+                    Text("\(coming.percent)% of \(ChatWords.size(media.bytes))").font(.note).monospacedDigit().foregroundStyle(ChatLook.soft)
+                } else if let song, isOn {
                     SoundTrack(media: media, player: song)
                     Text("\(ChatWords.length(song.length * song.part)) of \(ChatWords.length(song.length))").font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
                 } else {
                     Text(ChatWords.size(media.bytes)).font(.note).foregroundStyle(ChatLook.soft)
                 }
             }
-            .contentShape(.rect).onTapGesture { if isOn { return }; if let song { song.press(media) } else { open() } }.accessibilityAddTraits(song == nil ? .isButton : [])
+            .contentShape(.rect).onTapGesture { if isOn { return }; if coming != nil { keeper.cancel(media) } else if let song { song.press(media) } else { open() } }.accessibilityAddTraits(song == nil ? .isButton : [])
         }
         .animation(.snappy(duration: 0.25), value: isOn)
     }

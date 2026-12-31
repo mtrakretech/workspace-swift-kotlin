@@ -95,8 +95,6 @@ public struct Chat: Codable, Sendable, Hashable, Identifiable {
 public struct ChatMedia: Codable, Sendable, Hashable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case photo, video, voice, music, file
-        /// What the server takes of one file.
-        public var mostMegabytes: Int { switch self { case .photo: 30; case .video: 300; case .voice: 20; case .music: 50; case .file: 100 } }
     }
     public var id: String
     public var kind: Kind
@@ -112,6 +110,8 @@ public struct ChatMedia: Codable, Sendable, Hashable, Identifiable {
     public var wave: [Int]
     /// The file of the server that this one shows or is a copy of. Sent on, it needs no upload.
     public var source: String?
+    /// How many percent of it the server has while it is still on its way there. Below nothing it could not be prepared.
+    public var waiting: Int?
     /// The addresses of the server, while the file of this phone is still shown.
     var there: [String?]?
 

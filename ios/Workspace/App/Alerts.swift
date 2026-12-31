@@ -42,6 +42,11 @@ final class PhoneEvents: NSObject, UIApplicationDelegate {
         }
     }
 
+    /// Parts of a chat's file went out while the app was closed.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession name: String, completionHandler: @escaping () -> Void) {
+        if name == ChatSender.name { ChatSender.shared.woken(completionHandler) } else { completionHandler() }
+    }
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { Alerts.shared.got(token) }
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) { Alerts.shared.failed(error) }
 }

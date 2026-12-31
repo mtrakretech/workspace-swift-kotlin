@@ -163,7 +163,7 @@ struct ChatInfoView: View {
                             Text(desk.name(of: one.message, in: chat).sided).font(.viola(14, .semibold)).foregroundStyle(one.message.from.map(ChatLook.name) ?? Look.cream)
                             Text(ChatWords.moment(one.message.at)).font(.viola(13)).foregroundStyle(ChatLook.soft)
                         }.lineLimit(1)
-                        if one.media.kind == .voice { VoiceRow(media: one.media, player: player) } else { FileRow(media: one.media, player: player) { opener.open(one.media, among: all.map(\.media), person: person, player: player) } }
+                        if one.media.kind == .voice { VoiceRow(media: one.media, player: player) } else { FileRow(media: one.media, player: player, way: one.media.waiting.map { ChatWay(percent: $0, isBroken: one.media.isBroken) }) { opener.open(one.media, among: all.map(\.media), person: person, player: player) } }
                     }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16).chatCard().padding(.horizontal, 16)

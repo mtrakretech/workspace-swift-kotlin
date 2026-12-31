@@ -279,7 +279,7 @@ struct ChatRoomView: View {
                         var link = URLComponents(string: "https://maps.apple.com/")!
                         link.queryItems = [URLQueryItem(name: "ll", value: "\(spot.latitude),\(spot.longitude)"), URLQueryItem(name: "q", value: spot.name.ifEmpty("Location"))]
                         if let url = link.url { UIApplication.shared.open(url) }
-                    }),
+                    }, cancel: { withAnimation(.snappy) { desk.delete([one.id], in: id) } }),
                 canReply: chat.may(.send, desk.me) && one.state == .sent, sendAgain: { withAnimation(.snappy) { desk.sendAgain(one.id, in: id) } }, reply: { draft.reply(to: one) },
                 second: stay, heart: { heart(one) },
                 seen: { frame in
@@ -378,28 +378,28 @@ struct ChatRoomView: View {
         case .copy: UIPasteboard.general.string = one.text
         case .edit: draft.edit(one)
         case .pin: withAnimation(.snappy) { desk.pin(one, in: id) }
-        case .forward: forwarded = Forwarded(messages: [one])
+        case .forward: beginForward([one])
         case .delete: isDeleting = [one.id]
         case .select: withAnimation(.snappy) { chosen = [one.id] }
         case .save:
             Task {
                 do {
                     for photo in one.media where photo.kind == .photo {
-                        if let data = await ChatPicture.load(photo.address, side: 4000)?.jpegData(compressionQuality: 0.95) { try await PhotoAlbum.add(photo: data) }
+                        if let data = await ChatPicture.load(ChatKeeper.shared.place(photo)?.absoluteString ?? photo.online, side: 4000)?.jpegData(compressionQuality: 0.95) { try await PhotoAlbum.add(photo: data) }
                     }
                     for film in one.media where film.kind == .video {
-                        guard let url = URL(string: film.address, relativeTo: AppModel.site)?.absoluteURL else { continue }
-                        if url.isFileURL { try await PhotoAlbum.add(film: url); continue }
-                        let file = try await Downloads.file(url, named: (film.name as NSString).pathExtension.isEmpty ? "video.mp4" : film.name)
-                        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
-                        try await PhotoAlbum.add(film: file)
+                        try await PhotoAlbum.add(film: try await ChatKeeper.shared.bring(film))
                     }
                     person.tell("Saved to your photos.")
-                } catch { person.tell(one.media.contains { $0.kind == .video } ? "The video could not be saved." : "The picture could not be saved.", isProblem: true) }
+                } catch is CancellationError {} catch let trouble as Trouble { person.tell(trouble.localizedDescription, isProblem: true) } catch { person.tell(one.media.contains { $0.kind == .video } ? "The video could not be saved." : "The picture could not be saved.", isProblem: true) }
             }
         }
     }
 
+    private func beginForward(_ messages: [ChatMessage]) {
+        guard !messages.contains(where: \.isWaiting) else { return person.tell("This file is still on its way.") }
+        forwarded = Forwarded(messages: messages)
+    }
     private func forward(_ messages: [ChatMessage], to chats: [String], from chat: Chat) {
         // The names are written down here, as the people of this chat may be unknown in the other one.
         let parcel = ChatDesk.Parcel(
@@ -499,7 +499,7 @@ struct ChatRoomView: View {
                 GlassCircle(title: "Delete", icon: "trash", isClear: true) { isDeleting = chosen }
                     .disabled(picked.isEmpty || !(chat.may(.manage, desk.me) || picked.allSatisfy { $0.from == desk.me }))
                 Spacer()
-                GlassCircle(title: "Forward", icon: "arrowshape.turn.up.right", isClear: true) { forwarded = Forwarded(messages: picked) }.disabled(picked.isEmpty)
+                GlassCircle(title: "Forward", icon: "arrowshape.turn.up.right", isClear: true) { beginForward(picked) }.disabled(picked.isEmpty)
             }
             .padding(.horizontal, 20).padding(.bottom, 8).transition(.move(edge: .bottom).combined(with: .opacity))
         } else if search == nil {

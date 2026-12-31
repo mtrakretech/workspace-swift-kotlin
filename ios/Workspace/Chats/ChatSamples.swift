@@ -75,7 +75,30 @@ struct ChatSamples {
         list.choose(1, by: aram.id)
         talks["shoot"] = [say(nil, "\(account.name) made the group", 2000), say(aram, "", 1990) { $0.poll = list }, say(karo, "I bring the lights", 1700)]
         shoot.about = "One day only"
-        chats = [team, cedar, nova, rona, shoot]
+        func film(_ name: String, _ mega: Int, _ seconds: Double, _ waiting: Int?) -> ChatMedia {
+            var one = ChatMedia(kind: .video, address: "sample:\(name)", name: "\(name).mov", bytes: mega << 20, width: 1600, height: 1000, seconds: seconds)
+            one.waiting = waiting
+            return one
+        }
+        func file(_ kind: ChatMedia.Kind, _ name: String, _ mega: Int, _ waiting: Int?) -> ChatMedia {
+            var one = ChatMedia(kind: kind, address: "sample:file", name: name, bytes: mega << 20)
+            one.waiting = waiting
+            return one
+        }
+        let here = file(.file, "Script.pdf", 3, nil), coming = file(.file, "Raw-sound.zip", 240, nil), offer = film("coffee", 340, 95, nil), half = film("poster", 180, 40, nil)
+        let files = Chat(id: "files", kind: .group, name: "Big files", people: [mine, aram, karo])
+        talks["files"] = [
+            say(aram, "", 58) { $0.media = [offer] }, say(aram, "", 57) { $0.media = [half] }, say(aram, "", 56) { $0.media = [here] }, say(aram, "", 55) { $0.media = [coming] },
+            say(aram, "", 50) { $0.media = [file(.file, "Photos.zip", 610, 100)] }, say(mine, "", 48) { $0.media = [file(.file, "Project.zip", 340, 25)] },
+            say(aram, "The whole film", 40) { $0.media = [film("street", 900, 312, 62)] }, say(mine, "", 30) { $0.media = [film("sunset", 340, 48, 40)] }
+        ]
+        chats = [team, cedar, nova, rona, shoot, files]
+        var shelf = ChatShelf()
+        for (place, one) in [("team", ChatMedia.Kind.photo, 640), ("team", .video, 1210), ("cedar", .video, 420), ("cedar", .photo, 96), ("nova", .voice, 22), ("rona", .file, 180)].enumerated() {
+            shelf.add(ChatShelf.File(id: "sample-\(place)", path: "x", chat: one.0, kind: one.1, bytes: one.2 << 20, opened: .now))
+        }
+        shelf.add(ChatShelf.File(id: here.key, path: "x", chat: "shoot", kind: .file, bytes: here.bytes, opened: .now))
+        ChatKeeper.shared.pretend(shelf, coming: [coming.key: 40, half.key: 12])
     }
 
     /// Drawn here, so no picture is asked for anywhere.

@@ -114,6 +114,15 @@ nonisolated enum ChatFiles {
         return try handle.read(upToCount: most) ?? Data()
     }
 
+    @concurrent static func write(_ data: Data, to file: URL) async throws { try data.write(to: file, options: .completeFileProtectionUntilFirstUserAuthentication) }
+
+    /// A small picture of it, which others see while the file is on its way.
+    @concurrent static func poster(of media: ChatMedia) async -> Data? {
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 720]
+        guard let file = URL(string: media.preview ?? media.address), file.isFileURL, let source = CGImageSourceCreateWithURL(file as CFURL, nil), let small = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: small).jpegData(compressionQuality: 0.8)
+    }
+
     @concurrent static func photo(_ picture: UIImage, name: String = "photo.jpg") async -> ChatMedia? {
         let file = new(name)
         guard let data = picture.jpegData(compressionQuality: 0.86), (try? data.write(to: file)) != nil else { return nil }

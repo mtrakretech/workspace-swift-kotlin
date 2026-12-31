@@ -87,10 +87,7 @@ public struct ChatTalk: Codable, Sendable, Equatable {
         if talk.messages.count > 80 { (talk.messages, talk.hasMore) = (Array(talk.messages.suffix(80)), true) }
         for place in talk.messages.indices {
             if talk.messages[place].state == .sending { talk.messages[place].state = .failed }
-            for file in talk.messages[place].media.indices {
-                guard let there = talk.messages[place].media[file].there, let address = there.first ?? nil else { continue }
-                (talk.messages[place].media[file].address, talk.messages[place].media[file].preview, talk.messages[place].media[file].there) = (address, there.last ?? nil, nil)
-            }
+            for file in talk.messages[place].media.indices { talk.messages[place].media[file].goOnline() }
         }
         return talk
     }
@@ -131,7 +128,7 @@ public struct ChatDay: Sendable, Hashable {
 }
 
 public struct ChatList: Sendable {
-    public var chats: [Chat], people: [ChatPerson]
+    public var chats: [Chat], people: [ChatPerson], limits = ChatLimits()
 }
 
 // MARK: The words of the server
@@ -155,6 +152,8 @@ extension ChatMessage {
         guard let before else { return self }
         var one = self
         one.seen = before.seen
+        // Its file did not get through. The server only sees that nothing comes.
+        if before.state == .failed, isWaiting { one.state = .failed }
         if media.count == before.media.count {
             for (place, old) in before.media.enumerated() where old.address.hasPrefix("file:") {
                 one.media[place].there = [media[place].address, media[place].preview]
@@ -170,7 +169,7 @@ extension ChatMessage {
     }
 
     fileprivate struct Wire: Decodable {
-        struct File: Decodable { var id: String, kind: String, address: String, preview: String?, name: String?, bytes: Int?, width: Int?, height: Int?, seconds: Double?, wave: [Int]? }
+        struct File: Decodable { var id: String, kind: String, address: String, preview: String?, name: String?, bytes: Int?, width: Int?, height: Int?, seconds: Double?, wave: [Int]?, waiting: Int? }
         var id: String, seq: Int, from: Int?, author: String?, text: String, at: Double, media: [File], poll: ChatPoll?, spot: ChatSpot?, replyTo: String?, forwardedFrom: String?
         var reactions: [ChatReaction.Wire], isEdited: Bool, isPinned: Bool
 
@@ -182,7 +181,7 @@ extension ChatMessage {
                 var made = ChatMedia(
                     id: file.id, kind: ChatMedia.Kind(rawValue: file.kind) ?? .file, address: full(file.address, site) ?? "", preview: full(file.preview, site), name: file.name ?? "", bytes: file.bytes ?? 0, width: file.width, height: file.height,
                     seconds: file.seconds, wave: file.wave ?? [])
-                made.source = file.id
+                (made.source, made.waiting) = (file.id, file.waiting)
                 return made
             }
             return one
@@ -236,12 +235,13 @@ extension ChatList {
         }
         /// One that cannot be read is left out, and the others stay.
         private struct Try: Decodable { var row: Row?; init(from decoder: any Decoder) throws { row = try? Row(from: decoder) } }
-        private enum Key: CodingKey { case chats, people }
-        fileprivate var chats: [Row], people: [ChatPerson.Wire]
+        private enum Key: CodingKey { case chats, people, files }
+        fileprivate var chats: [Row], people: [ChatPerson.Wire], files: ChatLimits.Wire?
         public init(from decoder: any Decoder) throws {
             let box = try decoder.container(keyedBy: Key.self)
             chats = try box.decode([Try].self, forKey: .chats).compactMap(\.row)
             people = try box.decode([ChatPerson.Wire].self, forKey: .people)
+            files = try? box.decode(ChatLimits.Wire.self, forKey: .files)
         }
         public func at(_ site: URL) -> ChatList {
             ChatList(
@@ -250,7 +250,7 @@ extension ChatList {
                     (chat.about, chat.photo, chat.clientId, chat.rules, chat.last, chat.unread, chat.revision) = (row.about, full(row.photo, site), row.clientId, row.rules, row.last?.message(site), row.unread, row.revision)
                     (chat.isMarkedUnread, chat.isPinned, chat.isMuted, chat.isArchived, chat.pinned) = (row.isMarkedUnread, row.isPinned, row.isMuted, row.isArchived, row.pinned.map { $0.message(site) })
                     return chat
-                }, people: people.map { $0.person(site) })
+                }, people: people.map { $0.person(site) }, limits: files.map(ChatLimits.init) ?? ChatLimits())
         }
     }
 }
@@ -316,10 +316,7 @@ extension Workspace {
 
     /// One part of a file. The same part may be sent again.
     public func sendChatPart(_ upload: String, offset: Int, size: Int, _ data: Data) async throws {
-        var form = FormBody()
-        for (name, value) in [("upload", upload), ("offset", "\(offset)"), ("size", "\(size)")] { form.add(name, value) }
-        form.add("file", file: data, named: "part", type: "application/octet-stream")
-        try await http.post("workspace/chats/upload", form: form)
+        try await http.post("workspace/chats/upload", form: Self.chatForm(upload, offset: offset, size: size, data))
     }
     /// The message as the server has it now.
     public func send(_ message: ChatMessage, uploads: [String: String], in chat: String) async throws -> ChatMessage {

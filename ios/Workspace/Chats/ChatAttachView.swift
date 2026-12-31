@@ -230,7 +230,7 @@ private struct FilePart: View {
     @State private var isPicking = false
 
     var body: some View {
-        let before = person.chats.messages(chat.id).reversed().flatMap { one in one.media.filter { [.file, .music].contains($0.kind) }.map { ($0, one.at) } }
+        let before = person.chats.messages(chat.id).reversed().flatMap { one in one.media.filter { [.file, .music].contains($0.kind) && $0.waiting == nil && $0.source != nil }.map { ($0, one.at) } }
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 8) { key("Choose a file", "folder.fill") { isPicking = true }; key("From the gallery", "photo.fill", pickPhotos) }

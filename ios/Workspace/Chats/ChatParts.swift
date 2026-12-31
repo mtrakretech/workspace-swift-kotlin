@@ -177,31 +177,50 @@ final class ChatOpener {
     struct Viewed: Identifiable { let id = UUID(); var pictures: [PictureViewer.Picture]; var place: Int; var about: [PictureViewer.About?] }
     var viewed: Viewed?
     var previewed: URL?
+    /// The server could not give it now, and what tries it again.
+    struct Refusal { var words: String; var again: () -> Void }
+    var refusal: Refusal?
 
     func open(_ media: ChatMedia, among all: [ChatMedia], person: SignedIn, player: ChatPlayer) {
+        let keeper = ChatKeeper.shared, mine = keeper.place(media)
+        if media.waiting != nil, mine == nil { return person.tell(media.isBroken ? "This file could not be prepared." : "This file is still on its way.") }
+        func refused(_ error: any Error) {
+            if error is CancellationError { return }
+            if error.localizedDescription != ChatLoad.unavailable { return person.tell(error.localizedDescription, isProblem: true) }
+            refusal = Refusal(words: error.localizedDescription) { [weak self] in self?.open(media, among: all, person: person, player: player) }
+        }
         Task {
             switch media.kind {
             case .photo:
                 // The page opens at once, and each picture comes into its own place. Those of this phone are read side by side.
-                let photos = all.filter { $0.kind == .photo }, loads = photos.map { one in ChatPicture.isHere(one.address) ? Task { await ChatPicture.load(one.address, side: 2200) } : nil }
+                // A very large one is only shown from the phone.
+                if mine == nil, media.bytes > 14 << 20 { do { _ = try await keeper.bring(media) } catch { return refused(error) } }
+                let photos = all.filter { $0.kind == .photo }, addresses = photos.map { keeper.place($0)?.absoluteString ?? $0.online }
+                let loads = addresses.map { one in ChatPicture.isHere(one) ? Task { await ChatPicture.load(one, side: 2200) } : nil }
+                keeper.opened(media)
+                keeper.wish(photos)
                 var pictures: [PictureViewer.Picture] = [], about: [PictureViewer.About?] = [], place = 0
-                for (one, load) in zip(photos, loads) {
-                    var shown = PictureViewer.Picture.address(one.address)
+                for ((one, address), load) in zip(zip(photos, addresses), loads) {
+                    var shown = PictureViewer.Picture.address(address)
                     if let load { guard let picture = await load.value else { continue }; shown = .image(picture) }
                     if one.id == media.id { place = pictures.count }
                     pictures.append(shown)
                     about.append(person.chats.sender(of: one).map { PictureViewer.About(name: $0.name, words: ChatWords.moment($0.at)) })
                 }
                 if pictures.isEmpty { person.tell("This picture could not be opened.", isProblem: true) } else { viewed = Viewed(pictures: pictures, place: place, about: about) }
-            case .video: if let url = person.workspace.http.resolve(media.address) ?? URL(string: media.address) {
-                let about = person.chats.sender(of: media)
-                FilmRoom.show(url.isFileURL ? AVURLAsset(url: url) : StoryPlayer.asset(url), title: about?.name ?? "", words: about.map { ChatWords.moment($0.at) } ?? "") { person.tell("This video could not be played.", isProblem: true) }
-            }
+            case .video:
+                guard let url = mine ?? person.workspace.http.resolve(media.online) else { return }
+                let about = person.chats.sender(of: media), isHere = url.isFileURL, coming = isHere ? nil : keeper.film(media)
+                // On a full phone it only passes through.
+                FilmRoom.show(isHere ? AVURLAsset(url: url) : coming?.film ?? StoryPlayer.asset(url), title: about?.name ?? "", words: about.map { ChatWords.moment($0.at) } ?? "", hold: coming?.hold) {
+                    if isHere { person.tell("This video could not be played.", isProblem: true) } else { refused(Trouble(ChatLoad.unavailable)) }
+                }
+                keeper.watched = media.key
+                keeper.opened(media)
             case .voice, .music: player.press(media)
             case .file:
-                if let url = URL(string: media.address), url.isFileURL { previewed = url; return }
-                guard !media.address.hasPrefix("sample:"), let url = person.workspace.http.resolve(media.address) else { return person.tell("This is only a sample file.") }
-                do { previewed = try await Downloads.file(url, named: media.name) } catch { person.tell("This file could not be opened.", isProblem: true) }
+                guard !media.address.hasPrefix("sample:") else { return person.tell("This is only a sample file.") }
+                do { previewed = try await keeper.bring(media) } catch { refused(error) }
             }
         }
     }
@@ -213,6 +232,23 @@ struct ChatOpening: ViewModifier {
         content
             .appCover(item: $opener.viewed) { PictureViewer(pictures: $0.pictures, shown: $0.place, about: $0.about) }
             .quickLookPreview($opener.previewed)
+            .alert(opener.refusal?.words ?? "", isPresented: Binding { opener.refusal != nil } set: { if !$0 { opener.refusal = nil } }, presenting: opener.refusal) { one in
+                Button("Try again") { one.again() }
+                Button("Close", role: .cancel) {}
+            }
+    }
+}
+
+/// How much of a file is there: a ring that fills from the top.
+struct ChatRing: View {
+    var percent: Int
+    var size: CGFloat
+    var line: CGFloat
+    var track = 0.25
+    var body: some View {
+        Circle().stroke(.white.opacity(track), lineWidth: line)
+            .overlay { Circle().trim(from: 0, to: Double(min(100, max(0, percent))) / 100).stroke(Look.cream, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90)).opacity(percent > 0 ? 1 : 0) }
+            .padding(line / 2).frame(width: size, height: size).animation(.smooth(duration: 0.4), value: percent)
     }
 }
 

@@ -185,6 +185,7 @@ enum Demo {
             "alert-sounds": (.profile, [.alerts, .alertSounds]), "reminder-card": (.profile, [.alerts]), "my-reminders": (.profile, [.myReminders]),
             "story-archive": (.profile, [.storyArchive]), "clock": (.tools, [.clock]), "clock-form": (.tools, [.clock]), "clock-time": (.tools, [.clock]), "work-totals": (.tools, [.workTime, .workTotals]),
             "spaces": (.calendar, [.spaces]), "board": (.calendar, [.spaces, .space(id: 4, name: "January ideas")]), "assistant": (.chats, [.violaAI]),
+            "chats": (.chats, []), "chat-files": (.chats, [.chat(id: "files")]),
             "assistant-talk": (.chats, [.violaAI]), "assistant-notes": (.chats, [.violaAI, .assistantNotes]),
             "assistant-admin": (.chats, [.violaAI, .assistantAdmin]), "assistant-models": (.chats, [.violaAI, .assistantAdmin, .assistantPart(.models)]),
             "assistant-use": (.chats, [.violaAI, .assistantAdmin, .assistantPart(.use)]),
@@ -299,6 +300,7 @@ private nonisolated struct DemoTransport: Transport {
         case _ where path.hasSuffix("workspace/session"): return text(session)
         // Put such a file into a copy of the fixtures to try the card about a new version. Without it there is no answer.
         case _ where path.hasSuffix("app-versions.json"): return try file("app-versions")
+        case _ where path.hasSuffix("workspace/chats/storage"): return text("{\"people\":[\((1 ... 60).map { "{\"id\":\($0),\"gb\":\($0.isMultiple(of: 2) ? 120 : 50)}" }.joined(separator: ","))]}")
         case _ where path.hasSuffix("workspace/csrf"): return text(#"{"token":"demo"}"#)
         case _ where path.hasSuffix("/dashboard"): return try page("dashboard", days: "ios-home-days")
         case _ where path.hasSuffix("/calendar"): return try page("ios-calendar")

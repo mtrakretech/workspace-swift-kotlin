@@ -213,6 +213,8 @@ final class AppModel {
     private func forget() {
         Ahead.stop()
         ChatPlayer.forget()
+        ChatSender.shared.forget()
+        ChatKeeper.shared.forget()
         answers.clear()
         Pictures.shared.clear()
         SiteIcons.shared.clear()
