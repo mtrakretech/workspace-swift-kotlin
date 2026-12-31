@@ -101,7 +101,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
     fun stop() { navigator.isChoosingChats = false; chosen = emptySet() }
     BackHandler(isChoosing) { stop() }
     BackHandler(isSearch && !isChoosing) { isSearch = false; words = "" }
-    DisposableEffect(Unit) { onDispose { navigator.isChoosingChats = false } }
+    DisposableEffect(Unit) { desk.isListed = true; desk.lookWhoIsDoing(); onDispose { desk.isListed = false; navigator.isChoosingChats = false } }
     LaunchedEffect(tab) {
         if (tab == shownTab) return@LaunchedEffect
         light.animateTo(0f, tween(140))
@@ -158,7 +158,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                     }
                 }
             }
-            LazyColumn(Modifier.fillMaxSize().graphicsLayer { alpha = light.value }, contentPadding = PaddingValues(bottom = LocalRoom.current.calculateBottomPadding() + 20.dp)) {
+            LazyColumn(Modifier.fillMaxSize().tapHidesKeyboard().graphicsLayer { alpha = light.value }, contentPadding = PaddingValues(bottom = LocalRoom.current.calculateBottomPadding() + 20.dp)) {
                 itemsIndexed(shown, { _, one -> one.id }, { _, _ -> "card" }) { place, chat ->
                     val pins = shown.takeWhile { it.isPinned }.map { it.id }
                     SwipeCard(
@@ -166,7 +166,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                         Modifier.animateItem().graphicsLayer { translationY = (1 - rise.value) * (62 + minOf(place, 6) * 34).dp.toPx() },
                     ) {
                         ChatCard(
-                            chat, desk.draft(chat.id), desk.me, place, isLast = place == shown.lastIndex, isApart = rise.value < 1f, isChosen = if (isChoosing) chat.id in chosen else null,
+                            chat, desk.draft(chat.id), desk.me, place, isLast = place == shown.lastIndex, isApart = rise.value < 1f, isChosen = if (isChoosing) chat.id in chosen else null, doing = desk.doing(chat),
                             onMove = if (isChoosing && chat.isPinned && pins.size > 1 && words.isBlank()) ({ by -> val to = place + by; if (to in pins.indices) { view.tick(); desk.movePinned(place, to, pins) } }) else null,
                         ) { if (isChoosing) chosen = if (chat.id in chosen) chosen - chat.id else chosen + chat.id else if (open != null) open = null else { view.tick(); navigator.chat(chat.id) } }
                     }
@@ -280,7 +280,7 @@ private fun SwipeKey(words: String, icon: ImageVector, color: Color, onClick: ()
 
 /** A chat on its card. The card under it looks out behind the round corners of the next one. */
 @Composable
-internal fun ChatCard(chat: Chat, draft: String, me: Int, place: Int, isLast: Boolean, isApart: Boolean = false, isChosen: Boolean? = null, onMove: ((Int) -> Unit)? = null, onClick: () -> Unit) {
+internal fun ChatCard(chat: Chat, draft: String, me: Int, place: Int, isLast: Boolean, isApart: Boolean = false, isChosen: Boolean? = null, doing: String? = null, onMove: ((Int) -> Unit)? = null, onClick: () -> Unit) {
     val isAlone = isLast || isChosen != null || isApart
     Column(
         Modifier.fillMaxWidth().heightIn(min = 172.dp).drawBehind {
@@ -299,7 +299,7 @@ internal fun ChatCard(chat: Chat, draft: String, me: Int, place: Int, isLast: Bo
         }
         Spacer(Modifier.heightIn(min = 14.dp))
         Row(Modifier.heightIn(min = 22.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            ChatPreview(chat, draft, me, Modifier.weight(1f))
+            ChatPreview(chat, draft, me, Modifier.weight(1f), doing)
             chat.last?.let { last ->
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (last.from == me) Ticks(last, ChatLook.soft)

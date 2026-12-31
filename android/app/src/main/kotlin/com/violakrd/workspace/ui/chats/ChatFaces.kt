@@ -1,18 +1,32 @@
 package com.violakrd.workspace.ui.chats
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +43,8 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaLogo
 import com.violakrd.workspace.ui.theme.Words
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** The picture of a chat. A client's logo stands whole inside its circle and is never cut. */
 @Composable
@@ -93,9 +109,9 @@ internal fun PersonRow(one: ChatPerson, modifier: Modifier = Modifier) = Row(mod
 
 /** The last words of a chat, after the small face of who wrote them. */
 @Composable
-internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier = Modifier, doing: String? = null) = Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
     val last = chat.last
-    if (draft.isNotBlank()) {
+    if (doing != null) DoingLine(doing) else if (draft.isNotBlank()) {
         Text("Draft:", style = letters(15), color = Viola.late)
         Words(draft.replace('\n', ' '), style = letters(15), color = ChatLook.soft, maxLines = 1)
     } else if (last != null) {
@@ -107,5 +123,36 @@ internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier 
         for (one in last.media.filter { it.isSeen }.take(3)) ChatPicture(one.preview ?: one.address, Modifier.size(18.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
         if (last.media.firstOrNull()?.kind == ChatMedia.Kind.Voice) Icon(Icons.Mic, null, Modifier.size(14.dp), ChatLook.faint)
         Words(last.summary, style = letters(15), color = ChatLook.soft, maxLines = 1)
+    }
+}
+
+/** "Sara is typing…" with three dots that breathe, in place of what stands there otherwise. */
+@Composable
+internal fun DoingLine(words: String, size: Float = 15f, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+    val beat by rememberInfiniteTransition(label = "writing").animateFloat(0f, 1f, infiniteRepeatable(tween(1_050, easing = LinearEasing)), label = "dots")
+    Box(Modifier.size((size * 1.26f).dp, (size * .5f).dp).drawBehind {
+        val dot = this.size.width / 4.2f
+        for (one in 0..2) {
+            val wave = (sin((beat * 2 * PI - one * .9).toFloat()) + 1) / 2
+            drawCircle(Viola.cream.copy(alpha = .35f + .65f * wave), dot / 2, Offset(dot / 2 + one * dot * 1.6f, this.size.height * (.62f - .24f * wave)))
+        }
+    })
+    Words(words, style = letters(size, FontWeight.Medium), color = Viola.cream, maxLines = 1)
+}
+
+/** A tap beside the field takes the keyboard away. What lies under the finger still gets its tap. */
+@Composable
+internal fun Modifier.tapHidesKeyboard(also: () -> Unit = {}): Modifier {
+    val focus = LocalFocusManager.current
+    val now by rememberUpdatedState(also)
+    return pointerInput(focus) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            while (true) {
+                val one = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                if ((one.position - down.position).getDistance() > viewConfiguration.touchSlop || one.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) break
+                if (!one.pressed) { focus.clearFocus(); now(); break }
+            }
+        }
     }
 }

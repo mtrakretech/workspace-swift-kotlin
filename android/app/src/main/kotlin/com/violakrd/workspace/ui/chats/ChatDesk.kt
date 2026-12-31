@@ -67,10 +67,26 @@ class ChatDesk(private val person: SignedIn) {
     /** How far chats were read here while the server does not know it yet, as without a connection. */
     private val lostReads = mutableMapOf<String, String?>()
     private var lastAct: Job? = null
-    private var refreshing: Job? = null
-    private var isAskedAgain = false
+    private val list = Fetch(scope) { ask() }
     private var isListWaiting = false
-    private val syncing = mutableMapOf<String, Job>()
+    private val syncing = mutableMapOf<String, Fetch>()
+    /** Who is writing, recording or sending something right now. */
+    private var doing: List<ChatDoing> by mutableStateOf(emptyList())
+    private val doings = Fetch(scope, emptyList()) { askWhoIsDoing(); true }
+    private var forgetting: Job? = null
+    /** What this person does, as the others should see it, and what they were told last. */
+    private var saying: Pair<ChatDoing.What?, String>? = null
+    private var said: Triple<ChatDoing.What?, String, Long>? = null
+    private val teller = Fetch(scope, emptyList()) {
+        // Worth nothing a moment later, so a lost one is not sent again.
+        saying?.let { (what, chat) -> try { server.say(what, chat) } catch (_: IOException) {} }
+        true
+    }
+    private var resting: Job? = null
+    /** The list of the chats is on the screen. */
+    var isListed = false
+    /** Somebody looks at the chats, so what is new there should not wait. */
+    val isWatched: Boolean get() = isListed || shown != null
     private val fetching = mutableSetOf<String>()
     /** One message after the other, so they arrive as they were written. */
     private val posts = mutableMapOf<String, Job>()
@@ -101,25 +117,25 @@ class ChatDesk(private val person: SignedIn) {
     // Staying up to date
 
     /** Asked while an answer is on its way, it asks once more: that answer may be older than the reason to ask. */
-    fun refresh(): Job {
-        refreshing?.takeIf { it.isActive }?.let { isAskedAgain = true; return it }
-        return scope.launch { do { isAskedAgain = false; ask() } while (isAskedAgain) }.also { refreshing = it }
-    }
+    fun refresh(): Job = list.run()
 
-    private suspend fun ask() {
+    /** True when there is nothing left to ask for. */
+    private suspend fun ask(): Boolean {
         val before = writes
         try {
             val turn = pages.turn
             val list = server.all()
-            // After the last change on its way the list is asked for again.
-            if (busy != 0 || writes != before) return
-            if (lostReads.isNotEmpty()) return tell(lostReads.toMap(), asksAfter = true)
+            // It may be older than what was changed here meanwhile. After the last change on its way it is asked for again.
+            if (busy != 0) { isAskedAfter = true; return true }
+            if (writes != before) return ask()
+            if (lostReads.isNotEmpty()) { tell(lostReads.toMap(), asksAfter = true); return true }
             take(list)
             problem = null
             scope.launch { pages.write(LIST, ChatList.serializer(), list, turn) }
             sendWaiting()
             fetchAhead()
-        } catch (_: WorkspaceError.SignedOut) { person.expired() } catch (error: IOException) { problem = error.message }
+            return true
+        } catch (_: WorkspaceError.SignedOut) { person.expired(); return true } catch (error: IOException) { problem = error.message; return false }
     }
 
     private fun take(list: ChatList) {
@@ -136,13 +152,13 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     /** Somebody wrote, or has read something. */
-    suspend fun moved(isOnlySeen: Boolean) {
-        shown?.let { sync(it) }
+    fun moved(isOnlySeen: Boolean) {
+        shown?.let { scope.launch { sync(it) } }
         if (isOnlySeen || isListWaiting) return
         // The host takes few connections at once. The chat on the screen comes first, and each phone asks for the list at a moment of its own.
         isListWaiting = true
         scope.launch {
-            delay(if (shown == null) Random.nextLong(400) else Random.nextLong(500, 2_500))
+            delay(if (shown == null) Random.nextLong(250) else Random.nextLong(400, 1_500))
             isListWaiting = false
             refresh()
         }
@@ -150,20 +166,61 @@ class ChatDesk(private val person: SignedIn) {
 
     /** Brings what changed in a chat since the last time. */
     suspend fun sync(id: String) {
-        syncing[id]?.takeIf { it.isActive }?.let { it.join(); if (isFresh(id)) return }
-        val work = syncing[id]?.takeIf { it.isActive } ?: scope.launch { load(id) }.also { syncing[id] = it }
-        work.join()
+        syncing.getOrPut(id) { Fetch(scope) { load(id) } }.run().join()
     }
 
-    private suspend fun load(id: String) {
+    /** False when it should be tried again. Only the chat on the screen is worth that, the others come with the list. */
+    private suspend fun load(id: String): Boolean {
         try {
             val page = server.talk(id, since = talks[id]?.revision?.takeIf { it > 0 })
             val before = talks[id] ?: ChatTalk()
             val now = before.taking(page)
             if (id !in talks || now != before) { talks[id] = now; settle(id); save(id) }
             if (id == shown && page.messages.any { it.from != me && !it.isNote }) readShown()
+            // Who has just sent something is not writing any more.
+            val done = page.messages.mapNotNullTo(mutableSetOf()) { it.from }
+            if (doing.any { it.chat == id && it.person in done }) doing = doing.filterNot { it.chat == id && it.person in done }
             fetchPictures(page.messages.takeLast(12).flatMap { it.media }.mapNotNull { it.preview ?: it.address.takeIf { _ -> it.kind == ChatMedia.Kind.Photo } })
-        } catch (_: WorkspaceError.SignedOut) { person.expired() } catch (error: IOException) { if (id !in talks) problem = error.message }
+            return true
+        } catch (_: WorkspaceError.SignedOut) { person.expired(); return true } catch (error: IOException) { if (id !in talks) problem = error.message; return id != shown }
+    }
+
+    // Who is writing
+
+    /** Asked for only while somebody looks at the chats. */
+    fun lookWhoIsDoing() { if (isWatched) doings.run() }
+
+    private suspend fun askWhoIsDoing() {
+        // A lost answer leaves nobody writing for ever.
+        val now = try { server.doings() } catch (_: IOException) { emptyList() }
+        if (now != doing) doing = now
+        forgetting?.cancel()
+        forgetting = if (now.isEmpty()) null else scope.launch { delay(9_000); if (isWatched) lookWhoIsDoing() else doing = emptyList() }
+    }
+    fun doing(chat: Chat): String? = if (doing.isEmpty()) null else ChatDoing.words(doing, chat)
+
+    /** Somebody changed the words. After a few quiet seconds they are not writing any more. */
+    fun writes(isWriting: Boolean, id: String) {
+        resting?.cancel()
+        if (!isWriting) return say(null, id)
+        say(ChatDoing.What.Typing, id)
+        resting = scope.launch { delay(5_000); say(null, id) }
+    }
+    /** What this person does in a chat, for the others to see. Nothing ends it. */
+    fun say(what: ChatDoing.What?, id: String) {
+        val now = System.nanoTime() / 1_000_000
+        said?.let { (last, chat, at) -> if (chat == id && last == what && (what == null || now - at < ChatDoing.RENEWAL - 200)) return }
+        if (said == null && what == null) return
+        said = Triple(what, id, now)
+        saying = what to id
+        teller.run()
+    }
+    /** Runs while files are on their way. */
+    private suspend fun <T> saying(what: ChatDoing.What?, id: String, work: suspend () -> T): T {
+        what ?: return work()
+        resting?.cancel()
+        val telling = scope.launch { while (true) { say(what, id); delay(ChatDoing.RENEWAL) } }
+        try { return work() } finally { telling.cancel() }
     }
 
     /** Onto the disk, so a chat opens with its pictures. */
@@ -251,7 +308,7 @@ class ChatDesk(private val person: SignedIn) {
         if (chat.unread > 0 || chat.isMarkedUnread) read(setOf(id), asksAfter = false)
         return unread
     }
-    fun close(id: String) { if (shown == id) shown = null }
+    fun close(id: String) { writes(false, id); if (shown == id) shown = null }
 
     /** New messages in the chat on the screen, or the app came back to it. */
     fun readShown() { shown?.let { if (person.graph.ahead.isWatched) read(setOf(it), asksAfter = false) } }
@@ -372,6 +429,8 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     fun send(message: ChatMessage, chat: String) {
+        // The message itself ends the writing for the others.
+        resting?.cancel(); said = null
         talks[chat] = (talks[chat] ?: ChatTalk()).adding(message.copy(state = ChatMessage.State.Sending))
         settle(chat)
         post(message.id, chat)
@@ -396,14 +455,18 @@ class ChatDesk(private val person: SignedIn) {
         fun wanted() = messages(chat).lastOrNull { it.id == id && it.state == ChatMessage.State.Sending }
         val message = wanted() ?: return
         try {
-            val uploads = message.media.filter { it.source == null }.associate { it.id to upload(it) }
+            val new = message.media.filter { it.source == null }
+            val uploads = saying(new.firstOrNull()?.kind?.doing, chat) { new.associate { it.id to upload(it) } }
             // It may have been deleted while its files were on their way.
             if (wanted() == null) return
             val sent = patiently { server.send(message, uploads, chat) }
+            // The server ended it with the message.
+            if (said?.second == chat && said?.first != null) said = null
             talks[chat] = (talks[chat] ?: return).confirming(sent)
             settle(chat); save(chat)
         } catch (_: WorkspaceError.Offline) { waiting = waiting + (id to chat) } catch (error: IOException) {
             edit(id, chat) { it.copy(state = ChatMessage.State.Failed) }
+            say(null, chat)
             save(chat)
             if (error is WorkspaceError.SignedOut) person.expired() else person.tell(error.message.orEmpty(), isProblem = true)
         }

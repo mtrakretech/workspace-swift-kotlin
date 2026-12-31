@@ -11,6 +11,7 @@ import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Account
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.ClientLogo
+import com.violakrd.workspace.core.Fetch
 import com.violakrd.workspace.core.Live
 import com.violakrd.workspace.core.Pulse
 import com.violakrd.workspace.core.SectionUpdates
@@ -125,44 +126,60 @@ class SignedIn(val graph: AppGraph, account: Account) {
         return chats.shown == chat
     }
 
+    private suspend fun follow(areas: Set<String>) = coroutineScope {
+        if (areas.any { it in setOf("tasks", "clients", "people") }) {
+            home.page.refresh()
+            calendar.refresh()
+        }
+        if (areas.any { it in setOf("stories", "story-activity") }) { home.page.refresh(); storyMarks.tryEmit(Unit) }
+        if ("tasks" in areas) launch { graph.alerts.showReminders() }
+        if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
+        if ("inbox" in areas) inbox.refresh()
+        if ("production" in areas) production.refresh()
+        if (areas.any { it in setOf("clients", "updates") }) clients.refresh()
+        if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
+        if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
+        if ("inspiration" in areas && inspiration.board.value != null) inspiration.board.refresh()
+        if ("spaces" in areas && spaces.list.value != null) spaces.list.refresh()
+        if (areas.any { it in setOf("spaces", "space-content") }) spaces.refreshOpen()
+        if ("support" in areas) support.refresh()
+        // Never while something is being fetched or saved here: that reads the newest document by itself.
+        if ("report" in areas && access.buildsReports && studio.book.value != null && !studio.isBusy) studio.book.refresh()
+        if ("bio" in areas && access.canOpen(Area.BioLink)) bio.changedElsewhere()
+        if ("updates" in areas && social.list.value != null) social.list.refresh()
+        if ("branding" in areas && presentations.all.value != null) presentations.refresh()
+        if ("ai" in areas) assistant.changedElsewhere()
+        if (areas.any { it in setOf("clients", "tasks", "people") } && assistant.clients.value != null) assistant.clients.refresh()
+        if ("settings" in areas) toolOrder.refresh()
+        if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
+        if ("app" in areas) graph.session.lookForUpdate()
+    }
+
     private suspend fun watch() = coroutineScope {
+        // The marks are watched beside everything else, so nothing that loads slowly keeps a new message waiting.
+        val moved = mutableSetOf<String>()
+        val others = Fetch(this, emptyList()) {
+            // A short wait of its own for each phone, so the whole team does not ask in the same moment.
+            delay(Random.nextLong(1_200))
+            val areas = moved.toSet()
+            moved.clear()
+            follow(areas)
+            true
+        }
+        launch {
+            // Whoever is in the chats sees what is new there at once. Something may have been written between the first pages and the first marks.
+            Live({ if (chats.isWatched) 1_000 else 3_000 }, { 0 }, { chats.moved(isOnlySeen = false) }) { workspace.liveMarks() }.changes().collect { areas ->
+                if ("chat-doing" in areas) chats.lookWhoIsDoing()
+                if (areas.any { it == "chats" || it == "chat-seen" }) chats.moved(isOnlySeen = "chats" !in areas)
+                moved += areas - setOf("chats", "chat-seen", "chat-doing")
+                if (moved.isNotEmpty()) others.run()
+            }
+        }
         refreshAll()
         launch { loadAhead() }
         // The phone's permission may have changed while the app was away.
         launch { try { pulse.run() } finally { scope.launch { try { workspace.pulse(phone, active = false, flush = true) } catch (_: WorkspaceError) { /* The server ends it by itself after a minute. */ } } } }
         launch { graph.alerts.look(account.id); graph.alerts.showReminders() }
-        launch {
-            // While somebody is in a chat, an answer there should not wait.
-            Live({ if (chats.shown == null) 3_000 else 1_000 }, { Random.nextLong(if (chats.shown == null) 1_200 else 200) }) { workspace.liveMarks() }.changes().collect { areas ->
-                if (areas.any { it == "chats" || it == "chat-seen" }) launch { chats.moved(isOnlySeen = "chats" !in areas) }
-                if (areas.any { it in setOf("tasks", "clients", "people") }) {
-                    home.page.refresh()
-                    calendar.refresh()
-                }
-                if (areas.any { it in setOf("stories", "story-activity") }) { home.page.refresh(); storyMarks.tryEmit(Unit) }
-                if ("tasks" in areas) launch { graph.alerts.showReminders() }
-                if ("attendance" in areas) { home.refreshAttendance(); workTime.refresh(); talk.refresh() }
-                if ("inbox" in areas) inbox.refresh()
-                if ("production" in areas) production.refresh()
-                if (areas.any { it in setOf("clients", "updates") }) clients.refresh()
-                if (areas.any { it in setOf("tasks", "clients", "production") }) reports.refresh()
-                if (areas.any { it in setOf("updates", "production", "inspiration") }) updates.refresh()
-                if ("inspiration" in areas && inspiration.board.value != null) inspiration.board.refresh()
-                if ("spaces" in areas && spaces.list.value != null) spaces.list.refresh()
-                if (areas.any { it in setOf("spaces", "space-content") }) spaces.refreshOpen()
-                if ("support" in areas) support.refresh()
-                // Never while something is being fetched or saved here: that reads the newest document by itself.
-                if ("report" in areas && access.buildsReports && studio.book.value != null && !studio.isBusy) studio.book.refresh()
-                if ("bio" in areas && access.canOpen(Area.BioLink)) bio.changedElsewhere()
-                if ("updates" in areas && social.list.value != null) social.list.refresh()
-                if ("branding" in areas && presentations.all.value != null) presentations.refresh()
-                if ("ai" in areas) assistant.changedElsewhere()
-                if (areas.any { it in setOf("clients", "tasks", "people") } && assistant.clients.value != null) assistant.clients.refresh()
-                if ("settings" in areas) toolOrder.refresh()
-                if ("people" in areas) { graph.session.checkNow(); approvals.refresh() }
-                if ("app" in areas) graph.session.lookForUpdate()
-            }
-        }
         launch {
             // A slow second way, for a change that the marks missed.
             while (true) {

@@ -217,7 +217,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
 
     Box(Modifier.fillMaxSize().onSizeChanged { roomHigh = it.height }) {
         LazyColumn(
-            Modifier.fillMaxSize().hazeSource(behind).graphicsLayer { alpha = if (isPlaced) 1f else 0f }.fadingBehind { if (search != null) Float.MAX_VALUE else (roomHigh - barHigh).toFloat() }, list,
+            Modifier.fillMaxSize().tapHidesKeyboard(draft::rest).hazeSource(behind).graphicsLayer { alpha = if (isPlaced) 1f else 0f }.fadingBehind { if (search != null) Float.MAX_VALUE else (roomHigh - barHigh).toFloat() }, list,
             contentPadding = with(density) { PaddingValues(start = 16.dp, end = 16.dp, top = headHigh.toDp() + 8.dp, bottom = barHigh.toDp() + 8.dp) },
             reverseLayout = true, verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.Bottom),
         ) {
@@ -257,7 +257,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
             ) {
                 val words = search
                 if (words != null) SearchBar(words, messages, { search = it }, ::go) { focus.clearFocus(); search = null }
-                else TitleBar(chat, chosen?.size, unread, navigator::back, { chosen = null }, { navigator.open(Place.ChatInfo(id)) }) { navigator.chatSearch = id }
+                else TitleBar(chat, desk.doing(chat), chosen?.size, unread, navigator::back, { chosen = null }, { navigator.open(Place.ChatInfo(id)) }) { navigator.chatSearch = id }
                 if (words == null) PinBar(chat.pinned, ::go)
             }
             FloatingDay(list, now, headHigh, Modifier.align(Alignment.TopCenter))
@@ -355,7 +355,7 @@ private fun FloatingDay(list: LazyListState, lines: List<ChatLine>, headHigh: In
 
 /** The picture and the name with who is here in the middle, the way back on the left, the search on the right. */
 @Composable
-private fun TitleBar(chat: Chat, chosen: Int?, unread: Int, onBack: () -> Unit, onCancel: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+private fun TitleBar(chat: Chat, doing: String?, chosen: Int?, unread: Int, onBack: () -> Unit, onCancel: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     if (chosen != null) GlassWord("Cancel", look = Glassy.OnGlass, color = Viola.cream, onClick = onCancel) else Box {
         GlassCircle(Icons.Left, "Back", look = Glassy.OnGlass, onClick = onBack)
         if (unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-3).dp).defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Viola.cream).padding(horizontal = 5.dp).clearAndSetSemantics {}, Alignment.Center) { Text("$unread", style = letters(12, FontWeight.SemiBold), color = Viola.onCream, maxLines = 1) }
@@ -364,7 +364,7 @@ private fun TitleBar(chat: Chat, chosen: Int?, unread: Int, onBack: () -> Unit, 
         ChatFace(chat, 48.dp)
         Column(Modifier.weight(1f, fill = false), Arrangement.spacedBy(1.dp)) {
             Words(chat.name, style = letters(22, FontWeight.SemiBold), color = Color.White, maxLines = 1)
-            Text(if (chosen != null) "$chosen selected" else chat.crowd, style = letters(14), color = ChatLook.soft, maxLines = 1)
+            if (chosen == null && doing != null) DoingLine(doing, 14f) else Text(if (chosen != null) "$chosen selected" else chat.crowd, style = letters(14), color = ChatLook.soft, maxLines = 1)
         }
     }
     if (chosen == null) GlassCircle(Icons.Search, "Search", look = Glassy.OnGlass, onClick = onSearch)

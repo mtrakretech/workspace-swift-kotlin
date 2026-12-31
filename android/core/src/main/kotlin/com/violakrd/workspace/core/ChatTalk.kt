@@ -153,6 +153,10 @@ public class ChatService(private val http: WorkspaceHttp) {
     public suspend fun talk(chat: String, since: Int? = null, before: Long? = null): ChatTalk.Page =
         http.get("workspace/chats/$chat/messages", ChatTalk.Page.serializer(), mapOf("since" to since?.toString(), "before" to before?.toString()))
 
+    public suspend fun doings(): List<ChatDoing> = http.get("workspace/chats/doing", ChatDoing.Answer.serializer()).known()
+    /** What this person does in a chat, for the others to see. Nothing ends it. */
+    public suspend fun say(what: ChatDoing.What?, chat: String) { post("/$chat/doing", "what" to (what?.let { JsonPrimitive(it.word) } ?: JsonNull)) }
+
     /** Messages with these words in every chat, the newest first. */
     public suspend fun find(words: String): List<ChatFound> {
         val answer = http.post("workspace/chats/search", texts("words" to words))

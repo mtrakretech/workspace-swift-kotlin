@@ -66,6 +66,11 @@ internal class ChatDraft(text: String = "") {
     var calls by mutableIntStateOf(0)
         private set
 
+    /** Goes up when the writing rests, as after a tap beside the field. */
+    var rests by mutableIntStateOf(0)
+        private set
+    fun rest() { rests++ }
+
     fun answer(one: ChatMessage) { if (editing != null) text = ""; reply = one; editing = null; calls++ }
     fun edit(one: ChatMessage) { reply = null; editing = one; text = one.text; calls++ }
     fun letGo() { if (editing != null) text = ""; reply = null; editing = null }
@@ -92,6 +97,12 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
     val canSend = words.isNotEmpty() || parcel != null
     val canMedia = chat.may(Chat.Right.SendMedia, desk.me)
 
+    fun write(text: String) {
+        val isNew = text != draft.text
+        draft.text = text
+        // The others see that something is being written.
+        if (isNew) desk.writes(text.isNotBlank() && draft.editing == null, chat.id)
+    }
     fun send(message: ChatMessage) {
         desk.send(message.copy(from = desk.me, replyTo = draft.reply?.id), chat.id)
         draft.letGo()
@@ -105,7 +116,7 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
     fun stop(keeps: Boolean) {
         val voice = recorder.finish(keeps)
         isLocked = false; slide = Offset.Zero
-        if (voice != null) send(ChatMessage(from = desk.me, media = listOf(voice)))
+        if (voice != null) send(ChatMessage(from = desk.me, media = listOf(voice))) else desk.say(null, chat.id)
     }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { if (!it) person.tell("Allow the microphone in Settings to record.", isProblem = true) }
     fun begin(): Boolean {
@@ -117,6 +128,9 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
 
     DisposableEffect(recorder) { onDispose { recorder.finish(false) } }
     LaunchedEffect(draft.calls) { if (draft.calls > 0) { isEmoji = false; delay(60); runCatching { field.requestFocus() }; keyboard?.show() } }
+    LaunchedEffect(draft.rests) { isEmoji = false }
+    // The others see that a voice message is being recorded.
+    LaunchedEffect(recorder.isOn) { while (recorder.isOn) { desk.say(ChatDoing.What.Recording, chat.id); delay(ChatDoing.RENEWAL) } }
     LaunchedEffect(isHint) { if (isHint) { delay(1_800); isHint = false } }
     BackHandler(isEmoji) { isEmoji = false }
     BackHandler(recorder.isOn) { stop(false) }
@@ -152,7 +166,7 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
                         }
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
-                        ChatField(draft.text, "Type something", { draft.text = it }, Modifier.weight(1f).padding(start = 16.dp, top = 11.dp, bottom = 11.dp).onFocusChanged { if (it.isFocused) isEmoji = false }, lines = 8, focus = field)
+                        ChatField(draft.text, "Type something", ::write, Modifier.weight(1f).padding(start = 16.dp, top = 11.dp, bottom = 11.dp).onFocusChanged { if (it.isFocused) isEmoji = false }, lines = 8, focus = field)
                         Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) {
                             if (isEmoji) { isEmoji = false; runCatching { field.requestFocus() }; keyboard?.show() } else { focus.clearFocus(); isEmoji = true }
                         }.semantics { contentDescription = if (isEmoji) "Keyboard" else "Emoji" }, Alignment.Center) { Icon(if (isEmoji) Icons.Keyboard else Icons.Smile, null, Modifier.size(23.dp), ChatLook.soft) }
@@ -195,7 +209,7 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
                 ) { Icon(Icons.Mic, null, Modifier.size(23.dp), if (recorder.isOn) Viola.onCream else Color.White) }
             }
         }
-        if (isEmoji) EmojiPanel(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(topStart = ChatLook.round, topEnd = ChatLook.round)).background(ChatLook.sheet)) { draft.text = (draft.text + it).take(4000) }
+        if (isEmoji) EmojiPanel(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(topStart = ChatLook.round, topEnd = ChatLook.round)).background(ChatLook.sheet)) { write((draft.text + it).take(4000)) }
     }
     if (isAttaching) AttachSheet(person, chat, { isAttaching = false }) { view.success(); isAttaching = false; it.forEach(::send) }
 }

@@ -218,7 +218,7 @@ private fun Beginning(talk: Talk, isWork: Boolean, actions: ChatActions, isTypin
     val problem = talk.error
     if (talk.id != null && problem != null) return Quiet(Icons.Offline, "The chat could not be loaded", problem, retry = actions.onRetry)
     if (talk.id != null && talk.loading) return Waiting()
-    BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().tapHidesKeyboard(), Alignment.Center) {
         val size = min(min(maxWidth * 0.78f, maxHeight - 96.dp), 250.dp)
         val isTall = maxHeight > 160.dp
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
@@ -251,7 +251,7 @@ private fun Messages(talk: Talk, reads: String?, edges: PaddingValues, actions: 
     val density = androidx.compose.ui.platform.LocalDensity.current
     val (above, below) = with(density) { edges.calculateTopPadding().toPx() to edges.calculateBottomPadding().toPx() }
     Box(Modifier.fillMaxSize().onSizeChanged { high = it.height }) {
-        LazyColumn(Modifier.fillMaxSize().fadingBehind({ above }) { high - below }, list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = edges.calculateTopPadding() + 12.dp, bottom = edges.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(Modifier.fillMaxSize().tapHidesKeyboard().fadingBehind({ above }) { high - below }, list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = edges.calculateTopPadding() + 12.dp, bottom = edges.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (talk.error != null) item("old") { OldNews(talk.error!!) }
             if (talk.before != null) item("earlier") { SmallButton(if (talk.loading) "Loading…" else "Load earlier messages", Icons.Up, onClick = actions.onEarlier) }
             items(talk.messages, { it.key }) { message ->

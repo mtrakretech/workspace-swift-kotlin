@@ -142,4 +142,60 @@ class ChatDeskTest {
         assertNull(desk.chat("t"))
         assertTrue(desk.messages("t").isEmpty())
     }
+
+    // Live
+
+    @Test fun `a new message that could not be fetched comes by itself`() {
+        load()
+        person.scope.launch { desk.open("t") }
+        until("the chat") { desk.shown == "t" }
+        val asked = web.asked.count { it.first == "GET $base/t/messages" }
+        web.answer("GET $base/t/messages?since=3", """{"message":"Too many connections"}""", 500)
+        person.scope.launch { desk.moved(isOnlySeen = false) }
+        until("the lost answer") { web.asked.count { it.first == "GET $base/t/messages" } == asked + 1 }
+        web.answer("GET $base/t/messages?since=3", page(4, message("m4", 4), whole = false))
+        until("the message") { texts().last() == "m4" }
+    }
+
+    @Test fun `a list that came too early is asked for again`() {
+        load()
+        // Reading goes out while the list is on its way: that list still has the old number, and is not used.
+        list(unread = 1, revision = 4, last = message("m4", 4))
+        web.answer("GET $base/t/messages?since=3", page(4, message("m4", 4), whole = false))
+        desk.read(setOf("t"), asksAfter = false)
+        desk.refresh()
+        desk.read(setOf("t"), asksAfter = false)
+        until("the new message in the list") { desk.chat("t")!!.last!!.text == "m4" && desk.chat("t")!!.revision == 4 }
+    }
+
+    @Test fun `the others are told what happens here, once and until the message goes out`() {
+        load()
+        web.answer("POST $base/t/doing", "{}")
+        web.answer("POST $base/t/messages", """{"message":${message("new", 4, from = 7, text = "Hello")}}""")
+        fun told() = web.sent("POST $base/t/doing").map { it["what"].toString().trim('"') }
+        desk.writes(true, "t"); desk.writes(true, "t")
+        until("the first word") { told().isNotEmpty() }
+        desk.send(ChatMessage(id = "new", from = 7, text = "Hello"), "t")
+        desk.writes(false, "t")
+        until("the message") { desk.messages("t").last().state == ChatMessage.State.Sent }
+        assertEquals("the message itself ends it", listOf("typing"), told())
+        desk.writes(true, "t")
+        until("a new word") { told().size == 2 }
+        // Nobody writes for ever.
+        until("the rest") { told().size == 3 }
+        assertEquals("null", told().last())
+    }
+
+    @Test fun `it is shown who writes, until their message comes`() {
+        load()
+        desk.isListed = true
+        web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"typing"},{"chat":"t","person":2,"what":"dancing"}]}""")
+        desk.lookWhoIsDoing()
+        until("Karo") { desk.doing(desk.chat("t")!!) == "Karo is typing…" }
+        web.answer("GET $base/doing", """{"doing":[]}""")
+        web.answer("GET $base/t/messages?since=3", page(4, message("m4", 4), whole = false))
+        person.scope.launch { desk.sync("t") }
+        until("the message") { texts().last() == "m4" }
+        assertNull(desk.doing(desk.chat("t")!!))
+    }
 }

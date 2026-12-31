@@ -117,6 +117,30 @@ class ChatPictures : Pictures() {
         rule.onNodeWithText("Reply to You").assertExists()
         shot("chat-reply")
     }
+    @Test fun `who writes is shown in the list and in the chat`() {
+        load()
+        web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"recording"}]}""")
+        picture("chats-writing", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
+        until("the line") { settle(200); rule.onAllNodesWithText("is recording…", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("chats-writing")
+    }
+    @Test fun `who sends something is shown in the open chat`() {
+        load(); room("chat-writing")
+        web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"photo"}]}""")
+        person.chats.lookWhoIsDoing()
+        until("the line") { settle(200); rule.onAllNodesWithText("is sending a photo…", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("chat-writing")
+    }
+    @Test fun `a tap on the messages takes the keyboard away and keeps the words`() {
+        load(); room("chat-tap")
+        val field = rule.onNode(hasSetTextAction())
+        field.performClick(); field.performTextInput("One moment"); settle()
+        field.assertIsFocused()
+        rule.onAllNodesWithText("I will be there at five", useUnmergedTree = true).onFirst().performClick(); settle()
+        rule.onNode(hasSetTextAction()).assertIsNotFocused()
+        rule.onNode(hasSetTextAction()).assertTextContains("One moment")
+    }
+
     @Test fun `what is written is sent and the field is empty again`() {
         load(); room("chat-write", "g")
         web.answer("POST $base/g/messages", """{"error":"later"}""", 500)
