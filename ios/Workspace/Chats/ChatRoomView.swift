@@ -129,6 +129,7 @@ struct ChatRoomView: View {
         .scrollDismissesKeyboard(.interactively).scrollIndicators(.never)
         // Only a finger leaves the end. The keyboard, the emoji or a taller answer change the room, and the last message stays in sight.
         .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY < 60 } action: { scroll.isNearEnd = $1; if $1 || scroll.isMoving { isAtEnd = $1 } }
+        .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentSize.height - $0.containerSize.height) } action: { scroll.end = $1 }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.1) { seen in
             let seen = Set(seen)
             guard let first = messages.first(where: { seen.contains($0.id) }) else { return }
@@ -147,16 +148,7 @@ struct ChatRoomView: View {
         }
         .onChange(of: messages.last?.id) {
             guard messages.last?.from == desk.me || isAtEnd else { return }
-            isAtEnd = true
-            withAnimation(.snappy(duration: 0.3)) { toEnd() }
-            // A closing sheet or keyboard still changes the room, so the end is looked for until it is there.
-            Task {
-                for _ in 0 ..< 3 {
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard isAtEnd, !scroll.isMoving else { return }
-                    if !scroll.isNearEnd { withAnimation(.snappy(duration: 0.25)) { toEnd() } }
-                }
-            }
+            goToEnd()
         }
         // The writing bar comes back after a search or a selection, and would cover the last message.
         .onChange(of: search == nil && chosen == nil) { _, isPlain in
@@ -170,7 +162,7 @@ struct ChatRoomView: View {
         .overlay(alignment: .top) { if !isAtEnd { FloatingDay(scroll: scroll) } }
         .overlay(alignment: .bottomTrailing) {
             if !isAtEnd {
-                GlassCircle(title: "To the last message", icon: "chevron.down") { withAnimation(.smooth) { toEnd() } }
+                GlassCircle(title: "To the last message", icon: "chevron.down") { goToEnd() }
                     .padding(.trailing, 16).padding(.bottom, 8).transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
@@ -184,12 +176,34 @@ struct ChatRoomView: View {
     /// The system's own "bottom edge" counts the keyboard twice and leaves an empty page, so the end is a line of its own.
     private func toEnd() { place.scrollTo(id: Self.end, anchor: .bottom) }
 
+    /// Asking for the same place twice changes nothing, so every try goes a little further. The page stops at its end by itself.
+    private func toMeasuredEnd() {
+        scroll.further = scroll.further % 5 + 1
+        place.scrollTo(y: scroll.end + CGFloat(scroll.further))
+    }
+
+    /// A closing sheet or keyboard still changes the room, and from far above the heights in between are only guessed, so the line of the end is missed by a little. Once the page is there its height is known, and the rest of the way is measured.
+    private func goToEnd() {
+        isAtEnd = true
+        withAnimation(.snappy(duration: 0.3)) { toEnd() }
+        Task {
+            for _ in 0 ..< 3 {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard isAtEnd, !scroll.isMoving else { return }
+                withAnimation(.snappy(duration: 0.25)) { toMeasuredEnd() }
+            }
+        }
+    }
+
     /// Whoever reads at the end stays there after the room has changed.
     private func settle(after wait: Int = 0) {
         Task {
             try? await Task.sleep(for: .milliseconds(wait))
             guard isPlaced, isAtEnd, !scroll.isMoving else { return }
-            withAnimation(.snappy(duration: 0.3)) { toEnd() }
+            withAnimation(.snappy(duration: 0.3)) { toMeasuredEnd() }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard isAtEnd, !scroll.isMoving else { return }
+            withAnimation(.snappy(duration: 0.25)) { toMeasuredEnd() }
         }
     }
 
@@ -412,6 +426,9 @@ final class TalkScroll {
     /// A finger moves the messages.
     var isMoving = false
     @ObservationIgnored var isNearEnd = true
+    /// How far down the page stands when its end is in sight.
+    @ObservationIgnored var end: CGFloat = 0
+    @ObservationIgnored var further = 0
     /// The first message in sight.
     @ObservationIgnored var topMessage: String?
 }
