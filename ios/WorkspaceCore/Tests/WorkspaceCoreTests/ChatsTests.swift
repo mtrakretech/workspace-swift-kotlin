@@ -100,11 +100,12 @@ struct ChatsTests {
 
     @Test func words() {
         let now = at("2026-12-31T09:00:00Z")
-        #expect(ChatWords.when(at("2026-12-31T06:05:00Z"), now: now) == "09:05" && ChatWords.when(at("2026-12-29T09:00:00Z"), now: now) == "Tue")
+        #expect(ChatWords.when(at("2026-12-31T06:05:00Z"), now: now) == "9:05 AM" && ChatWords.when(at("2026-12-29T09:00:00Z"), now: now) == "Tue")
         #expect(ChatWords.when(at("2026-12-20T09:00:00Z"), now: now) == "20/12" && ChatWords.when(at("2025-12-20T09:00:00Z"), now: now) == "20/12/25")
-        #expect(ChatWords.listed(at("2026-12-31T06:05:00Z"), now: now) == "Today, 09:05" && ChatWords.listed(at("2026-12-30T09:00:00Z"), now: now) == "Yesterday")
+        #expect(ChatWords.listed(at("2026-12-31T06:05:00Z"), now: now) == "Today, 9:05 AM" && ChatWords.listed(at("2026-12-30T09:00:00Z"), now: now) == "Yesterday")
         #expect(ChatWords.listed(at("2026-12-29T09:00:00Z"), now: now) == "Tuesday" && ChatWords.listed(at("2026-12-20T09:00:00Z"), now: now) == "December 20" && ChatWords.listed(at("2025-12-20T09:00:00Z"), now: now) == "December 20, 2025")
         #expect(ChatWords.day(now, now: now) == "Today" && ChatWords.day(at("2026-12-30T09:00:00Z"), now: now) == "December 30")
+        #expect(["2026-12-30T21:05:00Z", "2026-12-31T09:00:00Z", "2026-12-31T10:39:00Z"].map { ChatWords.time(at($0)) } == ["12:05 AM", "12:00 PM", "1:39 PM"])
         #expect(ChatWords.length(7.9) == "0:07" && ChatWords.length(760) == "12:40" && ChatWords.size(500) == "1 KB" && ChatWords.size(5 << 20) == "5.0 MB")
         #expect(ChatWords.presence(ChatPerson(id: 1, name: "", lastSeen: at("2026-12-31T08:55:00Z")), now: now) == "last seen 5 min ago")
         var photo = ChatMessage(from: 1)

@@ -323,10 +323,10 @@ public enum ChatWords {
         return "\(max(1, bytes >> 10)) KB"
     }
 
-    /// As in Telegram, the hour of the whole day.
+    /// "1:39 PM"
     public static func time(_ date: Date) -> String {
         let parts = ErbilTime.calendar.dateComponents([.hour, .minute], from: date)
-        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+        return String(format: "%d:%02d %@", ((parts.hour ?? 0) + 11) % 12 + 1, parts.minute ?? 0, (parts.hour ?? 0) < 12 ? "AM" : "PM")
     }
 
     /// The right side of a row: a time today, a weekday this week, then a date.
@@ -340,7 +340,7 @@ public enum ChatWords {
         return String(format: isThisYear ? "%02d/%02d" : "%02d/%02d/%02d", parts.day ?? 0, parts.month ?? 0, (parts.year ?? 0) % 100)
     }
 
-    /// In the list of chats: "Today, 12:25", "Yesterday", "Tuesday", then "December 20".
+    /// In the list of chats: "Today, 1:39 PM", "Yesterday", "Tuesday", then "December 20".
     public static func listed(_ date: Date, now: Date = .now) -> String {
         let calendar = ErbilTime.calendar
         switch calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0 {

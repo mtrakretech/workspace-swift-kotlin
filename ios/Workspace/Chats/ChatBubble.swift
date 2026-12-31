@@ -123,7 +123,7 @@ struct ChatBubble: View {
     private var timeIsLeft: Bool { !seen.isEmpty && !isMine }
 
     private var foot: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(spacing: 10) {
             if !message.reactions.isEmpty { pills }
             if !timeIsLeft { Spacer(minLength: 0) }
             time.foregroundStyle(ChatLook.soft)
