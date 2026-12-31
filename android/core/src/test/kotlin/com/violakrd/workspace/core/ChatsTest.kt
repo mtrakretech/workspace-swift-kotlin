@@ -10,6 +10,14 @@ class ChatsTest {
     private fun at(text: String) = Instant.parse(text)
     private fun message(id: String, from: Int?, time: String) = ChatMessage(id, from, id, at(time))
 
+    // A client's logo is never cut by a circle, a picture that was chosen fills it.
+    @Test fun `a chosen picture is not the logo`() {
+        val chat = Chat("a", Chat.Kind.Client, "Test Cafe")
+        assertFalse(chat.hasOwnPhoto)
+        assertFalse(chat.copy(photo = "https://workspace.example/storage/clients/logo.png").hasOwnPhoto)
+        for (own in listOf("https://workspace.example/clients-calendar/workspace/chats/a/photo?v=1", "/clients-calendar/workspace/chats/a/photo?v=1", "file:///tmp/a.jpg")) assertTrue(chat.copy(photo = own).hasOwnPhoto)
+    }
+
     @Test fun `messages of one person stand together`() {
         val lines = ChatLine.lines(listOf(
             message("a", 1, "2026-12-30T09:00:00Z"), message("b", 1, "2026-12-30T09:02:00Z"), message("c", 2, "2026-12-30T09:03:00Z"),

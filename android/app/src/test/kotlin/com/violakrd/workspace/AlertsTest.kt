@@ -194,6 +194,11 @@ class AlertsTest {
         alerts.received(alert("id" to "2", *chosen), 0)
         assertEquals("alerts_snd_4", shown.single().channelId)
         assertTrue(manager.getNotificationChannel("alerts_snd_4").sound.toString().endsWith("/sounds/viola-sound-4.wav"))
+        // A chat rings with the phone's own sound, whatever sound the other alerts have.
+        shade.clear()
+        alerts.received(alert("url" to "/?chat=0b7c0f6e-1111-4222-8333-444455556666", *chosen), 0)
+        assertEquals(AlertShade.CHATS, shown.single().channelId)
+        assertEquals(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION), manager.getNotificationChannel(AlertShade.CHATS).sound)
         // Back to the phone's own.
         shade.clear()
         alerts.received(alert("id" to "3", "sound_id" to "0"), 0)

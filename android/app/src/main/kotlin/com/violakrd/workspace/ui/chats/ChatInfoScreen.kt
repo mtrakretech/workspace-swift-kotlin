@@ -190,8 +190,7 @@ internal fun ColumnScope.EditBody(person: SignedIn, chat: Chat, onDone: () -> Un
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             ChatFace(chat.copy(name = name, photo = photo), 104.dp)
-            // The team and the clients keep their own logos.
-            if (chat.kind == Chat.Kind.Group) TextButton({ pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) { Text(if (photo == null) "Set Photo" else "Change Photo", style = letters(17), color = Viola.cream) }
+            TextButton({ pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) { Text(if (photo == null) "Set Photo" else "Change Photo", style = letters(17), color = Viola.cream) }
         }
         Card {
             Box(Modifier.heightIn(min = 54.dp).padding(horizontal = 18.dp), Alignment.CenterStart) { ChatField(name, "Name", { name = it }, Modifier.fillMaxWidth(), most = 60, enabled = chat.kind != Chat.Kind.Client) }

@@ -88,6 +88,9 @@ public data class Chat(
 
     public fun person(id: Int): ChatPerson? = people.firstOrNull { it.id == id }
 
+    /** A picture that was chosen for this chat fills its circle. A client's logo stands whole inside it. */
+    public val hasOwnPhoto: Boolean get() = photo?.let { it.startsWith("file:") || "/workspace/chats/" in it } == true
+
     /** The one who made the group and its administrators may do everything in it. */
     public fun may(right: Right, me: Int): Boolean {
         // Everybody of the team is in the team's chat by themselves.

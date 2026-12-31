@@ -39,8 +39,10 @@ class AlertShade(private val context: Context) {
 
     val isAllowed: Boolean get() = shade.areNotificationsEnabled()
 
-    private fun channel(isSilent: Boolean): String {
+    private fun channel(isSilent: Boolean, isChat: Boolean = false): String {
         if (Build.VERSION.SDK_INT < 26) return ALERTS
+        // Chats always ring with the phone's own sound.
+        if (isChat && !isSilent) return CHATS.also { if (shade.getNotificationChannel(it) == null) make(it, null) }
         val sound = store.getInt("sound", 0)
         val own = soundChannel(sound)
         val name = when {
@@ -56,7 +58,7 @@ class AlertShade(private val context: Context) {
     private fun make(name: String, sound: Uri?) {
         val isSilent = name == SILENT
         shade.createNotificationChannel(
-            NotificationChannel(name, if (isSilent) "Workspace alerts (silent)" else "Workspace alerts", if (isSilent) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH).apply {
+            NotificationChannel(name, if (isSilent) "Workspace alerts (silent)" else if (name == CHATS) "Chats" else "Workspace alerts", if (isSilent) NotificationManager.IMPORTANCE_DEFAULT else NotificationManager.IMPORTANCE_HIGH).apply {
                 enableVibration(!isSilent)
                 val use = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
                 if (isSilent) setSound(null, null) else setSound(sound ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), use)
@@ -69,7 +71,7 @@ class AlertShade(private val context: Context) {
         val tag = ALERT + (alert.id ?: UUID.randomUUID().toString())
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("url", alert.url ?: "/?notifications=1")
-        val channel = channel(alert.isSilent)
+        val channel = channel(alert.isSilent, isChat = "?chat=" in alert.url.orEmpty())
         // The right to read the sound file ends when the phone restarts, and then the alert would be silent.
         lendSound()
         val note = NotificationCompat.Builder(context, channel)
@@ -164,6 +166,7 @@ class AlertShade(private val context: Context) {
     companion object {
         const val ALERTS = "workspace_alerts"
         const val SILENT = "workspace_alerts_silent"
+        const val CHATS = "workspace_chats"
         const val SOUND = "alerts_snd_"
         private const val ALERT = "alert-"
         private const val UPDATE = "update"

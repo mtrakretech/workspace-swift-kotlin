@@ -137,6 +137,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val behind = rememberHazeState()
+    val view = LocalView.current
     val player = rememberChatPlayer(person)
     val draft = remember(id) { ChatDraft(desk.draft(id)) }
     val messages = desk.messages(id)
@@ -303,6 +304,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         ForwardSheet(person, some.size, { forwarded = null }) { to ->
             // The names are written down here, as the people of this chat may be unknown in the other one.
             val parcel = Parcel(some.map { it.copy(forwardedFrom = it.forwardedFrom ?: it.writer(chat)) })
+            view.success()
             forwarded = null; chosen = null
             if (to.size == 1) { desk.parcels[to[0]] = parcel; if (to[0] != id) navigator.chat(to[0]) } else {
                 for (one in to) desk.send(parcel, one) { it.forwardedFrom.orEmpty() }

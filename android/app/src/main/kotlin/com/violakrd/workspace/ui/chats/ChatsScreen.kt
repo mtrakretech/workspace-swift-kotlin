@@ -168,7 +168,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                         ChatCard(
                             chat, desk.draft(chat.id), desk.me, place, isLast = place == shown.lastIndex, isApart = rise.value < 1f, isChosen = if (isChoosing) chat.id in chosen else null,
                             onMove = if (isChoosing && chat.isPinned && pins.size > 1 && words.isBlank()) ({ by -> val to = place + by; if (to in pins.indices) { view.tick(); desk.movePinned(place, to, pins) } }) else null,
-                        ) { if (isChoosing) chosen = if (chat.id in chosen) chosen - chat.id else chosen + chat.id else if (open != null) open = null else navigator.chat(chat.id) }
+                        ) { if (isChoosing) chosen = if (chat.id in chosen) chosen - chat.id else chosen + chat.id else if (open != null) open = null else { view.tick(); navigator.chat(chat.id) } }
                     }
                 }
                 if (!desk.isReady) item("wait") {
@@ -185,7 +185,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                         item("messages") { Text("Messages", Modifier.padding(start = 26.dp, end = 26.dp, top = 26.dp, bottom = 10.dp).semantics { heading() }, style = letters(22, FontWeight.SemiBold), color = Color.White) }
                         items(found, { "found " + it.message.id }, { "found" }) { one ->
                             val chat = desk.chat(one.chat)
-                            if (chat != null) FoundRow(one, foundFor, chat, desk.me) { navigator.chatMessage = one.message.id; navigator.chat(one.chat) }
+                            if (chat != null) FoundRow(one, foundFor, chat, desk.me) { view.tick(); navigator.chatMessage = one.message.id; navigator.chat(one.chat) }
                         }
                     }
                 }

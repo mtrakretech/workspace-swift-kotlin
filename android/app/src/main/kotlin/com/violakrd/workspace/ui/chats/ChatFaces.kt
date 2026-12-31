@@ -33,10 +33,10 @@ import com.violakrd.workspace.ui.theme.Words
 /** The picture of a chat. A client's logo stands whole inside its circle and is never cut. */
 @Composable
 internal fun ChatFace(chat: Chat, size: Dp, modifier: Modifier = Modifier) = Box(modifier.size(size).clearAndSetSemantics {}, Alignment.Center) {
-    when (chat.kind) {
+    if (chat.hasOwnPhoto) ChatPicture(chat.photo!!, Modifier.fillMaxSize().clip(CircleShape)) else when (chat.kind) {
         Chat.Kind.Team -> Box(Modifier.fillMaxSize().clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(ViolaLogo, null, Modifier.size(size * .5f), Viola.onCream) }
         Chat.Kind.Client -> Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0x26FFFFFF)), Alignment.Center) { Logo(chat.photo, chat.name, size * .62f) }
-        Chat.Kind.Group -> if (chat.photo != null) ChatPicture(chat.photo!!, Modifier.fillMaxSize().clip(CircleShape)) else {
+        Chat.Kind.Group -> {
             val color = ChatLook.name(chat.id.sumOf { it.code })
             Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.verticalGradient(listOf(color, lerp(color, Color.Black, .4f)))), Alignment.Center) {
                 Words(initials(chat.name), style = letters(size.value * .36f, FontWeight.SemiBold), color = Color.White, maxLines = 1)
@@ -89,8 +89,6 @@ internal fun PersonRow(one: ChatPerson, modifier: Modifier = Modifier) = Row(mod
         Words(one.name, style = letters(16.5f, FontWeight.Medium), color = Color.White, maxLines = 1)
         Text(ChatWords.presence(one), style = letters(14), color = if (one.isOnline) Viola.cream else ChatLook.soft, maxLines = 1)
     }
-    val tag = one.tag ?: if (one.isClient) "Client" else if (one.standing == ChatPerson.Standing.Admin) "Admin" else null
-    if (tag != null) Text(tag, style = letters(14), color = if (one.standing == ChatPerson.Standing.Member) ChatLook.soft else Viola.cream, maxLines = 1)
 }
 
 /** The last words of a chat, after the small face of who wrote them. */

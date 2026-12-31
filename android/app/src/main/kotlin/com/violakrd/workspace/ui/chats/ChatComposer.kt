@@ -197,7 +197,7 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
         }
         if (isEmoji) EmojiPanel(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(topStart = ChatLook.round, topEnd = ChatLook.round)).background(ChatLook.sheet)) { draft.text = (draft.text + it).take(4000) }
     }
-    if (isAttaching) AttachSheet(person, chat, { isAttaching = false }) { isAttaching = false; it.forEach(::send) }
+    if (isAttaching) AttachSheet(person, chat, { isAttaching = false }) { view.success(); isAttaching = false; it.forEach(::send) }
 }
 
 @Composable
