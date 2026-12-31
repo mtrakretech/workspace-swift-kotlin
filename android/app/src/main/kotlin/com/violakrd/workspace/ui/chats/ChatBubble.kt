@@ -68,6 +68,8 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
     val others = remember(message.media) { message.media.filter { !it.isSeen } }
     // Pictures alone fill the whole bubble, and the time stands on them.
     val isBare = seen.isNotEmpty() && others.isEmpty() && message.text.isEmpty() && message.reactions.isEmpty()
+    // The button for reactions hangs at the right corner of the pictures of others.
+    val timeIsLeft = seen.isNotEmpty() && !isMine
     val hasTimeInWords = message.text.isNotEmpty() && message.reactions.isEmpty()
     val hasHead = isFirst && !isMine || message.forwardedFrom != null || quoted != null
     val shape = RoundedCornerShape(22.dp)
@@ -84,11 +86,11 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
             if (message.text.isNotEmpty()) WordsAndTime(message.text, if ('@' in message.text) chat.people.map { it.name } else emptyList(), Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (hasHead || message.media.isNotEmpty()) 0.dp else 12.dp)) { if (hasTimeInWords) Time(message, isMine, ChatLook.soft) }
             if (!hasTimeInWords && !isBare) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
                 if (message.reactions.isNotEmpty()) Pills(message, chat, me, actions.react)
-                Spacer(Modifier.weight(1f))
+                if (!timeIsLeft) Spacer(Modifier.weight(1f))
                 Time(message, isMine, ChatLook.soft)
             }
         }
-        if (isBare) Time(message, isMine, Color.White, Modifier.align(Alignment.BottomEnd).padding(7.dp).clip(CircleShape).background(shadow).padding(horizontal = 8.dp, vertical = 3.dp))
+        if (isBare) Time(message, isMine, Color.White, Modifier.align(if (timeIsLeft) Alignment.BottomStart else Alignment.BottomEnd).padding(7.dp).clip(CircleShape).background(shadow).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
 
@@ -97,8 +99,6 @@ private fun Head(from: Int, message: ChatMessage, chat: Chat) = Row(Modifier.fil
     val one = chat.person(from)
     PersonFace(one, message.writer(chat), 22.dp, Modifier.clearAndSetSemantics {})
     Words(message.writer(chat), Modifier.weight(1f), letters(14, FontWeight.SemiBold), ChatLook.name(from), 1)
-    val tag = one?.tag ?: if (one?.isClient == true) "Client" else null
-    if (tag != null) Text(tag, style = letters(12), color = if (one?.standing == ChatPerson.Standing.Member) ChatLook.soft else Viola.cream, maxLines = 1)
 }
 
 /** The message that this one answers. */

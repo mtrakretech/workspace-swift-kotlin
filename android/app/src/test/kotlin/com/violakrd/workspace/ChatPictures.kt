@@ -19,6 +19,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,7 +107,7 @@ class ChatPictures : Pictures() {
         rule.onNodeWithText("Cedar Test Cafe").assertExists()
         rule.onNodeWithText("Reels").assertDoesNotExist()
     }
-    @Test fun room() { load(); room("chat-room"); rule.onNodeWithText("Photos of the cakes").assertExists() }
+    @Test fun room() { load(); room("chat-room"); rule.onNodeWithText("Photos of the cakes").assertExists(); for (role in listOf("Designer", "Editor", "Reels")) rule.onNodeWithText(role, useUnmergedTree = true).assertDoesNotExist() }
     @Test fun held() {
         load(); room("chat-held")
         rule.onAllNodesWithText("I will be there at five", useUnmergedTree = true).onFirst().performTouchInput { down(center) }
@@ -159,6 +162,81 @@ class ChatPictures : Pictures() {
         // Who wrote later has seen the older ones.
         rule.onNodeWithContentDescription("Seen by Dilan Test").assertDoesNotExist()
     }
+    /** Two pictures from others and one of one's own, after all the rest. */
+    private fun withPictures(): List<ChatMessage> {
+        fun photo(id: String, seq: Long, from: Int, kind: ChatMedia.Kind = ChatMedia.Kind.Photo) = ChatMessage(id = id, from = from, at = Instant.now().minusSeconds(100 - seq), seq = seq, media = listOf(ChatMedia(kind = kind, address = "/p", width = 1400, height = 1000)))
+        return messages.takeLast(3) + photo("p1", 20, 3) + photo("p2", 21, 7, ChatMedia.Kind.Video)
+    }
+    private fun openPictures(name: String) {
+        load()
+        web.answer("GET $base/t/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), withPictures())},"revision":10,"isWhole":true,"more":false,"places":[{"person":2,"message":"p1"},{"person":3,"message":"p2"}]}""")
+        for (id in listOf("p1", "p2")) web.answer("POST $base/t/messages/$id/react", "{}")
+        room(name); nothingNew()
+    }
+    /** From here on the server only confirms, so what was done here stays. */
+    private fun nothingNew() = web.answer("GET $base/t/messages", """{"messages":[],"revision":10,"isWhole":false,"more":false}""")
+    private fun reactions(id: String) = person.chats.messages("t").first { it.id == id }.reactions
+    private val hearts = listOf(ChatReaction("❤️", listOf(7)))
+
+    @Test fun `two taps give a heart and two more take it back`() {
+        load(); web.answer("POST $base/t/messages/m8/react", "{}"); room("chat-heart"); nothingNew()
+        val said = rule.onAllNodesWithText("Before Thursday", useUnmergedTree = true).onFirst()
+        said.performTouchInput { doubleClick() }; settle(300)
+        assertEquals(hearts, reactions("m8"))
+        settle(1_500)
+        said.performTouchInput { doubleClick() }; settle(300)
+        assertEquals(emptyList<ChatReaction>(), reactions("m8"))
+    }
+    @Test fun `one tap opens a photo, two give it a heart and do not open it`() {
+        openPictures("chat-photo-react")
+        val photo = rule.onAllNodesWithContentDescription("Photo").onFirst()
+        photo.performTouchInput { doubleClick() }; settle(1_000)
+        assertEquals(hearts, reactions("p1"))
+        rule.onNodeWithContentDescription("Close").assertDoesNotExist()
+        photo.performTouchInput { click() }; settle(1_000)
+        assertEquals(hearts, reactions("p1"))
+        rule.onNodeWithContentDescription("Close").assertExists()
+    }
+    @Test fun `only photos and videos have a button for reactions`() {
+        openPictures("chat-photo-react")
+        rule.onAllNodesWithContentDescription("React").assertCountEquals(2)
+        rule.onAllNodesWithContentDescription("React").onFirst().performClick(); settle()
+        rule.onNodeWithText("Reply").assertDoesNotExist()
+        shot("chat-photo-reactions")
+        rule.onAllNodesWithText("🔥").onLast().performClick(); settle()
+        assertEquals(1, person.chats.messages("t").count { it.reactions == listOf(ChatReaction("🔥", listOf(7))) })
+    }
+
+    @Test fun `the time and the button for reactions stand in opposite corners of a picture`() {
+        openPictures("chat-photo-react")
+        // Somebody else's reaction must not push the time back over the button.
+        fun check() {
+            val time = SemanticsMatcher("a time") { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("\\d\\d:\\d\\d").matches(it.text) } == true }
+            val times = rule.onAllNodes(time, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            val keys = rule.onAllNodesWithContentDescription("React").fetchSemanticsNodes().map { it.boundsInRoot }
+            assertEquals(2, keys.size)
+            for (key in keys) {
+                val near = times.filter { it.bottom <= key.bottom && it.bottom > key.top - 120 }.maxBy { it.bottom }
+                assertTrue("$near is over $key", near.right < key.left || near.left > key.right)
+            }
+        }
+        check()
+        web.answer("GET $base/t/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), withPictures().map { if (it.id == "p1") it.copy(reactions = listOf(ChatReaction("🔥", listOf(2)))) else it })},"revision":11,"isWhole":true,"more":false}""")
+        kotlinx.coroutines.MainScope().launch { person.chats.sync("t") }; settle()
+        assertEquals(1, reactions("p1").size)
+        shot("chat-photo-others"); check()
+    }
+
+    @Test fun `the button for reactions goes once I reacted and comes back when I take it off`() {
+        openPictures("chat-photo-react")
+        val id = person.chats.messages("t").first { m -> m.media.any { it.isSeen } }.id
+        person.chats.react("🔥", id, "t"); settle()
+        rule.onAllNodesWithContentDescription("React").assertCountEquals(1)
+        shot("chat-photo-reacted")
+        person.chats.react("🔥", id, "t"); settle()
+        rule.onAllNodesWithContentDescription("React").assertCountEquals(2)
+    }
+
     @Test fun `the seen list shows the reaction of each person`() {
         load(); room("chat-seen")
         rule.onAllNodesWithText("I will be there at five", substring = true, useUnmergedTree = true).onFirst().performTouchInput { down(center) }

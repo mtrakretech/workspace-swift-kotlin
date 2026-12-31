@@ -104,7 +104,7 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
                 }
             }
         }
-        if (!isBook) Box(
+        if (!isBook && !held.isOnlyReactions) Box(
             Modifier.fillMaxWidth().offset { IntOffset(0, minOf(top() + held.frame.height.roundToInt() + 10.dp.roundToPx(), high - bars.calculateBottomPadding().roundToPx() - menuHigh - 8.dp.roundToPx())) }.padding(horizontal = 12.dp)
                 .graphicsLayer { alpha = open.value.coerceIn(0f, 1f); scaleX = .3f + .7f * open.value; scaleY = scaleX; transformOrigin = TransformOrigin(pivot, 0f) },
             if (isMine) Alignment.TopEnd else Alignment.TopStart,
