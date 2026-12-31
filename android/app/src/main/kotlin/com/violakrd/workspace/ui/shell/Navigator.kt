@@ -30,6 +30,11 @@ sealed interface Place : NavKey {
     @Serializable data object Calendar : Place
     @Serializable data object Tools : Place
     @Serializable data object Profile : Place
+    @Serializable data object Chats : Place
+    @Serializable data class ChatRoom(val id: String) : Place
+    /** Who is in a chat, and everything that was sent there. */
+    @Serializable data class ChatInfo(val id: String) : Place
+    /** Viola AI stands in the chats. */
     @Serializable data object Assistant : Place
     /** Another page of Viola AI, above its chat. */
     @Serializable data class Ai(val page: AiPage) : Place
@@ -99,7 +104,7 @@ enum class Tab(val title: String, val root: Place) {
     Calendar("Calendar", Place.Calendar),
     Tools("Tools", Place.Tools),
     Profile("Profile", Place.Profile),
-    Assistant("Viola AI", Place.Assistant),
+    Chats("Chats", Place.Chats),
 }
 
 /** One stack for each tab, so a tab is where the person left it. Back from another tab's first screen leads Home. */
@@ -107,12 +112,7 @@ enum class Tab(val title: String, val root: Place) {
 class Navigator(private val selected: MutableState<Tab>, private val stacks: Map<Tab, NavBackStack<NavKey>>, searching: MutableState<Boolean> = mutableStateOf(false)) {
     var tab: Tab
         get() = selected.value
-        private set(value) {
-            if (value == Tab.Assistant && selected.value != Tab.Assistant) before = selected.value
-            selected.value = value
-        }
-    /** Where the person was before Viola AI, which has no dock and leads back there. */
-    private var before: Tab by mutableStateOf(Tab.Home)
+        private set(value) { selected.value = value }
     /** Search lies over the page it was opened from. It is no page of its own. */
     var isSearching: Boolean by searching
     val top: NavKey get() = stacks.getValue(tab).last()
@@ -120,6 +120,10 @@ class Navigator(private val selected: MutableState<Tab>, private val stacks: Map
     /** Whether two columns fit. Something else from the list then takes the place of what stands beside it. */
     var isWide: Boolean = false
     val unsaved = Unsaved()
+    /** Chats are being chosen, and the buttons for them stand in place of the dock. */
+    var isChoosingChats: Boolean by mutableStateOf(false)
+    /** The chat that opens with its search. */
+    var chatSearch: String? by mutableStateOf(null)
 
     /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
     val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {
@@ -166,19 +170,23 @@ class Navigator(private val selected: MutableState<Tab>, private val stacks: Map
         tab = Tab.Home
     }
 
-    /** The chat with Viola AI, without the pages above it. */
-    fun chat() {
-        val stack = stacks.getValue(Tab.Assistant)
-        while (stack.size > 1) stack.removeAt(stack.lastIndex)
-        tab = Tab.Assistant
+    /** One page over the list of chats, whatever was open there before. */
+    private fun overChats(place: Place?) {
+        val stack = stacks.getValue(Tab.Chats)
+        if (place == null || stack.getOrNull(1) != place) while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        while (stack.size > 2) stack.removeAt(stack.lastIndex)
+        if (place != null && stack.size == 1) stack.add(place)
+        tab = Tab.Chats
     }
 
-    /** Out of Viola AI, whichever of its pages is open. The talk stays as it is. */
-    fun leaveAssistant() { if (tab == Tab.Assistant) tab = before }
+    /** The talk with Viola AI, without the pages above it. */
+    fun chat() = overChats(Place.Assistant)
+    fun chat(id: String) = overChats(Place.ChatRoom(id))
+    fun chats() = overChats(null)
 
     fun back() {
         val stack = stacks.getValue(tab)
-        if (stack.size > 1) stack.removeAt(stack.lastIndex) else if (tab == Tab.Assistant) leaveAssistant() else tab = Tab.Home
+        if (stack.size > 1) stack.removeAt(stack.lastIndex) else tab = Tab.Home
     }
 
     @Composable
@@ -187,7 +195,7 @@ class Navigator(private val selected: MutableState<Tab>, private val stacks: Map
             key(tab) { rememberDecoratedNavEntries(stack, listOf(rememberSaveableStateHolderNavEntryDecorator()), screen) }
         }
         // What lies under the last one is what a swipe back shows.
-        return listOfNotNull(Tab.Home, before.takeIf { tab == Tab.Assistant }, tab).distinct().flatMap(all::getValue)
+        return listOf(Tab.Home, tab).distinct().flatMap(all::getValue)
     }
 }
 
@@ -205,7 +213,7 @@ fun Area.place(): Pair<Tab, Place> = when (this) {
     Area.Calendar -> Tab.Calendar to Place.Calendar
     Area.Tools -> Tab.Tools to Place.Tools
     Area.Profile -> Tab.Profile to Place.Profile
-    Area.Assistant -> Tab.Assistant to Place.Assistant
+    Area.Assistant -> Tab.Chats to Place.Assistant
     Area.Inbox -> Tab.Home to Place.Inbox
     Area.Search -> Tab.Home to Place.Home
     Area.Production -> Tab.Calendar to Place.Production
@@ -280,6 +288,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         }
         is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
         is Destination.Conversation -> access.canOpen(Area.Assistant).also { if (it) { chat(); openChat(destination.id) } }
+        is Destination.ChatRoom -> { chat(destination.id); true }
         is Destination.Story -> { home(); openStory(destination.id); true }
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users)

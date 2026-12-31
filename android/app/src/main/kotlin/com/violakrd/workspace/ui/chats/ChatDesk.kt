@@ -1,0 +1,457 @@
+package com.violakrd.workspace.ui.chats
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import coil3.annotation.ExperimentalCoilApi
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.session.SignedIn
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.net.URI
+import java.time.Instant
+import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Messages on their way to another chat. They wait there over the field until they are sent. */
+data class Parcel(val messages: List<ChatMessage>, val hidesNames: Boolean = false)
+
+/**
+ * Every chat this person is in, and what was written there. It opens with what the phone kept, shows a change before the
+ * server has confirmed it, and takes the change back when the server says no. Everything here runs on the main thread.
+ */
+@Stable
+class ChatDesk(private val person: SignedIn) {
+    val me: Int get() = person.account.id
+    private val server get() = person.workspace.chats
+    private val pages get() = person.graph.pages
+    private val scope get() = person.scope
+
+    var chats: List<Chat> by mutableStateOf(emptyList())
+        private set
+    /** The people who can be put into a group. */
+    var people: List<ChatPerson> by mutableStateOf(emptyList())
+        private set
+    /** The chats are here, from the phone or the server. */
+    var isReady: Boolean by mutableStateOf(false)
+        private set
+    /** Why they are not. */
+    var problem: String? by mutableStateOf(null)
+        private set
+    private val talks = mutableStateMapOf<String, ChatTalk>()
+    val parcels = mutableStateMapOf<String, Parcel>()
+    private val written = mutableStateMapOf<String, String>()
+
+    /** The chat on the screen. New messages in it count as read. */
+    var shown: String? = null
+        private set
+    /** Changes on their way. While there are any, the list of the server may still be the old one. */
+    private var busy = 0
+    private var writes = 0
+    private var isAskedAfter = false
+    /** How far chats were read here while the server does not know it yet, as without a connection. */
+    private val lostReads = mutableMapOf<String, String?>()
+    private var lastAct: Job? = null
+    private var refreshing: Job? = null
+    private var isAskedAgain = false
+    private var isListWaiting = false
+    private val syncing = mutableMapOf<String, Job>()
+    private val fetching = mutableSetOf<String>()
+    /** One message after the other, so they arrive as they were written. */
+    private val posts = mutableMapOf<String, Job>()
+    /** Written without a connection. They go out with the next answer of the server. */
+    private var waiting = listOf<Pair<String, String>>()
+
+    init { scope.launch { warm() }; scope.launch(Dispatchers.IO) { ChatFiles.clear(person.graph.context) } }
+
+    /** What the phone kept, so the chats open full at once. */
+    private suspend fun warm() {
+        val (words, list) = withContext(Dispatchers.IO) { pages.read(DRAFTS, drafts).orEmpty() to pages.read(LIST, ChatList.serializer()) }
+        for ((id, text) in words) if (id !in written) written[id] = text
+        list ?: return
+        if (!isReady) take(list)
+        val ids = chats.map { it.id }
+        val kept = withContext(Dispatchers.IO) { ids.mapNotNull { id -> pages.read(TALK + id, ChatTalk.serializer())?.let { id to it } } }
+        for ((id, talk) in kept) if (id !in talks && chat(id) != null) { talks[id] = talk; settle(id) }
+    }
+
+    fun chat(id: String): Chat? = chats.firstOrNull { it.id == id }
+    fun messages(id: String): List<ChatMessage> = talks[id]?.messages.orEmpty()
+    fun message(id: String, chat: String): ChatMessage? = talks[chat]?.message(id)
+    fun nameOf(message: ChatMessage, chat: Chat): String = if (message.from == me) "You" else message.writer(chat)
+    fun hasMore(id: String): Boolean = talks[id]?.hasMore == true
+    fun isKnown(id: String): Boolean = talks[id]?.let { it.revision > 0 || chat(id)?.revision == 0 } == true
+    private fun isFresh(id: String) = isKnown(id) && (talks[id]?.revision ?: 0) >= (chat(id)?.revision ?: 0)
+
+    // Staying up to date
+
+    /** Asked while an answer is on its way, it asks once more: that answer may be older than the reason to ask. */
+    fun refresh(): Job {
+        refreshing?.takeIf { it.isActive }?.let { isAskedAgain = true; return it }
+        return scope.launch { do { isAskedAgain = false; ask() } while (isAskedAgain) }.also { refreshing = it }
+    }
+
+    private suspend fun ask() {
+        val before = writes
+        try {
+            val turn = pages.turn
+            val list = server.all()
+            // After the last change on its way the list is asked for again.
+            if (busy != 0 || writes != before) return
+            if (lostReads.isNotEmpty()) return tell(lostReads.toMap(), asksAfter = true)
+            take(list)
+            problem = null
+            scope.launch { pages.write(LIST, ChatList.serializer(), list, turn) }
+            sendWaiting()
+            fetchAhead()
+        } catch (_: WorkspaceError.SignedOut) { person.expired() } catch (error: IOException) { problem = error.message }
+    }
+
+    private fun take(list: ChatList) {
+        people = list.people
+        chats = list.chats.map { if (it.id == shown) it.copy(unread = 0, isMarkedUnread = false) else it }
+        isReady = true
+        val here = chats.mapTo(mutableSetOf()) { it.id }
+        for (id in talks.keys.toList()) if (id in here) settle(id) else forget(id)
+    }
+
+    private fun forget(id: String) {
+        talks.remove(id); parcels.remove(id)
+        scope.launch { pages.remove(TALK + id) }
+    }
+
+    /** Somebody wrote, or has read something. */
+    suspend fun moved(isOnlySeen: Boolean) {
+        shown?.let { sync(it) }
+        if (isOnlySeen || isListWaiting) return
+        // The host takes few connections at once. The chat on the screen comes first, and each phone asks for the list at a moment of its own.
+        isListWaiting = true
+        scope.launch {
+            delay(if (shown == null) Random.nextLong(400) else Random.nextLong(500, 2_500))
+            isListWaiting = false
+            refresh()
+        }
+    }
+
+    /** Brings what changed in a chat since the last time. */
+    suspend fun sync(id: String) {
+        syncing[id]?.takeIf { it.isActive }?.let { it.join(); if (isFresh(id)) return }
+        val work = syncing[id]?.takeIf { it.isActive } ?: scope.launch { load(id) }.also { syncing[id] = it }
+        work.join()
+    }
+
+    private suspend fun load(id: String) {
+        try {
+            val page = server.talk(id, since = talks[id]?.revision?.takeIf { it > 0 })
+            val before = talks[id] ?: ChatTalk()
+            val now = before.taking(page)
+            if (id !in talks || now != before) { talks[id] = now; settle(id); save(id) }
+            if (id == shown && page.messages.any { it.from != me && !it.isNote }) readShown()
+            fetchPictures(page.messages.takeLast(12).flatMap { it.media }.mapNotNull { it.preview ?: it.address.takeIf { _ -> it.kind == ChatMedia.Kind.Photo } })
+        } catch (_: WorkspaceError.SignedOut) { person.expired() } catch (error: IOException) { if (id !in talks) problem = error.message }
+    }
+
+    /** Onto the disk, so a chat opens with its pictures. */
+    @OptIn(ExperimentalCoilApi::class)
+    private fun fetchPictures(links: List<String>) {
+        val loader = person.graph.pictures
+        if (links.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            for (link in links) {
+                val address = person.workspace.http.resolve(link)?.toString() ?: continue
+                if (loader.diskCache?.openSnapshot(address)?.use { true } == true) continue
+                loader.execute(ImageRequest.Builder(person.graph.context).data(address).size(96).memoryCachePolicy(CachePolicy.DISABLED).build())
+            }
+        }
+    }
+
+    /** The page before the first message here. False when there is none, or no connection. */
+    suspend fun older(id: String): Boolean {
+        val before = talks[id]?.takeIf { it.hasMore }?.oldest ?: return false
+        if (!fetching.add(id)) return false
+        return try {
+            val page = server.talk(id, before = before)
+            talks[id]?.let { talks[id] = it.taking(page, isOlder = true) }
+            page.messages.isNotEmpty()
+        } catch (_: WorkspaceError.SignedOut) { person.expired(); false } catch (_: IOException) { false } finally { fetching.remove(id) }
+    }
+
+    /** Goes back page by page until this message is here. For a search and the lists of files: everything there is, up to a limit. */
+    suspend fun reach(message: String?, id: String) {
+        repeat(30) {
+            if (message != null && messages(id).any { it.id == message }) return
+            if (!older(id)) return
+        }
+    }
+
+    /** Chats with something new are read into the phone before they are opened, two at a time. */
+    private fun fetchAhead() {
+        val stale = ArrayDeque(chats.filter { !isFresh(it.id) && (it.last != null || it.revision > 0) }.sortedByDescending { it.last?.at ?: Instant.EPOCH }.take(40).map { it.id })
+        if (stale.isEmpty()) return
+        scope.launch {
+            delay(Random.nextLong(1_500))
+            List(2) { launch { while (true) { val id = stale.removeFirstOrNull() ?: break; if (!isFresh(id)) sync(id) } } }.joinAll()
+        }
+    }
+
+    private fun save(id: String) {
+        val talk = talks[id] ?: return
+        val turn = pages.turn
+        scope.launch { pages.write(TALK + id, ChatTalk.serializer(), talk.kept, turn) }
+    }
+
+    // Changes
+
+    /** Sends a change that is shown already. One goes after the other, so that two quick taps do not pass each other. */
+    private fun act(chat: String? = null, asksAfter: Boolean = true, isQuiet: Boolean = false, undo: () -> Unit = {}, work: suspend (ChatService) -> Unit): Job {
+        busy++; writes++
+        val before = lastAct
+        return scope.launch {
+            before?.join()
+            try { work(server) } catch (_: WorkspaceError.SignedOut) { undo(); person.expired() } catch (error: IOException) {
+                undo()
+                if (!isQuiet) person.tell(error.message.orEmpty(), isProblem = true)
+            }
+            busy--; writes++
+            if (chat != null) launch { sync(chat) }
+            if (busy == 0 && (asksAfter || isAskedAfter)) { isAskedAfter = false; refresh() } else if (asksAfter) isAskedAfter = true
+        }.also { lastAct = it }
+    }
+
+    private fun change(id: String, how: (Chat) -> Chat) { chats = chats.map { if (it.id == id) how(it) else it } }
+
+    /** The first message that was not read yet. The chat counts as read from here on. */
+    suspend fun open(id: String): String? {
+        shown = id
+        if (!isFresh(id)) {
+            val work = scope.launch { sync(id) }
+            // What is here already is shown at once. Only for new messages it is worth a short wait, as the reading begins at them.
+            if (!isKnown(id)) work.join() else if ((chat(id)?.unread ?: 0) > 0) { var tries = 0; while (!isFresh(id) && tries++ < 12) delay(100) }
+        }
+        val chat = chat(id) ?: return null
+        val unread = if (chat.unread > 0) messages(id).filter { it.from != me && !it.isNote }.takeLast(chat.unread).firstOrNull()?.id else null
+        if (chat.unread > 0 || chat.isMarkedUnread) read(setOf(id), asksAfter = false)
+        return unread
+    }
+    fun close(id: String) { if (shown == id) shown = null }
+
+    /** New messages in the chat on the screen, or the app came back to it. */
+    fun readShown() { shown?.let { if (person.graph.ahead.isWatched) read(setOf(it), asksAfter = false) } }
+
+    fun read(ids: Set<String>, asksAfter: Boolean = true) {
+        if (ids.isEmpty()) return
+        for (id in ids) change(id) { it.copy(unread = 0, isMarkedUnread = false) }
+        tell(ids.associateWith { id -> talks[id]?.messages?.lastOrNull { it.seq != null }?.id }, asksAfter)
+    }
+    private fun tell(marks: Map<String, String?>, asksAfter: Boolean) {
+        lostReads += marks
+        act(asksAfter = asksAfter, isQuiet = true) { server ->
+            // Only a missing connection is worth another try. Anything else would come back for ever.
+            try { server.read(marks) } catch (error: IOException) { if (error is WorkspaceError.Offline || error is WorkspaceError.SignedOut) throw error }
+            for ((id, upTo) in marks) if (id in lostReads && lostReads[id] == upTo) lostReads.remove(id)
+        }
+    }
+    fun markUnread(id: String) { change(id) { it.copy(isMarkedUnread = true) }; act { it.change(id, mapOf("markedUnread" to JsonPrimitive(true))) } }
+    fun mute(id: String) {
+        val isMuted = !(chat(id) ?: return).isMuted
+        change(id) { it.copy(isMuted = isMuted) }
+        act { it.change(id, mapOf("muted" to JsonPrimitive(isMuted))) }
+    }
+
+    /** What is written and not sent stays on this phone. */
+    fun draft(id: String): String = written[id].orEmpty()
+    fun draft(text: String, id: String) {
+        if (draft(id) == text) return
+        if (text.isEmpty()) written.remove(id) else written[id] = text
+        val all = written.toMap(); val turn = pages.turn
+        scope.launch { pages.write(DRAFTS, drafts, all, turn) }
+    }
+
+    fun archive(ids: Set<String>, isAway: Boolean) { for (id in ids) change(id) { it.copy(isArchived = isAway, isPinned = false) }; act { it.archive(ids, isAway) } }
+    fun leave(ids: Set<String>) {
+        chats = chats.filter { it.id !in ids }
+        ids.forEach(::forget)
+        act { it.leave(ids) }
+    }
+    fun pin(id: String) {
+        val chat = chat(id) ?: return
+        // The one that was pinned last stands under the others.
+        chats = if (chat.isPinned) chats.map { if (it.id == id) it.copy(isPinned = false) else it } else chats - chat + chat.copy(isPinned = true)
+        sendPins()
+    }
+    fun movePinned(from: Int, to: Int, ids: List<String>) {
+        val order = ids.toMutableList().apply { add(to.coerceIn(0, lastIndex), removeAt(from)) }
+        val moved = order.mapNotNull(::chat).filter { it.isPinned }
+        chats = moved + chats.filter { one -> moved.none { it.id == one.id } }
+        sendPins()
+    }
+    private fun sendPins() { val ids = chats.filter { it.isPinned }.map { it.id }; act { it.pins(ids) } }
+
+    fun make(name: String, chosen: Set<Int>): String {
+        val mine = ChatPerson(me, person.account.name, person.account.avatarUrl, standing = ChatPerson.Standing.Owner, isOnline = true)
+        val chat = Chat(ChatMessage.newId(), Chat.Kind.Group, name, listOf(mine) + people.filter { it.id in chosen })
+        chats = chats + chat
+        talks[chat.id] = ChatTalk()
+        // The first message waits until the group is there.
+        posts[chat.id] = act(chat.id, undo = { chats = chats.filter { it.id != chat.id } }) { it.make(chat.id, name, chosen) }
+        return chat.id
+    }
+    fun add(chosen: Set<Int>, id: String) {
+        change(id) { chat -> chat.copy(people = chat.people + people.filter { it.id in chosen && chat.person(it.id) == null }) }
+        act(id) { it.add(chosen, id) }
+    }
+    fun remove(one: ChatPerson, id: String) { change(id) { chat -> chat.copy(people = chat.people.filter { it.id != one.id }) }; act(id) { it.remove(one.id, id) } }
+    fun set(one: Int, standing: ChatPerson.Standing, id: String) {
+        val now = chat(id)?.person(one)?.standing ?: return
+        if (now == ChatPerson.Standing.Owner || now == standing) return
+        change(id) { chat -> chat.copy(people = chat.people.map { if (it.id == one) it.copy(standing = standing) else it }) }
+        act(id) { it.set(one, standing, id) }
+    }
+
+    /** The name, the picture and the rules. Only what is different is sent. */
+    fun change(id: String, name: String, about: String, photo: String?, rules: ChatRules) {
+        val before = chat(id) ?: return
+        change(id) { it.copy(name = name, about = about, photo = photo, rules = rules) }
+        val new = mutableMapOf<String, JsonElement>()
+        if (name != before.name) new["name"] = JsonPrimitive(name)
+        if (about != before.about) new["about"] = JsonPrimitive(about)
+        if (rules != before.rules) new["rules"] = rules.body
+        val picture = photo?.takeIf { it != before.photo && it.startsWith("file:") }
+        if (new.isEmpty() && picture == null) return
+        act(id) { server ->
+            if (picture != null) new["photo"] = JsonPrimitive(upload(ChatMedia(kind = ChatMedia.Kind.Photo, address = picture)))
+            server.change(id, new)
+        }
+    }
+
+    // Messages
+
+    private fun edit(id: String, chat: String, how: (ChatMessage) -> ChatMessage) {
+        talks[chat] = talks[chat]?.changing(id, how) ?: return
+        settle(chat)
+    }
+    /** Changes a message that the server has, and puts it back as it was when that did not work. */
+    private fun edit(id: String, chat: String, how: (ChatMessage) -> ChatMessage, work: suspend (ChatService) -> Unit) {
+        val before = messages(chat).lastOrNull { it.id == id && it.seq != null } ?: return
+        edit(id, chat, how)
+        act(chat, undo = { edit(id, chat) { before } }, work = work)
+    }
+
+    fun react(emoji: String, id: String, chat: String) {
+        val had = messages(chat).lastOrNull { it.id == id }?.reactions?.any { it.emoji == emoji && me in it.people } == true
+        edit(id, chat, { it.reacted(emoji, me) }) { it.react(emoji.takeIf { !had }, id, chat) }
+    }
+    fun vote(option: Int, id: String, chat: String) = edit(id, chat, { it.copy(poll = it.poll?.chosen(option, me)) }) { it.vote(option, id, chat) }
+    fun rewrite(id: String, words: String, chat: String) = edit(id, chat, { it.copy(text = words, isEdited = true) }) { it.edit(id, words, chat) }
+    fun pin(message: ChatMessage, chat: String) = edit(message.id, chat, { it.copy(isPinned = !message.isPinned) }) { it.pin(message.id, !message.isPinned, chat) }
+
+    fun delete(ids: Set<String>, chat: String) {
+        val there = messages(chat).filter { it.id in ids && it.seq != null }
+        talks[chat] = talks[chat]?.without(ids) ?: return
+        settle(chat); save(chat)
+        if (there.isEmpty()) return
+        act(chat, undo = { for (one in there) talks[chat]?.let { talks[chat] = it.confirming(one) }; settle(chat) }) { it.delete(there.map { one -> one.id }, chat) }
+    }
+
+    fun send(message: ChatMessage, chat: String) {
+        talks[chat] = (talks[chat] ?: ChatTalk()).adding(message.copy(state = ChatMessage.State.Sending))
+        settle(chat)
+        post(message.id, chat)
+    }
+    fun send(parcel: Parcel, chat: String, name: (ChatMessage) -> String) {
+        for (one in parcel.messages) send(
+            ChatMessage(
+                from = me, text = one.text, media = one.media.map { it.again }, spot = one.spot, poll = one.poll?.let { poll -> poll.copy(options = poll.options.map { it.copy(voters = emptyList()) }) },
+                forwardedFrom = if (parcel.hidesNames) null else one.forwardedFrom ?: name(one),
+            ), chat,
+        )
+        parcels.remove(chat)
+    }
+    fun sendAgain(id: String, chat: String) { edit(id, chat) { it.copy(state = ChatMessage.State.Sending) }; post(id, chat) }
+
+    private fun post(id: String, chat: String) {
+        val before = posts[chat]
+        posts[chat] = scope.launch { before?.join(); deliver(id, chat) }
+    }
+
+    private suspend fun deliver(id: String, chat: String) {
+        fun wanted() = messages(chat).lastOrNull { it.id == id && it.state == ChatMessage.State.Sending }
+        val message = wanted() ?: return
+        try {
+            val uploads = message.media.filter { it.source == null }.associate { it.id to upload(it) }
+            // It may have been deleted while its files were on their way.
+            if (wanted() == null) return
+            val sent = patiently { server.send(message, uploads, chat) }
+            talks[chat] = (talks[chat] ?: return).confirming(sent)
+            settle(chat); save(chat)
+        } catch (_: WorkspaceError.Offline) { waiting = waiting + (id to chat) } catch (error: IOException) {
+            edit(id, chat) { it.copy(state = ChatMessage.State.Failed) }
+            save(chat)
+            if (error is WorkspaceError.SignedOut) person.expired() else person.tell(error.message.orEmpty(), isProblem = true)
+        }
+    }
+
+    private fun sendWaiting() { val all = waiting; waiting = emptyList(); for ((id, chat) in all) post(id, chat) }
+
+    /** The same message or part may be sent again, so one lost connection loses nothing. */
+    private suspend fun <T> patiently(work: suspend () -> T): T {
+        for (attempt in 1..3) {
+            try { return work() } catch (_: WorkspaceError.Offline) {} catch (error: WorkspaceError.Server) { if (error.status < 500) throw error }
+            delay(attempt * 1_000L)
+        }
+        return work()
+    }
+
+    /** The name under which the server has the whole file. */
+    private suspend fun upload(media: ChatMedia): String {
+        val file = withContext(Dispatchers.IO) { runCatching { File(URI(media.address)) }.getOrNull()?.takeIf { it.length() > 0 } } ?: throw IOException("This file is not on this phone any more.")
+        val size = file.length()
+        if (size > media.kind.most.toLong() shl 20) throw IOException("This is larger than ${media.kind.most} MB.")
+        val name = ChatMessage.newId()
+        val part = ByteArray(minOf(size, ChatService.PART.toLong()).toInt())
+        var offset = 0L
+        while (offset < size) {
+            val count = withContext(Dispatchers.IO) { RandomAccessFile(file, "r").use { it.seek(offset); it.read(part) } }
+            if (count <= 0) throw IOException("This file could not be read.")
+            patiently { server.sendPart(name, offset, size, part, count) }
+            offset += count
+        }
+        return name
+    }
+
+    /** The row in the list and the bar with the pinned messages follow the conversation. */
+    private fun settle(id: String) {
+        val talk = talks[id] ?: return
+        val chat = chat(id) ?: return
+        if (!isKnown(id) && talk.messages.isEmpty()) return
+        val here = talk.messages.mapTo(mutableSetOf()) { it.id }
+        val isFresh = isFresh(id)
+        val last = talk.messages.lastOrNull()
+        // An older conversation knows less than the list, except for what was just written here.
+        val shown = if (last != null) last.takeIf { isFresh || it.seq == null || it.seq!! > (chat.last?.seq ?: 0) } ?: chat.last else if (isFresh) null else chat.last
+        val pinned = (chat.pinned.filter { it.id !in here } + talk.messages.filter { it.isPinned }).sortedWith(compareBy({ it.seq ?: Long.MAX_VALUE }, { it.at }))
+        if (chat.last != shown || chat.pinned != pinned) change(id) { it.copy(last = shown, pinned = pinned) }
+    }
+
+    companion object {
+        val drafts = MapSerializer(String.serializer(), String.serializer())
+        private const val DRAFTS = "chat-drafts"
+        private const val LIST = "chat-list"
+        private const val TALK = "chat-talk-"
+    }
+}

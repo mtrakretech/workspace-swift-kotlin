@@ -55,6 +55,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.Tool
+import com.violakrd.workspace.core.unread
 import com.violakrd.workspace.core.parseWorkspaceDay
 import com.violakrd.workspace.session.Notice
 import com.violakrd.workspace.session.SignedIn
@@ -75,10 +76,10 @@ import com.violakrd.workspace.ui.profile.*
 import com.violakrd.workspace.ui.share.ShareScreen
 import com.violakrd.workspace.alerts.AnswerService
 import com.violakrd.workspace.ui.assistant.*
+import com.violakrd.workspace.ui.chats.*
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.ViolaFace
 import com.violakrd.workspace.ui.theme.Words
 import com.violakrd.workspace.ui.notes.NoteScreen
 import com.violakrd.workspace.ui.notes.NotesScreen
@@ -102,7 +103,7 @@ val LocalRoom = staticCompositionLocalOf { PaddingValues(0.dp) }
 
 private val withTopBar = setOf<NavKey>(Place.Home, Place.Calendar, Place.Tools, Place.Profile)
 /** Where something to write in, or a board, needs the lower edge for itself. */
-private val withoutDock = { place: NavKey -> place is Place.Board || place == Place.Assistant || place is Place.Ai || place == Place.TalkWithManager }
+private val withoutDock = { place: NavKey -> place is Place.Board || place is Place.ChatRoom || place is Place.ChatInfo || place == Place.Assistant || place is Place.Ai || place == Place.TalkWithManager }
 
 @Composable
 fun Shell(person: SignedIn) {
@@ -132,7 +133,6 @@ fun Shell(person: SignedIn) {
         )
         if (!opened) person.tell("Your account cannot open this.", isProblem = true)
     }
-    AlertsOffer(person)
     val shared by person.graph.shared.collectAsStateWithLifecycle()
     shared?.let { given ->
         ShareScreen(
@@ -145,7 +145,7 @@ fun Shell(person: SignedIn) {
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     val hasTopBar = top in withTopBar
     val isTyping = WindowInsets.isImeVisible
-    val hasDock = !withoutDock(top) && !isTyping && !navigator.isSearching
+    val hasDock = !withoutDock(top) && !isTyping && !navigator.isSearching && !(navigator.isChoosingChats && top == Place.Chats)
     // Writing is use of the app too, and Android does not count the keyboard as a touch.
     LaunchedEffect(person, isTyping) { while (isTyping) { person.pulse.touch(); delay(60_000) } }
     var menu by remember { mutableStateOf(false) }
@@ -204,15 +204,17 @@ fun Shell(person: SignedIn) {
             section = navigator.section,
             parts = calendarSections(person.access::canOpen),
             badge = person.updates.value?.production?.takeIf { person.access.canOpen(Area.Production) } ?: 0,
+            chats = person.chats.chats.unread,
             folded = fold.folded, open = menu, onOpen = { menu = it }, onUnfold = fold::unfold,
             onSection = { menu = false; navigator.openSection(it) },
             onSelect = { navigator.select(it) },
         )
         SearchOver(person, navigator.isSearching, search, surface, top = bars.calculateTopPadding() + 12.dp, onClose = { navigator.isSearching = false }) { person.graph.links.open(it) }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board || top == Place.Assistant || top == Place.TalkWithManager) 92.dp else 16.dp)) { data ->
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(bottom = bars.calculateBottomPadding() + if (hasDock || top is Place.Board || top is Place.ChatRoom || top == Place.Assistant || top == Place.TalkWithManager) 92.dp else 16.dp)) { data ->
             NoticeCard(data.visuals.message, (data.visuals as? NoticeVisuals)?.notice?.isProblem == true)
         }
 
+        CompositionLocalProvider(LocalBehind provides behind) { AlertsOffer(person) }
         // Stories cover everything, the bars too.
         person.stories.opening?.let { opening -> StoryViewer(opening, person, onAdd = { person.stories.watched(); person.stories.add() }, onClose = person.stories::watched) }
         person.stories.making?.let { making -> StoryComposer(person, making) }
@@ -258,7 +260,10 @@ private fun Screen(place: Place, person: SignedIn, navigator: Navigator) {
         Place.Mail -> MailScreen(person, navigator::back)
         Place.Branding -> BrandingScreen(person, navigator::back)
         Place.Appearance -> AppearanceScreen(person, navigator::back)
-        Place.Assistant -> AssistantScreen(person, navigator::leaveAssistant) { navigator.open(Place.Ai(it)) }
+        Place.Chats -> ChatsScreen(person, navigator)
+        is Place.ChatRoom -> key(place.id) { ChatRoomScreen(person, place.id, navigator) }
+        is Place.ChatInfo -> ChatInfoScreen(person, place.id, navigator)
+        Place.Assistant -> AssistantScreen(person, navigator::back) { navigator.open(Place.Ai(it)) }
         is Place.Ai -> if (!place.page.isFor(person.access)) navigator.back() else when (place.page) {
             AiPage.Recent -> RecentChatsScreen(person, navigator::chat, navigator::back)
             AiPage.Memory -> MemoryScreen(person, navigator::back)

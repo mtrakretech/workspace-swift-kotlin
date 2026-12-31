@@ -1,0 +1,174 @@
+package com.violakrd.workspace.core
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.buildJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.time.Instant
+
+/** What was written in one chat, as far as this phone knows it. */
+@Serializable
+public data class ChatTalk(
+    /** Oldest first. Those that were not sent yet stand at the end. */
+    val messages: List<ChatMessage> = emptyList(),
+    /** Older messages that somebody here answers to. */
+    val quotes: Map<String, ChatMessage> = emptyMap(),
+    /** Everything up to this change of the chat is in here. */
+    val revision: Int = 0,
+    val hasMore: Boolean = false,
+) {
+    public fun message(id: String): ChatMessage? = messages.lastOrNull { it.id == id } ?: quotes[id]
+    /** Where the page before this one ends. */
+    public val oldest: Long? get() = messages.firstOrNull { it.seq != null }?.seq
+
+    @Serializable
+    public data class Page(
+        val messages: List<ChatMessage>, val quotes: List<ChatMessage> = emptyList(), val gone: List<String> = emptyList(), val more: Boolean = false, val isWhole: Boolean = false, val revision: Int,
+        @Serializable(with = Looks::class) val seen: Map<String, @Serializable(with = Times::class) Map<String, Double>> = emptyMap(),
+    )
+
+    /** Puts an answer of the server into the conversation. An older page comes before the rest and says nothing about later changes. */
+    public fun taking(page: Page, isOlder: Boolean = false): ChatTalk {
+        val known = messages.associateBy { it.id }
+        val new = page.messages.mapTo(page.gone.toMutableSet()) { it.id }
+        val all = (if (page.isWhole && !isOlder) messages.filter { it.seq == null } else messages).filter { it.id !in new } + page.messages.map { it.sent().over(known[it.id]) }
+        val (there, waiting) = all.partition { it.seq != null }
+        return copy(
+            messages = (there.sortedBy { it.seq } + waiting).map { one -> page.seen[one.id]?.let { seen -> one.copy(seen = seen.mapNotNull { (id, at) -> id.toIntOrNull()?.let { it to Instant.ofEpochMilli((at * 1000).toLong()) } }.toMap()) } ?: one },
+            quotes = quotes + page.quotes.associate { it.id to it.sent() } - page.gone.toSet(),
+            hasMore = if (isOlder || page.isWhole) page.more else hasMore,
+            revision = if (isOlder) revision else page.revision,
+        )
+    }
+
+    /** The server has this one now. Changes by others are asked for separately, so the revision stays. */
+    public fun confirming(message: ChatMessage): ChatTalk {
+        val others = messages.filter { it.id != message.id }
+        val place = others.indexOfFirst { it.seq == null || it.seq > (message.seq ?: Long.MAX_VALUE) }.let { if (it < 0) others.size else it }
+        return copy(messages = others.take(place) + message.over(messages.firstOrNull { it.id == message.id }) + others.drop(place))
+    }
+
+    public fun changing(id: String, change: (ChatMessage) -> ChatMessage): ChatTalk = copy(messages = messages.map { if (it.id == id) change(it) else it })
+    public fun adding(message: ChatMessage): ChatTalk = copy(messages = messages + message)
+    public fun without(ids: Set<String>): ChatTalk = copy(messages = messages.filter { it.id !in ids })
+
+    /** What the phone keeps for the next start: the newest ones. Whatever was on its way has to be sent again by hand. */
+    public val kept: ChatTalk get() = copy(
+        hasMore = hasMore || messages.size > KEPT,
+        messages = messages.takeLast(KEPT).map { one ->
+            one.copy(
+                state = if (one.state == ChatMessage.State.Sending) ChatMessage.State.Failed else one.state,
+                media = one.media.map { file -> file.there?.let { file.copy(address = it.address, preview = it.preview, there = null) } ?: file },
+            )
+        },
+    )
+
+    public companion object { private const val KEPT = 80 }
+}
+
+internal object Times : PhpMapSerializer<Double>(kotlinx.serialization.serializer<Double>())
+internal object Looks : PhpMapSerializer<Map<String, Double>>(Times)
+
+/** One whose kind this app does not know yet is left out, and the others stay. */
+internal object KnownChats : JsonTransformingSerializer<List<Chat>>(kotlinx.serialization.builtins.ListSerializer(Chat.serializer())) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonArray) JsonArray(element.filter { one -> runCatching { WorkspaceJson.decodeFromJsonElement(Chat.serializer(), one) }.isSuccess }) else element
+}
+
+@Serializable
+public data class ChatList(@Serializable(with = KnownChats::class) val chats: List<Chat> = emptyList(), val people: List<ChatPerson> = emptyList()) {
+    /** The files of the server keep their names, so they can be sent on. */
+    internal fun known(): ChatList = copy(chats = chats.map { it.copy(last = it.last?.sent(), pinned = it.pinned.map(ChatMessage::sent)) })
+}
+
+@Serializable
+private data class SentMessage(val message: ChatMessage)
+
+private fun ChatMessage.sent() = copy(media = media.map { it.copy(source = it.id) })
+
+/** What the server says about a message that stands here already. The picture of this phone stays: loading the same one again would make it blink. */
+private fun ChatMessage.over(before: ChatMessage?): ChatMessage {
+    before ?: return this
+    if (media.size != before.media.size) return copy(seen = before.seen)
+    return copy(seen = before.seen, media = media.zip(before.media) { new, old -> if (old.isHere) new.copy(address = old.address, preview = old.preview, there = ChatMedia.There(new.address, new.preview)) else new })
+}
+
+/** The message as it is sent. [uploads] names what was uploaded for each new file; what the server has already goes by its own name. */
+public fun ChatMessage.body(uploads: Map<String, String>): JsonObject = buildJsonObject {
+    put("id", JsonPrimitive(id)); put("text", JsonPrimitive(text))
+    replyTo?.let { put("replyTo", JsonPrimitive(it)) }
+    forwardedFrom?.let { put("forwardedFrom", JsonPrimitive(it)) }
+    if (media.isNotEmpty()) put("media", JsonArray(media.mapNotNull { one ->
+        if (one.source != null) return@mapNotNull texts("file" to one.source)
+        val upload = uploads[one.id] ?: return@mapNotNull null
+        buildJsonObject {
+            put("upload", JsonPrimitive(upload)); put("kind", JsonPrimitive(one.kind.word)); put("name", JsonPrimitive(one.name.orEmpty()))
+            one.seconds?.let { put("seconds", JsonPrimitive(it)) }
+            if (one.wave.isNotEmpty()) put("wave", JsonArray(one.wave.map(::JsonPrimitive)))
+        }
+    }))
+    poll?.let { poll ->
+        put("poll", buildJsonObject {
+            put("question", JsonPrimitive(poll.question)); put("options", JsonArray(poll.options.map { JsonPrimitive(it.text) }))
+            put("showsVoters", JsonPrimitive(poll.showsVoters)); put("allowsMany", JsonPrimitive(poll.allowsMany)); put("isChecklist", JsonPrimitive(poll.isChecklist))
+        })
+    }
+    spot?.let { put("spot", buildJsonObject { put("latitude", JsonPrimitive(it.latitude)); put("longitude", JsonPrimitive(it.longitude)); put("name", JsonPrimitive(it.name)) }) }
+}
+
+public val ChatRules.body: JsonObject get() = buildJsonObject {
+    for ((name, value) in listOf("canSend" to canSend, "canSendMedia" to canSendMedia, "canAdd" to canAdd, "canPin" to canPin, "canChangeInfo" to canChangeInfo, "seesHistory" to seesHistory)) put(name, JsonPrimitive(value))
+    put("reactions", JsonPrimitive(reactions.name.lowercase())); put("pause", JsonPrimitive(pause))
+}
+
+/** Everything the chats ask of the server. */
+public class ChatService(private val http: WorkspaceHttp) {
+    private suspend fun post(path: String, vararg fields: Pair<String, JsonElement>) = http.post("workspace/chats$path", JsonObject(mapOf(*fields)))
+    private fun list(ids: Collection<String>) = JsonArray(ids.map(::JsonPrimitive))
+
+    public suspend fun all(): ChatList = http.get("workspace/chats", ChatList.serializer()).known()
+    public suspend fun talk(chat: String, since: Int? = null, before: Long? = null): ChatTalk.Page =
+        http.get("workspace/chats/$chat/messages", ChatTalk.Page.serializer(), mapOf("since" to since?.toString(), "before" to before?.toString()))
+
+    /** One part of a file. The same part may be sent again. */
+    public suspend fun sendPart(upload: String, offset: Long, size: Long, part: ByteArray, count: Int = part.size) {
+        http.write("POST", "workspace/chats/upload", MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("upload", upload).addFormDataPart("offset", "$offset").addFormDataPart("size", "$size")
+            .addFormDataPart("file", "part", part.toRequestBody("application/octet-stream".toMediaType(), 0, count)).build())
+    }
+    /** The message as the server has it now. */
+    public suspend fun send(message: ChatMessage, uploads: Map<String, String>, chat: String): ChatMessage {
+        val answer = http.post("workspace/chats/$chat/messages", message.body(uploads))
+        return runCatching { WorkspaceJson.decodeFromJsonElement(SentMessage.serializer(), answer) }.getOrNull()?.message?.sent() ?: throw WorkspaceError.Unreadable()
+    }
+    public suspend fun edit(message: String, text: String, chat: String) { patch("/$chat/messages/$message", texts("text" to text)) }
+    public suspend fun delete(messages: Collection<String>, chat: String) { post("/$chat/messages/delete", "ids" to list(messages)) }
+    public suspend fun pin(message: String, isPinned: Boolean, chat: String) { post("/$chat/messages/$message/pin", "pinned" to JsonPrimitive(isPinned)) }
+    /** Without an emoji the reaction is taken back. */
+    public suspend fun react(emoji: String?, message: String, chat: String) { post("/$chat/messages/$message/react", "emoji" to (emoji?.let(::JsonPrimitive) ?: JsonNull)) }
+    public suspend fun vote(option: Int, message: String, chat: String) { post("/$chat/messages/$message/vote", "option" to JsonPrimitive(option)) }
+
+    /** Each chat with the last message that was read in it. */
+    public suspend fun read(chats: Map<String, String?>) {
+        post("/read", "chats" to JsonArray(chats.map { (id, upTo) -> texts(*listOfNotNull("id" to id, upTo?.let { "upTo" to it }).toTypedArray()) }))
+    }
+    public suspend fun make(id: String, name: String, people: Collection<Int>) { post("", "id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "people" to JsonArray(people.map(::JsonPrimitive))) }
+    public suspend fun change(chat: String, what: Map<String, JsonElement>) { patch("/$chat", JsonObject(what)) }
+    public suspend fun archive(ids: Collection<String>, isAway: Boolean) { post("/archive", "ids" to list(ids), "away" to JsonPrimitive(isAway)) }
+    public suspend fun leave(ids: Collection<String>) { post("/leave", "ids" to list(ids)) }
+    public suspend fun pins(ids: List<String>) { http.put("workspace/chats/pins", JsonObject(mapOf("ids" to list(ids)))) }
+    public suspend fun add(people: Collection<Int>, chat: String) { post("/$chat/people", "people" to JsonArray(people.map(::JsonPrimitive))) }
+    public suspend fun remove(person: Int, chat: String) { http.delete("workspace/chats/$chat/people/$person") }
+    public suspend fun set(person: Int, standing: ChatPerson.Standing, chat: String) { patch("/$chat/people/$person", texts("standing" to standing.word)) }
+
+    private suspend fun patch(path: String, body: JsonObject) { http.write("PATCH", "workspace/chats$path", body.asBody()) }
+
+    public companion object { public const val PART: Int = 6 * 1024 * 1024 }
+}

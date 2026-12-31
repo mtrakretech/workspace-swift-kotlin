@@ -65,10 +65,10 @@ class WritingTest {
         val talk = Talk(signed, signed.assistant, false).apply { this.words = words }
         rule.setContent { ViolaTheme { AssistantContent(talk, signed.access, false, emptyList(), null, ChatActions()) } }
     }
-    @Test fun `a question to Viola AI`() { ask("سڵاو"); assertTrue(begins(rule.onNodeWithContentDescription("Message"), 12)) }
+    @Test fun `a question to Viola AI`() { ask("سڵاو"); assertTrue(begins(rule.onNodeWithContentDescription("Ask Viola AI…"), 12)) }
     @Test fun `an English question stays on the left`() {
         ask("Hello"); val found = mutableListOf<TextLayoutResult>()
-        rule.onNodeWithContentDescription("Message").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(found) }
+        rule.onNodeWithContentDescription("Ask Viola AI…").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(found) }
         assertEquals(0f, found.single().getHorizontalPosition(0, true), 1f)
     }
 

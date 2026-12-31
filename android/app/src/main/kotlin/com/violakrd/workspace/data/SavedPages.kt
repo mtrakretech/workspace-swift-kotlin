@@ -34,7 +34,7 @@ class SavedPages(context: Context) {
                 val fresh = folder.resolve("$name.new")
                 fresh.writeText(text)
                 fresh.renameTo(folder.resolve(name))
-                if (many.matches(name)) folder.listFiles { file -> many.matches(file.name) }.orEmpty().sortedByDescending { it.lastModified() }.drop(MOST).forEach { it.delete() }
+                many.firstOrNull { it.matches(name) }?.let { kind -> folder.listFiles { file -> kind.matches(file.name) }.orEmpty().sortedByDescending { it.lastModified() }.drop(MOST).forEach { it.delete() } }
             }
         }
     }
@@ -48,8 +48,8 @@ class SavedPages(context: Context) {
     }
 
     private companion object {
-        /** Pages with a month, a client or a board in their name. The ones used last stay. */
-        val many = Regex("(calendar|production|reports|client|space)-\\d.*")
+        /** Pages with a month, a client or a board in their name, and conversations. Of each kind the ones used last stay. */
+        val many = listOf(Regex("(calendar|production|reports|client|space)-\\d.*"), Regex("chat-talk-.*"))
         const val MOST = 60
     }
 }

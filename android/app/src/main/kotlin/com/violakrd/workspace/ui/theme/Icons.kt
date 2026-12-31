@@ -896,6 +896,83 @@ object Icons {
         "M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
         "M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z",
     )
+    val Mic: ImageVector by outlined("Mic",
+        "M12 19v3",
+        "M19 10v2a7 7 0 0 1-14 0v-2",
+        "M12 2h0a3 3 0 0 1 3 3v7a3 3 0 0 1 -3 3h0a3 3 0 0 1 -3 -3v-7a3 3 0 0 1 3 -3Z",
+    )
+    val Reply: ImageVector by outlined("Reply",
+        "M20 18v-2a4 4 0 0 0-4-4H4",
+        "m9 17-5-5 5-5",
+    )
+    val Forward: ImageVector by outlined("Forward",
+        "m15 17 5-5-5-5",
+        "M4 18v-2a4 4 0 0 1 4-4h12",
+    )
+    val Needle: ImageVector by outlined("Needle",
+        "M12 17v5",
+        "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+    )
+    val NeedleOff: ImageVector by outlined("NeedleOff",
+        "M12 17v5",
+        "M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89",
+        "m2 2 20 20",
+        "M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11",
+    )
+    val BellOff: ImageVector by outlined("BellOff",
+        "M10.268 21a2 2 0 0 0 3.464 0",
+        "M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742",
+        "m2 2 20 20",
+        "M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05",
+    )
+    val BellRing: ImageVector by outlined("BellRing",
+        "M10.268 21a2 2 0 0 0 3.464 0",
+        "M22 8c0-2.3-.8-4.3-2-6",
+        "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+        "M4 2C2.8 3.7 2 5.7 2 8",
+    )
+    val Keyboard: ImageVector by outlined("Keyboard",
+        "M10 8h.01",
+        "M12 12h.01",
+        "M14 8h.01",
+        "M16 12h.01",
+        "M18 8h.01",
+        "M6 8h.01",
+        "M7 16h10",
+        "M8 12h.01",
+        "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2Z",
+    )
+    val Unlock: ImageVector by outlined("Unlock",
+        "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z",
+        "M7 11V7a5 5 0 0 1 9.9-1",
+    )
+    val Leaf: ImageVector by outlined("Leaf",
+        "M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20",
+        "M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13",
+    )
+    val Ball: ImageVector by outlined("Ball",
+        "M11 7a16 16 20 0 1 10.98 4.362",
+        "M12 12a13 13 0 0 1-8.66 5",
+        "M16.83 13.634a16 16 0 0 1-9.267 7.328",
+        "M20.66 17A13 13 0 0 0 12 12a13 13 0 0 1 0-10",
+        "M8.17 15.366a16 16 0 0 1-1.713-11.69",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z",
+    )
+    val Marked: ImageVector by outlined("Marked",
+        "M10.1 2.182a10 10 0 0 1 3.8 0",
+        "M13.9 21.818a10 10 0 0 1-3.8 0",
+        "M17.609 3.72a10 10 0 0 1 2.69 2.7",
+        "M2.182 13.9a10 10 0 0 1 0-3.8",
+        "M20.28 17.61a10 10 0 0 1-2.7 2.69",
+        "M21.818 10.1a10 10 0 0 1 0 3.8",
+        "M3.721 6.391a10 10 0 0 1 2.7-2.69",
+        "m6.163 21.117-2.906.85a1 1 0 0 1-1.236-1.169l.965-2.98",
+    )
+    val RemovePerson: ImageVector by outlined("RemovePerson",
+        "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+        "M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z",
+        "M22 11L16 11",
+    )
 }
 
 private fun outlined(name: String, vararg shapes: String): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.NONE) {

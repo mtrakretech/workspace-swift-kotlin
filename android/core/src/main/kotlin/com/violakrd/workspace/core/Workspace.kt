@@ -87,6 +87,7 @@ internal fun texts(vararg fields: Pair<String, String>): JsonObject = JsonObject
 
 /** Every request the screens make, by the name of what a person does. */
 public class Workspace(public val http: WorkspaceHttp) {
+    public val chats: ChatService = ChatService(http)
     public suspend fun boot(): Boot = http.get("workspace/boot", Boot.serializer()).also { boot ->
         boot.csrf?.body?.token?.ifBlank { null }?.let { http.useToken(it) }
     }

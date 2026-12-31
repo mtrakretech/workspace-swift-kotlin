@@ -138,7 +138,7 @@ abstract class Pictures {
                 val surface = { shape: Shape -> Modifier.background(Color(0xE6202020), shape).border(1.dp, Color(0x2EFFFFFF), shape) }
                 if (topBar) TopBar(3, 1, Modifier.align(Alignment.TopCenter).padding(top = 30.dp), surface, {}, {}, {})
                 if (tab != null) Dock(
-                    tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, folded, menu,
+                    tab, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp), surface, section, calendarSections { true }, 2, 3, folded, menu,
                 ) {}
             }
         }

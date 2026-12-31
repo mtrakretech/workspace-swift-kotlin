@@ -60,7 +60,6 @@ import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.DockIcons
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
-import com.violakrd.workspace.ui.theme.ViolaFace
 import kotlinx.coroutines.delay
 
 /** The website's own curve for everything that slides. */
@@ -168,7 +167,7 @@ private val sections = listOf(
 fun calendarSections(canOpen: (Area) -> Boolean): List<Area> = sections.map { it.area }.filter(canOpen)
 
 /**
- * Home, Calendar, Tools and Profile in one capsule, and Viola AI in a circle of its own. Calendar opens a small menu in
+ * Home, Calendar, Tools and Profile in one capsule, and the chats in a circle of their own. Calendar opens a small menu in
  * the same glass. While a list moves down only the open circle stays, at the left.
  */
 @Composable
@@ -179,6 +178,7 @@ fun Dock(
     section: Area = Area.Calendar,
     parts: List<Area> = listOf(Area.Calendar),
     badge: Int = 0,
+    chats: Int = 0,
     folded: Boolean = false,
     open: Boolean = false,
     onOpen: (Boolean) -> Unit = {},
@@ -186,7 +186,7 @@ fun Dock(
     onSection: (Area) -> Unit = {},
     onSelect: (Tab) -> Unit,
 ) {
-    val tabs = Tab.entries - Tab.Assistant
+    val tabs = Tab.entries - Tab.Chats
     val small = folded && !open
     val fold = animateFloatAsState(if (small) 1f else 0f, tween(360, easing = glide), label = "fold")
     val index = tabs.indexOf(selected)
@@ -247,12 +247,12 @@ fun Dock(
                     }
                 }
             }
-            val isAssistant = selected == Tab.Assistant
+            val isChats = selected == Tab.Chats
             if (!small) Box(Modifier.graphicsLayer { alpha = 1f - fold.value }.then(surface(CircleShape)).size(height), Alignment.Center) {
-                if (isAssistant) Box(Modifier.size(circle).clip(CircleShape).background(mark))
-                DockItem(Tab.Assistant, isAssistant, 0, null, true, Modifier, {
-                    Icon(ViolaFace, null, Modifier.size(28.dp), if (!isAssistant) Viola.cream else Viola.onCream)
-                }) { onOpen(false); onSelect(Tab.Assistant) }
+                if (isChats) Box(Modifier.size(circle).clip(CircleShape).background(mark))
+                DockItem(Tab.Chats, isChats, chats, null, true, Modifier, {
+                    if (isChats) Icon(DockIcons.Chats.filled(), null, Modifier.size(26.dp), Color.Unspecified) else Icon(DockIcons.Chats.outline, null, Modifier.size(26.dp), Viola.text)
+                }) { onOpen(false); onSelect(Tab.Chats) }
             }
         }
     }

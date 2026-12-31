@@ -1,7 +1,6 @@
 package com.violakrd.workspace.ui.assistant
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +70,7 @@ private fun Block(block: MarkBlock, onCopy: (String) -> Unit, onLink: (String) -
             }
         }
         is MarkBlock.Code -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF090B10)).border(1.dp, Viola.lineSoft, RoundedCornerShape(14.dp))) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x0FFFFFFF))) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(block.language, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = Viola.faint)
                     RoundButton(Icons.Copy, "Copy the code", size = 36.dp, tint = Viola.quiet) { onCopy(block.text) }
@@ -129,7 +128,7 @@ private fun MarkTable(table: MarkBlock.Table, onLink: (String) -> Unit) {
                 }
             }
         },
-        Modifier.horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(12.dp)).border(1.dp, line, RoundedCornerShape(12.dp)).drawBehind {
+        Modifier.horizontalScroll(rememberScrollState()).clip(RoundedCornerShape(16.dp)).background(Color(0x0FFFFFFF)).drawBehind {
             for (y in downs) drawLine(line, Offset(0f, y.toFloat()), Offset(size.width, y.toFloat()), 1f)
             for (x in acrosses) (if (layoutDirection == LayoutDirection.Rtl) size.width - x else x.toFloat()).let { drawLine(line, Offset(it, 0f), Offset(it, size.height), 1f) }
         },

@@ -5,6 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -45,6 +48,7 @@ import coil3.compose.AsyncImage
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.session.attempt
+import com.violakrd.workspace.ui.chats.*
 import com.violakrd.workspace.ui.home.OldNews
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.planning.*
@@ -53,6 +57,8 @@ import com.violakrd.workspace.ui.spaces.MenuItem
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,28 +142,38 @@ fun AssistantScreen(person: SignedIn, onLeave: () -> Unit, onPage: (AiPage) -> U
 @Composable
 fun AssistantContent(talk: Talk, access: Access, isWork: Boolean, clients: List<AiClient>?, reads: String?, actions: ChatActions) {
     val room = LocalRoom.current
-    val isTyping = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-    Column(Modifier.fillMaxSize().padding(top = room.calculateTopPadding()).imePadding().padding(bottom = if (isTyping) 8.dp else room.calculateBottomPadding()), horizontalAlignment = Alignment.CenterHorizontally) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            val hasRoom = maxWidth >= 330.dp
-            RoundButton(Icons.Left, "Leave Viola AI", Modifier.align(Alignment.CenterStart), 44.dp, onClick = actions.onLeave)
-            if (access.canWorkWithAi) Tabs(isWork, Modifier.align(Alignment.Center), actions.onTab)
-            else Text("Viola AI", Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.align(Alignment.CenterEnd), Arrangement.spacedBy(6.dp)) {
-                // The menu has it too, for a phone without room for both.
-                if (talk.messages.isNotEmpty() && hasRoom) RoundButton(Icons.Compose, "New talk", size = 44.dp, onClick = actions.onNew)
-                AiMenu(talk, access, actions)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val isTyping = WindowInsets.ime.getBottom(density) > 0
+    val behind = rememberHazeState()
+    // The kind of a talk is chosen before it begins. After that nothing stands over the messages.
+    val hasTalk = talk.messages.isNotEmpty() || talk.id != null
+    var headHigh by remember { mutableIntStateOf(0) }
+    var barHigh by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().background(ChatLook.low)) {
+        Box(Modifier.fillMaxSize().hazeSource(behind)) {
+            AnswerGlow(talk.isAnswering, isCalm = talk.activity == null)
+            val edges = with(density) { PaddingValues(top = headHigh.toDp(), bottom = barHigh.toDp()) }
+            if (talk.messages.isEmpty()) Box(Modifier.padding(edges)) { Beginning(talk, isWork, actions, isTyping) } else Messages(talk, reads, edges, actions)
+        }
+        CompositionLocalProvider(LocalBehind provides behind) {
+            Box(Modifier.fillMaxWidth().onSizeChanged { headHigh = it.height }.padding(top = room.calculateTopPadding()).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                GlassCircle(Icons.Left, "Leave Viola AI", Modifier.align(Alignment.CenterStart), onClick = actions.onLeave)
+                if (access.canWorkWithAi && !hasTalk) Tabs(isWork, Modifier.align(Alignment.Center), actions.onTab)
+                Row(Modifier.align(Alignment.CenterEnd), Arrangement.spacedBy(8.dp)) {
+                    if (hasTalk) GlassCircle(Icons.Compose, "New talk", enabled = !talk.isAnswering, onClick = actions.onNew)
+                    AiMenu(talk, access, actions)
+                }
             }
+            Composer(
+                talk, if (isWork) clients.orEmpty() else null, actions,
+                Modifier.align(Alignment.BottomCenter).onSizeChanged { barHigh = it.height }.imePadding().padding(bottom = if (isTyping) 8.dp else room.calculateBottomPadding() + 8.dp).widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp),
+            )
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (talk.messages.isEmpty()) Beginning(talk, actions, isTyping) else Messages(talk, reads, actions)
-        }
-        Composer(talk, if (isWork) clients.orEmpty() else null, actions, Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(horizontal = 12.dp))
     }
 }
 
 @Composable
-private fun Tabs(isWork: Boolean, modifier: Modifier, onTab: (Boolean) -> Unit) = Row(modifier.width(140.dp).clip(CircleShape).background(Color(0xCC181B20)).border(1.dp, Viola.line, CircleShape).padding(4.dp)) {
+private fun Tabs(isWork: Boolean, modifier: Modifier, onTab: (Boolean) -> Unit) = Row(modifier.width(148.dp).chatGlass(CircleShape).padding(3.dp)) {
     val view = LocalView.current
     for ((name, value) in listOf("Chat" to false, "Client" to true)) Box(
         Modifier.weight(1f).clip(CircleShape).background(if (isWork == value) Viola.cream else Color.Transparent).clickable(role = Role.Tab) { view.tick(); onTab(value) }
@@ -168,8 +184,8 @@ private fun Tabs(isWork: Boolean, modifier: Modifier, onTab: (Boolean) -> Unit) 
 @Composable
 private fun AiMenu(talk: Talk, access: Access, actions: ChatActions) = Box {
     var opens by remember { mutableStateOf(false) }
-    RoundButton(Icons.More, "Viola AI menu", size = 44.dp) { opens = true }
-    DropdownMenu(opens, { opens = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
+    GlassCircle(Icons.More, "Viola AI menu") { opens = true }
+    DropdownMenu(opens, { opens = false }, shape = RoundedCornerShape(22.dp), containerColor = ChatLook.cards[0]) {
         MenuItem("New talk", Icons.Compose) { opens = false; actions.onNew() }
         for (page in AiPage.entries.filter { it.isFor(access) }) MenuItem(page.title, page.icon) { opens = false; actions.onPage(page) }
         if (talk.versions.isNotEmpty() && !talk.isAnswering) MenuItem("Earlier versions", Icons.Branch) { opens = false; actions.onVersions() }
@@ -198,7 +214,7 @@ private fun ClientChip(talk: Talk, clients: List<AiClient>, onClient: (AiClient)
 }
 
 @Composable
-private fun Beginning(talk: Talk, actions: ChatActions, isTyping: Boolean) {
+private fun Beginning(talk: Talk, isWork: Boolean, actions: ChatActions, isTyping: Boolean) {
     val problem = talk.error
     if (talk.id != null && problem != null) return Quiet(Icons.Offline, "The chat could not be loaded", problem, retry = actions.onRetry)
     if (talk.id != null && talk.loading) return Waiting()
@@ -208,12 +224,13 @@ private fun Beginning(talk: Talk, actions: ChatActions, isTyping: Boolean) {
         Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
             if (size > 90.dp) WelcomeFigure(size)
             if (!isTyping || isTall) TypedLines(Modifier.padding(horizontal = 16.dp))
+            if (isWork && talk.client == null) Text("Choose a client. Viola AI then answers with what the team knows about them.", Modifier.padding(horizontal = 32.dp), style = MaterialTheme.typography.bodyMedium, color = ChatLook.soft, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-private fun Messages(talk: Talk, reads: String?, actions: ChatActions) {
+private fun Messages(talk: Talk, reads: String?, edges: PaddingValues, actions: ChatActions) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var follows by remember(talk) { mutableStateOf(true) }
@@ -230,8 +247,11 @@ private fun Messages(talk: Talk, reads: String?, actions: ChatActions) {
             if (items > 0) { list.scrollToItem(items - 1); list.scrollBy(100_000f) }
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    var high by remember { mutableIntStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val (above, below) = with(density) { edges.calculateTopPadding().toPx() to edges.calculateBottomPadding().toPx() }
+    Box(Modifier.fillMaxSize().onSizeChanged { high = it.height }) {
+        LazyColumn(Modifier.fillMaxSize().fadingBehind({ above }) { high - below }, list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = edges.calculateTopPadding() + 12.dp, bottom = edges.calculateBottomPadding() + 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (talk.error != null) item("old") { OldNews(talk.error!!) }
             if (talk.before != null) item("earlier") { SmallButton(if (talk.loading) "Loading…" else "Load earlier messages", Icons.Up, onClick = actions.onEarlier) }
             items(talk.messages, { it.key }) { message ->
@@ -247,8 +267,8 @@ private fun Messages(talk: Talk, reads: String?, actions: ChatActions) {
                 }
             }
         }
-        androidx.compose.animation.AnimatedVisibility(!follows && list.canScrollForward, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
-            Box(Modifier.clip(CircleShape).background(Color(0xE6282828))) { RoundButton(Icons.Down, "Scroll to latest message", size = 44.dp) { scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1); follows = true } } }
+        androidx.compose.animation.AnimatedVisibility(!follows && list.canScrollForward, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = edges.calculateBottomPadding() + 8.dp)) {
+            GlassCircle(Icons.Down, "To the last message") { scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1); follows = true } }
         }
     }
 }
@@ -256,8 +276,10 @@ private fun Messages(talk: Talk, reads: String?, actions: ChatActions) {
 @Composable
 private fun Mine(message: AiMessage, isStill: Boolean, actions: ChatActions) = Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.End) {
     for (file in message.attachments) GivenFile(file, actions)
+    // The colours of an answer shine through it.
+    val ground by animateFloatAsState(if (isStill) 1f else .45f, tween(1_200), label = "own")
     SelectionContainer(Modifier.fillMaxWidth(0.86f).wrapContentWidth(Alignment.End)) {
-        Words(message.content, Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xFF292D32)).padding(horizontal = 18.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+        Words(message.content, Modifier.clip(RoundedCornerShape(22.dp)).ownGround(ground).padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge, color = Color.White)
     }
     if (isStill) Row {
         Small(Icons.Copy, "Copy") { actions.onCopy(message.content) }
@@ -272,9 +294,9 @@ private fun Answer(message: AiMessage, talk: Talk, isNow: Boolean, isRead: Boole
     for (file in message.attachments) GivenFile(file, actions)
     if (message.content.isNotEmpty()) SelectionContainer { MarkText(message.content, onCopy = actions.onCopy, onLink = actions.onLink) { MadeFile(it, actions) } }
     val activity = talk.activity
-    if (isNow && activity == AiActivity.Picture) Box(Modifier.widthIn(max = 560.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF101010)), Alignment.Center) {
+    if (isNow && activity == AiActivity.Picture) Box(Modifier.widthIn(max = 560.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(Color(0x0FFFFFFF)), Alignment.Center) {
         LoadingIndicator(Modifier.size(72.dp), color = Viola.cream)
-        Text(activity.words, Modifier.align(Alignment.BottomEnd).padding(16.dp).clip(CircleShape).background(Color(0xD9252525)).padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.bodySmall)
+        Text(activity.words, Modifier.align(Alignment.BottomEnd).padding(16.dp).clip(CircleShape).background(ChatLook.cards[0]).padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.bodySmall)
     } else if (isNow && activity != null) Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         LoadingIndicator(Modifier.size(26.dp), color = Viola.cream)
         Text(activity.words, style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)
@@ -291,7 +313,7 @@ private fun Answer(message: AiMessage, talk: Talk, isNow: Boolean, isRead: Boole
 }
 
 @Composable
-private fun Small(icon: ImageVector, words: String, tint: Color = Viola.quiet, onClick: () -> Unit) = IconButton(onClick, Modifier.size(44.dp)) { Icon(icon, words, Modifier.size(18.dp), tint) }
+private fun Small(icon: ImageVector, words: String, tint: Color = ChatLook.soft, onClick: () -> Unit) = IconButton(onClick, Modifier.size(44.dp)) { Icon(icon, words, Modifier.size(18.dp), tint) }
 
 /** A picture, or the card of any other file, that belongs to a message. */
 @Composable
@@ -299,7 +321,7 @@ private fun GivenFile(file: AiFile, actions: ChatActions) {
     if (!file.isPicture) return FileCard(file.originalName.ifBlank { "File" }, { actions.onOpenFile(file) }, null)
     val shape = if (file.width != null && file.height != null && file.height!! > 0) (file.width!!.toFloat() / file.height!!).coerceIn(0.4f, 2.6f) else 1f
     Box(
-        Modifier.widthIn(max = 440.dp).fillMaxWidth(if (shape < 0.8f) 0.72f else 1f).aspectRatio(shape).clip(RoundedCornerShape(20.dp)).background(Color(0xFF17191C))
+        Modifier.widthIn(max = 440.dp).fillMaxWidth(if (shape < 0.8f) 0.72f else 1f).aspectRatio(shape).clip(RoundedCornerShape(17.dp)).background(ChatLook.cards[0])
             .clickable(role = Role.Image, onClickLabel = "Open") { actions.onOpenFile(file) }, Alignment.Center,
     ) {
         Icon(Icons.Picture, null, Modifier.size(28.dp), Viola.faint)
@@ -312,11 +334,11 @@ private fun MadeFile(name: String, actions: ChatActions) = FileCard(name, { acti
 
 @Composable
 private fun FileCard(name: String, onOpen: () -> Unit, onSave: (() -> Unit)?) = Row(
-    Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF191C20)).border(1.dp, Viola.line, RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, end = 6.dp).heightIn(min = 58.dp),
+    Modifier.widthIn(max = 440.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ChatLook.other).clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, end = 6.dp).heightIn(min = 58.dp),
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
 ) {
     val end = name.substringAfterLast('.', "").uppercase().take(5)
-    Icon(if (end == "PDF") Icons.Pdf else Icons.File, null, Modifier.size(22.dp), Color(0xFFDED3A6))
+    Icon(if (end == "PDF") Icons.Pdf else Icons.File, null, Modifier.size(22.dp), Viola.cream)
     Column(Modifier.weight(1f).padding(vertical = 9.dp)) {
         Words(name, style = MaterialTheme.typography.titleSmall, maxLines = 2)
         Text(if (end == "PDF") "PDF, tap to read" else if (end.isEmpty()) "File" else "$end file", style = MaterialTheme.typography.labelSmall, color = Viola.quiet)
@@ -341,13 +363,24 @@ private fun Composer(talk: Talk, clients: List<AiClient>?, actions: ChatActions,
     }
     val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(AiQuestion.MOST_FILES), add)
     val documents = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), add)
-    Column(modifier.clip(RoundedCornerShape(30.dp)).background(Color(0xFF1B1B1D)).border(1.dp, Viola.line, RoundedCornerShape(30.dp)).padding(8.dp), Arrangement.spacedBy(6.dp)) {
+    Row(modifier, Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+        Box {
+            GlassCircle(Icons.Plus, "Add a file, or make something", enabled = !talk.isAnswering) { opens = true }
+            DropdownMenu(opens, { opens = false }, shape = RoundedCornerShape(22.dp), containerColor = ChatLook.cards[0]) {
+                MenuItem("Photos", Icons.Pictures) { opens = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                MenuItem("Files", Icons.Clip) { opens = false; documents.launch(readable) }
+                MenuItem("Create PDF", Icons.Pdf) { opens = false; actions.onMaking(AiMaking.Pdf) }
+                MenuItem("Create image", Icons.Picture) { opens = false; actions.onMaking(AiMaking.Picture) }
+            }
+        }
+        // The client, the files and what is to be made lie over the words, in the same field.
+        Column(Modifier.weight(1f).chatGlass(RoundedCornerShape(22.dp)), Arrangement.spacedBy(6.dp)) {
         // Below messages the reason stands under the answer. Without any, it has no other place.
         val problem = talk.problem.takeIf { talk.messages.isEmpty() }
         AnimatedVisibility(problem != null) { Text(problem.orEmpty(), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.late) }
-        if (talk.files.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), Arrangement.spacedBy(8.dp)) {
-            for (file in talk.files) Row(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(Viola.inset).padding(start = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF26282B)), Alignment.Center) {
+        if (talk.files.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, top = 10.dp), Arrangement.spacedBy(8.dp)) {
+            for (file in talk.files) Row(Modifier.widthIn(max = 250.dp).clip(RoundedCornerShape(16.dp)).background(ChatLook.onGlass).padding(start = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(ChatLook.face), Alignment.Center) {
                     Icon(if (file.isPicture) Icons.Picture else Icons.File, null, Modifier.size(18.dp), Viola.cream)
                     if (file.isPicture) AsyncImage(file.address ?: file.file?.let(actions.picture), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
@@ -359,51 +392,24 @@ private fun Composer(talk: Talk, clients: List<AiClient>?, actions: ChatActions,
             }
         }
         talk.making?.let { making ->
-            Row(Modifier.padding(start = 4.dp).clip(CircleShape).background(Viola.cream.copy(alpha = 0.14f)).clickable(role = Role.Button, onClickLabel = "Clear") { actions.onMaking(null) }.padding(horizontal = 14.dp, vertical = 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 8.dp, top = 8.dp).clip(CircleShape).background(Viola.cream.copy(alpha = 0.14f)).clickable(role = Role.Button, onClickLabel = "Clear") { actions.onMaking(null) }.padding(horizontal = 14.dp, vertical = 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Icon(if (making == AiMaking.Pdf) Icons.Pdf else Icons.Picture, null, Modifier.size(16.dp), Viola.cream)
                 Text(if (making == AiMaking.Pdf) "Create PDF" else "Create image", style = MaterialTheme.typography.titleSmall, color = Viola.cream)
                 Icon(Icons.Close, null, Modifier.size(14.dp), Viola.cream)
             }
         }
-        if (clients != null) ClientChip(talk, clients, actions.onClient)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-            Box {
-                RoundButton(Icons.Plus, "Add a file, or make something", size = 44.dp) { opens = true }
-                DropdownMenu(opens, { opens = false }, shape = MaterialTheme.shapes.medium, containerColor = Color(0xFF26282B)) {
-                    MenuItem("Photos", Icons.Pictures) { opens = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    MenuItem("Files", Icons.Clip) { opens = false; documents.launch(readable) }
-                    MenuItem("Create PDF", Icons.Pdf) { opens = false; actions.onMaking(AiMaking.Pdf) }
-                    MenuItem("Create image", Icons.Picture) { opens = false; actions.onMaking(AiMaking.Picture) }
-                }
-            }
-            BasicTextField(
-                talk.words, actions.onWords, Modifier.weight(1f).semantics { contentDescription = "Message" }, textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color(0xFFF6F2ED)), maxLines = 7, visualTransformation = com.violakrd.workspace.ui.theme.brandLetters(),
-                cursorBrush = SolidColor(Viola.cream), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                decorationBox = { field ->
-                    // As wide as the field, so Kurdish begins on the right.
-                    Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 6.dp, vertical = 10.dp), Alignment.CenterStart) {
-                        if (talk.words.isEmpty()) Text("Ask Viola AI…", style = MaterialTheme.typography.bodyLarge, color = Color(0x99F6F2ED))
-                        Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { field() }
-                    }
-                },
-            )
-            val isReady = talk.canSend
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(if (isReady || talk.isAnswering) Viola.cream else Color(0xFF2B2A25))
-                    .clickable(isReady || talk.isAnswering, role = Role.Button) { if (talk.isAnswering) actions.onStop() else actions.onSend() }.semantics { contentDescription = if (talk.isAnswering) "Stop" else "Send" },
-                Alignment.Center,
-            ) {
-                if (talk.isAnswering) Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(Viola.onCream))
-                else Icon(Icons.Up, null, Modifier.size(20.dp), if (isReady) Viola.onCream else Viola.faint)
-            }
+        if (clients != null) Box(Modifier.padding(start = 4.dp, top = 4.dp)) { ClientChip(talk, clients, actions.onClient) }
+        ChatField(talk.words, "Ask Viola AI…", actions.onWords, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), lines = 7, most = AiQuestion.MOST)
         }
+        if (talk.isAnswering) Box(Modifier.size(ChatLook.key).clip(CircleShape).background(Viola.cream).clickable(role = Role.Button, onClick = actions.onStop).semantics { contentDescription = "Stop" }, Alignment.Center) { Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(Viola.onCream)) }
+        else GlassCircle(Icons.Up, "Send", look = if (talk.canSend) Glassy.Main else Glassy.Tinted, enabled = talk.canSend, onClick = actions.onSend)
     }
 }
 
 /** A question on a sheet from below, with one button. */
 @Composable
 internal fun AskSheet(title: String, action: String, problem: String?, busy: Boolean, onClose: () -> Unit, onDone: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = { if (!busy) onClose() }, containerColor = Viola.raised, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onClose() }, containerColor = ChatLook.sheet, shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp), Arrangement.spacedBy(14.dp)) {
             Words(title, style = MaterialTheme.typography.headlineSmall)
             content()
@@ -434,7 +440,7 @@ private fun RememberSheet(person: SignedIn, talk: Talk, message: AiMessage, onCl
 }
 
 @Composable
-private fun VersionsSheet(versions: List<AiVersion>, onChoose: (AiVersion) -> Unit, onClose: () -> Unit) = ModalBottomSheet(onDismissRequest = onClose, containerColor = Viola.raised) {
+private fun VersionsSheet(versions: List<AiVersion>, onChoose: (AiVersion) -> Unit, onClose: () -> Unit) = ModalBottomSheet(onDismissRequest = onClose, containerColor = ChatLook.sheet, shape = RoundedCornerShape(topStart = 38.dp, topEnd = 38.dp)) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 40.dp), Arrangement.spacedBy(8.dp)) {
         Text("Earlier versions", Modifier.padding(4.dp), style = MaterialTheme.typography.headlineSmall)
         Text("How the chat was before a message was changed. The chat as it is now stays here too.", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Viola.quiet)

@@ -53,7 +53,7 @@ fun TypedLines(modifier: Modifier = Modifier) {
         // The longest line keeps the place, so nothing moves while it writes.
         Text(lines[2], style = MaterialTheme.typography.headlineSmall, color = Color.Transparent, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(shown, style = MaterialTheme.typography.headlineSmall, color = Color(0xFFFAF8F0), textAlign = TextAlign.Center)
+            Text(shown, style = MaterialTheme.typography.headlineSmall, color = Viola.cream, textAlign = TextAlign.Center)
             Text("|", style = MaterialTheme.typography.headlineSmall, color = Viola.cream.copy(alpha = blink))
         }
     }
@@ -158,7 +158,6 @@ fun WelcomeFigure(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size).clearAndSetSemantics { contentDescription = "Viola AI" }) {
         val scale = this.size.width / 340f
         withTransform({ scale(scale, scale, Offset.Zero) }) {
-            glow()
             ring(heroRing.at(time), Color(0x0DF5EABE), Color(0x40F5EABE))
             for (one in friends) ring(one.ringCourse.at(time), one.ring, one.ringLine)
             pills.forEachIndexed { place, one -> pill(one, names[place], pillCourse.at(time)) }
@@ -175,8 +174,6 @@ fun WelcomeFigure(size: Dp, modifier: Modifier = Modifier) {
         }
     }
 }
-
-private fun DrawScope.glow() = drawOval(Brush.radialGradient(listOf(Color(0x2EF5EABE), Color(0x0FF5EABE), Color.Transparent), Offset(170f, 264f), 112f), Offset(58f, 238f), Size(224f, 51f))
 
 private fun DrawScope.ring(now: FloatArray, fill: Color, line: Color) {
     if (now[0] < .01f) return

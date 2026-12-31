@@ -39,6 +39,8 @@ ICONS = {
     "Scissors": "scissors", "Hand": "hand", "Redo": "redo-2", "Fit": "maximize", "Grid": "grid-3x3", "Library": "library", "Arrange": "layout-dashboard", "Cards": "layout-grid", "Sticky": "sticky-note", "Speaker": "volume-2", "Branch": "git-branch", "History": "history", "Plug": "plug", "Pdf": "file-text", "Book": "book-open",
     "Bookmark": "bookmark", "At": "at-sign", "Ask": "message-circle-question-mark", "Hourglass": "hourglass", "Locate": "locate-fixed", "Smile": "smile", "Flash": "zap", "FlashOff": "zap-off",
     "AlignCenter": "text-align-center", "AlignLeft": "text-align-start", "AlignRight": "text-align-end", "SpeakerOff": "volume-x", "Expand": "chevron-up", "Grip": "grip-vertical",
+    "Mic": "mic", "Reply": "reply", "Forward": "forward", "Needle": "pin", "NeedleOff": "pin-off", "BellOff": "bell-off", "BellRing": "bell-ring", "Keyboard": "keyboard", "Unlock": "lock-open", "Leaf": "leaf", "Ball": "volleyball",
+    "Marked": "message-circle-dashed", "RemovePerson": "user-minus",
 }
 
 

@@ -49,6 +49,9 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
     var problem: String? by mutableStateOf(null)
         private set
 
+    /** True for the address of something that is on the screen now, where its news arrives by itself. */
+    var isRead: (String?) -> Boolean = { false }
+
     /** Who is signed in here. After a sign-out nobody, and nothing is shown, also when the server could not be told. */
     private var owner: Int
         get() = store.getInt("owner", 0)
@@ -181,7 +184,7 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
         when (message) {
             is PushMessage.Alert -> {
                 // A new sound may come with its first alert. The alert does not wait long for it.
-                if (isOff(owner)) return
+                if (isOff(owner) || isRead(message.url)) return
                 message.sound?.let { sound -> withTimeoutOrNull(8_000) { shade.use(sound, workspace.soundAddress(sound), workspace.http.client) } }
                 shade.show(message, sentAt)
             }

@@ -1,0 +1,152 @@
+package com.violakrd.workspace
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.violakrd.workspace.core.*
+import com.violakrd.workspace.session.SignedIn
+import com.violakrd.workspace.ui.chats.*
+import com.violakrd.workspace.ui.shell.Navigator
+import com.violakrd.workspace.ui.shell.Place
+import com.violakrd.workspace.ui.shell.Tab
+import com.violakrd.workspace.ui.shell.rememberNavigator
+import java.time.Instant
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.builtins.ListSerializer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The chats with invented people and messages: how they look, and that a finger does what it should. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w411dp-h914dp-normal-long-notround-any-420dpi-keyshidden-nonav", application = android.app.Application::class)
+class ChatPictures : Pictures() {
+    private val web = AiServer()
+    private lateinit var person: SignedIn
+    private lateinit var navigator: Navigator
+    private val base = "/clients-calendar/workspace/chats"
+    @After fun stop() { person.scope.cancel(); person.graph.pages.clear(); web.server.close() }
+
+    private val people = listOf(
+        ChatPerson(7, "Rona Test", tag = "Founder", standing = ChatPerson.Standing.Owner, isOnline = true), ChatPerson(2, "Karo Test", tag = "Designer", isOnline = true),
+        ChatPerson(3, "Sara Test", tag = "Editor", standing = ChatPerson.Standing.Admin, isOnline = true), ChatPerson(4, "Dilan Test", tag = "Reels"), ChatPerson(5, "هێمن تاقیکردنەوە"),
+    )
+    private var seq = 0L
+    private fun said(from: Int?, text: String = "", id: String = "m${seq + 1}", change: ChatMessage.() -> ChatMessage = { this }): ChatMessage {
+        seq++
+        return ChatMessage(id = id, from = from, text = text, at = Instant.now().minusSeconds(4_000 - seq * 60), seq = seq).change()
+    }
+    private val messages = listOf(
+        said(null, "Rona Test created the group"),
+        said(2, "Good morning. The menu for the cafe is ready, please look at it."),
+        said(2, "بەیانیتان باش، دیزاینەکە تەواو بوو"),
+        said(7, "Looks great! See https://www.example.com/menu") { copy(seen = mapOf(2 to Instant.now(), 3 to Instant.now()), replyTo = "m2", reactions = listOf(ChatReaction("🔥", listOf(2, 3)))) },
+        said(3) { copy(media = listOf(ChatMedia(kind = ChatMedia.Kind.Voice, address = "/v", seconds = 14.0, wave = List(42) { (it * 37) % 100 }))) },
+        said(3) { copy(media = listOf(ChatMedia(kind = ChatMedia.Kind.File, address = "/f", name = "Winter menu final.pdf", bytes = 2_400_000))) },
+        said(7, "🎉"),
+        said(4) { copy(poll = ChatPoll("Before Thursday", listOf(ChatPoll.Option(0, "Photos of the cakes", listOf(2)), ChatPoll.Option(1, "Edit the reel")), isChecklist = true)) },
+        said(7, "I will be there at five") { copy(forwardedFrom = "Karo Test", isPinned = true, seen = mapOf(2 to Instant.now())) },
+    )
+    private fun chats() = listOf(
+        Chat("t", Chat.Kind.Team, "Viola Team", people, last = messages.last(), revision = 9, isPinned = true, pinned = listOf(messages.last()), about = "Everybody of Viola", unread = 0),
+        Chat("g", Chat.Kind.Group, "Reels", people.take(3), last = messages[1], unread = 4, revision = 1),
+        Chat("h", Chat.Kind.Group, "Photo day", people.drop(1), last = messages[2], revision = 1, isMuted = true),
+        Chat("c", Chat.Kind.Client, "Cedar Test Cafe", people.take(2), last = messages[4], unread = 1, revision = 1, clientId = 3),
+    )
+
+    private fun load(account: Account = admin) {
+        web.answer("GET $base", """{"chats":${WorkspaceJson.encodeToString(ListSerializer(Chat.serializer()), chats())},"people":${WorkspaceJson.encodeToString(ListSerializer(ChatPerson.serializer()), people + ChatPerson(9, "Lana Test", tag = "Writer"))}}""")
+        for (id in listOf("t", "g", "h", "c")) web.answer("GET $base/$id/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), messages)},"revision":9,"isWhole":true,"more":false}""")
+        web.answer("POST $base/read", "{}")
+        web.answer("GET /clients-calendar/workspace/csrf", """{"token":"t"}""")
+        person = web.person(account)
+        person.graph.pages.clear()
+        person.chats.refresh()
+        until("the chats") { person.chats.isReady && person.chats.isKnown("t") && person.chats.isKnown("g") }
+    }
+    private fun settle(ms: Long = 1_200) { repeat(8) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); rule.mainClock.advanceTimeBy(ms / 8) } }
+    private fun shot(name: String) {
+        rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/pictures/$name.png")
+        val problems = rule.touchProblems()
+        assertTrue("$name: ${problems.joinToString("\n")}", problems.isEmpty())
+    }
+    private fun room(name: String, id: String = "t", place: Place? = null) {
+        picture(name) { navigator = rememberNavigator(); if (place is Place.ChatInfo) ChatInfoScreen(person, id, navigator) else ChatRoomScreen(person, id, navigator) }
+        settle(); shot(name)
+    }
+
+    @Test fun list() { load(); picture("chats", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) } }
+    @Test fun choosing() {
+        load()
+        picture("chats-choosing") { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
+        rule.onNodeWithContentDescription("More").performClick(); settle()
+        rule.onNodeWithText("Manage").performClick(); settle()
+        rule.onNodeWithText("Archive").assertIsNotEnabled()
+        rule.onNodeWithText("Reels").performClick(); settle()
+        rule.onNodeWithText("Archive").assertIsEnabled()
+        rule.onNodeWithText("Delete").assertIsEnabled()
+        shot("chats-choosing")
+    }
+    @Test fun clients() {
+        load()
+        picture("chats-clients", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
+        rule.onNodeWithText("Clients").performClick()
+        settle(2_000); shot("chats-clients")
+        rule.onNodeWithText("Cedar Test Cafe").assertExists()
+        rule.onNodeWithText("Reels").assertDoesNotExist()
+    }
+    @Test fun room() { load(); room("chat-room"); rule.onNodeWithText("Photos of the cakes").assertExists() }
+    @Test fun held() {
+        load(); room("chat-held")
+        rule.onAllNodesWithText("I will be there at five", useUnmergedTree = true).onFirst().performTouchInput { down(center) }
+        settle(800)
+        rule.onNodeWithText("Reply").assertExists()
+        rule.onNodeWithText("Edit").assertDoesNotExist()
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { up() }
+        settle(); shot("chat-held")
+        rule.onNodeWithText("Reply").performClick()
+        settle()
+        rule.onNodeWithText("Reply to You").assertExists()
+        shot("chat-reply")
+    }
+    @Test fun `what is written is sent and the field is empty again`() {
+        load(); room("chat-write", "g")
+        web.answer("POST $base/g/messages", """{"error":"later"}""", 500)
+        rule.onNodeWithContentDescription("Record a voice message").assertExists()
+        rule.onNodeWithContentDescription("Type something").performTextInput("سڵاو")
+        settle()
+        rule.onNodeWithContentDescription("Send").performClick()
+        settle()
+        assertEquals("سڵاو", person.chats.messages("g").last().text)
+        rule.onNodeWithContentDescription("Record a voice message").assertExists()
+        shot("chat-write")
+    }
+    @Test fun info() { load(); room("chat-info", place = Place.ChatInfo("t")) }
+    @Test fun search() {
+        load(); room("chat-search")
+        rule.onNodeWithContentDescription("Search").performClick(); settle()
+        rule.onNodeWithContentDescription("Search here").performTextInput("menu"); settle(2_000)
+        rule.onNodeWithText("1 of 2").assertExists()
+        shot("chat-search")
+    }
+    @Test fun share() { load(); picture("chat-share") { ChatSheetBody("Share", "To Viola Team", Modifier.fillMaxSize()) { AttachBody(person, person.chats.chat("t")!!, AttachPart.Gallery) {} } } }
+    @Test fun file() { load(); picture("chat-share-file") { ChatSheetBody("Share", "To Viola Team", Modifier.fillMaxSize()) { AttachBody(person, person.chats.chat("t")!!, AttachPart.File) {} } } }
+    @Test fun checklist() { load(); picture("chat-share-list") { ChatSheetBody("Share", "To Viola Team", Modifier.fillMaxSize()) { AttachBody(person, person.chats.chat("t")!!, AttachPart.Checklist) {} } } }
+    @Test fun edit() { load(); picture("chat-edit") { ChatSheetBody("Edit", null, Modifier.fillMaxSize()) { EditBody(person, person.chats.chat("t")!!) {} } } }
+    @Test fun people() { load(); picture("chat-people") { ChatSheetBody("New Group", "3 members", Modifier.fillMaxSize()) { PeopleGrid(person.chats.people, setOf(2, 3)) {} } } }
+    @Test fun emoji() { load(); picture("chat-emoji") { ChatSheetBody("Emoji", null, Modifier.fillMaxSize()) { EmojiPanel {} } }; settle(); shot("chat-emoji") }
+
+    @Test fun `pictures go in one message and each file in its own`() {
+        load()
+        val made = messagesOf(listOf(ChatMedia(kind = ChatMedia.Kind.Photo), ChatMedia(kind = ChatMedia.Kind.File), ChatMedia(kind = ChatMedia.Kind.Video), ChatMedia(kind = ChatMedia.Kind.Music)), " Look ")
+        assertEquals(listOf(2, 1, 1), made.map { it.media.size })
+        assertEquals("Look", made[0].text)
+    }
+}

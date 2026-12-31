@@ -1,5 +1,22 @@
 package com.violakrd.workspace.ui.profile
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.violakrd.workspace.ui.chats.ChatLook
+import com.violakrd.workspace.ui.chats.chatGlass
+import com.violakrd.workspace.ui.chats.letters
+import com.violakrd.workspace.ui.theme.Words
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -135,11 +152,21 @@ fun AlertsOffer(person: SignedIn) {
     var isOpen by remember { mutableStateOf(false) }
     LaunchedEffect(alerts.state) { if (alerts.offers()) { isOpen = true; alerts.offered() } }
     val turnOn = rememberTurnOnAlerts(person)
-    if (isOpen) AlertsQuestion({ isOpen = false }) { isOpen = false; turnOn() }
+    AnimatedVisibility(isOpen, enter = fadeIn(tween(220)), exit = fadeOut(tween(160))) { AlertsQuestion(person.account.name, { isOpen = false }) { isOpen = false; turnOn() } }
 }
 
+/** What the alerts are for, before the phone asks: a card of glass over the page. */
 @Composable
-fun AlertsQuestion(onNo: () -> Unit, onYes: () -> Unit) = Question(
-    "Turn on alerts?", { Text("Then you hear of new tasks, reminders and updates, also when the app is closed.", color = Viola.quiet) },
-    yes = "Turn on", no = "Not now", onNo = onNo, onYes = onYes,
-)
+fun AlertsQuestion(name: String, onNo: () -> Unit, onYes: () -> Unit) {
+    BackHandler(onBack = onNo)
+    // Light enough for the glass to show the page behind it.
+    Box(Modifier.fillMaxSize().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { } }.semantics { isTraversalGroup = true; paneTitle = "Enable notifications" }, Alignment.Center) {
+        Column(Modifier.safeDrawingPadding().padding(28.dp).widthIn(max = 440.dp).fillMaxWidth().chatGlass(RoundedCornerShape(40.dp)).verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(68.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(Icons.BellRing, null, Modifier.size(29.dp), Viola.onCream) }
+            Text("Enable notifications", Modifier.padding(top = 20.dp).semantics { heading() }, style = letters(24, FontWeight.SemiBold), color = Color.White, textAlign = TextAlign.Center)
+            Words("Hi ${name.substringBefore(' ')}, turn on alerts and sounds so you don’t miss important tasks, reminders and updates.", Modifier.padding(top = 8.dp), letters(15.5f), Color(0xD9FFFFFF), align = TextAlign.Center)
+            Box(Modifier.padding(top = 24.dp).fillMaxWidth().heightIn(min = 52.dp).clip(CircleShape).background(Viola.cream).clickable(role = Role.Button, onClick = onYes), Alignment.Center) { Text("Enable Notifications", style = letters(17, FontWeight.SemiBold), color = Viola.onCream) }
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 52.dp).clip(CircleShape).background(ChatLook.onGlass).clickable(role = Role.Button, onClick = onNo), Alignment.Center) { Text("Close", style = letters(17, FontWeight.SemiBold), color = Color.White) }
+        }
+    }
+}

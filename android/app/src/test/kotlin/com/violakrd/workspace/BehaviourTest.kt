@@ -28,6 +28,7 @@ import com.violakrd.workspace.ui.home.RemindersCard
 import com.violakrd.workspace.ui.shell.DockFold
 import com.violakrd.workspace.ui.shell.Navigator
 import com.violakrd.workspace.ui.shell.Place
+import com.violakrd.workspace.ui.shell.open
 import com.violakrd.workspace.ui.shell.Tab
 import com.violakrd.workspace.ui.shell.calendarSections
 import com.violakrd.workspace.ui.shell.follow
@@ -168,15 +169,25 @@ class BehaviourTest {
         assertEquals(listOf<Any>("all", ClientSection.Brief), chosen)
     }
 
-    @Test fun `Viola AI leads back to where the person was`() {
+    @Test fun `Viola AI stands in the chats and leads back to them`() {
         val navigator = navigator()
         navigator.select(Tab.Tools)
-        navigator.select(Tab.Assistant)
-        navigator.leaveAssistant()
-        assertEquals(Tab.Tools, navigator.tab)
-        navigator.select(Tab.Assistant)
+        navigator.open(Area.Assistant)
+        assertEquals(Place.Assistant, navigator.top)
         navigator.back()
-        assertEquals(Tab.Tools, navigator.tab)
+        assertEquals(Place.Chats, navigator.top)
+        navigator.back()
+        assertEquals(Tab.Home, navigator.tab)
+    }
+
+    @Test fun `an alert of a chat opens it over the list, also from another chat`() {
+        val navigator = navigator()
+        assertTrue(navigator.to("/?chat=a1", client))
+        navigator.open(Place.ChatInfo("a1"))
+        assertTrue(navigator.to("/?chat=b2", client))
+        assertEquals(Place.ChatRoom("b2"), navigator.top)
+        navigator.back()
+        assertEquals(Place.Chats, navigator.top)
     }
 
     @Test fun `a reminder uncovers Home and names itself`() {

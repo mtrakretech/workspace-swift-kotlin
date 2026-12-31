@@ -6,6 +6,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.violakrd.workspace.core.Destination
 import com.violakrd.workspace.core.Access
 import com.violakrd.workspace.core.Account
 import com.violakrd.workspace.core.Area
@@ -24,6 +25,7 @@ import com.violakrd.workspace.ui.brand.PresentationDesk
 import com.violakrd.workspace.ui.brand.ReportDesk
 import com.violakrd.workspace.ui.brand.SocialDesk
 import com.violakrd.workspace.ui.calendar.CalendarModel
+import com.violakrd.workspace.ui.chats.ChatDesk
 import com.violakrd.workspace.ui.clients.ClientsModel
 import com.violakrd.workspace.ui.home.HomeModel
 import com.violakrd.workspace.ui.inbox.InboxModel
@@ -39,6 +41,7 @@ import com.violakrd.workspace.ui.tools.InspirationModel
 import com.violakrd.workspace.ui.tools.PasswordsModel
 import com.violakrd.workspace.ui.tools.SupportModel
 import java.util.UUID
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -80,6 +83,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val sponsor = SponsorModel(this)
     val spaces = SpacesModel(this)
     val assistant = AssistantModel(this)
+    val chats = ChatDesk(this)
     val stories = StoriesModel(this)
     val fonts by lazy { FontDesk(this) }
     val briefs by lazy { BriefDesk(this) }
@@ -112,7 +116,14 @@ class SignedIn(val graph: AppGraph, account: Account) {
     val pulse = Pulse(SystemClock::elapsedRealtime) { active, flush -> workspace.pulse(phone, active, flush) }
 
     /** Runs while the app is on screen. Push does the rest. */
-    suspend fun follow() = try { graph.ahead.isWatched = true; watch() } finally { graph.ahead.isWatched = false }
+    suspend fun follow() = try { graph.ahead.isWatched = true; graph.alerts.isRead = ::isRead; watch() } finally { graph.ahead.isWatched = false; graph.alerts.isRead = { false } }
+
+    /** An alert of a chat also brings its message, and nothing covers the chat that is open. */
+    private fun isRead(address: String?): Boolean {
+        val chat = (Destination.parse(address) as? Destination.ChatRoom)?.id ?: return false
+        scope.launch { chats.moved(isOnlySeen = false) }
+        return chats.shown == chat
+    }
 
     private suspend fun watch() = coroutineScope {
         refreshAll()
@@ -121,7 +132,9 @@ class SignedIn(val graph: AppGraph, account: Account) {
         launch { try { pulse.run() } finally { scope.launch { try { workspace.pulse(phone, active = false, flush = true) } catch (_: WorkspaceError) { /* The server ends it by itself after a minute. */ } } } }
         launch { graph.alerts.look(account.id); graph.alerts.showReminders() }
         launch {
-            Live { workspace.liveMarks() }.changes().collect { areas ->
+            // While somebody is in a chat, an answer there should not wait.
+            Live({ if (chats.shown == null) 3_000 else 1_000 }, { Random.nextLong(if (chats.shown == null) 1_200 else 200) }) { workspace.liveMarks() }.changes().collect { areas ->
+                if (areas.any { it == "chats" || it == "chat-seen" }) launch { chats.moved(isOnlySeen = "chats" !in areas) }
                 if (areas.any { it in setOf("tasks", "clients", "people") }) {
                     home.page.refresh()
                     calendar.refresh()
@@ -158,6 +171,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
                 inbox.refresh()
                 updates.refresh()
                 approvals.refresh()
+                chats.refresh()
             }
         }
     }
@@ -192,6 +206,8 @@ class SignedIn(val graph: AppGraph, account: Account) {
     private fun refreshAll() {
         home.refresh()
         inbox.refresh()
+        chats.refresh()
+        chats.readShown()
         updates.refresh()
         toolOrder.refresh()
         approvals.refresh()

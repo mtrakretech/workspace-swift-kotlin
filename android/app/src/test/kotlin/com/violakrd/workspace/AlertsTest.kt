@@ -123,6 +123,18 @@ class AlertsTest {
         assertEquals(2, asked.count { it == "subscribe token2" })
     }
 
+    @Test fun `a message of the chat that is open covers nothing`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        val asked = mutableListOf<String?>()
+        alerts.isRead = { asked += it; it == "/?chat=a1" }
+        alerts.received(alert("url" to "/?chat=a1"), 0)
+        assertTrue(shown.isEmpty())
+        alerts.received(alert("url" to "/?chat=b2"), 0)
+        assertEquals(1, shown.size)
+        assertEquals(listOf<String?>("/?chat=a1", "/?chat=b2"), asked)
+    }
+
     @Test fun `turned off stays off, for this person only`() = runBlocking {
         val alerts = alerts()
         alerts.look(7)

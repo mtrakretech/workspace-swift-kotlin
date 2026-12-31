@@ -15,10 +15,11 @@ internal object Marks : PhpMapSerializer<JsonPrimitive>(JsonPrimitive.serializer
 
 /**
  * The server marks each kind of saved change with a number. Asking for the numbers costs it no database work, so the
- * open app asks every three seconds and reloads only the screens whose number moved.
+ * open app asks every three seconds or sooner and reloads only the screens whose number moved.
  */
 public class Live(
-    private val every: Long = 3_000,
+    /** Asked again for each round, as an open chat wants to know sooner. */
+    private val every: () -> Long = { 3_000 },
     private val spread: () -> Long = { Random.nextLong(1_200) },
     private val marks: suspend () -> LiveMarks,
 ) {
@@ -41,7 +42,7 @@ public class Live(
             } catch (_: WorkspaceError) {
                 failures++
             }
-            delay(if (failures == 0) every else minOf(60_000, every shl minOf(failures, 5)))
+            delay(if (failures == 0) every() else minOf(60_000, every() shl minOf(failures, 5)))
         }
     }
 }

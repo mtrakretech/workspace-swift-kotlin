@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.*
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.assistant.*
@@ -68,6 +69,14 @@ class AssistantPictures : Pictures() {
     @Test fun answered() = chat("d13-answer", designer, question, answer)
     @Test @Config(fontScale = 1.5f) fun answeredLarge() = chat("d13-answer-large", client, question, answer)
     @Test fun answeredKurdish() = chat("d13-answer-kurdish", admin, AiMessage("m1", "user", "سێ دەقی کورت بنووسە بۆ لیستی زستان"), AiMessage("m2", content = "### دەقەکان\n\n- **گەرمی زستان** لەگەڵ ئێمە\n- قاوەیەک و چیرۆکێک\n- کاتێک بۆ خۆت\n\n1. دووشەممە: وێنە\n2. پێنجشەممە: ڤیدیۆ", durationMs = 3100), isWork = true, client = clients[0])
+    @Test fun `the kind of a talk is chosen before it begins`() {
+        chat("d13-work-begun", designer, question, answer, isWork = true, client = clients[0])
+        rule.onNodeWithText("Client").assertDoesNotExist()
+        rule.onNodeWithText("Chat").assertDoesNotExist()
+        rule.onNodeWithContentDescription("New talk").assertExists()
+    }
+    @Test fun answering() = picture("d13-answering", wait = 3_000) { androidx.compose.foundation.layout.Box(Modifier) { AnswerGlow(isAnswering = true, isCalm = false) } }
+    @Test fun alertsQuestion() { val person = signed(designer); picture("d13-alerts-question") { com.violakrd.workspace.ui.profile.AlertsQuestion(person.account.name, {}) {} }; rule.onNodeWithText("Enable Notifications").assertExists() }
     @Test fun stopped() = chat("d13-stopped", designer, question, answer.copy(id = null, content = "Warm cups, cold")) { problem = "Response stopped." }
     @Test fun files() = chat("d13-files", designer, question.copy(attachments = listOf(AiFile("f1", "menu of the winter.pdf", "application/pdf"))), AiMessage("m2", content = "Your file is ready.")) {
         files += Added("photo.jpg", true, null)

@@ -11,11 +11,11 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 125
+    const val number = 126
     val lines get() = listOf(
-        Line(Icons.Play, "Smoother stories", "They open out of their circle, and stand still under your finger."),
-        Line(Icons.Person, "A tidier Profile", "Everything in four short groups."),
-        Line(Icons.SpeakerOff, "Stories without sound", "Turn the sound of a video off and add a song."),
-        Line(Icons.Info, "About Viola", "Your version, what is new, and where to get help."),
+        Line(Icons.Message, "Chats", "The team in one chat, and a group for every client."),
+        Line(Icons.Plus, "More than words", "Send photos, videos, files, voice messages, places and checklists."),
+        Line(Icons.Sparkles, "Viola AI is in Chats", "Find it at the top of your chats, with a cleaner look."),
+        Line(Icons.Activity, "Faster", "Pages open sooner and scroll more smoothly."),
     )
 }
