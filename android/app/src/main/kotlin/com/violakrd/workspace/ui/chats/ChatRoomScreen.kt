@@ -73,16 +73,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A message that is held: where it stood, and how it looked. */
-internal class PressedMessage(val message: ChatMessage, val frame: Rect, val isFirst: Boolean, val isOnlyReactions: Boolean = false)
+internal class PressedMessage(val message: ChatMessage, val frame: Rect, val isFirst: Boolean, val isOnlyReactions: Boolean = false, val isSeenList: Boolean = false)
 
-@Composable
-internal fun rememberChatPlayer(person: SignedIn): ChatPlayer {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val player = remember(person) { ChatPlayer(context, person.graph.downloads.streams, scope, { person.workspace.file(it)?.toString() }) { person.tell("This voice message could not be played.", isProblem = true) } }
-    DisposableEffect(player) { onDispose { player.stop() } }
-    return player
-}
+/** Where a bubble stands. Nothing is drawn from it, so no state. */
+internal class BubbleSpot { var frame: Rect = Rect.Zero }
+
+/** To the message that is heard, in its chat. */
+internal fun Navigator.sound(track: ChatPlayer.Track) { val to = track.chat ?: return; chatMessage = track.message; chat(to) }
 
 /** One conversation. */
 @Composable
@@ -140,7 +137,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     val list = rememberLazyListState()
     val behind = rememberHazeState()
     val view = LocalView.current
-    val player = rememberChatPlayer(person)
+    val player = desk.player
     val draft = remember(id) { ChatDraft(desk.draft(id)) }
     val messages = desk.messages(id)
     // From the newest on: the list stands on its end, so the keyboard or an older page never moves what is being read.
@@ -158,6 +155,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     var deleting by remember { mutableStateOf<Set<String>?>(null) }
     var forwarded by remember { mutableStateOf<List<ChatMessage>?>(null) }
     var search by remember { mutableStateOf<String?>(null) }
+    var calendar by remember { mutableStateOf<LocalDate?>(null) }
     var viewed by remember { mutableStateOf<Pair<List<ChatMedia>, ChatMedia>?>(null) }
     val save = rememberSaver(person)
 
@@ -204,6 +202,17 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         delay(1_300)
         if (flashed == message) flashed = null
     } }
+    /** The first message of a day goes under the head, also when it is older than what is here. */
+    fun goDay(day: ChatDay) { scope.launch {
+        desk.reach(day.message, id)
+        withFrameNanos { }
+        val line = now.indexOfFirst { it is ChatLine.Day && it.day == day.day }.takeIf { it >= 0 } ?: now.indexOfFirst { it.id == day.message }
+        if (line < 0) return@launch person.tell("This day could not be opened. Check your connection.", isProblem = true)
+        val top = -(free() - (44 * density.density).toInt()).coerceAtLeast(0)
+        if (abs(line - list.firstVisibleItemIndex) > 25) list.scrollToItem(line, top) else list.animateScrollToItem(line, top)
+    } }
+    /** The day that stands under the head now. */
+    fun dayHere(): LocalDate = list.layoutInfo.visibleItemsInfo.lastOrNull()?.let { now.getOrNull(it.index) }?.day ?: LocalDate.now(WorkspaceZone)
     fun react(emoji: String, message: String) { if (desk.chat(id)?.rules?.reactions != ChatRules.Reactions.None) desk.react(emoji, message, id) }
     // A photo waits a moment before it opens: a second tap makes it a heart.
     val taps = remember(id) { object { var opening: kotlinx.coroutines.Job? = null; var pill = -1_000L } }
@@ -250,9 +259,10 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         ) {
             items(lines, { it.id }, { it::class }) { line ->
                 // A gliding face passes over the messages above it.
+                val spot = remember { BubbleSpot() }
                 Column(Modifier.zIndex(if (line is ChatLine.Said && line.message.id in faces) 1f else 0f).animateItem(fadeInSpec = tween(180), placementSpec = spring(.95f, 420f)).fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth()) { when (line) {
-                        is ChatLine.Day -> DayCapsule(ChatWords.day(line.day), Modifier.align(Alignment.Center).padding(vertical = 6.dp))
+                        is ChatLine.Day -> DayCapsule(ChatWords.day(line.day), Modifier.align(Alignment.Center).padding(vertical = 6.dp)) { focus.clearFocus(); calendar = line.day }
                         ChatLine.Unread -> Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             Box(Modifier.weight(1f).height(1.dp).background(Viola.cream.copy(alpha = .25f)))
                             Text("Unread Messages", style = letters(13, FontWeight.SemiBold), color = Viola.cream)
@@ -262,21 +272,20 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                         is ChatLine.Note -> Words("\u200E" + line.message.text, Modifier.align(Alignment.Center).padding(horizontal = 40.dp, vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(ChatLook.other).padding(horizontal = 11.dp, vertical = 4.dp), letters(13, FontWeight.Medium), Color.White, align = TextAlign.Center)
                         is ChatLine.Said -> {
                             val one = line.message
+                            val actions = remember(one, chat) { BubbleActions({ react(it, one.id, isPill = true) }, { desk.vote(it, one.id, id) }, ::go, { media ->
+                                taps.opening?.cancel()
+                                if (!media.isSeen || !one.takesReactions(chat)) openMedia(media, one.media) else taps.opening = scope.launch { delay(SECOND_TAP); openMedia(media, one.media) }
+                            }) { openPlace(context, it, person) } }
                             MessageLine(
                                 one, chat, desk.me, line.isFirst, one.replyTo?.let { desk.message(it, id) }, player, person.graph.tiles, flashed == one.id, chosen?.contains(one.id), pressed?.message?.id == one.id,
-                                BubbleActions({ react(it, one.id, isPill = true) }, { desk.vote(it, one.id, id) }, ::go, { media ->
-                                    taps.opening?.cancel()
-                                    if (!media.isSeen || !one.takesReactions(chat)) openMedia(media, one.media) else taps.opening = scope.launch { delay(SECOND_TAP); openMedia(media, one.media) }
-                                }) { spot ->
-                                    openPlace(context, spot, person)
-                                },
+                                actions, spot,
                                 canReply = chat.may(Chat.Right.Send, desk.me) && one.state == ChatMessage.State.Sent, onAgain = { desk.sendAgain(one.id, id) }, onReply = { draft.answer(one) },
                                 onSecondTap = { taps.opening?.cancel() }, onHeart = { heart(one) }, onReactions = { focus.clearFocus(); pressed = PressedMessage(one, it, line.isFirst, isOnlyReactions = true) },
                                 onHold = { focus.clearFocus(); pressed = PressedMessage(one, it, line.isFirst) }, onChoose = { chosen = chosen?.let { if (one.id in it) it - one.id else it + one.id } },
                             )
                         }
                     } }
-                    if (line is ChatLine.Said) SeenFaces(faces[line.message.id].orEmpty(), chat, line.message.id, trail)
+                    if (line is ChatLine.Said) SeenFaces(faces[line.message.id].orEmpty(), chat, line.message.id, trail) { if (chosen == null) { view.tick(); focus.clearFocus(); pressed = PressedMessage(line.message, spot.frame, line.isFirst, isSeenList = true) } }
                     // No lines of their own: the places of the messages stay as they are.
                     if (line == lines.first()) DoingBubbles(desk.doing(chat))
                 }
@@ -291,11 +300,12 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                 Arrangement.spacedBy(10.dp),
             ) {
                 val words = search
-                if (words != null) SearchBar(words, messages, { search = it }, ::go) { focus.clearFocus(); search = null }
+                if (words != null) SearchBar(words, messages, { search = it }, ::go, { focus.clearFocus(); calendar = dayHere() }) { focus.clearFocus(); search = null }
                 else TitleBar(chat, desk.doing(chat).firstOrNull(), chosen?.size, unread, navigator::back, { chosen = null }, { navigator.open(Place.ChatInfo(id)) }) { navigator.chatSearch = id }
                 if (words == null) PinBar(chat.pinned, ::go)
+                if (words == null) SoundBar(player) { track -> view.tick(); if (track.chat == id) track.message?.let(::go) else navigator.sound(track) }
             }
-            FloatingDay(list, now, headHigh, Modifier.align(Alignment.TopCenter))
+            FloatingDay(list, now, headHigh, Modifier.align(Alignment.TopCenter)) { calendar = it }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 AnimatedVisibility(!isAtEnd && isPlaced, Modifier.align(Alignment.End).padding(end = 16.dp, bottom = 8.dp), scaleIn(initialScale = .5f) + fadeIn(), scaleOut(targetScale = .5f) + fadeOut()) {
                     GlassCircle(Icons.Down, "To the last message") { scope.launch { if (list.firstVisibleItemIndex > 30) list.scrollToItem(12); list.animateScrollToItem(0) } }
@@ -331,6 +341,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
             }
         }
     }
+    calendar?.let { day -> ChatCalendar(desk, id, day, { calendar = null }) { calendar = null; search = null; goDay(it) } }
     viewed?.let { (all, first) -> ChatViewer(person, all, first) { viewed = null } }
     deleting?.let { gone ->
         Question(if (gone.size == 1) "Delete this message?" else "Delete ${gone.size} messages?", { Text("Nobody in this chat can see it any more.", color = ChatLook.soft) }, "Delete for everyone", isDanger = true, onNo = { deleting = null }) { deleting = null; chosen = null; desk.delete(gone, id) }
@@ -365,12 +376,16 @@ private fun openPlace(context: android.content.Context, spot: ChatSpot, person: 
 }
 
 @Composable
-internal fun DayCapsule(text: String, modifier: Modifier = Modifier, isFloating: Boolean = false) =
-    Text(text, modifier.then(if (isFloating) Modifier.chatGlass(CircleShape) else Modifier.clip(CircleShape).background(ChatLook.other)).padding(horizontal = 14.dp, vertical = 6.dp), style = letters(13, FontWeight.SemiBold), color = Color.White, maxLines = 1)
+internal fun DayCapsule(text: String, modifier: Modifier = Modifier, isFloating: Boolean = false, onClick: () -> Unit = {}) {
+    val view = LocalView.current
+    Text(text, modifier.then(if (isFloating) Modifier.chatGlass(CircleShape) else Modifier.clip(CircleShape).background(ChatLook.other)).clickable(onClickLabel = "Go to a day", role = Role.Button) { view.tick(); onClick() }.semantics { contentDescription = "Go to a day"; stateDescription = text }.padding(horizontal = 14.dp, vertical = 6.dp), style = letters(13, FontWeight.SemiBold), color = Color.White, maxLines = 1)
+}
+
+private val ChatLine.day: LocalDate? get() = when (this) { is ChatLine.Day -> day; is ChatLine.Said -> message.at.atZone(WorkspaceZone).toLocalDate(); is ChatLine.Note -> message.at.atZone(WorkspaceZone).toLocalDate(); else -> null }
 
 /** The day of what is read, while a finger moves the messages. */
 @Composable
-private fun FloatingDay(list: LazyListState, lines: List<ChatLine>, headHigh: Int, modifier: Modifier) {
+private fun FloatingDay(list: LazyListState, lines: List<ChatLine>, headHigh: Int, modifier: Modifier, onPress: (LocalDate) -> Unit) {
     val now by rememberUpdatedState(lines)
     val high by rememberUpdatedState(headHigh)
     val day by remember(list) { derivedStateOf {
@@ -378,14 +393,15 @@ private fun FloatingDay(list: LazyListState, lines: List<ChatLine>, headHigh: In
         // Counted from below: the last one that begins under the head.
         val top = info.visibleItemsInfo.lastOrNull { info.viewportSize.height - it.offset - info.beforeContentPadding > high } ?: return@derivedStateOf null
         // The day's own line is enough while it can be seen.
-        when (val line = now.getOrNull(top.index)) { is ChatLine.Said -> line.message.at.atZone(WorkspaceZone).toLocalDate(); is ChatLine.Note -> line.message.at.atZone(WorkspaceZone).toLocalDate(); else -> null }
+        now.getOrNull(top.index)?.takeIf { it !is ChatLine.Day }?.day
     } }
     var shown by remember { mutableStateOf<LocalDate?>(null) }
-    LaunchedEffect(list.isScrollInProgress, day) { if (list.isScrollInProgress && list.firstVisibleItemIndex > 0) shown = day else { delay(700); shown = null } }
+    LaunchedEffect(list.isScrollInProgress, day) { if (list.isScrollInProgress && list.firstVisibleItemIndex > 0) shown = day else { delay(1_600); shown = null } }
     val light by animateFloatAsState(if (shown != null) 1f else 0f, tween(if (shown != null) 150 else 500), label = "day")
-    var text by remember { mutableStateOf("") }
-    LaunchedEffect(shown) { shown?.let { text = ChatWords.day(it) } }
-    if (light > 0f && text.isNotEmpty()) DayCapsule(text, modifier.offset { IntOffset(0, headHigh + 8.dp.roundToPx()) }.graphicsLayer { alpha = light }, isFloating = true)
+    var kept by remember { mutableStateOf<LocalDate?>(null) }
+    LaunchedEffect(shown) { shown?.let { kept = it } }
+    val said = kept
+    if (light > 0f && said != null) DayCapsule(ChatWords.day(said), modifier.offset { IntOffset(0, headHigh + 8.dp.roundToPx()) }.graphicsLayer { alpha = light }, isFloating = true) { onPress(said) }
 }
 
 /** The picture and the name with who is here in the middle, the way back on the left, the search on the right. */
@@ -424,7 +440,7 @@ private fun PinBar(pins: List<ChatMessage>, onGo: (String) -> Unit) {
 }
 
 @Composable
-private fun SearchBar(words: String, messages: List<ChatMessage>, onChange: (String) -> Unit, onGo: (String) -> Unit, onClose: () -> Unit) {
+private fun SearchBar(words: String, messages: List<ChatMessage>, onChange: (String) -> Unit, onGo: (String) -> Unit, onDays: () -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     var hit by remember { mutableIntStateOf(0) }
     val found = remember(words, messages) { if (words.isBlank()) emptyList() else messages.filter { !it.isNote && (it.text.contains(words.trim(), true) || it.poll?.question?.contains(words.trim(), true) == true) } }
@@ -437,8 +453,11 @@ private fun SearchBar(words: String, messages: List<ChatMessage>, onChange: (Str
             ChatField(words, "Search here", onChange, Modifier.weight(1f), letters(16), most = 80, action = ImeAction.Search, focus = focus) { move(0) }
             if (words.isNotBlank()) Text(if (found.isEmpty()) "None" else "${hit + 1} of ${found.size}", style = letters(14), color = ChatLook.soft, maxLines = 1)
         }
+        // Before anything is typed, a day can be chosen in place of words.
+        if (words.isBlank()) GlassCircle(Icons.Calendar, "Go to a day", look = Glassy.OnGlass, onClick = onDays) else {
         GlassCircle(Icons.Expand, "Earlier one", look = Glassy.OnGlass, enabled = found.size > 1) { move(1) }
         GlassCircle(Icons.Down, "Later one", look = Glassy.OnGlass, enabled = found.size > 1) { move(-1) }
+        }
         GlassCircle(Icons.Close, "Close the search", look = Glassy.OnGlass, onClick = onClose)
     }
 }
@@ -467,13 +486,13 @@ private fun Modifier.held(isOn: Boolean, onHold: () -> Unit): Modifier = if (!is
 
 /** Small round pictures at the right edge: how far each of the others has read. */
 @Composable
-private fun SeenFaces(people: List<Int>, chat: Chat, message: String, trail: FaceTrail) {
+private fun SeenFaces(people: List<Int>, chat: Chat, message: String, trail: FaceTrail, onPress: () -> Unit) {
     AnimatedVisibility(people.isNotEmpty(), Modifier.fillMaxWidth(), enter = expandVertically(clip = false), exit = shrinkVertically(clip = false)) {
         // While the row closes its faces are on their way to the next message, or already there.
         var shown by remember { mutableStateOf(people) }
         if (people.isNotEmpty()) shown = people
         val names = shown.mapNotNull { chat.person(it)?.name }.joinToString(", ")
-        Row(Modifier.fillMaxWidth().padding(top = 5.dp).clearAndSetSemantics { contentDescription = "Seen by $names" }, Arrangement.spacedBy(3.dp, Alignment.End), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp).wrapContentWidth(Alignment.End).clickable(remember { MutableInteractionSource() }, null, onClick = onPress).clearAndSetSemantics { contentDescription = "Seen by $names"; role = Role.Button; onClick("Who has seen it") { onPress(); true } }, Arrangement.spacedBy(3.dp, Alignment.End), Alignment.CenterVertically) {
             if (shown.size > MOST_FACES) Text("+${shown.size - MOST_FACES}", Modifier.padding(end = 2.dp), style = letters(11, FontWeight.Medium), color = ChatLook.soft)
             for (id in shown.takeLast(MOST_FACES)) key(id) { com.violakrd.workspace.ui.parts.Portrait(chat.person(id)?.photo, chat.person(id)?.name.orEmpty(), 17.dp, Modifier.alpha(if (id in people) 1f else 0f).glides(id, message, trail), ring = Color.Transparent, fill = androidx.compose.ui.graphics.lerp(ChatLook.name(id), Color.Black, .4f)) }
         }
@@ -485,7 +504,7 @@ private const val MOST_FACES = 8
 @Composable
 private fun MessageLine(
     message: ChatMessage, chat: Chat, me: Int, isFirst: Boolean, quoted: ChatMessage?, player: ChatPlayer, tiles: okhttp3.OkHttpClient, isFlashed: Boolean, isChosen: Boolean?, isLifted: Boolean,
-    actions: BubbleActions, canReply: Boolean, onAgain: () -> Unit, onReply: () -> Unit,
+    actions: BubbleActions, spot: BubbleSpot, canReply: Boolean, onAgain: () -> Unit, onReply: () -> Unit,
     onSecondTap: () -> Unit, onHeart: () -> Boolean, onReactions: (Rect) -> Unit, onHold: (Rect) -> Unit, onChoose: () -> Unit,
 ) {
     val isMine = message.from == me
@@ -493,11 +512,10 @@ private fun MessageLine(
     val scope = rememberCoroutineScope()
     val pull = remember { Animatable(0f) }
     val far = with(LocalDensity.current) { 56.dp.toPx() }
-    var frame by remember { mutableStateOf(Rect.Zero) }
     var hearts by remember { mutableIntStateOf(0) }
     val canReact = message.takesReactions(chat) && isChosen == null
     val hold by rememberUpdatedState(onHold)
-    val press = remember { { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); hold(frame) } }
+    val press = remember { { view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); hold(spot.frame) } }
     val light by animateFloatAsState(if (isFlashed) .16f else 0f, tween(if (isFlashed) 250 else 600), label = "flash")
     Box(
         Modifier.fillMaxWidth().padding(top = if (isFirst) 5.dp else 0.dp).background(Viola.cream.copy(alpha = light), RoundedCornerShape(24.dp)).draggable(
@@ -506,7 +524,7 @@ private fun MessageLine(
                 if (pull.value > -far && to <= -far) view.tick()
                 scope.launch { pull.snapTo(to) }
             }, Orientation.Horizontal, enabled = canReply && isChosen == null, onDragStopped = { if (pull.value <= -far) onReply(); pull.animateTo(0f, spring(.7f, 500f)) },
-        ).semantics { if (isChosen == null) customActions = listOfNotNull(CustomAccessibilityAction("More") { hold(frame); true }, if (canReply) CustomAccessibilityAction("Reply") { onReply(); true } else null, if (canReact) CustomAccessibilityAction("Heart") { onHeart(); true } else null) },
+        ).semantics { if (isChosen == null) customActions = listOfNotNull(CustomAccessibilityAction("More") { hold(spot.frame); true }, if (canReply) CustomAccessibilityAction("Reply") { onReply(); true } else null, if (canReact) CustomAccessibilityAction("Heart") { onHeart(); true } else null) },
     ) {
         Row(Modifier.fillMaxWidth().offset { IntOffset(pull.value.roundToInt(), 0) }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             if (isChosen != null) Choice(isChosen)
@@ -516,12 +534,12 @@ private fun MessageLine(
                 Box(Modifier.padding(bottom = if (hasKey) 20.dp else 0.dp)) {
                 ChatBubble(
                     message, chat, me, isFirst, quoted, player, tiles, actions,
-                    Modifier.onGloballyPositioned { frame = Rect(it.positionInWindow(), Offset(it.positionInWindow().x + it.size.width, it.positionInWindow().y + it.size.height)) }.graphicsLayer { alpha = if (isLifted) 0f else 1f }.held(isChosen == null, press)
+                    Modifier.onGloballyPositioned { val at = it.positionInWindow(); spot.frame = Rect(at, Offset(at.x + it.size.width, at.y + it.size.height)) }.graphicsLayer { alpha = if (isLifted) 0f else 1f }.held(isChosen == null, press)
                         .twice(canReact, onSecondTap) { view.tick(); if (onHeart()) hearts++ },
                 )
                 HeartBurst(hearts, Modifier.align(Alignment.Center))
                 // It hangs at the corner, away from the time that stands on the picture.
-                if (hasKey && !isLifted) ReactKey(Modifier.align(if (isMine) Alignment.BottomStart else Alignment.BottomEnd).offset(x = if (isMine) 6.dp else (-6).dp, y = 21.dp)) { onReactions(frame) }
+                if (hasKey && !isLifted) ReactKey(Modifier.align(if (isMine) Alignment.BottomStart else Alignment.BottomEnd).offset(x = if (isMine) 6.dp else (-6).dp, y = 21.dp)) { onReactions(spot.frame) }
                 }
                 if (message.state == ChatMessage.State.Failed) Row(Modifier.heightIn(min = 40.dp).clickable(role = Role.Button, onClick = onAgain).padding(horizontal = 6.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                     Icon(Icons.Refresh, null, Modifier.size(14.dp), Viola.late); Text("Not sent. Send again", style = letters(13, FontWeight.Medium), color = Viola.late)

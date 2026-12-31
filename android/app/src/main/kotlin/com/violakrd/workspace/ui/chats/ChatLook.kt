@@ -19,12 +19,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -149,9 +150,11 @@ internal fun GlassWord(text: String, modifier: Modifier = Modifier, look: Glassy
 @Composable
 internal fun Modifier.ownGround(alpha: Float = 1f): Modifier {
     var y by remember { mutableFloatStateOf(0f) }
-    return onGloballyPositioned { y = it.positionInWindow().y }.drawBehind {
-        val from = -y.coerceIn(0f, 960.dp.toPx())
-        drawRect(Brush.verticalGradient(ChatLook.own, from, from + 1000.dp.toPx()), alpha = alpha)
+    // The colours are made once and only moved: this is drawn for every message in every frame of a scroll.
+    return onGloballyPositioned { y = it.positionInWindow().y }.drawWithCache {
+        val sweep = Brush.verticalGradient(ChatLook.own, 0f, 1000.dp.toPx())
+        val most = 960.dp.toPx()
+        onDrawBehind { val from = y.coerceIn(0f, most); translate(top = -from) { drawRect(sweep, Offset(0f, from), size, alpha) } }
     }
 }
 

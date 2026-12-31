@@ -12,6 +12,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
+import java.time.LocalDate
 
 /** What was written in one chat, as far as this phone knows it. */
 @Serializable
@@ -39,6 +40,29 @@ public data class ChatTalk(
                 people[one.id]?.filter { it !in wrote }?.takeIf { it.isNotEmpty() }?.let { put(one.id, it.sorted()) }
             }
         }
+    }
+
+    /** Who has seen this message, as far as the phone knows: the last one first, then those whose time is not known here. */
+    public fun seen(id: String, me: Int): List<ChatSeen> {
+        val place = messages.indexOfLast { it.id == id }
+        if (place < 0) return emptyList()
+        val one = messages[place]; val later = messages.subList(place, messages.size).mapTo(mutableSetOf()) { it.id }
+        val there = places.filter { it.message in later }.map { it.person }.toSet() + one.seen.keys - setOfNotNull(me, one.from)
+        return there.map { ChatSeen(it, one.seen[it]) }.sorted()
+    }
+
+    /** The first message of every day that is on this phone. */
+    public val days: List<ChatDay> get() = buildList {
+        for (one in messages) if (!one.isNote && one.seq != null) {
+            val day = one.at.atZone(WorkspaceZone).toLocalDate()
+            if (lastOrNull()?.day != day) add(ChatDay(day, one.id))
+        }
+    }
+
+    /** The voice message that comes after this one. */
+    public fun voiceAfter(media: String): ChatMessage? {
+        val place = messages.indexOfFirst { one -> one.media.any { it.id == media && it.kind == ChatMedia.Kind.Voice } }
+        return if (place < 0) null else messages.drop(place + 1).firstOrNull { one -> one.media.any { it.kind == ChatMedia.Kind.Voice } }
     }
 
     public fun message(id: String): ChatMessage? = messages.lastOrNull { it.id == id } ?: quotes[id]
@@ -89,6 +113,28 @@ public data class ChatTalk(
     )
 
     public companion object { private const val KEPT = 80 }
+}
+
+/** Somebody who has seen a message, and when. The last one comes first. Whoever has no time stands at the end. */
+public data class ChatSeen(val person: Int, val at: Instant? = null) : Comparable<ChatSeen> {
+    override fun compareTo(other: ChatSeen): Int = compareBy<ChatSeen> { it.at == null }.thenByDescending { it.at }.thenBy { it.person }.compare(this, other)
+
+    @Serializable
+    public class Answer internal constructor(private val seen: List<Row>) {
+        @Serializable
+        internal class Row(val person: Int, val at: Double)
+        public fun all(me: Int): List<ChatSeen> = seen.filter { it.person != me }.map { ChatSeen(it.person, Instant.ofEpochMilli((it.at * 1000).toLong())) }.sorted()
+    }
+}
+
+/** A day on which something was written, and the first message of it. */
+public data class ChatDay(val day: LocalDate, val message: String) {
+    @Serializable
+    public class Answer internal constructor(private val days: List<Row>) {
+        @Serializable
+        internal class Row(val message: String, val at: Double)
+        public val all: List<ChatDay> get() = days.map { ChatDay(Instant.ofEpochMilli((it.at * 1000).toLong()).atZone(WorkspaceZone).toLocalDate(), it.message) }.sortedBy { it.day }
+    }
 }
 
 internal object Times : PhpMapSerializer<Double>(kotlinx.serialization.serializer<Double>())
@@ -168,8 +214,13 @@ public class ChatService(private val http: WorkspaceHttp) {
     private fun list(ids: Collection<String>) = JsonArray(ids.map(::JsonPrimitive))
 
     public suspend fun all(): ChatList = http.get("workspace/chats", ChatList.serializer()).known()
-    public suspend fun talk(chat: String, since: Int? = null, before: Long? = null): ChatTalk.Page =
-        http.get("workspace/chats/$chat/messages", ChatTalk.Page.serializer(), mapOf("since" to since?.toString(), "before" to before?.toString()))
+    /** With [to], the page before a message reaches as far back as that one, in as few answers as possible. */
+    public suspend fun talk(chat: String, since: Int? = null, before: Long? = null, to: String? = null): ChatTalk.Page =
+        http.get("workspace/chats/$chat/messages", ChatTalk.Page.serializer(), mapOf("since" to since?.toString(), "before" to before?.toString(), "to" to to))
+    /** Everybody who has seen one message, also a message of somebody else. */
+    public suspend fun seen(message: String, chat: String, me: Int): List<ChatSeen> = http.get("workspace/chats/$chat/messages/$message/seen", ChatSeen.Answer.serializer()).all(me)
+    /** The days with messages, the first one first. */
+    public suspend fun days(chat: String): List<ChatDay> = http.get("workspace/chats/$chat/days", ChatDay.Answer.serializer()).all
 
     public suspend fun doings(): List<ChatDoing> = http.get("workspace/chats/doing", ChatDoing.Answer.serializer()).known()
     /** What this person does in a chat, for the others to see. Nothing ends it. */

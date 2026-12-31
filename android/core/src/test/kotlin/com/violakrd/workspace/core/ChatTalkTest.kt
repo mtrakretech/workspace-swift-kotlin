@@ -30,6 +30,31 @@ class ChatTalkTest {
         assertEquals(listOf(-5), one.poll?.options?.first()?.voters); assertEquals(44.0, one.spot?.longitude); assertEquals(listOf(1), one.reactions[0].people)
     }
 
+    @Test fun `who has read a message is known before the server says when`() {
+        val talk = ChatTalk().taking(page(line("a", 1, 1), line("b", 2, 2), line("c", 3, 1), seen = """{"a":{"3":1798000100}}""", places = """{"person":3,"message":"c"},{"person":4,"message":"a"},{"person":2,"message":"b"}"""))
+        // Newest first where the time is known, then the others. Neither the reader nor the writer is in it.
+        assertEquals(listOf(ChatSeen(3, Instant.ofEpochSecond(1_798_000_100)), ChatSeen(2), ChatSeen(4)), talk.seen("a", 1))
+        assertEquals(listOf(ChatSeen(3)), talk.seen("b", 1))
+        assertTrue(talk.seen("c", 3).isEmpty() && talk.seen("gone", 1).isEmpty())
+        // The answer about one message is put in the same order, and who asks is left out.
+        val told = WorkspaceJson.decodeFromString(ChatSeen.Answer.serializer(), """{"seen":[{"person":3,"at":1798000100},{"person":1,"at":1798000200},{"person":4,"at":1798000300}]}""")
+        assertEquals(listOf(ChatSeen(4, Instant.ofEpochSecond(1_798_000_300)), ChatSeen(3, Instant.ofEpochSecond(1_798_000_100))), told.all(1))
+    }
+
+    @Test fun `the calendar knows its days`() {
+        val days = WorkspaceJson.decodeFromString(ChatDay.Answer.serializer(), """{"days":[{"day":"2026-12-02","message":"b","at":1764676800},{"day":"2026-12-01","message":"a","at":1764590400}]}""").all
+        assertEquals(listOf("a", "b"), days.map { it.message })
+        assertEquals(Instant.ofEpochSecond(1_764_590_400).atZone(WorkspaceZone).toLocalDate(), days[0].day)
+        // Without the server, the days that are on the phone.
+        assertEquals(listOf("x", "z"), ChatTalk().taking(page(line("n", 1, null), line("x", 2), line("y", 3), line("z", 90_000))).days.map { it.message })
+    }
+
+    @Test fun `voice messages play one after the other`() {
+        fun voice(id: String, kind: ChatMedia.Kind = ChatMedia.Kind.Voice) = ChatMessage("m$id", 2, "", media = listOf(ChatMedia(id, kind, "/x")))
+        val talk = ChatTalk(listOf(voice("a"), ChatMessage("words", 2, "Hello"), voice("b"), voice("song", ChatMedia.Kind.Music), voice("c")))
+        assertEquals(listOf("mb", "mc", null, null, null), listOf("a", "b", "c", "song", "gone").map { talk.voiceAfter(it)?.id })
+    }
+
     @Test fun `changes come into the conversation`() {
         var talk = ChatTalk().taking(page(line("b", 2), line("c", 3), revision = 5, more = true)).taking(page(line("a", 1), revision = 5, isWhole = false), isOlder = true)
         assertEquals(listOf("a", "b", "c"), talk.ids); assertFalse(talk.hasMore); assertEquals(5, talk.revision)

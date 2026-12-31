@@ -11,6 +11,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
     <!-- For making stories. Each is asked for when it is first needed, and a phone without a camera can still have the app. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -51,6 +52,10 @@
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
         <service android:name=".alerts.AnswerService" android:exported="false" android:foregroundServiceType="shortService" />
+        <!-- Voice messages and music go on when the app is left or the phone is locked. -->
+        <service android:name=".ui.chats.SoundService" android:exported="false" android:foregroundServiceType="mediaPlayback">
+            <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
+        </service>
         <receiver android:name=".alerts.ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

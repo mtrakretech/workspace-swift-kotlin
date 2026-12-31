@@ -262,6 +262,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
 
     fun close() {
         passwords.lock()
+        chats.silence()
         scope.cancel()
     }
 }

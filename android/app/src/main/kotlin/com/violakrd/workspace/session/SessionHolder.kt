@@ -2,6 +2,7 @@ package com.violakrd.workspace.session
 
 import android.webkit.CookieManager
 import com.violakrd.workspace.data.Leftovers
+import com.violakrd.workspace.ui.parts.MediaFiles
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -159,6 +160,7 @@ class SessionHolder(private val graph: AppGraph) {
         graph.shared.value = null
         TodayWidget.draw(graph.context, null)
         graph.downloads.clear()
+        MediaFiles.forget()
         graph.stories.clear()
         graph.ownStickers.clear()
         graph.context.cacheDir.resolve("making").deleteRecursively()

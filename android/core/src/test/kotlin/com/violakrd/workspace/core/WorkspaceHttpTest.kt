@@ -1,7 +1,10 @@
 package com.violakrd.workspace.core
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -59,6 +62,19 @@ class WorkspaceHttpTest {
         answer("", 302, onward)
         fails<WorkspaceError.Unreadable> { Workspace(http).production(1, "2027-02") }
         assertEquals(4, server.requestCount)
+    }
+
+    @Test fun `the thread that asks is free while a slow answer comes in`() {
+        // As on a phone, where the thread that asks also draws the screen.
+        val drawing = java.util.concurrent.Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+        server.enqueue(MockResponse.Builder().body("""{"messages":[],"revision":1,"isWhole":true}""").throttleBody(10, 100, java.util.concurrent.TimeUnit.MILLISECONDS).build())
+        var longest = 0L
+        drawing.use { runBlocking(it) {
+            val frames = launch { var last = System.nanoTime(); while (true) { delay(5); val now = System.nanoTime(); longest = maxOf(longest, (now - last) / 1_000_000); last = now } }
+            assertEquals(1, Workspace(http).chats.talk("a").revision)
+            delay(20); frames.cancel()
+        } }
+        assertTrue("It stood still for $longest ms", longest < 100)
     }
 
     @Test fun `a note goes into the list the server has at that moment`() = runBlocking {

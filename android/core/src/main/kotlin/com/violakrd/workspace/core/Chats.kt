@@ -359,13 +359,16 @@ public object ChatWords {
         }
     }
 
-    /** In the list of chats: "Today, 1:39 PM", "Yesterday", "Tuesday", then "December 20". */
+    /** In the list of chats: "Today, 1:39 PM", "Yesterday, 1:39 PM", "Tuesday", then "December 20". */
     public fun listed(at: Instant, now: Instant = Instant.now()): String = when (ChronoUnit.DAYS.between(at.day(), now.day())) {
         0L -> "Today, ${time(at)}"
-        1L -> "Yesterday"
+        1L -> "Yesterday, ${time(at)}"
         in 2L..6L -> long.format(at.day())
         else -> day(at.day(), now)
     }
+
+    /** A day and its hour: "Today at 1:39 PM", "Yesterday at 1:39 PM", "December 30 at 1:39 PM". */
+    public fun exact(at: Instant, now: Instant = Instant.now()): String = "${if (ChronoUnit.DAYS.between(at.day(), now.day()) == 1L) "Yesterday" else day(at.day(), now)} at ${time(at)}"
 
     /** Between the messages: "Today", "December 30". */
     public fun day(day: LocalDate, now: Instant = Instant.now()): String = now.day().let { today -> if (day == today) "Today" else (if (day.year == today.year) month else monthAndYear).format(day) }

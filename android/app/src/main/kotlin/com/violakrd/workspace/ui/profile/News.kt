@@ -11,11 +11,11 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 130
+    const val number = 131
     val lines get() = listOf(
-        Line(Icons.Bell, "Alerts that say more", "Who reacted to you, mentioned you or replied. A tap opens that very message."),
-        Line(Icons.Flash, "Faster than before", "Messages, typing and alerts arrive almost at the same moment."),
-        Line(Icons.Heart, "Tap twice for a heart", "And a small button for reactions on photos and videos."),
-        Line(Icons.Eye, "See who has seen it", "Small faces stand under the last message each person has read."),
+        Line(Icons.Eye, "Who has seen it, and when", "Hold a message, or tap the small faces under it."),
+        Line(Icons.Calendar, "Go to any day", "Tap a date in a chat and choose a day."),
+        Line(Icons.Mic, "Sound goes on", "Voice messages and music play on when you leave the chat or lock the phone."),
+        Line(Icons.Play, "Videos and sound, easier", "Drag to any place, play faster, and see who sent it and when."),
     )
 }

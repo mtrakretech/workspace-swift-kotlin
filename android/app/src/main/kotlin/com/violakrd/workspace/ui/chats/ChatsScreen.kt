@@ -157,6 +157,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                         }
                     }
                 }
+                SoundBar(desk.player, Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp)) { view.tick(); navigator.sound(it) }
             }
             // The card that is pulled to a side is a card of its own, and nothing looks out behind its corners.
             var pulled by remember { mutableStateOf<String?>(null) }

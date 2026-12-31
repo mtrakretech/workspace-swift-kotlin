@@ -233,7 +233,7 @@ public class WorkspaceHttp(
             throw WorkspaceError.Server(401, "The service could not check your sign-in. Try again.")
         }
         val done = checked(answer)
-        return if (done.body.isBlank()) EmptyObject else withContext(Dispatchers.Default) { parse(done.body) }
+        return if (done.body.isBlank()) EmptyObject else parse(done.body)
     }
 
     // Viola AI, a service of its own under /api with a sign-in of its own
@@ -334,7 +334,8 @@ public class WorkspaceHttp(
     private suspend fun send(request: Request, afterCheck: Boolean = false, pictures: PictureSieve? = null, isLong: Boolean = false): Answer {
         val answer = try {
             (if (isLong || request.body is MultipartBody) patient else direct).newCall(request).await().use {
-                val body = if (pictures == null) it.body.string() else withContext(Dispatchers.IO) { pictures.read(it.body.source()) }
+                // Whoever asks is mostly the thread that draws, and the rest of the answer may still be on its way.
+                val body = withContext(Dispatchers.IO) { if (pictures == null) it.body.string() else pictures.read(it.body.source()) }
                 Answer(it.code, body, it.header("Location"))
             }
         } catch (error: CancellationException) {
@@ -376,10 +377,12 @@ public class WorkspaceHttp(
         }
     }
 
-    private fun parse(text: String): JsonElement = try {
-        WorkspaceJson.parseToJsonElement(text)
-    } catch (_: SerializationException) {
-        throw WorkspaceError.Unreadable()
+    private suspend fun parse(text: String): JsonElement = withContext(Dispatchers.Default) {
+        try {
+            WorkspaceJson.parseToJsonElement(text)
+        } catch (_: SerializationException) {
+            throw WorkspaceError.Unreadable()
+        }
     }
 
     private suspend fun <T> decode(type: DeserializationStrategy<T>, element: JsonElement): T = withContext(Dispatchers.Default) {

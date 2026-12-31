@@ -93,6 +93,17 @@ class ChatDesk(private val person: SignedIn) {
     /** How long ago that was, in milliseconds. */
     val quiet: Long get() = now() - stirred
     private fun now() = System.nanoTime() / 1_000_000
+    /** One for all chats: what is heard goes on when a chat is left. */
+    private val sound = lazy {
+        ChatPlayer(person.graph.context, person.graph.downloads.streams, scope, { person.workspace.file(it)?.toString() }, ::track, { after ->
+            // After a voice message the next one plays by itself.
+            after.chat?.takeIf { after.media.kind == ChatMedia.Kind.Voice }?.let { talks[it]?.voiceAfter(after.media.id) }?.let { one -> one.media.firstOrNull { it.kind == ChatMedia.Kind.Voice }?.let { track(it, one, after.chat) } }
+        }) { person.tell("This could not be played. Check your connection.", isProblem = true) }
+    }
+    internal val player: ChatPlayer by sound
+    /** Something else is heard now, such as a story. */
+    fun hush() { if (sound.isInitialized()) player.pause() }
+    fun silence() { if (sound.isInitialized()) player.stop() }
     private val fetching = mutableSetOf<String>()
     /** One message after the other, so they arrive as they were written. */
     private val posts = mutableMapOf<String, Job>()
@@ -121,6 +132,29 @@ class ChatDesk(private val person: SignedIn) {
     fun hasMore(id: String): Boolean = talks[id]?.hasMore == true
     fun isKnown(id: String): Boolean = talks[id]?.let { it.revision > 0 || chat(id)?.revision == 0 } == true
     private fun isFresh(id: String) = isKnown(id) && (talks[id]?.revision ?: 0) >= (chat(id)?.revision ?: 0)
+
+    // What is heard, seen and written when
+
+    private fun track(media: ChatMedia): ChatPlayer.Track = place(media)?.let { (chat, one) -> track(media, one, chat) } ?: ChatPlayer.Track(media, media.name.orEmpty())
+    private fun track(media: ChatMedia, one: ChatMessage, id: String): ChatPlayer.Track {
+        val name = chat(id)?.let { nameOf(one, it) }.orEmpty()
+        return ChatPlayer.Track(media, if (media.kind == ChatMedia.Kind.Voice) name.ifEmpty { "Voice message" } else media.name.orEmpty().ifEmpty { "Music" }, id, one.id)
+    }
+    private fun place(media: ChatMedia): Pair<String, ChatMessage>? {
+        val first = listOfNotNull(shown?.let { id -> talks[id]?.let { id to it } })
+        for ((id, talk) in first + talks.toList()) talk.messages.lastOrNull { one -> one.media.any { it.id == media.id } }?.let { return id to it }
+        return null
+    }
+    /** Who sent a file, and when. */
+    fun sender(media: ChatMedia): Pair<String, Instant>? = place(media)?.let { (id, one) -> chat(id)?.let { nameOf(one, it) to one.at } }
+
+    /** What the phone knows of who has seen a message, before the server is asked. */
+    fun seenHere(message: String, id: String): List<ChatSeen> = talks[id]?.seen(message, me).orEmpty()
+    /** Everybody who has seen it. Null when the server did not say. */
+    suspend fun seen(message: String, id: String): List<ChatSeen>? = try { server.seen(message, id, me) } catch (_: IOException) { null }
+    /** The days with messages that are on this phone, and those of the whole chat. */
+    fun daysHere(id: String): List<ChatDay> = talks[id]?.days.orEmpty()
+    suspend fun days(id: String): List<ChatDay>? = try { server.days(id) } catch (_: IOException) { null }
 
     // Staying up to date
 
@@ -247,11 +281,11 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     /** The page before the first message here. False when there is none, or no connection. */
-    suspend fun older(id: String): Boolean {
+    suspend fun older(id: String, to: String? = null): Boolean {
         val before = talks[id]?.takeIf { it.hasMore }?.oldest ?: return false
         if (!fetching.add(id)) return false
         return try {
-            val page = server.talk(id, before = before)
+            val page = server.talk(id, before = before, to = to)
             talks[id]?.let { talks[id] = it.taking(page, isOlder = true) }
             page.messages.isNotEmpty()
         } catch (_: WorkspaceError.SignedOut) { person.expired(); false } catch (_: IOException) { false } finally { fetching.remove(id) }
@@ -263,7 +297,7 @@ class ChatDesk(private val person: SignedIn) {
         if (message != null && messages(id).none { it.id == message }) sync(id)
         repeat(30) {
             if (message != null && messages(id).any { it.id == message }) return
-            if (!older(id)) return
+            if (!older(id, message)) return
         }
     }
 

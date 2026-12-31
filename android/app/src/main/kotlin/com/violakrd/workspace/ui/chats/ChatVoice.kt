@@ -9,18 +9,7 @@ import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
-import androidx.annotation.OptIn
 import androidx.compose.runtime.*
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.violakrd.workspace.core.ChatMedia
 import com.violakrd.workspace.ui.planning.picture
 import java.io.File
@@ -29,67 +18,6 @@ import kotlin.math.log10
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okhttp3.OkHttpClient
-
-/** Plays one voice message at a time. */
-@Stable
-@OptIn(UnstableApi::class)
-internal class ChatPlayer(private val context: Context, private val client: OkHttpClient, private val scope: CoroutineScope, private val resolve: (String) -> String?, private val onProblem: () -> Unit) {
-    var playing: String? by mutableStateOf(null)
-        private set
-    var isPaused by mutableStateOf(false)
-        private set
-    var part by mutableFloatStateOf(0f)
-        private set
-    private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    /** How fast voice messages are played. It stays for the next one. */
-    var rate by mutableFloatStateOf(store.getFloat(RATE, 1f).takeIf { it in rates } ?: 1f)
-        private set
-    private var player: ExoPlayer? = null
-    private var clock: Job? = null
-
-    fun press(media: ChatMedia) {
-        val now = player
-        if (playing == media.id && now != null) {
-            if (isPaused) now.play() else now.pause()
-            isPaused = !isPaused
-            return
-        }
-        stop()
-        val address = if (media.isHere) media.address else resolve(media.address) ?: return onProblem()
-        val made = ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory(client))))
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true).setHandleAudioBecomingNoisy(true).build()
-        made.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) stop() }
-            override fun onPlayerError(error: PlaybackException) { stop(); onProblem() }
-            // A call, or the headphones were pulled out.
-            override fun onPlayWhenReadyChanged(plays: Boolean, reason: Int) { if (player === made) isPaused = !plays }
-        })
-        player = made; playing = media.id; isPaused = false; part = 0f
-        // Music is always heard as it was made.
-        if (media.kind == ChatMedia.Kind.Voice) made.setPlaybackSpeed(rate)
-        made.setMediaItem(MediaItem.fromUri(address)); made.playWhenReady = true; made.prepare()
-        clock = scope.launch { while (true) { part = if (made.duration > 0) (made.currentPosition.toFloat() / made.duration).coerceIn(0f, 1f) else 0f; delay(50) } }
-    }
-
-    /** From 1× to 1.5× to 2× and back. */
-    fun nextRate() {
-        rate = rates[(rates.indexOf(rate) + 1) % rates.size]
-        store.edit().putFloat(RATE, rate).apply()
-        player?.setPlaybackSpeed(rate)
-    }
-
-    fun seek(to: Float) { val now = player ?: return; if (now.duration > 0) { now.seekTo((now.duration * to.coerceIn(0f, .99f)).toLong()); part = to } }
-
-    fun stop() {
-        clock?.cancel(); clock = null
-        val old = player; player = null
-        old?.release()
-        playing = null; isPaused = false; part = 0f
-    }
-
-    private companion object { const val RATE = "chat-voice-rate"; val rates = listOf(1f, 1.5f, 2f) }
-}
 
 /** Takes up a voice message. Waking the microphone takes the phone a moment, so that happens beside the screen and one after the other. */
 @Stable

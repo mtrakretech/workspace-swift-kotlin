@@ -1,7 +1,9 @@
 package com.violakrd.workspace.ui.chats
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -42,6 +45,7 @@ import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.clients.ZoomPicture
 import com.violakrd.workspace.ui.parts.Player
 import com.violakrd.workspace.ui.parts.rememberSaver
+import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
@@ -59,7 +63,17 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
     val open = remember { Animatable(0f) }
     val book = remember { Animatable(0f) }
     var isBook by remember { mutableStateOf(false) }
-    var isSeenList by remember { mutableStateOf(false) }
+    var isSeenList by remember { mutableStateOf(held.isSeenList) }
+    val desk = person.chats
+    fun here(all: List<ChatSeen>) = all.filter { chat.person(it.person) != null }
+    var seen by remember { mutableStateOf(here(desk.seenHere(held.message.id, chat.id))) }
+    // Times that are not known yet are left empty until the server has answered.
+    var isTold by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (held.message.state == ChatMessage.State.Sent && !held.isOnlyReactions) desk.seen(held.message.id, chat.id)?.let { seen = here(it) }
+        isTold = true
+    }
+    val view = LocalView.current
     var origin by remember { mutableFloatStateOf(0f) }
     var high by remember { mutableIntStateOf(0) }
     var menuHigh by remember { mutableIntStateOf(0) }
@@ -68,7 +82,7 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
     LaunchedEffect(Unit) { open.animateTo(1f, spring(.8f, 420f)) }
     LaunchedEffect(isBook) { book.animateTo(if (isBook) 1f else 0f, spring(.9f, 420f)) }
     fun finish(what: () -> Unit = {}) { scope.launch { open.animateTo(0f, tween(170)); onClose(); what() } }
-    BackHandler { finish() }
+    BackHandler { if (isSeenList && !held.isSeenList) isSeenList = false else finish() }
 
     val bars = WindowInsets.safeDrawing.asPaddingValues()
     // Everything fits between the edges; a very tall message goes under its menu.
@@ -94,10 +108,10 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
             if (isMine) Alignment.TopEnd else Alignment.TopStart,
         ) {
             val glass = Modifier.clip(RoundedCornerShape(25.dp)).background(Color(0xF23A3324))
-            if (isBook) EmojiPanel(glass.size(330.dp, 312.dp)) { finish { onReact(it) } } else Row(glass.height(50.dp).padding(start = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (isBook) EmojiPanel(glass.size(330.dp, 312.dp)) { view.tick(); finish { onReact(it) } } else Row(glass.height(50.dp).padding(start = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (emoji in EmojiBook.quick) {
                     val isChosen = one.reactions.any { it.emoji == emoji && me in it.people }
-                    Box(Modifier.size(40.dp, 44.dp).clip(CircleShape).background(if (isChosen) Color(0x33FFFFFF) else Color.Transparent).clickable(role = Role.Button) { finish { onReact(emoji) } }.semantics { selected = isChosen }, Alignment.Center) { Text(emoji, fontSize = 26.sp, color = Color.White) }
+                    Box(Modifier.size(40.dp, 44.dp).clip(CircleShape).background(if (isChosen) Color(0x33FFFFFF) else Color.Transparent).clickable(role = Role.Button) { view.tick(); finish { onReact(emoji) } }.semantics { selected = isChosen }, Alignment.Center) { Text(emoji, fontSize = 26.sp, color = Color.White) }
                 }
                 if (chat.rules.reactions == ChatRules.Reactions.All) Box(Modifier.padding(start = 4.dp).size(40.dp).clip(CircleShape).clickable(role = Role.Button) { isBook = true }.semantics { contentDescription = "More" }, Alignment.Center) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0x29FFFFFF)), Alignment.Center) { Icon(Icons.Down, null, Modifier.size(16.dp), Color.White) }
@@ -109,22 +123,29 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
                 .graphicsLayer { alpha = open.value.coerceIn(0f, 1f); scaleX = .3f + .7f * open.value; scaleY = scaleX; transformOrigin = TransformOrigin(pivot, 0f) },
             if (isMine) Alignment.TopEnd else Alignment.TopStart,
         ) {
-            Column(Modifier.onSizeChanged { menuHigh = it.height }.width(250.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xF23A3324)).padding(vertical = 8.dp)) {
-                if (isSeenList) SeenList(one, chat) { isSeenList = false } else Actions(one, chat, me, { isSeenList = true }) { act -> finish { onAct(act) } }
+            Column(Modifier.onSizeChanged { menuHigh = it.height }.width(264.dp).animateContentSize(spring(.9f, 500f)).clip(RoundedCornerShape(26.dp)).background(Color(0xF23A3324)).padding(vertical = 8.dp)) {
+                if (isSeenList) SeenList(one, chat, seen, isTold, if (held.isSeenList) null else ({ isSeenList = false })) else Actions(one, chat, me, seen, isTold, { view.tick(); isSeenList = true }) { act -> view.tick(); finish { onAct(act) } }
             }
         }
     }
 }
 
 @Composable
-private fun Actions(one: ChatMessage, chat: Chat, me: Int, onSeen: () -> Unit, onAct: (PressAct) -> Unit) {
+private fun Actions(one: ChatMessage, chat: Chat, me: Int, seen: List<ChatSeen>, isTold: Boolean, onSeen: () -> Unit, onAct: (PressAct) -> Unit) {
     val isMine = one.from == me
     val isSent = one.state == ChatMessage.State.Sent
-    if (isMine && one.seen.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onSeen).padding(horizontal = 18.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Box(Modifier.width(24.dp), Alignment.Center) { Ticks(one, Color.White) }
-            Text("${one.seen.size} Seen", Modifier.weight(1f), style = letters(17), color = Color.White)
-            Faces(one.seen.keys.sorted().take(3), chat, 24.dp, 8.dp)
+    if (seen.isNotEmpty()) {
+        // Like the rest of the menu it is there at once: who has seen it, and when.
+        for (person in seen.take(FEW)) SeenRow(person, one, chat, isTold, isSmall = true)
+        if (seen.size > FEW) Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button, onClick = onSeen).padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box(Modifier.width(26.dp), Alignment.Center) { SeenTicks() }
+            Text("All ${seen.size} who have seen it", style = letters(15, FontWeight.Medium), color = Viola.cream, maxLines = 1)
+        }
+        Line()
+    } else if (isMine && isSent) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box(Modifier.width(26.dp), Alignment.Center) { Ticks(one.copy(seen = emptyMap()), ChatLook.soft) }
+            Text("Not seen yet", style = letters(15), color = ChatLook.soft)
         }
         Line()
     }
@@ -151,23 +172,30 @@ private fun MenuRow(title: String, icon: ImageVector, color: Color, onClick: () 
 @Composable
 private fun Line() = Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp).height(1.dp).background(Color(0x1FFFFFFF)))
 
+private const val FEW = 3
+private val seenOnce = ChatMessage(from = 0, text = "", seen = mapOf(0 to java.time.Instant.EPOCH))
 @Composable
-private fun SeenList(one: ChatMessage, chat: Chat, onBack: () -> Unit) {
-    MenuRow("Back", Icons.Back, Color.White, onBack)
-    Line()
-    LazyColumn(Modifier.heightIn(max = 300.dp)) {
-        items(one.seen.entries.sortedByDescending { it.value }.map { it.key to it.value }, { it.first }) { (id, at) ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
-                val name = chat.person(id)?.name ?: "Somebody"
-                PersonFace(chat.person(id), name, 32.dp, Modifier.clearAndSetSemantics {})
-                Column(Modifier.weight(1f)) {
-                    Words(name, style = letters(16), color = Color.White, maxLines = 1)
-                    Text("${ChatWords.day(at.atZone(WorkspaceZone).toLocalDate()).lowercase()} at ${ChatWords.time(at)}", style = letters(13), color = ChatLook.soft)
-                }
-                for (emoji in one.reactionsOf(id)) Text(emoji, fontSize = 21.sp, color = Color.White)
-            }
-        }
+private fun SeenTicks() = Box(Modifier.clearAndSetSemantics {}) { Ticks(seenOnce, Viola.cream) }
+
+@Composable
+private fun SeenList(one: ChatMessage, chat: Chat, seen: List<ChatSeen>, isTold: Boolean, onBack: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).then(if (onBack != null) Modifier.clickable(onClickLabel = "Back", role = Role.Button, onClick = onBack) else Modifier.semantics { heading() }).padding(horizontal = 18.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.width(26.dp), Alignment.Center) { if (onBack != null) Icon(Icons.Back, null, Modifier.size(20.dp), Color.White) else SeenTicks() }
+        Text("${seen.size} Seen", style = letters(16, FontWeight.SemiBold), color = Color.White)
     }
+    Line()
+    LazyColumn(Modifier.heightIn(max = 312.dp)) { items(seen, { it.person }) { SeenRow(it, one, chat, isTold, isSmall = false) } }
+}
+
+@Composable
+private fun SeenRow(person: ChatSeen, one: ChatMessage, chat: Chat, isTold: Boolean, isSmall: Boolean) = Row(Modifier.fillMaxWidth().heightIn(min = if (isSmall) 42.dp else 52.dp).padding(horizontal = 18.dp).semantics(true) {}, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    val name = chat.person(person.person)?.name.orEmpty()
+    PersonFace(chat.person(person.person), name, if (isSmall) 26.dp else 34.dp, Modifier.clearAndSetSemantics {})
+    Column(Modifier.weight(1f)) {
+        Words(name, style = letters(if (isSmall) 15 else 16), color = Color.White, maxLines = 1)
+        Text(person.at?.let { ChatWords.exact(it) } ?: if (isTold) "Seen" else " ", style = letters(if (isSmall) 12 else 13), color = ChatLook.soft, maxLines = 1)
+    }
+    for (emoji in one.reactionsOf(person.person)) Text(emoji, fontSize = (if (isSmall) 18 else 21).sp, color = Color.White)
 }
 
 /** Pictures and films of a chat on the whole screen. A swipe leads to the next one. */
@@ -176,6 +204,10 @@ internal fun ChatViewer(person: SignedIn, all: List<ChatMedia>, first: ChatMedia
     val pager = rememberPagerState(all.indexOfFirst { it.id == first.id }.coerceAtLeast(0)) { all.size }
     val save = rememberSaver(person)
     var closeUp by remember { mutableStateOf(false) }
+    // While a film runs only the film is seen.
+    var hasKeys by remember { mutableStateOf(true) }
+    LaunchedEffect(pager.settledPage) { hasKeys = true; if (all[pager.settledPage].kind == ChatMedia.Kind.Video) person.chats.hush() }
+    val light by animateFloatAsState(if (hasKeys) 1f else 0f, tween(200), label = "keys")
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !closeUp, key = { all[it].id }) { place ->
@@ -183,12 +215,17 @@ internal fun ChatViewer(person: SignedIn, all: List<ChatMedia>, first: ChatMedia
                 val isShown = pager.settledPage == place
                 val address = if (one.isHere) one.address else person.workspace.file(one.address)?.toString()
                 if (one.kind == ChatMedia.Kind.Photo) ZoomPicture(address, "Photo", isShown) { closeUp = it }
-                else if (isShown && address != null) Player(address, person.graph.downloads.streams, isFilm = true, name = "Video") { person.workspace.file(one.address)?.let { person.openFile(it, one.name ?: "video.mp4") } }
+                else if (isShown && address != null) Player(address, person.graph.downloads.streams, isFilm = true, name = "Video", onKeys = { hasKeys = it }) { person.workspace.file(one.address)?.let { person.openFile(it, one.name ?: "video.mp4") } }
             }
             val one = all[pager.currentPage]
-            Row(Modifier.fillMaxWidth().background(Color(0x66000000)).statusBarsPadding().padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            if (light > 0f) Row(Modifier.graphicsLayer { alpha = light }.fillMaxWidth().background(Color(0x66000000)).statusBarsPadding().padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 GlassCircle(Icons.Close, "Close", look = Glassy.OnGlass, onClick = onClose)
-                Text(if (all.size > 1) "${pager.currentPage + 1} of ${all.size}" else "", Modifier.weight(1f), style = letters(15, FontWeight.Medium), color = Color.White)
+                val sender = remember(one.id) { person.chats.sender(one) }
+                val count = if (all.size > 1) "${pager.currentPage + 1} of ${all.size}" else ""
+                Column(Modifier.weight(1f)) {
+                    Words(sender?.first ?: count, style = letters(15, FontWeight.Medium), color = Color.White, maxLines = 1)
+                    if (sender != null) Text(listOf(ChatWords.exact(sender.second), count).filter { it.isNotEmpty() }.joinToString(" · "), style = letters(13), color = ChatLook.soft, maxLines = 1)
+                }
                 if (!one.isHere) GlassCircle(Icons.Download, "Save", look = Glassy.OnGlass) { person.workspace.file(one.address)?.let { save(it, one.name?.takeIf { name -> '.' in name } ?: if (one.kind == ChatMedia.Kind.Photo) "photo.jpg" else "video.mp4") } }
             }
         }

@@ -52,6 +52,11 @@ class ChatServerTest {
         assertTrue(seen.isEdited && seen.isPinned && him in seen.seen)
         assertEquals(listOf(ChatReaction("👍", listOf(him))), seen.reactions)
 
+        assertEquals(listOf(him), sara.seen(hello.id, group, me).map { it.person })
+        // The calendar knows the day, and one answer reaches back to its first message.
+        val day = sara.days(group).single()
+        assertEquals(seen.id, day.message)
+        assertTrue(sara.talk(group, before = ChatTalk().taking(sara.talk(group)).message(answer.id)!!.seq, to = day.message).messages.any { it.id == day.message })
         assertTrue(karo.find("HELLO karo").any { it.chat == group && it.message.id == hello.id })
         assertTrue(sara.find("100% nowhere_").isEmpty())
 

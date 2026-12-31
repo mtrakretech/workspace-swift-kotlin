@@ -3,7 +3,6 @@ package com.violakrd.workspace.ui.chats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,19 +10,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.ui.stories.MapSpot
 import com.violakrd.workspace.ui.stories.PlaceMap
+import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.LocalBrand
 import com.violakrd.workspace.ui.theme.Paragraph
@@ -159,11 +154,12 @@ private fun WordsAndTime(text: String, names: List<String>, modifier: Modifier, 
 
 @Composable
 private fun Pills(message: ChatMessage, chat: Chat, me: Int, onPress: (String) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    val view = LocalView.current
     // More than three kinds do not fit beside the time.
     for (one in message.reactions.take(4)) {
         val isMine = me in one.people
         Row(
-            Modifier.height(30.dp).clip(CircleShape).background(if (isMine) Viola.cream.copy(alpha = .34f) else Color(0x1FFFFFFF)).clickable(role = Role.Button) { onPress(one.emoji) }
+            Modifier.height(30.dp).clip(CircleShape).background(if (isMine) Viola.cream.copy(alpha = .34f) else Color(0x1FFFFFFF)).clickable(role = Role.Button) { view.tick(); onPress(one.emoji) }
                 .semantics(true) { contentDescription = "${one.emoji}, ${one.people.size}"; selected = isMine }.padding(start = 8.dp, end = 5.dp),
             Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
         ) {
@@ -209,47 +205,38 @@ private fun Mosaic(media: List<ChatMedia>, onOpen: (ChatMedia) -> Unit) {
     }
 }
 
+/** [words] say who sent it and when, where it stands outside its message. */
 @Composable
-internal fun VoiceRow(media: ChatMedia, player: ChatPlayer?) {
+internal fun VoiceRow(media: ChatMedia, player: ChatPlayer?, words: String? = null) {
     val isOn = player?.playing == media.id
-    val isPlaying = isOn && player?.isPaused == false
-    val now by rememberUpdatedState(isOn)
+    val isPlaying = isOn && !player.isPaused
+    val view = LocalView.current
     Row(Modifier.padding(end = 4.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(CircleShape).background(Viola.cream).clickable(role = Role.Button) { player?.press(media) }.semantics { contentDescription = if (isPlaying) "Pause" else "Play the voice message" }, Alignment.Center) {
-            Icon(if (isPlaying) Icons.Pause else Icons.Play, null, Modifier.size(21.dp), Viola.onCream)
-        }
+        Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { view.tick(); player?.press(media) }.semantics { contentDescription = if (isPlaying) "Pause" else "Play the voice message" }) { SoundKey(player, isOn) }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size((media.wave.size * 4.4f).coerceAtLeast(60f).dp, 23.dp).pointerInput(media.id) { detectTapGestures { if (now) player?.seek(it.x / size.width) } }.drawBehind {
-                // Only the drawing follows the sound, not the layout.
-                val part = if (player?.playing == media.id) player.part else 0f
-                media.wave.forEachIndexed { place, level ->
-                    val high = (3 + level * .19f).dp.toPx()
-                    drawRoundRect(Color.White.copy(alpha = if (place.toFloat() / media.wave.size < part) 1f else .38f), Offset(place * 4.4f.dp.toPx(), size.height - high), Size(2.4f.dp.toPx(), high), CornerRadius(1.2f.dp.toPx()))
-                }
-            })
-            val length = media.seconds ?: 0.0
+            SoundWave(media, player)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(ChatWords.length(if (isOn) length * (player?.part ?: 0f) else length), style = letters(12), color = ChatLook.soft)
-                if (isOn && player != null) {
-                    val rate = if (player.rate == 1.5f) "1.5" else "${player.rate.toInt()}"
-                    Box(Modifier.clip(CircleShape).background(Viola.cream.copy(alpha = .18f)).clickable(role = Role.Button) { player.nextRate() }.semantics(true) { contentDescription = "Speed $rate" }.padding(horizontal = 12.dp, vertical = 5.dp)) {
-                        Text("$rate×", style = letters(12, FontWeight.SemiBold), color = Viola.cream, maxLines = 1)
-                    }
-                }
+                val length = ChatWords.length(media.seconds ?: 0.0)
+                Text(if (isOn) "${ChatWords.length(player.seconds.toDouble())} of $length" else length, style = letters(12), color = ChatLook.soft, maxLines = 1)
+                if (isOn) SpeedKey(player)
             }
+            if (words != null) Words(words, style = letters(13), color = ChatLook.soft, maxLines = 1)
         }
     }
 }
 
 @Composable
-internal fun FileRow(media: ChatMedia, player: ChatPlayer?, onOpen: () -> Unit) {
+internal fun FileRow(media: ChatMedia, player: ChatPlayer?, words: String? = null, onOpen: () -> Unit) {
     val isMusic = media.kind == ChatMedia.Kind.Music
-    val isPlaying = player?.playing == media.id && !player.isPaused
-    Row(Modifier.clickable(role = Role.Button) { if (isMusic && player != null) player.press(media) else onOpen() }, Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(46.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(if (!isMusic) Icons.Page else if (isPlaying) Icons.Pause else Icons.Play, null, Modifier.size(21.dp), Viola.onCream) }
-        Column(Modifier.widthIn(max = 187.dp), Arrangement.spacedBy(2.dp)) {
+    val isOn = isMusic && player?.playing == media.id
+    val view = LocalView.current
+    Row(Modifier.clickable(role = Role.Button) { view.tick(); if (isMusic && player != null) player.press(media) else onOpen() }, Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+        if (isMusic) SoundKey(player, isOn) else Box(Modifier.size(46.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(Icons.Page, null, Modifier.size(21.dp), Viola.onCream) }
+        Column(if (words == null) Modifier.widthIn(max = 187.dp) else Modifier, Arrangement.spacedBy(2.dp)) {
             Text(media.name ?: "File", style = letters(16, FontWeight.SemiBold), color = Viola.cream, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            Text(ChatWords.size(media.bytes), style = letters(14), color = ChatLook.soft)
+            if (isOn) SoundTrack(media, player, Modifier.width(178.dp))
+            Text(if (isOn) "${ChatWords.length(player.seconds.toDouble())} of ${ChatWords.length(player.length)}" else ChatWords.size(media.bytes), style = letters(14), color = ChatLook.soft)
+            if (words != null) Words(words, style = letters(13), color = ChatLook.soft, maxLines = 1)
         }
     }
 }

@@ -96,8 +96,10 @@ class ChatsTest {
     @Test fun words() {
         val now = at("2026-12-31T09:00:00Z")
         assertEquals(listOf("9:05 AM", "Tue", "20/12", "20/12/25"), listOf("2026-12-31T06:05:00Z", "2026-12-29T09:00:00Z", "2026-12-20T09:00:00Z", "2025-12-20T09:00:00Z").map { ChatWords.moment(at(it), now) })
-        assertEquals(listOf("Today, 9:05 AM", "Yesterday", "Tuesday", "December 20", "December 20, 2025"),
+        assertEquals(listOf("Today, 9:05 AM", "Yesterday, 12:00 PM", "Tuesday", "December 20", "December 20, 2025"),
             listOf("2026-12-31T06:05:00Z", "2026-12-30T09:00:00Z", "2026-12-29T09:00:00Z", "2026-12-20T09:00:00Z", "2025-12-20T09:00:00Z").map { ChatWords.listed(at(it), now) })
+        assertEquals(listOf("Today at 9:05 AM", "Yesterday at 1:39 PM", "December 21 at 12:30 AM", "December 20, 2025 at 12:00 PM"),
+            listOf("2026-12-31T06:05:00Z", "2026-12-30T10:39:00Z", "2026-12-20T21:30:00Z", "2025-12-20T09:00:00Z").map { ChatWords.exact(at(it), now) })
         assertEquals(listOf("12:05 AM", "12:00 PM", "1:39 PM"), listOf("2026-12-30T21:05:00Z", "2026-12-31T09:00:00Z", "2026-12-31T10:39:00Z").map { ChatWords.time(at(it)) })
         assertEquals(listOf("0:07", "12:40"), listOf(7.9, 760.0).map(ChatWords::length))
         assertEquals(listOf("1 KB", "5.0 MB"), listOf(500L, 5L shl 20).map(ChatWords::size))

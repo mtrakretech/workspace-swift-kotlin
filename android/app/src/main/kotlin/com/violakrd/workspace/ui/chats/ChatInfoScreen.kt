@@ -53,7 +53,7 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
     val desk = person.chats
     val chat = desk.chat(id)
     val links = LocalUriHandler.current
-    val player = rememberChatPlayer(person)
+    val player = desk.player
     val list = rememberLazyListState()
     var part by remember { mutableStateOf(InfoPart.Members) }
     var isWide by remember { mutableStateOf(false) }
@@ -70,12 +70,13 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
             val messages = remember(desk.messages(id)) { desk.messages(id).asReversed().filter { !it.isNote } }
             val media = remember(messages) { messages.flatMap { it.media } }
             val seen = media.filter { it.isSeen }
+            val sent = remember(messages) { messages.flatMap { one -> one.media.map { it.id to "\u2068${desk.nameOf(one, chat)}\u2069, ${ChatWords.exact(one.at)}" } }.toMap() }
             val side by animateDpAsState(if (isWide) 260.dp else 108.dp, label = "face")
             LazyColumn(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     var way = 0f
                     detectHorizontalDragGestures({ way = 0f }, onDragEnd = { if (kotlin.math.abs(way) > 60.dp.toPx()) InfoPart.entries.getOrNull(part.ordinal + if (way < 0) 1 else -1)?.let { part = it } }) { change, by -> change.consume(); way += by }
-                }, list, contentPadding = PaddingValues(top = room.calculateTopPadding() + 58.dp, bottom = room.calculateBottomPadding() + 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                }, list, contentPadding = PaddingValues(top = room.calculateTopPadding() + 58.dp, bottom = room.calculateBottomPadding() + if (player.track != null) 100.dp else 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item("head") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
@@ -108,7 +109,7 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
                     InfoPart.Files, InfoPart.Voice -> item("files") {
                         val some = media.filter { if (part == InfoPart.Voice) it.kind == ChatMedia.Kind.Voice else it.kind == ChatMedia.Kind.File || it.kind == ChatMedia.Kind.Music }
                         if (some.isEmpty()) Nothing(if (part == InfoPart.Voice) "No voice messages yet" else "No files yet", if (part == InfoPart.Voice) Icons.Mic else Icons.Page) else ChatPanel {
-                            for (one in some) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player) else FileRow(one, player) { openMedia(person, player, one) { } }
+                            for (one in some) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player, sent[one.id]) else FileRow(one, player, sent[one.id]) { openMedia(person, player, one) { } }
                         }
                     }
                     InfoPart.Links -> item("links") {
@@ -126,6 +127,7 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
                 }
             }
         }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) { SoundBar(player, look = Glassy.Tinted) { navigator.sound(it) } }
         Row(Modifier.fillMaxWidth().background(if (isTight) ChatLook.dusk.copy(alpha = .96f) else Color.Transparent).padding(top = room.calculateTopPadding()).padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             GlassCircle(Icons.Left, "Back", look = Glassy.Clear, onClick = navigator::back)
             Box(Modifier.weight(1f), Alignment.Center) { if (isTight && chat != null) Column(horizontalAlignment = Alignment.CenterHorizontally) { Words(chat.name, style = letters(17, FontWeight.SemiBold), color = Color.White, maxLines = 1); Text(chat.crowd, style = letters(13), color = ChatLook.soft, maxLines = 1) } }

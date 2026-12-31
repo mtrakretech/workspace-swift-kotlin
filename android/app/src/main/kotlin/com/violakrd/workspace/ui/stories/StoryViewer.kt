@@ -52,7 +52,7 @@ fun StoryViewer(opening: StoryOpening, person: SignedIn, onAdd: () -> Unit, onCl
     val watch = remember(opening) { StoryWatch(opening, person, onClose) }
     val context = LocalContext.current
     val player = remember(opening) { StoryPlayer(context, person.graph.downloads.streams) }
-    DisposableEffect(opening) { onDispose { player.release(); watch.left() } }
+    DisposableEffect(opening) { person.chats.hush(); onDispose { player.release(); watch.left() } }
     val activity = remember(opening) { StoryNews(person) }
     CompositionLocalProvider(LocalStoryFiles provides person.graph.stories) { StoryStage(watch, player, activity, person, onAdd) }
 }

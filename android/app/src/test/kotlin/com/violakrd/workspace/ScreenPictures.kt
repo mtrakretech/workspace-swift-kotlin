@@ -224,7 +224,7 @@ class ScreenPictures : Pictures() {
     @Test fun colorChoice() = picture("5-color", Tab.Tools) { com.violakrd.workspace.ui.parts.ColorDialog("Main dark color", androidx.compose.ui.graphics.Color(0xFF1F6F54), {}) {} }
     @Test fun playerControls() = picture("5-player", Tab.Tools) {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize(), androidx.compose.foundation.layout.Arrangement.Center) {
-            com.violakrd.workspace.ui.parts.PlayerControls(true, 42_000, 95_000, onPlay = {}) {}
+            com.violakrd.workspace.ui.parts.PlayerControls(true, { 42_000 }, 95_000, onPlay = {}, onSeek = {}, onRate = {})
             com.violakrd.workspace.ui.parts.CannotShow("This phone cannot play this file") {}
         }
     }

@@ -252,15 +252,90 @@ class ChatPictures : Pictures() {
         rule.onAllNodesWithContentDescription("React").assertCountEquals(2)
     }
 
-    @Test fun `the seen list shows the reaction of each person`() {
-        load(); room("chat-seen")
-        rule.onAllNodesWithText("I will be there at five", substring = true, useUnmergedTree = true).onFirst().performTouchInput { down(center) }
+    private fun hold(words: String) {
+        rule.onAllNodesWithText(words, substring = true, useUnmergedTree = true).onFirst().performTouchInput { down(center) }
         settle(800)
         rule.onAllNodes(isRoot()).onFirst().performTouchInput { up() }; settle()
-        rule.onNodeWithText("1 Seen").performClick(); settle()
-        rule.onNodeWithText("Back").assertExists()
+    }
+    private fun seenBy(message: String, vararg people: Int) = web.answer("GET $base/t/messages/$message/seen", """{"seen":[${people.mapIndexed { place, id -> """{"person":$id,"at":${Instant.now().epochSecond - 3_600 * place}}""" }.joinToString(",")}]}""")
+
+    @Test fun `a held message says at once who has seen it and when`() {
+        load(); seenBy("m9", 2, 3, 4, 5); room("chat-seen")
+        hold("I will be there at five")
+        // Three at once, the rest one press away. A name and a time for each.
+        until("the answer") { settle(200); rule.onAllNodesWithText("All 4 who have seen it").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(hasText("Today at", substring = true) or hasText("Yesterday at", substring = true)).assertCountEquals(3)
+        shot("chat-seen-menu")
+        rule.onNodeWithText("All 4 who have seen it").performClick(); settle()
+        rule.onNodeWithText("4 Seen").assertExists()
+        rule.onAllNodesWithText("هێمن تاقیکردنەوە").onLast().assertExists()
         shot("chat-seen")
     }
+    @Test fun `messages of others say it too`() {
+        load(); seenBy("m8", 2); room("chat-seen-others")
+        hold("Before Thursday")
+        until("the answer") { settle(200); rule.onAllNodesWithText("Today at", substring = true).fetchSemanticsNodes().size == 1 || rule.onAllNodesWithText("Yesterday at", substring = true).fetchSemanticsNodes().size == 1 }
+        shot("chat-seen-others")
+    }
+    @Test fun `nobody has seen it yet`() {
+        load(); seenBy("m4"); web.answer("GET $base/t/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), listOf(messages[3].copy(seen = emptyMap())))},"revision":9,"isWhole":true,"more":false,"places":[]}""")
+        room("chat-unseen"); hold("Looks great!")
+        rule.onNodeWithText("Not seen yet").assertExists()
+        shot("chat-unseen")
+    }
+    @Test fun `the small faces open the whole list`() {
+        load(); seenBy("m9", 3, 2); room("chat-faces-list")
+        rule.onNodeWithContentDescription("Seen by Karo Test, Sara Test").performClick(); settle()
+        rule.onNodeWithText("2 Seen").assertExists()
+        rule.onNodeWithText("Reply").assertDoesNotExist()
+        shot("chat-faces-list")
+    }
+    @Test fun `the day opens a calendar, and a day in it leads to its first message`() {
+        load()
+        val day = Instant.now().atZone(WorkspaceZone).toLocalDate()
+        web.answer("GET $base/t/days", """{"days":[{"at":${messages[1].at.epochSecond},"message":"m2"}]}""")
+        room("chat-calendar")
+        rule.onNodeWithContentDescription("Search").performClick(); settle()
+        rule.onNodeWithContentDescription("Go to a day").performClick(); settle()
+        rule.onNodeWithText("Days with messages are bright").assertExists()
+        shot("chat-calendar")
+        rule.onNodeWithText("First message").performClick(); settle(); settle()
+        rule.onNodeWithText("Days with messages are bright").assertDoesNotExist()
+        // It is quoted once more further down.
+        val spots = rule.onAllNodesWithText("Good morning. The menu", substring = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertTrue("$spots", spots.any { it in 100f..900f })
+        shot("chat-first-day")
+        assertTrue(day >= messages[1].at.atZone(WorkspaceZone).toLocalDate())
+    }
+    @Test fun `what is heard stands over the chat and goes on when the chat is left`() {
+        load(); room("chat-sound")
+        rule.onNodeWithContentDescription("Play the voice message").performClick(); settle(300)
+        rule.onNodeWithText("Voice message,", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Close the sound").assertExists()
+        shot("chat-sound")
+        assertEquals("Sara Test", person.chats.player.track?.title)
+        rule.runOnIdle { navigator.back() }
+        assertTrue(person.chats.player.playing != null)
+        rule.onNodeWithContentDescription("Close the sound").performClick(); settle(400)
+        assertEquals(null, person.chats.player.playing)
+    }
+    @Test fun `a finger moves through a voice message and does not answer it`() {
+        load(); room("chat-seek")
+        rule.onNodeWithContentDescription("Play the voice message").performClick(); settle(300)
+        rule.onNodeWithContentDescription("Place in the voice message").performTouchInput { down(centerLeft + androidx.compose.ui.geometry.Offset(8f, 0f)); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(width * .05f, 0f)) } }
+        settle(100)
+        assertEquals(.5f, person.chats.player.part, .12f)
+        shot("chat-seek")
+        rule.onNodeWithContentDescription("Place in the voice message").performTouchInput { up() }; settle(200)
+        rule.onNodeWithText("Reply to Sara Test").assertDoesNotExist()
+    }
+    @Test fun `every file says who sent it and when`() {
+        load(); room("chat-info-files", place = Place.ChatInfo("t"))
+        rule.onNodeWithText("Files").performScrollTo().performClick(); settle()
+        rule.onNode(hasText("\u2068Sara Test\u2069, ", substring = true) and (hasText("AM", substring = true) or hasText("PM", substring = true))).assertExists()
+        shot("chat-info-files")
+    }
+
     @Test fun `a tap on the messages takes the keyboard away and keeps the words`() {
         load(); room("chat-tap")
         val field = rule.onNode(hasSetTextAction())
@@ -356,12 +431,12 @@ class ChatPictures : Pictures() {
     @Test fun `a voice message can be played faster`() {
         load(); room("chat-speed")
         rule.onNodeWithContentDescription("Play the voice message").performClick(); settle(300)
-        rule.onNodeWithContentDescription("Speed 1").performClick(); settle(300)
-        rule.onNodeWithContentDescription("Speed 1.5").assertExists()
+        rule.onAllNodesWithContentDescription("Speed 1").onLast().performClick(); settle(300)
+        rule.onAllNodesWithContentDescription("Speed 1.5").onLast().assertExists()
         shot("chat-speed")
-        rule.onNodeWithContentDescription("Speed 1.5").performClick(); settle(300)
-        rule.onNodeWithContentDescription("Speed 2").performClick(); settle(300)
-        rule.onNodeWithContentDescription("Speed 1").assertExists()
+        rule.onAllNodesWithContentDescription("Speed 1.5").onLast().performClick(); settle(300)
+        rule.onAllNodesWithContentDescription("Speed 2").onLast().performClick(); settle(300)
+        rule.onAllNodesWithContentDescription("Speed 1").onLast().assertExists()
     }
     @Test fun info() { load(); room("chat-info", place = Place.ChatInfo("t")) }
     @Test fun search() {
