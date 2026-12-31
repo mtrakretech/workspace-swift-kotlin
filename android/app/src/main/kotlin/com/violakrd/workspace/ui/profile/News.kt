@@ -11,11 +11,11 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 126
+    const val number = 127
     val lines get() = listOf(
-        Line(Icons.Message, "Chats", "The team in one chat, and a group for every client."),
-        Line(Icons.Plus, "More than words", "Send photos, videos, files, voice messages, places and checklists."),
-        Line(Icons.Sparkles, "Viola AI is in Chats", "Find it at the top of your chats, with a cleaner look."),
-        Line(Icons.Activity, "Faster", "Pages open sooner and scroll more smoothly."),
+        Line(Icons.At, "Call somebody by name", "Write @ and choose a name. It rings for them, also in a muted chat."),
+        Line(Icons.Search, "Search in messages", "The search in Chats finds words in all your chats."),
+        Line(Icons.Mic, "Faster voice messages", "Tap the speed to listen at 1.5× or 2×."),
+        Line(Icons.Download, "Save videos", "Hold a video in a chat to save it to your phone."),
     )
 }
