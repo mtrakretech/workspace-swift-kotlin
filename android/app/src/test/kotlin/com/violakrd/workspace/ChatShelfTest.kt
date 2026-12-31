@@ -68,10 +68,15 @@ class ChatShelfTest {
         assertFalse(context.noBackupFilesDir.resolve("chat-files").exists())
     }
 
+    /** Android remembers the folder of the app, which never changes on a phone. Here every test has a new one. */
+    private fun forgetFolder() { (FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear() }
+
     @Test fun `another app may open it under its own name`() {
+        forgetFolder()
         load()
         val address = FileProvider.getUriForFile(context, "${context.packageName}.files", shelf.here(media())!!)
         assertEquals("film.mp4", address.lastPathSegment)
+        forgetFolder()
     }
 
     @Test fun `after a stop it goes on from there`() {
