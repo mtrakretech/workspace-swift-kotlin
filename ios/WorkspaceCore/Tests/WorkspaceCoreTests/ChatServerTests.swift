@@ -146,4 +146,47 @@ private final class Phone: NSObject, Transport, URLSessionTaskDelegate {
         #expect(try await sara.seen(days[0].message, in: group).isEmpty)
         try await sara.leaveChats([group])
     }
+
+    @Test func aBigFileIsSeenBeforeItIsThere() async throws {
+        let hisPhone = Phone()
+        async let one = Phone.of("sara"), two = Phone.of("karo", hisPhone)
+        let (sara, karo) = try await (one, two)
+        let team = try #require(try await sara.chats().chats.first { $0.kind == .team })
+        let me = try #require(team.people.first { $0.name.hasPrefix("Sara") }).id, him = try #require(team.people.first { $0.name.hasPrefix("Karo") }).id
+        let group = ChatMessage.newId()
+        try await sara.makeChat(group, name: "Big files", with: [him])
+        var random = SystemRandomNumberGenerator()
+        let bytes = (0 ..< 5_625_000).reduce(into: Data(capacity: 45_000_000)) { all, _ in withUnsafeBytes(of: random.next()) { all.append(contentsOf: $0) } }
+        var post = ChatMessage(from: me, text: "Plan")
+        post.media = [ChatMedia(id: "x", kind: .file, address: "file:///x.bin", name: "گەورە.bin", bytes: bytes.count)]
+        let upload = ChatMessage.newId()
+        #expect(try await sara.announce(post, upload: upload, poster: nil, in: group).media.first?.waiting == 0)
+        func seen() async throws -> ChatMessage {
+            var talk = ChatTalk()
+            talk.take(try await karo.talk(group))
+            return try #require(talk.message(post.id))
+        }
+        #expect(try await seen().media.first?.waiting != nil)
+        #expect(try await seen().text == "Plan")
+        // The last part first, as after a closed app: the server knows which ones it has.
+        let pieces = ChatPieces.missing(size: bytes.count, have: []), last = try #require(pieces.last)
+        func send(_ piece: Int) async throws {
+            let range = ChatPieces.range(piece, size: bytes.count)
+            try await sara.sendChatPart(upload, offset: range.lowerBound, size: bytes.count, bytes.subdata(in: range))
+        }
+        try await send(last)
+        #expect(try await sara.chatParts(upload) == [last])
+        for piece in ChatPieces.missing(size: bytes.count, have: [last]) { try await send(piece) }
+        try await sara.ready(post.id, in: group)
+        var there = try await seen()
+        for _ in 0 ..< 120 where there.media.first?.waiting != nil { try await Task.sleep(for: .milliseconds(500)); there = try await seen() }
+        let file = try #require(there.media.first)
+        #expect(file.waiting == nil && file.name == "گەورە.bin" && file.bytes == bytes.count)
+        var address = URLRequest(url: try #require(URL(string: file.address)))
+        #expect(try await hisPhone.send(address).body == bytes)
+        address.setValue("bytes=30000000-30999999", forHTTPHeaderField: "Range")
+        let middle = try await hisPhone.send(address)
+        #expect(middle.status == 206 && middle.body == bytes.subdata(in: 30_000_000 ..< 31_000_000))
+        try await sara.leaveChats([group])
+    }
 }
