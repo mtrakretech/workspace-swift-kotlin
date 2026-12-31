@@ -80,7 +80,7 @@ private val dayNames = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thurs
 private val halfHours = List(48) { "%02d:%02d".format(Locale.ENGLISH, it / 2, it % 2 * 30) }
 
 @Composable
-private fun HalfHour(title: String, value: String, onChange: (String) -> Unit) = PickRow(title, (if (value in halfHours) halfHours else (halfHours + value).sorted()).map { it to it }, value, onChange)
+private fun HalfHour(title: String, value: String, onChange: (String) -> Unit) = PickRow(title, (if (value in halfHours) halfHours else (halfHours + value).sorted()).map { it to (WorkDay.clock(it) ?: it) }, value, onChange)
 
 @Composable
 internal fun HoursRows(page: BioPage, change: ((BioPage) -> BioPage) -> Unit) {

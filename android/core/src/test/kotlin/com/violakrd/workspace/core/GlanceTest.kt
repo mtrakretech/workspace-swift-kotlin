@@ -25,6 +25,12 @@ class GlanceTest {
         assertTrue(glance.lines.none { one -> page.calendarReminders.any { it.day > page.today && one.link.endsWith("/r${it.id}") } })
     }
 
+    @Test fun `a reminder on the home screen has its hour with AM or PM`() {
+        val times = Glance(page, noon).lines.filter { it.kind == null }.map { it.words }
+        assertTrue(times.isNotEmpty())
+        times.forEach { assertTrue(it, Regex("^(1[0-2]|[1-9]):[0-5][0-9] [AP]M( · .*)?$").matches(it)) }
+    }
+
     @Test fun `after midnight yesterday's page still knows today, and an older one says nothing`() {
         assertEquals(page.tomorrowTasks.count { !it.isDone }, Glance(page, noon.plusSeconds(86_400)).left)
         val old = Glance(page, noon.plusSeconds(3 * 86_400))

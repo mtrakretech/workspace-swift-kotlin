@@ -138,7 +138,7 @@ private fun RowScope.Figure(words: String, count: Int, color: Color) = Panel(Mod
     Text(words, style = MaterialTheme.typography.labelMedium.copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), color = Viola.quiet)
 }
 
-private val moment = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+private val moment = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm\u00A0a", Locale.ENGLISH)
 private fun Instant.words() = Clock.local(this).format(moment)
 
 private fun icon(status: ReminderStatus): ImageVector = when (status) {

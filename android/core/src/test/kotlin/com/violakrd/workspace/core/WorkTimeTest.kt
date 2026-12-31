@@ -98,4 +98,9 @@ class WorkTimeTest {
         }
         sent(draft.copy(kind = RequestKind.CheckOut, photo = photo)).let { assertTrue("check_out" in it); assertTrue("attendance-proof.jpg" in it); assertFalse("end_date" in it || "start_date" in it) }
     }
+
+    @Test fun `a written time is read with AM or PM, and what is no time stays unread`() {
+        assertEquals(listOf("12:00 AM", "10:07 AM", "12:30 PM", "6:00:05 PM"), listOf("00:00", "10:07:00", "12:30", "18:00:05").map(WorkDay::clock))
+        assertEquals(listOf(null, null, null, null), listOf("", "18", "25:00", null).map(WorkDay::clock))
+    }
 }

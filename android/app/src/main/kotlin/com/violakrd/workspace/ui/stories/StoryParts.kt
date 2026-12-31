@@ -67,7 +67,7 @@ internal fun ago(moment: Instant?, now: Instant = Instant.now()): String {
     return when { minutes < 1 -> "now"; minutes < 60 -> "${minutes}m"; minutes < 1440 -> "${minutes / 60}h"; else -> "${minutes / 1440}d" }
 }
 
-private val posted = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+private val posted = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
 internal fun whenPosted(story: Story): String = story.created?.atZone(WorkspaceZone)?.format(posted).orEmpty()
 
 @Composable

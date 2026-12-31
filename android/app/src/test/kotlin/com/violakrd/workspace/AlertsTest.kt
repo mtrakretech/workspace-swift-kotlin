@@ -275,6 +275,17 @@ class AlertsTest {
         assertTrue(cards.isEmpty())
     }
 
+    @Test fun `the card has AM or PM on a phone that counts to 24 too`() = runBlocking {
+        android.provider.Settings.System.putString(context.contentResolver, android.provider.Settings.System.TIME_12_24, "24")
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.received(push(60, card("r12", 30)), 0)
+        @Suppress("DEPRECATION")
+        val row = cards.first { it.id == ReminderShade.LIST }.notification.bigContentView.apply(context, android.widget.FrameLayout(context))
+        val time = row.findViewById<android.widget.TextView>(R.id.time).text.toString()
+        assertTrue(time, Regex("(1[0-2]|[1-9]):[0-5][0-9] [AP]M").matches(time))
+    }
+
     @Test fun `a card swiped away or lost in a restart comes back, and a sign-out ends it`() = runBlocking {
         val alerts = alerts()
         alerts.look(7)

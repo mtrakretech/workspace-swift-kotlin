@@ -113,7 +113,7 @@ internal fun WriteFields(draft: AnnouncementDraft, busy: Boolean, result: String
     Hint("Automatic messages pause on Fridays (Baghdad time). Your own announcements can go out on any day.")
 }
 
-private val moment = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", Locale.ENGLISH)
+private val moment = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm\u00A0a", Locale.ENGLISH)
 internal fun moment(text: String?): String = text?.let(::parseWorkspaceTime)?.let { Clock.local(it).format(moment) }.orEmpty()
 
 @Composable

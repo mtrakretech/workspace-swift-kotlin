@@ -140,7 +140,7 @@ private val ActivityKind.icon: ImageVector get() = when (this) {
     ActivityKind.Other -> Icons.Activity
 }
 private val ActivityKind.color: Color get() = when (this) { ActivityKind.Refused, ActivityKind.Deleted -> Viola.late; ActivityKind.Checked, ActivityKind.Task -> Viola.done; else -> Viola.cream }
-private val moment = DateTimeFormatter.ofPattern("d MMM, HH:mm:ss", Locale.ENGLISH)
+private val moment = DateTimeFormatter.ofPattern("d MMM, h:mm:ss a", Locale.ENGLISH)
 
 @Composable
 private fun LogCard(log: ActivityLog, isOpen: Boolean, onTap: () -> Unit, onFile: (ActivityFile) -> Unit) = Panel(Wide, onClick = onTap, padding = PaddingValues(14.dp)) {

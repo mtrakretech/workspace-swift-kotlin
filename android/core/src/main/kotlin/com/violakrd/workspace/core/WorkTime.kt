@@ -11,6 +11,7 @@ import okhttp3.HttpUrl
 import okhttp3.MultipartBody
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -27,8 +28,12 @@ public object WorkDay {
     /** `10:07 AM`, and with its seconds when the clock recorded some. Null without a time. */
     public fun punch(timestamp: String?): String? {
         val time = parseWorkspaceTime(timestamp)?.atZone(WorkspaceZone)?.toLocalTime() ?: return null
-        return time.format(if (time.second == 0) short else exact)
+        return words(time)
     }
+
+    /** `18:00` as `6:00 PM`. Null when it is no whole time. */
+    public fun clock(text: String?): String? = runCatching { LocalTime.parse(text.orEmpty()) }.getOrNull()?.let(::words)
+    internal fun words(time: LocalTime): String = time.format(if (time.second == 0) short else exact)
 
     private val short = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
     private val exact = DateTimeFormatter.ofPattern("h:mm:ss a", Locale.ENGLISH)

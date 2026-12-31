@@ -19,7 +19,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
-import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -30,8 +29,9 @@ import com.violakrd.workspace.R
 import com.violakrd.workspace.core.ReminderCard
 import com.violakrd.workspace.core.ReminderCardList
 import com.violakrd.workspace.core.ReminderStack
+import com.violakrd.workspace.ui.parts.Clock
 import java.time.Instant
-import java.util.Date
+import java.time.ZoneId
 import kotlin.io.encoding.Base64
 
 /**
@@ -164,7 +164,7 @@ class ReminderShade(private val context: Context, private val now: () -> Instant
         setOnClickPendingIntent(R.id.row, open(card))
     }
 
-    private fun time(card: ReminderCard): String = DateFormat.getTimeFormat(context).format(Date.from(card.due))
+    private fun time(card: ReminderCard): String = card.due.atZone(ZoneId.systemDefault()).format(Clock.time)
 
     private fun open(card: ReminderCard): PendingIntent = PendingIntent.getActivity(
         context, card.id.hashCode(),

@@ -20,8 +20,8 @@ public class Glance(page: DashboardPage, now: Instant) {
     /** Reminders of today and those that were missed come first, by their time. What is done is not here. */
     public val lines: List<Line> = if (isOld) emptyList() else {
         page.calendarReminders.filter { it.day <= today }.sortedBy { it.at }.map { one ->
-            val time = one.at.atZone(WorkspaceZone).toLocalTime()
-            Line(one.client?.ifBlank { null } ?: one.note, "%02d:%02d".format(java.util.Locale.ENGLISH, time.hour, time.minute) + if (one.client.isNullOrBlank() || one.note.isBlank()) "" else " · ${one.note}", null, one.isOverdue(now), "viola://reminder/r${one.id}")
+            val time = one.at.atZone(WorkspaceZone).toLocalTime().withSecond(0)
+            Line(one.client?.ifBlank { null } ?: one.note, WorkDay.words(time) + if (one.client.isNullOrBlank() || one.note.isBlank()) "" else " · ${one.note}", null, one.isOverdue(now), "viola://reminder/r${one.id}")
         } + tasks.filter { !it.isDone }.map { task ->
             Line(
                 task.clientName, listOfNotNull(task.workType?.name?.ifBlank { null }, task.people.joinToString { it.name }.ifBlank { null }).joinToString(" · "),

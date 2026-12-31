@@ -202,7 +202,7 @@ private fun SyncCard(sync: ManagedDay.Sync?, busy: Boolean, onImport: () -> Unit
 private fun ClockField(label: String, value: String, modifier: Modifier = Modifier, hint: String = "10:00", onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
-        Field(label, value, { typed -> onChange(typed.filter { it.isDigit() || it == ':' }.take(8)) }, Modifier.weight(1f), hint = hint)
+        Field(listOfNotNull(label, WorkDay.clock(value)).joinToString(" · "), value, { typed -> onChange(typed.filter { it.isDigit() || it == ':' }.take(8)) }, Modifier.weight(1f), hint = hint)
         RoundButton(Icons.Clock, "Choose $label", Modifier.padding(bottom = 4.dp), tint = Viola.cream) { open = true }
     }
     if (open) {
@@ -262,8 +262,8 @@ private fun EditTimesForm(page: ManagedDay, one: ManagedDay.Correction, person: 
         Words(page.name(one.employee), style = MaterialTheme.typography.titleMedium)
         Panel(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (one.type?.asksArrival == true) ClockField("Arrival. Empty keeps ${one.checkIn}", edit.checkIn, hint = one.checkIn.orEmpty()) { edit = edit.copy(checkIn = it) }
-                if (one.type?.asksDeparture == true) ClockField("Departure. Empty keeps ${one.checkOut}", edit.checkOut, hint = one.checkOut.orEmpty()) { edit = edit.copy(checkOut = it) }
+                if (one.type?.asksArrival == true) ClockField("Arrival. Empty keeps ${WorkDay.clock(one.checkIn) ?: one.checkIn}", edit.checkIn, hint = one.checkIn.orEmpty()) { edit = edit.copy(checkIn = it) }
+                if (one.type?.asksDeparture == true) ClockField("Departure. Empty keeps ${WorkDay.clock(one.checkOut) ?: one.checkOut}", edit.checkOut, hint = one.checkOut.orEmpty()) { edit = edit.copy(checkOut = it) }
                 Field("Reason", edit.reason, { edit = edit.copy(reason = it.take(500)) }, lines = 2)
             }
         }
