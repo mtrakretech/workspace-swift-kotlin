@@ -11,11 +11,10 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 128
+    const val number = 129
     val lines get() = listOf(
-        Line(Icons.Bell, "Chats have their own sound", "They ring with your phone’s own sound, so you know it is a message."),
-        Line(Icons.Pictures, "A photo for every group", "Administrators can choose a picture for each chat, also for the team."),
-        Line(Icons.Hand, "Feel it", "A light tap when a chat opens and when something is sent."),
-        Line(Icons.People, "A cleaner member list", "Only the names and who is online."),
+        Line(Icons.Flash, "Chats are always up to date", "New messages come by themselves, in the list and in an open chat."),
+        Line(Icons.Message, "See who is typing", "Also when somebody records or sends a photo, a video or a file."),
+        Line(Icons.Keyboard, "Tap to hide the keyboard", "In chats and in Viola AI, tap anywhere beside the field."),
     )
 }
