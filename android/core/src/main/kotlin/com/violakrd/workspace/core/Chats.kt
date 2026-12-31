@@ -135,15 +135,15 @@ public data class ChatMedia(
     val source: String? = null,
     /** The addresses of the server, while the file of this phone is still shown. */
     val there: There? = null,
+    /** How many percent of the file have arrived, while its message stands there already. -1 when the server could not prepare it. */
+    val waiting: Int? = null,
 ) {
     @Serializable
     public data class There(val address: String, val preview: String? = null)
 
-    /** [most] is how many megabytes the server takes of one file. */
     @Serializable
-    public enum class Kind(public val word: String, public val most: Int) {
-        @SerialName("photo") Photo("photo", 30), @SerialName("video") Video("video", 300), @SerialName("voice") Voice("voice", 20),
-        @SerialName("music") Music("music", 50), @SerialName("file") File("file", 100),
+    public enum class Kind(public val word: String) {
+        @SerialName("photo") Photo("photo"), @SerialName("video") Video("video"), @SerialName("voice") Voice("voice"), @SerialName("music") Music("music"), @SerialName("file") File("file"),
     }
 
     /** The same file for another message. Each one in a chat has a name of its own. */

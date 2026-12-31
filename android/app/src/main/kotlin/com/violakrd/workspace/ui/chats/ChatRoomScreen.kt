@@ -157,7 +157,8 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     var search by remember { mutableStateOf<String?>(null) }
     var calendar by remember { mutableStateOf<LocalDate?>(null) }
     var viewed by remember { mutableStateOf<Pair<List<ChatMedia>, ChatMedia>?>(null) }
-    val save = rememberSaver(person)
+    val save = rememberChatSaver(person)
+    val files = remember(id) { BubbleFiles(desk, id) }
 
     DisposableEffect(id) { onDispose { desk.draft(if (draft.editing == null) draft.text else "", id) } }
     BackHandler(chosen != null) { chosen = null }
@@ -224,7 +225,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         react(HEART, message.id)
         return !had
     }
-    fun openMedia(media: ChatMedia, all: List<ChatMedia>) = openMedia(person, player, media) { viewed = all.filter { it.isSeen } to it }
+    fun openMedia(media: ChatMedia, all: List<ChatMedia>) = openMedia(person, player, media, id) { viewed = all.filter { it.isSeen } to it }
 
     var isShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -275,7 +276,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                             val actions = remember(one, chat) { BubbleActions({ react(it, one.id, isPill = true) }, { desk.vote(it, one.id, id) }, ::go, { media ->
                                 taps.opening?.cancel()
                                 if (!media.isSeen || !one.takesReactions(chat)) openMedia(media, one.media) else taps.opening = scope.launch { delay(SECOND_TAP); openMedia(media, one.media) }
-                            }) { openPlace(context, it, person) } }
+                            }, { openPlace(context, it, person) }, files) }
                             MessageLine(
                                 one, chat, desk.me, line.isFirst, one.replyTo?.let { desk.message(it, id) }, player, person.graph.tiles, flashed == one.id, chosen?.contains(one.id), pressed?.message?.id == one.id,
                                 actions, spot,
@@ -315,7 +316,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                     when {
                         picked != null -> Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), Arrangement.SpaceBetween) {
                             GlassCircle(Icons.Trash, "Delete", enabled = picked.isNotEmpty() && (chat.may(Chat.Right.Manage, desk.me) || picked.all { it.from == desk.me })) { deleting = chosen }
-                            GlassCircle(Icons.Forward, "Forward", enabled = picked.isNotEmpty()) { forwarded = picked }
+                            GlassCircle(Icons.Forward, "Forward", enabled = picked.isNotEmpty()) { if (picked.any { it.isWaiting }) person.tell(STILL_GOING) else forwarded = picked }
                         }
                         search != null -> Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).height(1.dp))
                         chat.may(Chat.Right.Send, desk.me) -> ChatComposer(person, chat, draft)
@@ -333,16 +334,17 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                     PressAct.Copy -> scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Message", one.text))) }
                     PressAct.Edit -> draft.edit(one)
                     PressAct.Pin -> desk.pin(one, id)
-                    PressAct.Forward -> forwarded = listOf(one)
+                    PressAct.Forward -> if (one.isWaiting) person.tell(STILL_GOING) else forwarded = listOf(one)
                     PressAct.Delete -> deleting = setOf(one.id)
                     PressAct.Select -> chosen = setOf(one.id)
-                    PressAct.Save -> one.media.filter { it.isSeen && !it.isHere }.forEach { file -> person.workspace.file(file.address)?.let { save(it, file.name?.takeIf { '.' in it } ?: if (file.kind == ChatMedia.Kind.Video) "video.mp4" else "photo.jpg") } }
+                    PressAct.Save -> one.media.filter { it.isSeen && it.source != null && it.waiting == null }.forEach(save)
                 }
             }
         }
     }
     calendar?.let { day -> ChatCalendar(desk, id, day, { calendar = null }) { calendar = null; search = null; goDay(it) } }
-    viewed?.let { (all, first) -> ChatViewer(person, all, first) { viewed = null } }
+    TroubleQuestion(desk)
+    viewed?.let { (all, first) -> ChatViewer(person, id, all, first) { viewed = null } }
     deleting?.let { gone ->
         Question(if (gone.size == 1) "Delete this message?" else "Delete ${gone.size} messages?", { Text("Nobody in this chat can see it any more.", color = ChatLook.soft) }, "Delete for everyone", isDanger = true, onNo = { deleting = null }) { deleting = null; chosen = null; desk.delete(gone, id) }
     }
@@ -361,13 +363,10 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
 }
 
 /** Sound plays where it is, pictures and films go to [onSeen], and a file opens in the app made for it. */
-internal fun openMedia(person: SignedIn, player: ChatPlayer, media: ChatMedia, onSeen: (ChatMedia) -> Unit) = when (media.kind) {
+internal fun openMedia(person: SignedIn, player: ChatPlayer, media: ChatMedia, chat: String, onSeen: (ChatMedia) -> Unit) = if (media.waiting != null && !person.chats.isHere(media)) person.tell(STILL_GOING) else when (media.kind) {
     ChatMedia.Kind.Photo, ChatMedia.Kind.Video -> onSeen(media)
     ChatMedia.Kind.Voice, ChatMedia.Kind.Music -> player.press(media)
-    ChatMedia.Kind.File -> {
-        val address = if (media.isHere) null else person.workspace.file(media.address)
-        if (address != null) person.openFile(address, media.name ?: "file") else person.tell("This file is still on its way.")
-    }
+    ChatMedia.Kind.File -> person.openDocument(media, chat)
 }
 
 private fun openPlace(context: android.content.Context, spot: ChatSpot, person: SignedIn) {

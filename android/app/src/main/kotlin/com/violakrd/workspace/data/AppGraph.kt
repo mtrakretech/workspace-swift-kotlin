@@ -41,6 +41,9 @@ class AppGraph(val context: Context, val site: HttpUrl = BuildConfig.SITE.toHttp
     val alerts = PhoneAlerts(context, workspace, shade, ReminderShade(context), FirebaseTokens.of(context), ::newStories)
     val fonts = BrandFonts(context, http)
     val downloads = Downloads(context, http.client)
+    /** The files of the chats on this phone, and those on their way to the server. */
+    val shelf = ChatShelf(context, downloads.streams, http::resolve, settings)
+    val outbox = ChatOutbox(context, workspace.chats, shelf, pages)
     val stories = StoryFiles(context, http, downloads.streams)
     val ownStickers = OwnStickers(context)
     /** Map pictures. Their owner asks for a name and for copies that are kept, and gets nothing of the session. */

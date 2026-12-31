@@ -13,9 +13,8 @@ object News {
 
     const val number = 131
     val lines get() = listOf(
-        Line(Icons.Eye, "Who has seen it, and when", "Hold a message, or tap the small faces under it."),
-        Line(Icons.Calendar, "Go to any day", "Tap a date in a chat and choose a day."),
-        Line(Icons.Mic, "Sound goes on", "Voice messages and music play on when you leave the chat or lock the phone."),
-        Line(Icons.Play, "Videos and sound, easier", "Drag to any place, play faster, and see who sent it and when."),
+        Line(Icons.Upload, "Big files", "Send up to 1700 MB. Others see the message at once, and it goes on when you leave the app."),
+        Line(Icons.Play, "Videos start at once", "They play while they load. What you opened stays on your phone."),
+        Line(Icons.Drive, "Storage", "See what chats keep on this phone and clear it. It is in the + menu of Chats."),
     )
 }

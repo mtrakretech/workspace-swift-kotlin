@@ -71,6 +71,7 @@ public class WorkspaceHttp(
     /** The site's address, for pictures and files. */
     public val site: HttpUrl = baseUrl
     private val app = baseUrl.newBuilder().addPathSegment("clients-calendar").addPathSegment("").build()
+    private val chats = app.encodedPath + "workspace/chats"
 
     /** Shared with the picture loader and the video player, so they carry the same session. */
     public val client: OkHttpClient = client.newBuilder()
@@ -80,7 +81,11 @@ public class WorkspaceHttp(
             val request = chain.request()
             // The session goes to our own site only, never to an address inside someone's text.
             val ours = request.url.host == baseUrl.host
-            chain.proceed(if (ours) request.newBuilder().header("User-Agent", userAgent).build() else request)
+            if (!ours) return@addInterceptor chain.proceed(request)
+            val said = request.newBuilder().header("User-Agent", userAgent)
+            // This app knows files that are still on their way, and sends big ones in parts of any order.
+            if (request.url.encodedPath.startsWith(chats)) said.header("X-Viola-Files", "2")
+            chain.proceed(said.build())
         }
         .build()
 

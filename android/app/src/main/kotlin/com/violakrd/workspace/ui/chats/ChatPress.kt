@@ -41,10 +41,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.violakrd.workspace.core.*
+import com.violakrd.workspace.data.NotNow
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.clients.ZoomPicture
 import com.violakrd.workspace.ui.parts.Player
-import com.violakrd.workspace.ui.parts.rememberSaver
 import com.violakrd.workspace.ui.parts.tick
 import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
@@ -99,7 +99,7 @@ internal fun PressMenu(held: PressedMessage, chat: Chat, me: Int, quoted: ChatMe
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = open.value.coerceIn(0f, 1f) }.chatGlass(RectangleShape, behind, hasRim = false).background(Color(0x8C000000)).clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { finish() }.semantics { contentDescription = "Close" })
         with(density) {
             Box(Modifier.offset { IntOffset(held.frame.left.roundToInt(), top()) }.size(held.frame.width.toDp() + 1.dp, held.frame.height.toDp() + 1.dp).graphicsLayer { val size = .97f + .03f * open.value; scaleX = size; scaleY = size }) {
-                ChatBubble(one, chat, me, held.isFirst, quoted, player, person.graph.tiles, BubbleActions())
+                ChatBubble(one, chat, me, held.isFirst, quoted, player, person.graph.tiles, BubbleActions(files = remember(chat.id) { BubbleFiles(desk, chat.id) }))
                 Box(Modifier.matchParentSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
             }
         }
@@ -155,7 +155,7 @@ private fun Actions(one: ChatMessage, chat: Chat, me: Int, seen: List<ChatSeen>,
     if (one.text.isNotEmpty()) Row("Copy", Icons.Copy, PressAct.Copy)
     if (isSent && isMine && one.text.isNotEmpty() && one.forwardedFrom == null) Row("Edit", Icons.Compose, PressAct.Edit)
     if (isSent && chat.may(Chat.Right.Pin, me)) Row(if (one.isPinned) "Unpin" else "Pin", if (one.isPinned) Icons.NeedleOff else Icons.Needle, PressAct.Pin)
-    val kinds = one.media.filter { it.isSeen && !it.isHere }.map { it.kind }.toSet()
+    val kinds = one.media.filter { it.isSeen && it.source != null && it.waiting == null }.map { it.kind }.toSet()
     if (kinds.isNotEmpty()) Row(if (kinds.size > 1) "Save All" else if (ChatMedia.Kind.Video in kinds) "Save Video" else "Save Image", Icons.Download, PressAct.Save)
     if (isSent) Row("Forward", Icons.Forward, PressAct.Forward)
     if (isMine || chat.may(Chat.Right.Manage, me)) Row("Delete", Icons.Trash, PressAct.Delete, Viola.late)
@@ -198,11 +198,16 @@ private fun SeenRow(person: ChatSeen, one: ChatMessage, chat: Chat, isTold: Bool
     for (emoji in one.reactionsOf(person.person)) Text(emoji, fontSize = (if (isSmall) 18 else 21).sp, color = Color.White)
 }
 
+private const val FILM = "film"
+
 /** Pictures and films of a chat on the whole screen. A swipe leads to the next one. */
 @Composable
-internal fun ChatViewer(person: SignedIn, all: List<ChatMedia>, first: ChatMedia, onClose: () -> Unit) {
+internal fun ChatViewer(person: SignedIn, chat: String, all: List<ChatMedia>, first: ChatMedia, onClose: () -> Unit) {
     val pager = rememberPagerState(all.indexOfFirst { it.id == first.id }.coerceAtLeast(0)) { all.size }
-    val save = rememberSaver(person)
+    val save = rememberChatSaver(person)
+    val shelf = person.graph.shelf
+    // Goes up when a film is tried once more.
+    var tries by remember { mutableIntStateOf(0) }
     var closeUp by remember { mutableStateOf(false) }
     // While a film runs only the film is seen.
     var hasKeys by remember { mutableStateOf(true) }
@@ -213,9 +218,17 @@ internal fun ChatViewer(person: SignedIn, all: List<ChatMedia>, first: ChatMedia
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !closeUp, key = { all[it].id }) { place ->
                 val one = all[place]
                 val isShown = pager.settledPage == place
-                val address = if (one.isHere) one.address else person.workspace.file(one.address)?.toString()
-                if (one.kind == ChatMedia.Kind.Photo) ZoomPicture(address, "Photo", isShown) { closeUp = it }
-                else if (isShown && address != null) Player(address, person.graph.downloads.streams, isFilm = true, name = "Video", onKeys = { hasKeys = it }) { person.workspace.file(one.address)?.let { person.openFile(it, one.name ?: "video.mp4") } }
+                if (one.kind == ChatMedia.Kind.Photo) {
+                    // What it opened with stays while it is looked at, also when the file arrives meanwhile.
+                    val address = remember(one.id) { person.addressOf(one) }
+                    LaunchedEffect(isShown) { if (isShown) { if (shelf.isHere(one)) shelf.opened(one) else shelf.load(one, chat) } }
+                    ZoomPicture(address, "Photo", isShown) { closeUp = it }
+                } else if (isShown) key(tries) {
+                    val address = remember(one.id) { shelf.play(one, chat, FILM) }
+                    // What it brought stays. The rest comes when files of this size come by themselves.
+                    DisposableEffect(one.id) { onDispose { shelf.rest(FILM); shelf.bring(listOf(ChatMessage(media = listOf(one))), chat) } }
+                    if (address != null) Player(address, person.graph.downloads.streams, isFilm = true, name = "Video", onKeys = { hasKeys = it }, source = shelf.source, onLost = { person.chats.trouble = ChatTrouble(NotNow.WORDS) { tries++ } }) { person.workspace.file(one.address)?.let { person.openFile(it, one.name ?: "video.mp4") } }
+                }
             }
             val one = all[pager.currentPage]
             if (light > 0f) Row(Modifier.graphicsLayer { alpha = light }.fillMaxWidth().background(Color(0x66000000)).statusBarsPadding().padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -226,7 +239,7 @@ internal fun ChatViewer(person: SignedIn, all: List<ChatMedia>, first: ChatMedia
                     Words(sender?.first ?: count, style = letters(15, FontWeight.Medium), color = Color.White, maxLines = 1)
                     if (sender != null) Text(listOf(ChatWords.exact(sender.second), count).filter { it.isNotEmpty() }.joinToString(" · "), style = letters(13), color = ChatLook.soft, maxLines = 1)
                 }
-                if (!one.isHere) GlassCircle(Icons.Download, "Save", look = Glassy.OnGlass) { person.workspace.file(one.address)?.let { save(it, one.name?.takeIf { name -> '.' in name } ?: if (one.kind == ChatMedia.Kind.Photo) "photo.jpg" else "video.mp4") } }
+                if (one.source != null && one.waiting == null) GlassCircle(Icons.Download, "Save", look = Glassy.OnGlass) { save(one) }
             }
         }
     }

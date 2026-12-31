@@ -52,6 +52,14 @@ internal fun messagesOf(media: List<ChatMedia>, words: String = ""): List<ChatMe
     return listOfNotNull(if (seen.isEmpty()) null else ChatMessage(from = null, text = words.trim(), media = seen)) + others.map { ChatMessage(from = null, media = listOf(it)) }
 }
 
+/** Those that can be sent. Why one cannot is said once, and the others go all the same. True when there was such a one. */
+private suspend fun readable(person: SignedIn, all: List<Uri>, read: suspend (Uri) -> ChatMedia?): Pair<List<ChatMedia>, Boolean> {
+    var refused: String? = null
+    val media = all.mapNotNull { try { read(it) } catch (error: Refused) { refused = error.message; null } }
+    refused?.let { person.tell(it, isProblem = true) }
+    return media to (refused != null)
+}
+
 /** What can be sent beside words: four parts on top, the chosen one under them. */
 @Composable
 internal fun AttachSheet(person: SignedIn, chat: Chat, onClose: () -> Unit, onSend: (List<ChatMessage>) -> Unit) = ChatSheet("Share", "To ${chat.name}", onClose, share = .82f) { AttachBody(person, chat, AttachPart.Gallery, onSend) }
@@ -97,9 +105,9 @@ private fun BoxScope.GalleryPart(person: SignedIn, onSend: (List<ChatMedia>, Str
         Box(Modifier.size(44.dp).clip(CircleShape).background(Viola.cream).clickable(!isBusy, role = Role.Button) {
             isBusy = true
             scope.launch {
-                val media = picked.mapNotNull { if (isFilm(it)) ChatFiles.film(it, context) else ChatFiles.photo(it, context) }
+                val (media, refused) = readable(person, picked) { if (isFilm(it)) ChatFiles.film(it, context, person.chats.limits) else ChatFiles.photo(it, context) }
                 isBusy = false
-                if (media.isEmpty()) person.tell("These could not be read.", isProblem = true) else onSend(media, words)
+                if (media.isEmpty() && refused) picked = emptyList() else if (media.isEmpty()) person.tell("These could not be read.", isProblem = true) else onSend(media, words)
             }
         }.semantics { contentDescription = "Send ${picked.size}" }, Alignment.Center) { if (isBusy) CircularProgressIndicator(Modifier.size(20.dp), Viola.onCream, 2.dp) else Icon(Icons.Up, null, Modifier.size(21.dp), Viola.onCream) }
     }
@@ -119,9 +127,9 @@ private fun FilePart(person: SignedIn, chat: Chat, onPhotos: () -> Unit, onSend:
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pick = rememberLauncherForActivityResult(OpenMultipleDocuments()) { all ->
-        if (all.isNotEmpty()) scope.launch { all.take(MOST).mapNotNull { ChatFiles.file(it, context) }.let { if (it.isEmpty()) person.tell("This file could not be read.", isProblem = true) else onSend(it) } }
+        if (all.isNotEmpty()) scope.launch { readable(person, all.take(MOST)) { ChatFiles.file(it, context, person.chats.limits) }.let { (files, refused) -> if (files.isNotEmpty()) onSend(files) else if (!refused) person.tell("This file could not be read.", isProblem = true) } }
     }
-    val before = remember(person.chats.messages(chat.id)) { person.chats.messages(chat.id).asReversed().flatMap { one -> one.media.filter { it.kind == ChatMedia.Kind.File || it.kind == ChatMedia.Kind.Music }.map { it to one.at } } }
+    val before = remember(person.chats.messages(chat.id)) { person.chats.messages(chat.id).asReversed().flatMap { one -> one.media.filter { it.waiting == null && (it.kind == ChatMedia.Kind.File || it.kind == ChatMedia.Kind.Music) }.map { it to one.at } } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 30.dp)) {
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f)) { BigKey("Choose a file", null, Icons.Folder) { pick.launch(arrayOf("*/*")) } }; Box(Modifier.weight(1f)) { BigKey("From the gallery", null, Icons.Picture, onPhotos) } } }
         if (before.isNotEmpty()) item { Text("In this chat", Modifier.padding(start = 6.dp, top = 22.dp, bottom = 10.dp), style = letters(23, FontWeight.Bold), color = Color.White) }

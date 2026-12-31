@@ -12,18 +12,18 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.violakrd.workspace.MainActivity
 import com.violakrd.workspace.core.ChatMedia
-import com.violakrd.workspace.ui.parts.MediaFiles
+import com.violakrd.workspace.ui.parts.isLost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 
 /**
  * Plays one voice message or song at a time. There is one player for all chats: it goes on when the chat is left or the phone
@@ -32,9 +32,13 @@ import okhttp3.OkHttpClient
 @Stable
 @OptIn(UnstableApi::class)
 internal class ChatPlayer(
-    private val context: Context, private val client: OkHttpClient, private val scope: CoroutineScope, private val resolve: (String) -> String?,
+    private val context: Context, private val source: DataSource.Factory, private val scope: CoroutineScope,
+    /** Where a sound is read from: this phone, or the server while it comes. */
+    private val resolve: (Track) -> String?, private val onRest: () -> Unit = {},
     /** The desk knows whose message it is and which voice message comes after it. */
-    private val about: (ChatMedia) -> Track = { Track(it, it.name.orEmpty()) }, private val next: (Track) -> Track? = { null }, private val onProblem: () -> Unit,
+    private val about: (ChatMedia) -> Track = { Track(it, it.name.orEmpty()) }, private val next: (Track) -> Track? = { null }, 
+    /** With the sound when the server did not give it, and without when it cannot be played. */
+    private val onProblem: (Track?) -> Unit,
 ) {
     /** What is heard, and where it stands. The title is who sent the voice message, or the name of the song. */
     @Immutable
@@ -80,7 +84,7 @@ internal class ChatPlayer(
 
     fun play(track: Track) {
         val media = track.media
-        val address = if (media.isHere) media.address else resolve(media.address) ?: return onProblem()
+        val address = resolve(track) ?: return onProblem(track)
         val now = player ?: make()
         this.track = track; isPaused = false; isLoading = true; isSeeking = false; wanted = null; part = 0f; length = media.seconds ?: 0.0
         val isVoice = media.kind == ChatMedia.Kind.Voice
@@ -103,10 +107,10 @@ internal class ChatPlayer(
     }
 
     private fun make(): ExoPlayer {
-        val made = ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(MediaFiles.kept(context, client))).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build()
+        val made = ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(source)).setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build()
         made.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) { isLoading = state == Player.STATE_BUFFERING; if (state == Player.STATE_ENDED) ended() }
-            override fun onPlayerError(error: PlaybackException) { stop(); onProblem() }
+            override fun onPlayerError(error: PlaybackException) { val lost = track.takeIf { error.isLost }; stop(); onProblem(lost) }
             // Also a call, another app that plays, or headphones that were pulled out.
             override fun onPlayWhenReadyChanged(plays: Boolean, reason: Int) { if (player === made) isPaused = !plays }
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) { if (reason == Player.DISCONTINUITY_REASON_SEEK && !isSeeking && made.duration > 0) part = (new.positionMs.toFloat() / made.duration).coerceIn(0f, 1f) }
@@ -144,6 +148,7 @@ internal class ChatPlayer(
         SoundService.hide(session)
         session?.release(); session = null
         old?.release()
+        onRest()
         track = null; isPaused = false; isLoading = false; isSeeking = false; part = 0f; length = 0.0
     }
 

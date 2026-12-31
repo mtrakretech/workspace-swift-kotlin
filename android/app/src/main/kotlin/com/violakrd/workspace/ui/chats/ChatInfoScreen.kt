@@ -68,7 +68,8 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
     Box(Modifier.fillMaxSize().background(ChatLook.low)) {
         if (chat != null) {
             val messages = remember(desk.messages(id)) { desk.messages(id).asReversed().filter { !it.isNote } }
-            val media = remember(messages) { messages.flatMap { it.media } }
+            val media = remember(messages) { messages.flatMap { it.media }.filter { it.waiting == null } }
+            val files = remember(id) { BubbleFiles(desk, id) }
             val seen = media.filter { it.isSeen }
             val sent = remember(messages) { messages.flatMap { one -> one.media.map { it.id to "\u2068${desk.nameOf(one, chat)}\u2069, ${ChatWords.exact(one.at)}" } }.toMap() }
             val side by animateDpAsState(if (isWide) 260.dp else 108.dp, label = "face")
@@ -109,7 +110,7 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
                     InfoPart.Files, InfoPart.Voice -> item("files") {
                         val some = media.filter { if (part == InfoPart.Voice) it.kind == ChatMedia.Kind.Voice else it.kind == ChatMedia.Kind.File || it.kind == ChatMedia.Kind.Music }
                         if (some.isEmpty()) Nothing(if (part == InfoPart.Voice) "No voice messages yet" else "No files yet", if (part == InfoPart.Voice) Icons.Mic else Icons.Page) else ChatPanel {
-                            for (one in some) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player, sent[one.id]) else FileRow(one, player, sent[one.id]) { openMedia(person, player, one) { } }
+                            for (one in some) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player, sent[one.id]) else FileRow(one, player, sent[one.id], files) { openMedia(person, player, one, id) { } }
                         }
                     }
                     InfoPart.Links -> item("links") {
@@ -135,7 +136,8 @@ fun ChatInfoScreen(person: SignedIn, id: String, navigator: Navigator) {
         }
     }
     if (chat == null) return
-    viewed?.let { (all, first) -> ChatViewer(person, all, first) { viewed = null } }
+    viewed?.let { (all, first) -> ChatViewer(person, id, all, first) { viewed = null } }
+    TroubleQuestion(desk)
     if (isEditing) ChatSheet("Edit", null, { isEditing = false }) { EditBody(person, chat) { isEditing = false } }
     if (isAdding) AddPeopleSheet(person, chat) { isAdding = false }
     if (isLeaving) Question("Leave “${chat.name}”?", { Text("It goes away from your list.", color = ChatLook.soft) }, "Leave and delete", isDanger = true, onNo = { isLeaving = false }) { isLeaving = false; navigator.chats(); desk.leave(setOf(id)) }

@@ -40,6 +40,15 @@ object Icons {
     val Right: ImageVector by outlined("Right",
         "m9 18 6-6-6-6",
     )
+    val ArrowDown: ImageVector by outlined("ArrowDown",
+        "M12 5v14",
+        "m19 12-7 7-7-7",
+    )
+    val Triangle: ImageVector by outlined("Triangle",
+        "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3",
+        "M12 9v4",
+        "M12 17h.01",
+    )
     val Down: ImageVector by outlined("Down",
         "m6 9 6 6 6-6",
     )

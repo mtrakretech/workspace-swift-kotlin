@@ -33,6 +33,7 @@ class AdminPictures : Pictures() {
     @Test fun usersClients() = picture("f16-users-clients", Tab.Profile) { UsersContent(users.copy(users = users.users.filter { !it.needsApproval }), "You're offline.", UsersView(clients = true), none) }
     @Test fun usersOffline() = picture("f16-users-offline", Tab.Profile) { UsersContent(null, "You're offline.", UsersView(), none) }
     @Test @Config(fontScale = 1.6f) fun usersLarge() = picture("f16-users-large-text", Tab.Profile) { UsersContent(users, null, UsersView(), none) }
+    @Test fun `how much a phone keeps`() = form("f16-user-phone", "Edit account") { PhonePart(PhoneLimit(50)) {}; PhonePart(PhoneLimit(30)) {}; PhonePart(PhoneLimit(PhoneLimit.OWN, "1200")) {} }
     @Test fun userForm() = users.users.first { it.id == 12 }.let { user -> form("f16-user-form", "Edit account") { UserFields(UserDraft(user).copy(roles = setOf(3)), users, user, listOf(FingerprintPerson("101", "Karo")), null, null, {}) {}; AdPagesPart(AdPages(listOf(AdPage("1", "Cafe Sample", "cafe.sample")), listOf("1")), false) {} } }
 
     private val roles get() = page("roles", RolesPage.serializer())

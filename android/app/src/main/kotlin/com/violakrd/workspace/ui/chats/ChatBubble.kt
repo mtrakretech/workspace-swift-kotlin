@@ -42,6 +42,7 @@ import okhttp3.OkHttpClient
 /** What a press inside a bubble does. The lifted copy over the menu has none of it. */
 internal class BubbleActions(
     val react: (String) -> Unit = {}, val vote: (Int) -> Unit = {}, val openReply: (String) -> Unit = {}, val openMedia: (ChatMedia) -> Unit = {}, val openSpot: (ChatSpot) -> Unit = {},
+    val files: BubbleFiles? = null,
 )
 
 private val Wide = 276.dp
@@ -77,7 +78,7 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
                 message.forwardedFrom?.let { Words("Forwarded from $it", style = letters(14), color = if (isMine || from == null) Viola.cream else ChatLook.name(from), maxLines = 1) }
                 if (quoted != null) Quote(quoted, chat, me, isMine) { actions.openReply(quoted.id) }
             }
-            if (seen.isNotEmpty()) Mosaic(seen, actions.openMedia)
+            if (seen.isNotEmpty()) Mosaic(seen, message, isMine, actions)
             if (others.isNotEmpty() || message.poll != null || message.spot != null) Things(message, others, chat, me, player, tiles, hasHead, actions)
             if (message.text.isNotEmpty()) WordsAndTime(message.text, if ('@' in message.text) chat.people.map { it.name } else emptyList(), Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (hasHead || message.media.isNotEmpty()) 0.dp else 12.dp)) { if (hasTimeInWords) Time(message, isMine, ChatLook.soft) }
             if (!hasTimeInWords && !isBare) Row(
@@ -176,7 +177,7 @@ internal fun Faces(people: List<Int>, chat: Chat, size: Dp, over: Dp) = Row(Modi
 @Composable
 private fun Things(message: ChatMessage, others: List<ChatMedia>, chat: Chat, me: Int, player: ChatPlayer?, tiles: OkHttpClient?, hasHead: Boolean, actions: BubbleActions) =
     Column(Modifier.padding(horizontal = 16.dp).padding(top = if (hasHead) 2.dp else 14.dp), Arrangement.spacedBy(8.dp)) {
-        for (one in others) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player) else FileRow(one, player) { actions.openMedia(one) }
+        for (one in others) if (one.kind == ChatMedia.Kind.Voice) VoiceRow(one, player) else FileRow(one, player, files = actions.files, message = message, isMine = message.from == me) { actions.openMedia(one) }
         message.poll?.let { PollView(it, chat, me, actions.vote) }
         message.spot?.let { spot ->
             Column(Modifier.clickable(onClickLabel = "Open the map") { actions.openSpot(spot) }, Arrangement.spacedBy(6.dp)) {
@@ -190,15 +191,21 @@ private fun Things(message: ChatMessage, others: List<ChatMedia>, chat: Chat, me
 
 /** One to ten pictures as one block, without holes. */
 @Composable
-private fun Mosaic(media: List<ChatMedia>, onOpen: (ChatMedia) -> Unit) {
+private fun Mosaic(media: List<ChatMedia>, message: ChatMessage, isMine: Boolean, actions: BubbleActions) {
+    val files = actions.files
+    val waiting = files?.waiting(message)
     val rows = remember(media) { if (media.size <= 2) listOf(media) else if (media.size % 2 == 1) listOf(media.take(1)) + media.drop(1).chunked(2) else media.chunked(2) }
     Column(Modifier.width(Wide), Arrangement.spacedBy(2.dp)) {
         for (row in rows) Row(Modifier.fillMaxWidth().height(if (media.size == 1) minOf(350.dp, Wide / media[0].shape) else if (row.size == 1) 168.dp else 130.dp), Arrangement.spacedBy(2.dp)) {
-            for (one in row) Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Image) { onOpen(one) }.semantics(true) { contentDescription = if (one.kind == ChatMedia.Kind.Video) "Video" else "Photo" }) {
+            for (one in row) Box(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Image) { actions.openMedia(one) }.semantics(true) { contentDescription = if (one.kind == ChatMedia.Kind.Video) "Video" else "Photo" }) {
                 ChatPicture(one.preview ?: one.address, Modifier.fillMaxSize())
+                if (waiting != null) WaitingCover(waiting, isMine, { files.cancel(message) }, Modifier.matchParentSize())
                 if (one.kind == ChatMedia.Kind.Video) {
-                    Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color(0x73000000)), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(22.dp), Color.White) }
-                    one.seconds?.let { Text(ChatWords.length(it), Modifier.padding(6.dp).clip(CircleShape).background(shadow).padding(horizontal = 7.dp, vertical = 3.dp), style = letters(12, FontWeight.Medium), color = Color.White) }
+                    if (waiting == null) Box(Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape).background(Color(0x73000000)), Alignment.Center) { Icon(Icons.Play, null, Modifier.size(22.dp), Color.White) }
+                    Column(Modifier.padding(6.dp), Arrangement.spacedBy(4.dp)) {
+                        one.seconds?.let { Text(ChatWords.length(it), Modifier.clip(CircleShape).background(shadow).padding(horizontal = 7.dp, vertical = 3.dp), style = letters(12, FontWeight.Medium), color = Color.White) }
+                        if (files != null && waiting == null && one.source != null && one.bytes > 0 && !files.isHere(one)) FetchCapsule(one, files.coming(one)) { files.fetch(one) }
+                    }
                 }
             }
         }
@@ -226,16 +233,20 @@ internal fun VoiceRow(media: ChatMedia, player: ChatPlayer?, words: String? = nu
 }
 
 @Composable
-internal fun FileRow(media: ChatMedia, player: ChatPlayer?, words: String? = null, onOpen: () -> Unit) {
+internal fun FileRow(media: ChatMedia, player: ChatPlayer?, words: String? = null, files: BubbleFiles? = null, message: ChatMessage? = null, isMine: Boolean = false, onOpen: () -> Unit) {
+    val waiting = message?.let { files?.waiting(it) }
+    val coming = if (waiting == null) files?.coming(media) else null
     val isMusic = media.kind == ChatMedia.Kind.Music
     val isOn = isMusic && player?.playing == media.id
     val view = LocalView.current
-    Row(Modifier.clickable(role = Role.Button) { view.tick(); if (isMusic && player != null) player.press(media) else onOpen() }, Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
-        if (isMusic) SoundKey(player, isOn) else Box(Modifier.size(46.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(Icons.Page, null, Modifier.size(21.dp), Viola.onCream) }
+    Row(Modifier.clickable(role = Role.Button) { view.tick(); if (isMusic && player != null && waiting == null) player.press(media) else if (coming != null && !isMusic) files?.fetch(media) else onOpen() }, Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
+        if (waiting != null) FileProgress(waiting, isToHere = false) else if (isMusic) SoundKey(player, isOn) else if (coming != null) FileProgress(coming, isToHere = true)
+        else Box(Modifier.size(46.dp).clip(CircleShape).background(Viola.cream), Alignment.Center) { Icon(if (files?.isHere(media) == false) Icons.ArrowDown else Icons.Page, null, Modifier.size(21.dp), Viola.onCream) }
         Column(if (words == null) Modifier.widthIn(max = 187.dp) else Modifier, Arrangement.spacedBy(2.dp)) {
             Text(media.name ?: "File", style = letters(16, FontWeight.SemiBold), color = Viola.cream, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             if (isOn) SoundTrack(media, player, Modifier.width(178.dp))
-            Text(if (isOn) "${ChatWords.length(player.seconds.toDouble())} of ${ChatWords.length(player.length)}" else ChatWords.size(media.bytes), style = letters(14), color = ChatLook.soft)
+            if (waiting != null) WaitingLine(media, waiting, isMine) { files?.cancel(message) }
+            else Text(if (isOn) "${ChatWords.length(player.seconds.toDouble())} of ${ChatWords.length(player.length)}" else if (coming != null && !isMusic) "$coming% of ${ChatWords.size(media.bytes)}" else ChatWords.size(media.bytes), style = letters(14), color = ChatLook.soft)
             if (words != null) Words(words, style = letters(13), color = ChatLook.soft, maxLines = 1)
         }
     }

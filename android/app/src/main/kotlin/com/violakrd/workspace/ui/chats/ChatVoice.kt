@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import androidx.compose.runtime.*
+import com.violakrd.workspace.core.ChatLimits
 import com.violakrd.workspace.core.ChatMedia
 import com.violakrd.workspace.ui.planning.picture
 import java.io.File
@@ -109,6 +110,9 @@ internal class ChatRecorder(private val context: Context, private val scope: Cor
     }
 }
 
+/** A file that cannot be sent, in words for the person. */
+internal class Refused(words: String) : java.io.IOException(words)
+
 /** Files that wait on this phone until they are sent. */
 internal object ChatFiles {
     fun new(context: Context, name: String): File {
@@ -139,14 +143,14 @@ internal object ChatFiles {
         try { film.setDataSource(context, from); film.getFrameAtTime(0)?.let { Bitmap.createScaledBitmap(it, 420, 420 * it.height / it.width, true) } } catch (_: Exception) { null } finally { runCatching { film.release() } }
     }
 
-    suspend fun film(from: Uri, context: Context): ChatMedia? = withContext(Dispatchers.IO) {
-        val file = copy(from, context) ?: return@withContext null
+    suspend fun film(from: Uri, context: Context, limits: ChatLimits): ChatMedia? = withContext(Dispatchers.IO) {
+        val file = copy(from, context) { limits.refusal(ChatMedia.Kind.Video, it) } ?: return@withContext null
         val film = MediaMetadataRetriever()
         try {
             film.setDataSource(file.path)
             val seconds = (film.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) / 1000.0
             val still = film.getFrameAtTime(0) ?: return@withContext null
-            val scale = minOf(1f, 1200f / maxOf(still.width, still.height))
+            val scale = minOf(1f, (if (file.length() > 20L shl 20) 720f else 1200f) / maxOf(still.width, still.height))
             val small = if (scale < 1) Bitmap.createScaledBitmap(still, (still.width * scale).toInt(), (still.height * scale).toInt(), true) else still
             val picture = new(context, "still.jpg").also { to -> to.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
             ChatMedia(kind = ChatMedia.Kind.Video, address = address(file), preview = address(picture), name = file.name, bytes = file.length(), width = small.width, height = small.height, seconds = seconds)
@@ -154,16 +158,25 @@ internal object ChatFiles {
     }
 
     /** A file that was chosen, copied to where the app may read it later. */
-    suspend fun file(from: Uri, context: Context): ChatMedia? = withContext(Dispatchers.IO) {
-        val file = copy(from, context) ?: return@withContext null
-        val isSound = file.extension.lowercase() in setOf("mp3", "m4a", "wav", "aac", "flac")
-        ChatMedia(kind = if (isSound) ChatMedia.Kind.Music else ChatMedia.Kind.File, address = address(file), name = file.name, bytes = file.length())
+    suspend fun file(from: Uri, context: Context, limits: ChatLimits): ChatMedia? = withContext(Dispatchers.IO) {
+        val name = nameOf(from, context)
+        val kind = if (name.substringAfterLast('.', "").lowercase() in setOf("mp3", "m4a", "wav", "aac", "flac")) ChatMedia.Kind.Music else ChatMedia.Kind.File
+        val file = copy(from, context) { limits.refusal(kind, it) } ?: return@withContext null
+        ChatMedia(kind = kind, address = address(file), name = file.name, bytes = file.length())
     }
 
-    private fun copy(from: Uri, context: Context): File? = runCatching {
-        val name = context.contentResolver.query(from, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: from.lastPathSegment ?: "file"
-        val file = new(context, name)
-        context.contentResolver.openInputStream(from)!!.use { given -> file.outputStream().use { given.copyTo(it) } }
-        file.takeIf { it.length() > 0 }
-    }.getOrNull()
+    private fun <T> ask(from: Uri, context: Context, column: String, read: (android.database.Cursor) -> T): T? = runCatching { context.contentResolver.query(from, arrayOf(column), null, null, null)?.use { if (it.moveToFirst() && !it.isNull(0)) read(it) else null } }.getOrNull()
+    private fun nameOf(from: Uri, context: Context) = ask(from, context, OpenableColumns.DISPLAY_NAME) { it.getString(0) } ?: from.lastPathSegment ?: "file"
+
+    /** [refusal] says why a file of so many bytes cannot be sent. It is asked before anything is copied, as far as the phone knows the size. */
+    private fun copy(from: Uri, context: Context, refusal: (Long) -> String?): File? {
+        val size = ask(from, context, OpenableColumns.SIZE) { it.getLong(0) } ?: 0
+        refusal(size)?.let { throw Refused(it) }
+        if (size > context.cacheDir.usableSpace) throw Refused("There is not enough space on this phone.")
+        val file = new(context, nameOf(from, context))
+        val isWhole = runCatching { context.contentResolver.openInputStream(from)!!.use { given -> file.outputStream().use { given.copyTo(it) } } }.isSuccess && file.length() > 0
+        if (!isWhole) { file.parentFile?.deleteRecursively(); return null }
+        refusal(file.length())?.let { file.parentFile?.deleteRecursively(); throw Refused(it) }
+        return file
+    }
 }

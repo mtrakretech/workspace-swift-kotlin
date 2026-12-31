@@ -9,14 +9,14 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.violakrd.workspace.core.*
+import com.violakrd.workspace.data.ChatOutbox
+import com.violakrd.workspace.data.NotNow
+import com.violakrd.workspace.data.shelfKey
 import com.violakrd.workspace.session.SignedIn
-import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
-import java.net.URI
 import java.time.Instant
 import kotlin.random.Random
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -27,6 +27,9 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+
+/** A file that the server did not give. The person may try again. */
+class ChatTrouble(val words: String, val again: () -> Unit)
 
 /** Messages on their way to another chat. They wait there over the field until they are sent. */
 data class Parcel(val messages: List<ChatMessage>, val hidesNames: Boolean = false)
@@ -41,6 +44,13 @@ class ChatDesk(private val person: SignedIn) {
     private val server get() = person.workspace.chats
     private val pages get() = person.graph.pages
     private val scope get() = person.scope
+    private val shelf get() = person.graph.shelf
+    private val outbox get() = person.graph.outbox
+    /** What the server takes. An older one says nothing. */
+    private var rule: ChatFilesRule? = null
+    val limits: ChatLimits get() = (rule ?: ChatFilesRule()).limits
+    /** What could not be opened just now. */
+    var trouble: ChatTrouble? by mutableStateOf(null)
 
     var chats: List<Chat> by mutableStateOf(emptyList())
         private set
@@ -95,10 +105,10 @@ class ChatDesk(private val person: SignedIn) {
     private fun now() = System.nanoTime() / 1_000_000
     /** One for all chats: what is heard goes on when a chat is left. */
     private val sound = lazy {
-        ChatPlayer(person.graph.context, person.graph.downloads.streams, scope, { person.workspace.file(it)?.toString() }, ::track, { after ->
+        ChatPlayer(person.graph.context, shelf.source, scope, { shelf.play(it.media, it.chat, SOUND) }, { shelf.rest(SOUND) }, ::track, { after ->
             // After a voice message the next one plays by itself.
             after.chat?.takeIf { after.media.kind == ChatMedia.Kind.Voice }?.let { talks[it]?.voiceAfter(after.media.id) }?.let { one -> one.media.firstOrNull { it.kind == ChatMedia.Kind.Voice }?.let { track(it, one, after.chat) } }
-        }) { person.tell("This could not be played. Check your connection.", isProblem = true) }
+        }) { lost -> if (lost == null) person.tell("This phone cannot play this file.", isProblem = true) else trouble = ChatTrouble(NotNow.WORDS) { player.play(lost) } }
     }
     internal val player: ChatPlayer by sound
     /** Something else is heard now, such as a story. */
@@ -110,7 +120,12 @@ class ChatDesk(private val person: SignedIn) {
     /** Written without a connection. They go out with the next answer of the server. */
     private var waiting = listOf<Pair<String, String>>()
 
-    init { scope.launch { warm() }; scope.launch(Dispatchers.IO) { ChatFiles.clear(person.graph.context) } }
+    init {
+        shelf.onGone = ::left
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { outbox.news.collect(::heard) }
+        shelf.enter(me); outbox.enter(me)
+        scope.launch { warm() }; scope.launch(Dispatchers.IO) { ChatFiles.clear(person.graph.context) }
+    }
 
     /** What the phone kept, so the chats open full at once. */
     private suspend fun warm() {
@@ -120,7 +135,7 @@ class ChatDesk(private val person: SignedIn) {
         if (!isReady) take(list)
         val ids = chats.map { it.id }
         val kept = withContext(Dispatchers.IO) { ids.mapNotNull { id -> pages.read(TALK + id, ChatTalk.serializer())?.let { id to it } } }
-        for ((id, talk) in kept) if (id !in talks && chat(id) != null) { talks[id] = talk; settle(id) }
+        for ((id, talk) in kept) if (id !in talks && chat(id) != null) { talks[id] = talk.keeping(outbox.ids); settle(id) }
     }
 
     fun chat(id: String): Chat? = chats.firstOrNull { it.id == id }
@@ -181,6 +196,8 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     private fun take(list: ChatList) {
+        rule = list.files
+        list.files?.let { shelf.allow(it.phone) }
         people = list.people
         chats = list.chats.map { if (it.id == shown) it.copy(unread = 0, isMarkedUnread = false) else it }
         isReady = true
@@ -189,6 +206,7 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     private fun forget(id: String) {
+        outbox.cancel(messages(id).mapTo(mutableSetOf()) { it.id }); shelf.clear(id)
         talks.remove(id); parcels.remove(id)
         scope.launch { pages.remove(TALK + id) }
     }
@@ -219,6 +237,9 @@ class ChatDesk(private val person: SignedIn) {
             val before = talks[id] ?: ChatTalk()
             val now = before.taking(page)
             if (id !in talks || now != before) { talks[id] = now; settle(id); save(id) }
+            if (page.gone.isNotEmpty()) outbox.cancel(page.gone.toSet())
+            // Of a chat that nobody opened only what is new comes to the phone.
+            if (id == shown || before.revision > 0) shelf.bring(page.messages.takeLast(PAGE), id)
             if (id == shown && page.messages.any { it.from != me && !it.isNote }) readShown()
             // Who has just sent something is not writing any more.
             val done = page.messages.mapNotNullTo(mutableSetOf()) { it.from }
@@ -287,6 +308,7 @@ class ChatDesk(private val person: SignedIn) {
         return try {
             val page = server.talk(id, before = before, to = to)
             talks[id]?.let { talks[id] = it.taking(page, isOlder = true) }
+            if (id == shown) shelf.bring(page.messages, id)
             page.messages.isNotEmpty()
         } catch (_: WorkspaceError.SignedOut) { person.expired(); false } catch (_: IOException) { false } finally { fetching.remove(id) }
     }
@@ -317,7 +339,7 @@ class ChatDesk(private val person: SignedIn) {
     private fun save(id: String) {
         val talk = talks[id] ?: return
         val turn = pages.turn
-        scope.launch { pages.write(TALK + id, ChatTalk.serializer(), talk.kept, turn) }
+        scope.launch { pages.write(TALK + id, ChatTalk.serializer(), talk.keeping(outbox.ids), turn) }
     }
 
     // Changes
@@ -348,6 +370,7 @@ class ChatDesk(private val person: SignedIn) {
             // What is here already is shown at once. Only for new messages it is worth a short wait, as the reading begins at them.
             if (!isKnown(id)) work.join() else if ((chat(id)?.unread ?: 0) > 0) { var tries = 0; while (!isFresh(id) && tries++ < 12) delay(100) }
         } else scope.launch { sync(id) } // The list does not tell how far the others have read.
+        shelf.bring(messages(id).takeLast(PAGE), id)
         val chat = chat(id) ?: return null
         val unread = if (chat.unread > 0) messages(id).filter { it.from != me && !it.isNote }.takeLast(chat.unread).firstOrNull()?.id else null
         if (chat.unread > 0 || chat.isMarkedUnread) read(setOf(id), asksAfter = false)
@@ -439,7 +462,7 @@ class ChatDesk(private val person: SignedIn) {
         val picture = photo?.takeIf { it != before.photo && it.startsWith("file:") }
         if (new.isEmpty() && picture == null) return
         act(id) { server ->
-            if (picture != null) new["photo"] = JsonPrimitive(upload(ChatMedia(kind = ChatMedia.Kind.Photo, address = picture)))
+            if (picture != null) new["photo"] = JsonPrimitive(ChatSender(server).sendAlone(ChatMedia(kind = ChatMedia.Kind.Photo, address = picture), rule != null))
             server.change(id, new)
         }
     }
@@ -466,7 +489,10 @@ class ChatDesk(private val person: SignedIn) {
     fun pin(message: ChatMessage, chat: String) = edit(message.id, chat, { it.copy(isPinned = !message.isPinned) }) { it.pin(message.id, !message.isPinned, chat) }
 
     fun delete(ids: Set<String>, chat: String) {
-        val there = messages(chat).filter { it.id in ids && it.seq != null }
+        val going = messages(chat).filter { it.id in ids }
+        val there = going.filter { it.seq != null }
+        outbox.cancel(ids)
+        shelf.remove(going.filter { it.seq == null || it.isWaiting }.flatMap { one -> one.media.filter { it.isHere }.map { it.shelfKey } })
         talks[chat] = talks[chat]?.without(ids) ?: return
         settle(chat); save(chat)
         if (there.isEmpty()) return
@@ -474,6 +500,13 @@ class ChatDesk(private val person: SignedIn) {
     }
 
     fun send(message: ChatMessage, chat: String) {
+        val refused = message.media.firstNotNullOfOrNull { if (it.source == null) limits.refusal(it.kind, it.bytes) else null }
+        if (refused != null) person.tell(refused, isProblem = true)
+        val fits = if (refused == null) message else message.copy(media = message.media.filter { it.source != null || limits.refusal(it.kind, it.bytes) == null })
+        if (refused != null && fits.media.isEmpty() && fits.text.isEmpty()) return
+        for (one in fits.apart(rule != null)) put(one.copy(media = one.media.map { shelf.adopt(it, chat) }), chat)
+    }
+    private fun put(message: ChatMessage, chat: String) {
         // The message itself ends the writing for the others.
         resting?.cancel(); said = null
         talks[chat] = (talks[chat] ?: ChatTalk()).adding(message.copy(state = ChatMessage.State.Sending))
@@ -500,11 +533,11 @@ class ChatDesk(private val person: SignedIn) {
         fun wanted() = messages(chat).lastOrNull { it.id == id && it.state == ChatMessage.State.Sending }
         val message = wanted() ?: return
         try {
-            val new = message.media.filter { it.source == null }
-            val uploads = saying(new.firstOrNull()?.kind?.doing, chat) { new.associate { it.id to upload(it) } }
+            val new = message.media.firstOrNull { it.source == null }
+            // With files it is written down first and goes on by itself, also when the app is closed.
+            val sent = (if (new == null) patiently { server.send(message, emptyMap(), chat) } else saying(new.kind.doing, chat) { outbox.place(message, chat, rule != null) }) ?: return
             // It may have been deleted while its files were on their way.
             if (wanted() == null) return
-            val sent = patiently { server.send(message, uploads, chat) }
             // The server ended it with the message.
             if (said?.second == chat && said?.first != null) said = null
             talks[chat] = (talks[chat] ?: return).confirming(sent)
@@ -517,7 +550,7 @@ class ChatDesk(private val person: SignedIn) {
         }
     }
 
-    private fun sendWaiting() { val all = waiting; waiting = emptyList(); for ((id, chat) in all) post(id, chat) }
+    private fun sendWaiting() { outbox.goOn(); val all = waiting; waiting = emptyList(); for ((id, chat) in all) post(id, chat) }
 
     /** The same message or part may be sent again, so one lost connection loses nothing. */
     private suspend fun <T> patiently(work: suspend () -> T): T {
@@ -528,21 +561,41 @@ class ChatDesk(private val person: SignedIn) {
         return work()
     }
 
-    /** The name under which the server has the whole file. */
-    private suspend fun upload(media: ChatMedia): String {
-        val file = withContext(Dispatchers.IO) { runCatching { File(URI(media.address)) }.getOrNull()?.takeIf { it.length() > 0 } } ?: throw IOException("This file is not on this phone any more.")
-        val size = file.length()
-        if (size > media.kind.most.toLong() shl 20) throw IOException("This is larger than ${media.kind.most} MB.")
-        val name = ChatMessage.newId()
-        val part = ByteArray(minOf(size, ChatService.PART.toLong()).toInt())
-        var offset = 0L
-        while (offset < size) {
-            val count = withContext(Dispatchers.IO) { RandomAccessFile(file, "r").use { it.seek(offset); it.read(part) } }
-            if (count <= 0) throw IOException("This file could not be read.")
-            patiently { server.sendPart(name, offset, size, part, count) }
-            offset += count
+    // Files
+
+    /** What happened to a message whose files go on by themselves. */
+    private fun heard(news: ChatOutbox.News) {
+        val chat = news.chat
+        when (news) {
+            is ChatOutbox.There -> if (messages(chat).any { it.id == news.message.id }) { talks[chat] = talks.getValue(chat).confirming(news.message) }
+            is ChatOutbox.Failed -> { edit(news.id, chat) { it.copy(state = ChatMessage.State.Failed) }; person.tell(news.words, isProblem = true) }
+            is ChatOutbox.Broken -> { edit(news.id, chat) { one -> one.copy(media = one.media.map { it.copy(waiting = -1) }) }; person.tell(news.words, isProblem = true) }
         }
-        return name
+        settle(chat); save(chat)
+    }
+    /** Files left this phone. Messages that were sent from it show the server's from now on. */
+    private fun left(keys: Set<String>) {
+        for ((id, talk) in talks.toMap()) if (talk.messages.any { one -> one.media.any { it.there != null && it.shelfKey in keys } }) talks[id] = talk.copy(messages = talk.messages.map { one ->
+            one.copy(media = one.media.map { file -> file.there?.takeIf { file.shelfKey in keys }?.let { file.copy(address = it.address, preview = it.preview, there = null) } ?: file })
+        })
+    }
+
+    /** Percent of a file that others cannot open yet, -1 when it will not come, nothing when it is there. */
+    fun waiting(message: ChatMessage): Int? {
+        val one = message.media.singleOrNull() ?: return null
+        if (message.state == ChatMessage.State.Sending && rule != null && one.isBig) return 0
+        return one.waiting?.let { if (it < 0) it else maxOf(it, outbox.percent[message.id] ?: 0) }
+    }
+    fun isHere(media: ChatMedia): Boolean = shelf.isHere(media)
+    fun coming(media: ChatMedia): Int? = shelf.coming(media)
+    /** To this phone, or not after all. */
+    fun fetch(media: ChatMedia, chat: String, then: () -> Unit = {}) {
+        if (shelf.coming(media) != null) return shelf.stop(media)
+        shelf.load(media, chat) { error -> when (error) {
+            null -> then()
+            is NotNow -> trouble = ChatTrouble(error.message.orEmpty()) { fetch(media, chat, then) }
+            else -> person.tell(error.message.orEmpty(), isProblem = true)
+        } }
     }
 
     /** The row in the list and the bar with the pinned messages follow the conversation. */
@@ -564,5 +617,8 @@ class ChatDesk(private val person: SignedIn) {
         private const val DRAFTS = "chat-drafts"
         private const val LIST = "chat-list"
         private const val TALK = "chat-talk-"
+        private const val SOUND = "sound"
+        /** So many messages of a chat that is opened bring their files. */
+        private const val PAGE = 50
     }
 }

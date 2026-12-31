@@ -5,7 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import com.violakrd.workspace.core.ChatFilesRule
 import com.violakrd.workspace.core.City
+import com.violakrd.workspace.core.KeepMedia
 import com.violakrd.workspace.core.PlatformVersion
 import com.violakrd.workspace.core.WorkspaceJson
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +106,14 @@ class Settings(context: Context) {
     var version: PlatformVersion
         get() = PlatformVersion(store.getInt("oldest-build", 0), store.getString("newest-file", null))
         set(value) = store.edit { putInt("oldest-build", value.oldest); putString("newest-file", value.file) }
+
+    /** How long the files of the chats stay, and how many GB of them the server allowed last. */
+    var keepMedia: KeepMedia
+        get() = KeepMedia.entries.firstOrNull { it.name == store.getString("keep-media", null) } ?: KeepMedia.Always
+        set(value) = store.edit { putString("keep-media", value.name) }
+    var chatLimit: Int
+        get() = store.getInt("chat-limit", ChatFilesRule().phone)
+        set(value) = store.edit { putInt("chat-limit", value) }
 
     var hasUsedAccount: Boolean
         get() = store.getBoolean("has-used-account", false)

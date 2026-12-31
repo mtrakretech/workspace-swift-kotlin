@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.StorageReport
 import com.violakrd.workspace.session.Remote
+import com.violakrd.workspace.data.ChatShelf
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.parts.*
 import com.violakrd.workspace.ui.theme.Icons
@@ -35,6 +36,7 @@ internal suspend fun Context.usedHere(): List<StorageReport.Row> = withContext(D
     listOf(
         StorageReport.Row("Pictures and opened files", size(cacheDir), "Come back by themselves. Your phone removes them when space is short."),
         StorageReport.Row("Stories", size(kept.resolve("stories")), "Loaded ahead, so they start at once. They go when you log out."),
+        StorageReport.Row("Chats", size(kept.resolve(ChatShelf.FOLDER)), "Photos, videos and files of your chats. Clear them in Chats, + menu, Storage. They go when you log out."),
         StorageReport.Row("Saved pages", size(kept.resolve("pages")), "The last look of your screens, for a moment without internet. They go when you log out."),
         StorageReport.Row("Fonts", size(kept.resolve("fonts")), "Keep: Viola's own letters."),
     )
@@ -51,7 +53,7 @@ fun StorageScreen(person: SignedIn, onBack: () -> Unit) {
 
 private val icons: Map<String, ImageVector> = mapOf(
     "Private Calendar files" to Icons.Lock, "Public Calendar files" to Icons.Folder, "Application cache" to Icons.Library, "Compiled templates" to Icons.Code,
-    "Sessions" to Icons.Shield, "Logs" to Icons.History, "Pictures and opened files" to Icons.Pictures, "Stories" to Icons.Sparkles, "Saved pages" to Icons.Page, "Fonts" to Icons.Letters,
+    "Sessions" to Icons.Shield, "Logs" to Icons.History, "Pictures and opened files" to Icons.Pictures, "Stories" to Icons.Sparkles, "Chats" to Icons.Message, "Saved pages" to Icons.Page, "Fonts" to Icons.Letters,
 )
 private val measured = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
 

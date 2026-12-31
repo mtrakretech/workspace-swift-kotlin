@@ -40,6 +40,9 @@ internal class AiServer : Dispatcher() {
     /** For an address that answers by what stands behind its question mark. */
     val byQuery = mutableMapOf<String, (okhttp3.HttpUrl) -> String?>()
 
+    /** For what no fixed answer can do. */
+    @Volatile var first: (RecordedRequest) -> MockResponse? = { null }
+
     fun answer(call: String, body: String, code: Int = 200) { answers[call] = MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build() }
     fun stream(vararg events: String, slowly: Boolean = false) {
         answers["POST /api/chat"] = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(events.joinToString("") { "data: $it\n\n" })
@@ -50,6 +53,7 @@ internal class AiServer : Dispatcher() {
     override fun dispatch(request: RecordedRequest): MockResponse {
         val call = "${request.method} ${request.url.encodedPath}"
         asked += call to request.body?.utf8().orEmpty()
+        first(request)?.let { return it }
         byQuery[call]?.invoke(request.url)?.let { return MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(it).build() }
         return answers["$call?${request.url.encodedQuery}"] ?: answers[call] ?: MockResponse.Builder().code(404).addHeader("Content-Type", "application/json").body("""{"error":"Nothing here"}""").build()
     }

@@ -38,7 +38,7 @@ class ChatPictures : Pictures() {
     private lateinit var person: SignedIn
     private lateinit var navigator: Navigator
     private val base = "/clients-calendar/workspace/chats"
-    @After fun stop() { person.scope.cancel(); person.graph.pages.clear(); web.server.close() }
+    @After fun stop() { person.scope.cancel(); person.graph.outbox.leave(); person.graph.shelf.leave(); person.graph.pages.clear(); web.server.close() }
 
     private val people = listOf(
         ChatPerson(7, "Rona Test", tag = "Founder", standing = ChatPerson.Standing.Owner, isOnline = true), ChatPerson(2, "Karo Test", tag = "Designer", isOnline = true),
@@ -67,8 +67,8 @@ class ChatPictures : Pictures() {
         Chat("c", Chat.Kind.Client, "Cedar Test Cafe", people.take(2), last = messages[4], unread = 1, revision = 1, clientId = 3),
     )
 
-    private fun load(account: Account = admin) {
-        web.answer("GET $base", """{"chats":${WorkspaceJson.encodeToString(ListSerializer(Chat.serializer()), chats())},"people":${WorkspaceJson.encodeToString(ListSerializer(ChatPerson.serializer()), people + ChatPerson(9, "Lana Test", tag = "Writer"))}}""")
+    private fun load(account: Account = admin, messages: List<ChatMessage> = this.messages, files: String = "") {
+        web.answer("GET $base", """{"chats":${WorkspaceJson.encodeToString(ListSerializer(Chat.serializer()), chats())},"people":${WorkspaceJson.encodeToString(ListSerializer(ChatPerson.serializer()), people + ChatPerson(9, "Lana Test", tag = "Writer"))}$files}""")
         for (id in listOf("t", "g", "h", "c")) web.answer("GET $base/$id/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), messages)},"revision":9,"isWhole":true,"more":false,"places":[{"person":2,"message":"m9"},{"person":3,"message":"m9"},{"person":5,"message":"m8"},{"person":4,"message":"m2"}]}""")
         web.answer("POST $base/read", "{}")
         web.answer("GET /clients-calendar/workspace/csrf", """{"token":"t"}""")
@@ -459,4 +459,35 @@ class ChatPictures : Pictures() {
         assertEquals(listOf(2, 1, 1), made.map { it.media.size })
         assertEquals("Look", made[0].text)
     }
+
+    // Big files
+    private val limits = ""","files":{"limits":{"photo":30,"video":1700,"voice":20,"music":1700,"file":1700},"phone":50}"""
+    private fun film(id: String, waiting: Int? = null, from: Int = 7) = said(from, id = "w$id") { copy(media = listOf(ChatMedia(id, ChatMedia.Kind.Video, "/x/$id", preview = "/x/$id/p", seconds = 74.0, width = 720, height = 900, bytes = 340L shl 20, waiting = waiting, source = id))) }
+    private fun paper(id: String, waiting: Int? = null, from: Int = 7, name: String = "Winter film raw.zip") = said(from, id = "w$id") { copy(media = listOf(ChatMedia(id, ChatMedia.Kind.File, "/x/$id", name = name, bytes = 340L shl 20, waiting = waiting, source = id))) }
+    private fun kept(id: String, kind: ChatMedia.Kind, bytes: Long, chat: String) {
+        val file = java.io.File(person.graph.context.cacheDir, "chat/$id/$id.bin").apply { parentFile!!.mkdirs() }
+        java.io.RandomAccessFile(file, "rw").use { it.setLength(bytes) }
+        val before = ChatMedia("local-$id", kind, android.net.Uri.fromFile(file).toString(), name = "$id.bin", bytes = bytes)
+        val shelf = person.graph.shelf
+        shelf.sent(listOf(shelf.adopt(before, chat)), listOf(before.copy(id = id, address = "/x/$id", source = id)), isStillGoing = false)
+    }
+    @Test fun `films on their way`() { load(messages = listOf(film("a", 40), film("b", 100), film("c", -1, from = 2)), files = limits); room("chat-waiting"); rule.onNodeWithText("40%").assertExists(); rule.onAllNodesWithText("Cancel").assertCountEquals(1); rule.onNodeWithText("Getting ready").assertExists(); rule.onNodeWithText("Could not be prepared").assertExists() }
+    @Test fun `files on their way and not here yet`() {
+        val here = paper("here", name = "Menu.pdf")
+        load(messages = listOf(paper("a", 40), paper("b", 100), paper("c", -1, from = 2), paper("d", 62, from = 2), paper("e", from = 2), here, film("f", from = 3)), files = limits)
+        kept("here", ChatMedia.Kind.File, 4L shl 20, "t")
+        room("chat-files"); rule.onAllNodesWithText("On its way • 340.0 MB").assertCountEquals(2); rule.onAllNodesWithText("Cancel").assertCountEquals(1)
+    }
+    @Test fun storage() {
+        load(files = limits)
+        kept("p", ChatMedia.Kind.Photo, 420L shl 20, "t"); kept("v", ChatMedia.Kind.Video, 1500L shl 20, "c"); kept("s", ChatMedia.Kind.Voice, 60L shl 20, "g"); kept("d", ChatMedia.Kind.File, 230L shl 20, "t")
+        picture("chat-storage") { ChatSheetBody("Storage", "Files of chats on this phone", Modifier.fillMaxSize()) { ChatStorageBody(person) } }
+        settle(); shot("chat-storage")
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp() }; settle(); shot("chat-storage-end")
+        rule.onNodeWithContentDescription("Clear the files of Cedar Test Cafe").performClick(); settle(); shot("chat-storage-clear")
+        rule.onNodeWithText("Clear the files of “Cedar Test Cafe”?").assertExists()
+        rule.onAllNodesWithText("Clear").onLast().performClick(); settle()
+        rule.onNodeWithContentDescription("Clear the files of Cedar Test Cafe").assertDoesNotExist()
+    }
+    @Test fun `storage with nothing in it`() { load(); picture("chat-storage-empty") { ChatSheetBody("Storage", "Files of chats on this phone", Modifier.fillMaxSize()) { ChatStorageBody(person) } }; settle(); shot("chat-storage-empty"); rule.onNodeWithText("No files on this phone yet").assertExists() }
 }

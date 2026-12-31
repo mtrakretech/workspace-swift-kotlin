@@ -115,7 +115,11 @@ class Downloads(private val context: Context, private val client: OkHttpClient) 
 
     /** Null when it worked, or what to tell the person. */
     suspend fun open(address: HttpUrl, name: String): String? {
-        val file = copy(address, name) ?: return "This file could not be opened."
+        return open(copy(address, name) ?: return "This file could not be opened.")
+    }
+
+    /** The same for a file that is on this phone already. */
+    fun open(file: File): String? {
         val show = Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(context, "${context.packageName}.files", file), typeOf(file.name))
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {

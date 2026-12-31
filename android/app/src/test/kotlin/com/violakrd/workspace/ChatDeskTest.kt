@@ -43,7 +43,7 @@ class ChatDeskTest {
         person = web.person(Account(7, "rona@example.com", "Rona Test", accountType = AccountType.SuperAdmin))
         person.graph.pages.clear()
     }
-    @After fun stop() { person.scope.cancel(); person.graph.pages.clear(); web.server.close() }
+    @After fun stop() { person.scope.cancel(); person.graph.outbox.leave(); person.graph.shelf.leave(); person.graph.pages.clear(); web.server.close() }
 
     private fun load() { desk.refresh(); until("the chats") { desk.isReady && desk.isKnown("t") } }
     private fun texts() = desk.messages("t").map { it.text }
@@ -206,5 +206,112 @@ class ChatDeskTest {
         person.scope.launch { desk.sync("t") }
         until("the message") { texts().last() == "m4" }
         assertEquals(emptyList<Any>(), desk.doing(desk.chat("t")!!))
+    }
+
+    // Big files
+
+    /** A server that takes parts in any order, and shows a big file before it is there. */
+    private inner class Parts {
+        val names = java.util.concurrent.ConcurrentHashMap<String, MutableSet<Int>>()
+        @Volatile var isOffline = false
+        @Volatile var ready = """{"message":${big(null)}}""" to 200
+        fun big(waiting: Int?) = """{"id":"new","seq":4,"from":7,"text":"Look","at":1798000004,"media":[{"id":"there","kind":"video","address":"/x/there","preview":"/x/there/p","bytes":${21L shl 20},"waiting":$waiting}]}"""
+        private fun answer(body: String, code: Int = 200) = mockwebserver3.MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
+        fun on() { web.first = { request ->
+            val path = request.url.encodedPath.removePrefix(base)
+            when {
+                path == "/upload" -> if (isOffline) answer("{}", 503) else {
+                    val text = request.body!!.toByteArray().toString(Charsets.ISO_8859_1)
+                    fun field(name: String) = Regex("name=\"$name\".*?\r\n\r\n(.*?)\r\n", RegexOption.DOT_MATCHES_ALL).find(text)!!.groupValues[1]
+                    names.getOrPut(field("upload")) { java.util.concurrent.ConcurrentHashMap.newKeySet() } += (field("offset").toLong() / ChatService.PART).toInt()
+                    answer("{}")
+                }
+                path.startsWith("/upload/") -> answer("""{"received":0,"parts":${names[path.substringAfterLast('/')].orEmpty().sorted()}}""")
+                path == "/t/messages" && request.method == "POST" -> answer("""{"message":${big(0)}}""")
+                path == "/t/messages/new/ready" -> answer(ready.first, ready.second)
+                path == "/t/messages/delete" -> answer("{}")
+                else -> null
+            }
+        } }
+    }
+    private fun newServer() = web.answer(
+        "GET $base", """{"chats":[{"id":"t","kind":"team","name":"Team","people":[{"id":7,"name":"Rona","standing":"owner"},{"id":2,"name":"Karo"}],"revision":3,"last":${message("m3", 3)}}],"people":[],"files":{"limits":{"photo":30,"video":1700,"voice":20,"music":1700,"file":1700},"phone":20}}""",
+    )
+    private fun film(bytes: Long = 21L shl 20): ChatMedia {
+        val file = File.createTempFile("film", ".mp4").also { java.io.RandomAccessFile(it, "rw").use { film -> film.setLength(bytes) } }
+        return ChatMedia("local", ChatMedia.Kind.Video, file.toURI().toString(), name = "film.mp4", bytes = bytes)
+    }
+    private fun films(message: ChatMessage) = web.asked.count { it.first == "POST $base/t/messages/${message.id}/ready" }
+    private fun shown() = desk.messages("t").last()
+
+    @Test fun `a big file is seen at once and then goes up`() {
+        newServer(); val parts = Parts().apply { on() }; load()
+        assertEquals(20, person.graph.shelf.limit)
+        desk.send(ChatMessage("new", 7, "Look", media = listOf(film())), "t")
+        assertEquals("a ring from the first moment", 0, desk.waiting(shown()))
+        until("the message") { shown().state == ChatMessage.State.Sent }
+        val sent = web.sent("POST $base/t/messages").single()["media"]!!.jsonArray[0].jsonObject
+        assertEquals("true", sent["waiting"]!!.jsonPrimitive.content); assertEquals("${21L shl 20}", sent["size"]!!.jsonPrimitive.content)
+        until("the whole file") { desk.waiting(shown()) == null }
+        assertEquals(setOf(0, 1, 2, 3), parts.names.values.single())
+        assertTrue("the sender's file is on the phone already", desk.isHere(shown().media.single()))
+        assertTrue(person.graph.outbox.ids.isEmpty())
+    }
+    @Test fun `while the server prepares it the ring is full, and a refusal is said`() {
+        newServer(); val parts = Parts().apply { on(); ready = """{"message":${big(100)},"working":true}""" to 202 }; load()
+        web.answer("GET $base/t/messages", page(4, whole = false))
+        desk.send(ChatMessage("new", 7, "Look", media = listOf(film())), "t")
+        until("all of it") { desk.waiting(shown()) == 100 && person.graph.outbox.ids.isEmpty() }
+        person.graph.shelf.leave(); desk.delete(setOf("new"), "t")
+        parts.ready = """{"message":"This video could not be prepared."}""" to 422
+        person.graph.shelf.enter(7)
+        desk.send(ChatMessage("new", 7, "Look", media = listOf(film())), "t")
+        until("the refusal") { desk.waiting(shown()) == -1 }
+    }
+    @Test fun `what was on its way goes on after the app was closed`() {
+        newServer(); val parts = Parts().apply { on(); isOffline = true }; load()
+        desk.send(ChatMessage("new", 7, "Look", media = listOf(film())), "t")
+        until("the message") { shown().state == ChatMessage.State.Sent }
+        until("it is written down") { runCatching { "\"isPlaced\":true" in person.graph.context.noBackupFilesDir.resolve("chat-files/7/outbox.json").readText() }.getOrDefault(false) }
+        until("its copy") { person.graph.pages.read("chat-talk-t", ChatTalk.serializer())?.messages?.any { it.id == "new" } == true }
+        until("the list of files") { person.graph.context.noBackupFilesDir.resolve("chat-files/7/index.json").let { it.exists() && "there" in it.readText() } }
+        person.scope.cancel()
+        parts.isOffline = false
+        val before = web.sent("POST $base/t/messages").size
+        person = web.person(person.account)
+        until("the rest of it") { person.graph.outbox.ids.isEmpty() && parts.names.values.any { it.size == 4 } }
+        assertEquals("the message itself is not sent twice", before, web.sent("POST $base/t/messages").size)
+        assertTrue(films(ChatMessage("new")) >= 1)
+    }
+    @Test fun `taking it back stops it`() {
+        newServer(); val parts = Parts().apply { on(); isOffline = true }; load()
+        desk.send(ChatMessage("new", 7, "Look", media = listOf(film())), "t")
+        until("the message") { shown().state == ChatMessage.State.Sent }
+        desk.delete(setOf("new"), "t")
+        assertTrue(person.graph.outbox.ids.isEmpty()); assertEquals(0L, person.graph.shelf.usage.all)
+        until("the server hears it") { web.sent("POST $base/t/messages/delete").isNotEmpty() }
+        assertTrue(parts.names.isEmpty())
+        assertEquals(listOf("m1", "m2", "m3"), texts())
+    }
+    @Test fun `today's server gets a big file as before`() {
+        load()
+        web.answer("POST $base/upload", "{}")
+        web.answer("POST $base/t/messages", """{"message":${message("new", 4, from = 7, text = "")}}""")
+        desk.send(ChatMessage("new", 7, media = listOf(film())), "t")
+        assertNull(desk.waiting(shown()))
+        until("the message") { shown().state == ChatMessage.State.Sent }
+        assertEquals(4, web.asked.count { it.first == "POST $base/upload" })
+        assertNull(web.sent("POST $base/t/messages").single()["media"]!!.jsonArray[0].jsonObject["waiting"])
+        assertEquals("nobody is asked for parts", 0, web.asked.count { it.first.startsWith("GET $base/upload") })
+    }
+    @Test fun `a file that is too large is said, and the others go`() {
+        load()
+        val notices = mutableListOf<String>(); person.scope.launch { person.notices.collect { notices += it.text } }; until("the ear") { person.notices.subscriptionCount.value > 0 }
+        web.answer("POST $base/upload", "{}")
+        web.answer("POST $base/t/messages", """{"message":${message("new", 4, from = 7, text = "")}}""")
+        val small = File.createTempFile("photo", ".jpg").apply { writeBytes(ByteArray(10)) }
+        desk.send(ChatMessage("new", 7, media = listOf(ChatMedia("big", ChatMedia.Kind.Video, "file:///big.mp4", bytes = (300L shl 20) + 1), ChatMedia("small", ChatMedia.Kind.Photo, small.toURI().toString(), bytes = 10))), "t")
+        until("the words") { "The file is larger than 300 MB." in notices }
+        assertEquals(listOf("small"), shown().media.map { it.id })
     }
 }

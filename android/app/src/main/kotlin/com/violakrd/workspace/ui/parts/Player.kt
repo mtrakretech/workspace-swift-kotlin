@@ -34,6 +34,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.compose.PlayerSurface
@@ -45,15 +46,15 @@ import okhttp3.OkHttpClient
 
 /**
  * A film or a sound of our own site. It starts by itself, rests when the app is left, and ends with the screen.
- * One tap shows the keys, two at a side go ten seconds back or on.
+ * One tap shows the keys, two at a side go ten seconds back or on. [onLost] hears that the server did not give it.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun Player(address: String, client: OkHttpClient, isFilm: Boolean, name: String, onKeys: (Boolean) -> Unit = {}, onOutside: () -> Unit) {
+fun Player(address: String, client: OkHttpClient, isFilm: Boolean, name: String, onKeys: (Boolean) -> Unit = {}, source: DataSource.Factory? = null, onLost: (() -> Unit)? = null, onOutside: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val player = remember(address) {
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(MediaFiles.of(context, client)))
+        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(source ?: MediaFiles.of(context, client)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(if (isFilm) C.AUDIO_CONTENT_TYPE_MOVIE else C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true).build().apply { setMediaItem(MediaItem.fromUri(address)); playWhenReady = true; prepare() }
     }
@@ -76,7 +77,7 @@ fun Player(address: String, client: OkHttpClient, isFilm: Boolean, name: String,
                 isWaiting = state == Player.STATE_BUFFERING; length = player.duration.coerceAtLeast(0)
                 if (state == Player.STATE_ENDED) { at.longValue = length; showsControls = true }
             }
-            override fun onPlayerError(error: PlaybackException) { failed = true }
+            override fun onPlayerError(error: PlaybackException) { if (onLost != null && error.isLost) onLost() else failed = true }
             override fun onVideoSizeChanged(size: VideoSize) { if (size.width > 0 && size.height > 0) shape = size.width * size.pixelWidthHeightRatio / size.height }
         }
         player.addListener(listener)
@@ -159,3 +160,6 @@ fun CannotShow(words: String, onOutside: () -> Unit) = Column(Modifier.padding(3
     Text(words, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     MainButton("Open in another app", onClick = onOutside)
 }
+
+/** The connection or the server failed, and not the file. */
+internal val PlaybackException.isLost: Boolean get() = errorCode in 2000..2999

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonTransformingSerializer
 import kotlinx.serialization.json.buildJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
 import java.time.LocalDate
@@ -101,12 +102,13 @@ public data class ChatTalk(
     public fun adding(message: ChatMessage): ChatTalk = copy(messages = messages + message)
     public fun without(ids: Set<String>): ChatTalk = copy(messages = messages.filter { it.id !in ids })
 
-    /** What the phone keeps for the next start: the newest ones. Whatever was on its way has to be sent again by hand. */
-    public val kept: ChatTalk get() = copy(
+    public val kept: ChatTalk get() = keeping(emptySet())
+    /** What the phone keeps for the next start: the newest ones. Those in [outgoing] go on by themselves, anything else that was on its way has to be sent again by hand. */
+    public fun keeping(outgoing: Set<String>): ChatTalk = copy(
         hasMore = hasMore || messages.size > KEPT,
         messages = messages.takeLast(KEPT).map { one ->
             one.copy(
-                state = if (one.state == ChatMessage.State.Sending) ChatMessage.State.Failed else one.state,
+                state = if (one.state == ChatMessage.State.Sending && one.id !in outgoing) ChatMessage.State.Failed else one.state,
                 media = one.media.map { file -> file.there?.let { file.copy(address = it.address, preview = it.preview, there = null) } ?: file },
             )
         },
@@ -147,7 +149,7 @@ internal object KnownChats : JsonTransformingSerializer<List<Chat>>(kotlinx.seri
 }
 
 @Serializable
-public data class ChatList(@Serializable(with = KnownChats::class) val chats: List<Chat> = emptyList(), val people: List<ChatPerson> = emptyList()) {
+public data class ChatList(@Serializable(with = KnownChats::class) val chats: List<Chat> = emptyList(), val people: List<ChatPerson> = emptyList(), /** Nothing from an older server. */ val files: ChatFilesRule? = null) {
     /** The files of the server keep their names, so they can be sent on. */
     internal fun known(): ChatList = copy(chats = chats.map { it.copy(last = it.last?.sent(), pinned = it.pinned.map(ChatMessage::sent)) })
 }
@@ -233,14 +235,21 @@ public class ChatService(private val http: WorkspaceHttp) {
     }
 
     /** One part of a file. The same part may be sent again. */
-    public suspend fun sendPart(upload: String, offset: Long, size: Long, part: ByteArray, count: Int = part.size) {
+    public suspend fun sendPart(upload: String, offset: Long, size: Long, part: ByteArray): Unit = sendPart(upload, offset, size, part.toRequestBody("application/octet-stream".toMediaType()))
+    internal suspend fun sendPart(upload: String, offset: Long, size: Long, part: RequestBody) {
         http.write("POST", "workspace/chats/upload", MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("upload", upload).addFormDataPart("offset", "$offset").addFormDataPart("size", "$size")
-            .addFormDataPart("file", "part", part.toRequestBody("application/octet-stream".toMediaType(), 0, count)).build())
+            .addFormDataPart("file", "part", part).build())
     }
+    /** What the server has of a file that is on its way. */
+    public suspend fun uploaded(upload: String): ChatUploaded = http.get("workspace/chats/upload/$upload", ChatUploaded.serializer())
     /** The message as the server has it now. */
-    public suspend fun send(message: ChatMessage, uploads: Map<String, String>, chat: String): ChatMessage {
-        val answer = http.post("workspace/chats/$chat/messages", message.body(uploads))
+    public suspend fun send(message: ChatMessage, uploads: Map<String, String>, chat: String): ChatMessage = message(http.post("workspace/chats/$chat/messages", message.body(uploads)))
+    /** The message with a big file, before the file itself. */
+    internal suspend fun place(message: ChatMessage, upload: String, poster: String?, chat: String): ChatMessage = message(http.post("workspace/chats/$chat/messages", message.waitingBody(upload, poster)))
+    /** All of a big file is there. The server may need a while to prepare it: then it still waits in the answer. */
+    public suspend fun ready(message: String, chat: String): ChatMessage = message(http.post("workspace/chats/$chat/messages/$message/ready"))
+    private fun message(answer: JsonElement): ChatMessage {
         return runCatching { WorkspaceJson.decodeFromJsonElement(SentMessage.serializer(), answer) }.getOrNull()?.message?.sent() ?: throw WorkspaceError.Unreadable()
     }
     public suspend fun edit(message: String, text: String, chat: String) { patch("/$chat/messages/$message", texts("text" to text)) }
@@ -262,6 +271,10 @@ public class ChatService(private val http: WorkspaceHttp) {
     public suspend fun add(people: Collection<Int>, chat: String) { post("/$chat/people", "people" to JsonArray(people.map(::JsonPrimitive))) }
     public suspend fun remove(person: Int, chat: String) { http.delete("workspace/chats/$chat/people/$person") }
     public suspend fun set(person: Int, standing: ChatPerson.Standing, chat: String) { patch("/$chat/people/$person", texts("standing" to standing.word)) }
+
+    /** How many GB the phone of each person may keep. Only for a super admin. */
+    public suspend fun phones(): Map<Int, Int> = http.get("workspace/chats/storage", ChatPhones.serializer()).people.associate { it.id to it.gb }
+    public suspend fun setPhone(person: Int, gb: Int) { http.put("workspace/chats/storage/$person", JsonObject(mapOf("gb" to JsonPrimitive(gb)))) }
 
     private suspend fun patch(path: String, body: JsonObject) { http.write("PATCH", "workspace/chats$path", body.asBody()) }
 

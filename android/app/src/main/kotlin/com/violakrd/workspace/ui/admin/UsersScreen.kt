@@ -114,11 +114,22 @@ private fun UserForm(start: UserDraft, page: UsersPage, person: SignedIn, onSave
     val clientRole = page.roles.firstOrNull { it.slug == "client" }?.id
     val people = remember { Remote(person) { admin.fingerprintPeople() } }
     val ads = remember { Remote(person) { start.id?.let { admin.adPages(it) } ?: AdPages() } }
+    // Missing on an older server, and for people who are in no chat.
+    var before by remember { mutableStateOf<Int?>(null) }
+    var phone by remember { mutableStateOf<PhoneLimit?>(null) }
+    LaunchedEffect(Unit) { if (start.id != null && person.access.isAdmin) try { before = person.workspace.chats.phones()[start.id]; phone = before?.let(::PhoneLimit) } catch (_: java.io.IOException) {} }
     val doing = rememberDoing(person)
     LaunchedEffect(Unit) { people.refresh(); if (start.id != null) ads.refresh() }
     val pick = rememberSmallPicture(person) { file, address -> draft = draft.copy(photo = file); photo = address }
-    FormSheet(if (user == null) "New account" else "Edit account", if (user == null) "Create" else "Update", { draft.problem(clientRole) }, person, if (user == null) "The account is made." else "The account is saved.", { admin.save(draft); onSaved() }, onClose) {
+    FormSheet(if (user == null) "New account" else "Edit account", if (user == null) "Create" else "Update", { draft.problem(clientRole) ?: phone?.problem }, person, if (user == null) "The account is made." else "The account is saved.", {
+        admin.save(draft)
+        val gb = phone?.gb
+        val id = start.id
+        if (id != null && gb != null && gb != before) { person.workspace.chats.setPhone(id, gb); before = gb }
+        onSaved()
+    }, onClose) {
         UserFields(draft, page, user, people.value, people.error, photo, pick) { draft = it }
+        phone?.let { PhonePart(it) { new -> phone = new } }
         if (user != null) ads.value?.let { known -> AdPagesPart(known, doing.isBusy) { doing("Meta Ads Pages saved.") { admin.saveAdPages(user.id, it) } } }
         if (user != null && ads.value == null && ads.error != null) Group("Meta Ads Pages") { Wrong(ads.error); ButtonRow("Meta Ads Pages", "Try again") { ads.refresh() } }
         if (user != null && !user.isSuperAdmin) QuietButton("Delete account", Modifier.fillMaxWidth(), Icons.Trash, Viola.late) { onDelete(user) }
@@ -180,4 +191,20 @@ internal fun AdPagesPart(known: AdPages, busy: Boolean, onSave: (Set<String>) ->
         }
         if (pages.isNotEmpty()) Box(Modifier.padding(8.dp)) { SmallButton(if (busy) "Saving…" else "Save ${many(chosen.size, "page")}", Icons.Check) { if (!busy) onSave(chosen) } }
     }
+}
+
+/** How many GB of the chats a phone may keep: one of a few, or a number of one's own. */
+internal data class PhoneLimit(val choice: Int, val own: String = "") {
+    constructor(gb: Int) : this(if (gb in choices) gb else OWN, if (gb in choices) "" else "$gb")
+    val gb: Int? get() = if (choice != OWN) choice else own.toIntOrNull()?.takeIf { it in 1..1000 }
+    val problem: String? get() = if (gb == null) "Write a number from 1 to 1000." else null
+
+    companion object { const val OWN = -1; val choices = listOf(5, 20, 50, 100) }
+}
+
+@Composable
+internal fun PhonePart(limit: PhoneLimit, onChange: (PhoneLimit) -> Unit) = Group("Chat storage on phone") {
+    ChoiceRow("Phone may keep", PhoneLimit.choices.map { Option(it, "$it GB", isPlain = true) } + Option(PhoneLimit.OWN, "Own number", isPlain = true), setOf(limit.choice)) { picked -> picked.firstOrNull()?.let { onChange(limit.copy(choice = it)) } }
+    if (limit.choice == PhoneLimit.OWN) Field("GB", limit.own, { onChange(limit.copy(own = it.filter(Char::isDigit).take(4))) }, Pad, problem = if (limit.own.isEmpty()) null else limit.problem, keyboard = KeyboardType.Number)
+    Hint("How much of the chats’ photos, videos and files this person’s phone keeps. The oldest go first.", Modifier.padding(bottom = 6.dp))
 }

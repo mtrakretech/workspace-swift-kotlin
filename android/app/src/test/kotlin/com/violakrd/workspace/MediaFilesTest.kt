@@ -26,5 +26,4 @@ class MediaFilesTest {
         return ByteArray(3).also { source.read(it, 0, 3); source.close() }
     }
     @Test fun `a film of this phone can be read`() = assertArrayEquals(byteArrayOf(1, 2, 3), read(MediaFiles.of(context, OkHttpClient())))
-    @Test fun `a sound of this phone can be read`() = assertArrayEquals(byteArrayOf(1, 2, 3), read(MediaFiles.kept(context, OkHttpClient())))
 }

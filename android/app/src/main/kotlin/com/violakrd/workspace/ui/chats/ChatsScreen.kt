@@ -78,6 +78,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val focus = remember { FocusRequester() }
+    var isStorage by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(ChatTab.Team) }
     // The cards follow the lit title a moment later: they fade where they are, and the new ones come up from below.
     var shownTab by remember { mutableStateOf(tab) }
@@ -140,6 +141,7 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                         DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(22.dp), containerColor = ChatLook.cards[0]) {
                             if (!isClient) MenuItem("New group", Icons.AddPerson) { menu = false; isNew = true }
                             MenuItem("Manage", Icons.Check) { menu = false; open = null; navigator.isChoosingChats = true }
+                            MenuItem("Storage", Icons.Drive) { menu = false; isStorage = true }
                         }
                     }
                 }
@@ -208,6 +210,8 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
     leaving?.let { gone ->
         Question(if (gone.size == 1) "Leave this chat?" else "Leave ${gone.size} chats?", { Text("It goes away from your list.", color = ChatLook.soft) }, "Leave and delete", isDanger = true, onNo = { leaving = null }) { leaving = null; desk.leave(gone); stop() }
     }
+    if (isStorage) ChatStorageSheet(person) { isStorage = false }
+    TroubleQuestion(desk)
     if (isNew) NewGroupSheet(person, { isNew = false }) { id -> scope.launch { navigator.chat(id) } }
 }
 
