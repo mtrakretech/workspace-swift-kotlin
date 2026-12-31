@@ -10,6 +10,8 @@ enum News {
     static let lines: [(icon: String, title: String, words: String)] = [
         ("bubble.left.and.bubble.right", "Chats", "The team in one chat, and a group for every client."),
         ("plus", "More than words", "Send photos, videos, files, voice messages, places and checklists."),
+        ("at", "Call somebody by name", "Write @ and choose a name. It rings for them, also in a muted chat."),
+        ("magnifyingglass", "Search in messages", "The search in Chats finds words in all your chats."),
         ("sparkles", "Viola AI is in Chats", "Find it at the top of your chats, with a cleaner look."),
         ("bolt", "Faster", "Pages open sooner and scroll more smoothly.")
     ]
