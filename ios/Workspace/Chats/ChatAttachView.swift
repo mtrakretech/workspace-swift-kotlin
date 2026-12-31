@@ -362,7 +362,6 @@ struct PersonRow: View {
                 Text(ChatWords.presence(one)).font(.note).foregroundStyle(one.isOnline ? Look.cream : ChatLook.soft)
             }
             Spacer(minLength: 0)
-            if let tag = one.tag ?? (one.isClient ? "Client" : one.standing == .admin ? "Admin" : nil) { Text(tag).font(.note).foregroundStyle(one.standing == .member ? ChatLook.soft : Look.cream) }
         }.padding(.horizontal, 16).frame(height: 60).contentShape(.rect)
     }
 }

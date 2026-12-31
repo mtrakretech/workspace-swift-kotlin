@@ -314,6 +314,7 @@ struct ChatRoomView: View {
                 one.forwardedFrom = one.forwardedFrom ?? one.writer(in: chat)
                 return one
             })
+        ChatTap.play()
         withAnimation(.snappy) { chosen = nil }
         if chats.count == 1, let only = chats.first {
             desk.parcels[only] = parcel

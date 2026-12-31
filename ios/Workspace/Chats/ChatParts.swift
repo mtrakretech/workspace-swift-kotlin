@@ -226,6 +226,8 @@ struct ChatFace: View {
         let ground = Circle()
         ZStack {
             switch chat.kind {
+            case _ where chat.hasOwnPhoto:
+                ChatPicture(address: chat.photo ?? "", side: size * 3).clipShape(ground)
             case .team:
                 ground.fill(Look.cream)
                 ViolaLogo().fill(Look.onCream).frame(width: size * 0.5, height: size * 0.42)
@@ -233,17 +235,18 @@ struct ChatFace: View {
                 ground.fill(.white.opacity(0.15))
                 Logo(address: chat.photo, name: chat.name, size: size * 0.62)
             case .group:
-                if chat.photo != nil {
-                    ChatPicture(address: chat.photo ?? "", side: size * 3).clipShape(ground)
-                } else {
-                    let color = ChatLook.name(chat.id.utf8.reduce(0) { $0 + Int($1) })
-                    ground.fill(LinearGradient(colors: [color, color.mix(with: .black, by: 0.4)], startPoint: .top, endPoint: .bottom))
-                    Text(chat.name.initials).font(.viola(size * 0.36, .semibold)).foregroundStyle(.white)
-                }
+                let color = ChatLook.name(chat.id.utf8.reduce(0) { $0 + Int($1) })
+                ground.fill(LinearGradient(colors: [color, color.mix(with: .black, by: 0.4)], startPoint: .top, endPoint: .bottom))
+                Text(chat.name.initials).font(.viola(size * 0.36, .semibold)).foregroundStyle(.white)
             }
         }
         .frame(width: size, height: size).accessibilityHidden(true)
     }
+}
+
+/// The light tap when a chat opens and when something goes out. It also comes when the page closes in the same moment.
+@MainActor enum ChatTap {
+    static func play() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
 }
 
 /// A picture of a chat, from the server or from this phone while it is on its way. It fills its place.

@@ -120,6 +120,7 @@ struct ChatsView: View {
             ForEach(found) { one in
                 if let chat = desk.chat(one.chat) {
                     Button {
+                        ChatTap.play()
                         navigator.chatMessage = one.id
                         navigator.open(.chat(id: one.chat))
                     } label: { FoundRow(one: one.message, words: one.excerpt(foundFor), chat: chat, me: desk.me) }
@@ -183,6 +184,7 @@ struct ChatsView: View {
 
     private var assistant: some View {
         Button {
+            ChatTap.play()
             navigator.open(.violaAI)
         } label: {
             HStack(spacing: 8) { ViolaFace().fill(Look.cream).frame(width: 20, height: 20); Text("Viola AI").font(.viola(16, .semibold)).foregroundStyle(.white) }.padding(.horizontal, 16).frame(height: ChatLook.key).contentShape(.capsule)
@@ -194,7 +196,7 @@ struct ChatsView: View {
 
     private func row(_ chat: Chat, at place: Int, of all: Int, hasPins: Bool) -> some View {
         Button {
-            if isEditing { if chosen.remove(chat.id) == nil { chosen.insert(chat.id) } } else { navigator.open(.chat(id: chat.id)) }
+            if isEditing { if chosen.remove(chat.id) == nil { chosen.insert(chat.id) } } else { ChatTap.play(); navigator.open(.chat(id: chat.id)) }
         } label: {
             ChatCard(chat: chat, me: desk.me, place: place, isLast: place == all - 1, under: isApart ? 96 : 0, isChosen: isEditing ? chosen.contains(chat.id) : nil)
         }

@@ -6,6 +6,15 @@ struct ChatsTests {
     private func at(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
     private func message(_ id: String, _ from: Int?, _ time: String) -> ChatMessage { ChatMessage(id: id, from: from, text: id, at: at(time)) }
 
+    /// A client's logo is never cut by a circle, a picture that was chosen fills it.
+    @Test func aChosenPictureIsNotTheLogo() {
+        var chat = Chat(id: "a", kind: .client, name: "Test Cafe", people: [])
+        #expect(!chat.hasOwnPhoto)
+        chat.photo = "https://workspace.example/storage/clients/logo.png"
+        #expect(!chat.hasOwnPhoto)
+        for own in ["https://workspace.example/clients-calendar/workspace/chats/a/photo?v=1", "file:///tmp/a.jpg"] { chat.photo = own; #expect(chat.hasOwnPhoto) }
+    }
+
     @Test func messagesOfOnePersonStandTogether() {
         let lines = ChatLine.lines([
             message("a", 1, "2026-12-30T09:00:00Z"), message("b", 1, "2026-12-30T09:02:00Z"), message("c", 2, "2026-12-30T09:03:00Z"),

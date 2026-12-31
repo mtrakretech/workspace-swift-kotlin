@@ -44,7 +44,7 @@ struct ChatComposer: View {
                     if recorder.isOn {
                         recording
                     } else {
-                        if chat.may(.sendMedia, desk.me) { GlassCircle(title: "Attach", icon: "plus", size: Self.side) { isWriting = false; isEmoji = false; isAttaching = true } }
+                        if chat.may(.sendMedia, desk.me) { GlassCircle(title: "Attach", icon: "plus", size: Self.side) { ChatTap.play(); isWriting = false; isEmoji = false; isAttaching = true } }
                         field
                     }
                     if canSend, !recorder.isOn {
@@ -65,7 +65,7 @@ struct ChatComposer: View {
         .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: isHint).animation(.snappy(duration: 0.22), value: called.map(\.id))
         .onChange(of: draft.calls) { isEmoji = false; isWriting = true }
         .onChange(of: isWriting) { if isWriting { isEmoji = false } }
-        .appSheet(isPresented: $isAttaching) { ChatAttachView(chat: chat) { send($0) } }
+        .appSheet(isPresented: $isAttaching) { ChatAttachView(chat: chat) { ChatTap.play(); send($0) } }
         .confirmationDialog("Forward", isPresented: $isParcel) {
             Button(parcel?.hidesNames == true ? "Show the sender's name" : "Hide the sender's name") { desk.parcels[chat.id]?.hidesNames.toggle() }
             Button("Do not forward", role: .destructive) { withAnimation(.snappy) { desk.parcels[chat.id] = nil } }
@@ -141,6 +141,7 @@ struct ChatComposer: View {
             if words != one.text { desk.rewrite(one.id, words, in: chat.id) }
             return draft.letGo()
         }
+        ChatTap.play()
         if !words.isEmpty { send(ChatMessage(from: desk.me, text: words)) }
         draft.text = ""
         if let parcel { withAnimation(.snappy) { desk.send(parcel, from: { $0.forwardedFrom ?? "" }, in: chat.id) } }

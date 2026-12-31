@@ -63,6 +63,9 @@ public struct Chat: Codable, Sendable, Hashable, Identifiable {
 
     public func person(_ id: Int) -> ChatPerson? { people.first { $0.id == id } }
 
+    /// A picture that was chosen for this chat fills its circle. A client's logo stands whole inside it.
+    public var hasOwnPhoto: Bool { photo.map { $0.hasPrefix("file:") || $0.contains("/workspace/chats/") } ?? false }
+
     public enum Right: Sendable { case send, sendMedia, add, pin, changeInfo, manage }
     /// The one who made the group and its administrators may do everything in it.
     public func may(_ right: Right, _ me: Int) -> Bool {

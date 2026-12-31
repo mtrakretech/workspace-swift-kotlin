@@ -208,8 +208,7 @@ struct ChatEditView: View {
             Section {
                 VStack(spacing: 10) {
                     ChatFace(chat: shown, size: 104)
-                    // The team and the clients keep their own logos.
-                    if chat.kind == .group { PhotosPicker(selection: $picked, matching: .images) { Text(photo == nil ? "Set Photo" : "Change Photo").font(.text).foregroundStyle(Look.cream) } }
+                    PhotosPicker(selection: $picked, matching: .images) { Text(photo == nil ? "Set Photo" : "Change Photo").font(.text).foregroundStyle(Look.cream) }
                 }.frame(maxWidth: .infinity)
             }.listRowBackground(Color.clear)
             Section {
