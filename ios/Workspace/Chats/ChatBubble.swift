@@ -269,33 +269,14 @@ struct VoiceRow: View {
     var player: ChatPlayer
 
     var body: some View {
-        let isOn = player.playing == media.id, part = isOn ? player.part : 0
+        let isOn = player.playing == media.id
         HStack(spacing: 11) {
-            Button {
-                player.press(media)
-            } label: {
-                Image(systemName: isOn && !player.isPaused ? "pause.fill" : "play.fill").font(.system(size: 18)).foregroundStyle(Look.onCream).contentTransition(.symbolEffect(.replace))
-                    .frame(width: 46, height: 46).background(Look.cream, in: .circle)
-            }
-            .buttonStyle(.press).accessibilityLabel(isOn && !player.isPaused ? "Pause" : "Play the voice message")
+            Button { player.press(media) } label: { SoundKey(player: player, isOn: isOn) }.buttonStyle(.press).accessibilityLabel(isOn && !player.isPaused ? "Pause" : "Play the voice message")
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .bottom, spacing: 2) {
-                    ForEach(Array(media.wave.enumerated()), id: \.offset) { place, level in
-                        Capsule().fill(.white.opacity(Double(place) / Double(max(1, media.wave.count)) < part ? 1 : 0.38)).frame(width: 2.4, height: 3 + CGFloat(level) * 0.19)
-                    }
-                }
-                .frame(height: 23, alignment: .bottom).contentShape(.rect)
-                .gesture(SpatialTapGesture().onEnded { tap in if isOn { player.seek(tap.location.x / (CGFloat(media.wave.count) * 4.4)) } })
+                SoundWave(media: media, player: player)
                 HStack(spacing: 8) {
-                    Text(ChatWords.length(isOn ? (media.seconds ?? 0) * part : media.seconds ?? 0)).font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
-                    if isOn {
-                        let rate = player.rate.formatted(.number.locale(Locale(identifier: "en")))
-                        Button { player.nextRate() } label: {
-                            Text(rate + "×").font(.viola(12, .semibold, .caption1)).monospacedDigit().foregroundStyle(Look.cream).padding(.horizontal, 9).frame(height: 20).background(Look.cream.opacity(0.18), in: .capsule)
-                                .padding(.vertical, 10).padding(.horizontal, 6).contentShape(.rect)
-                        }
-                        .buttonStyle(.plain).padding(.vertical, -10).padding(.horizontal, -6).accessibilityLabel("Speed \(rate)").transition(.scale(scale: 0.6).combined(with: .opacity))
-                    }
+                    Text(ChatWords.length(isOn ? (media.seconds ?? player.length) * player.part : media.seconds ?? 0)).font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
+                    if isOn { SpeedKey(player: player).transition(.scale(scale: 0.6).combined(with: .opacity)) }
                 }
                 .animation(.snappy(duration: 0.2), value: isOn)
             }
@@ -310,21 +291,28 @@ struct FileRow: View {
     var open: () -> Void
 
     var body: some View {
-        let isOn = player?.playing == media.id && player?.isPaused == false
-        Button {
-            if media.kind == .music, let player { player.press(media) } else { open() }
-        } label: {
-            HStack(spacing: 11) {
-                Image(systemName: media.kind == .music ? (isOn ? "pause.fill" : "play.fill") : "arrow.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Look.onCream)
-                    .frame(width: 46, height: 46).background(Look.cream, in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(media.name.sided).font(.strong).foregroundStyle(Look.cream).lineLimit(1).truncationMode(.middle).frame(maxWidth: 190, alignment: .leading)
+        let song = media.kind == .music ? player : nil, isOn = song?.playing == media.id
+        HStack(spacing: 11) {
+            Button {
+                if let song { song.press(media) } else { open() }
+            } label: {
+                if let song { SoundKey(player: song, isOn: isOn) } else {
+                    Image(systemName: "arrow.down").font(.system(size: 18, weight: .semibold)).foregroundStyle(Look.onCream).frame(width: 46, height: 46).background(Look.cream, in: .circle)
+                }
+            }
+            .buttonStyle(.press).accessibilityHidden(song == nil).accessibilityLabel(isOn && song?.isPaused == false ? "Pause" : "Play")
+            VStack(alignment: .leading, spacing: isOn ? 0 : 2) {
+                Text(media.name.sided).font(.strong).foregroundStyle(Look.cream).lineLimit(1).truncationMode(.middle).frame(maxWidth: 190, alignment: .leading)
+                if let song, isOn {
+                    SoundTrack(media: media, player: song)
+                    Text("\(ChatWords.length(song.length * song.part)) of \(ChatWords.length(song.length))").font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
+                } else {
                     Text(ChatWords.size(media.bytes)).font(.note).foregroundStyle(ChatLook.soft)
                 }
             }
-            .contentShape(.rect)
+            .contentShape(.rect).onTapGesture { if isOn { return }; if let song { song.press(media) } else { open() } }.accessibilityAddTraits(song == nil ? .isButton : [])
         }
-        .buttonStyle(.plain)
+        .animation(.snappy(duration: 0.25), value: isOn)
     }
 }
 

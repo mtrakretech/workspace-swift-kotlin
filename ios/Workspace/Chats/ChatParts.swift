@@ -1,4 +1,4 @@
-import AVKit
+import AVFoundation
 import MapKit
 import Observation
 import QuickLook
@@ -59,9 +59,10 @@ extension View {
 
 /// The head of a conversation: one piece of glass from the upper edge. What is said passes behind it.
 struct ChatHead<Content: View>: View {
+    static var gap: CGFloat { 10 }
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(spacing: 10) { content }
+        VStack(spacing: Self.gap) { content }
             .padding(.horizontal, 16).padding(.top, 2).padding(.bottom, 12)
             .background {
                 Color.clear.glassEffect(ChatLook.glass, in: UnevenRoundedRectangle(bottomLeadingRadius: ChatLook.round, bottomTrailingRadius: ChatLook.round, style: .continuous)).ignoresSafeArea(edges: .top)
@@ -173,10 +174,8 @@ struct ChatKey: View {
 /// Opens what was sent, from a message and from the page of the group alike.
 @Observable
 final class ChatOpener {
-    struct Viewed: Identifiable { let id = UUID(); var pictures: [PictureViewer.Picture]; var place: Int }
-    struct Film: Identifiable { let id = UUID(); var player: AVPlayer }
+    struct Viewed: Identifiable { let id = UUID(); var pictures: [PictureViewer.Picture]; var place: Int; var about: [PictureViewer.About?] }
     var viewed: Viewed?
-    var film: Film?
     var previewed: URL?
 
     func open(_ media: ChatMedia, among all: [ChatMedia], person: SignedIn, player: ChatPlayer) {
@@ -185,15 +184,19 @@ final class ChatOpener {
             case .photo:
                 // The page opens at once, and each picture comes into its own place. Those of this phone are read side by side.
                 let photos = all.filter { $0.kind == .photo }, loads = photos.map { one in ChatPicture.isHere(one.address) ? Task { await ChatPicture.load(one.address, side: 2200) } : nil }
-                var pictures: [PictureViewer.Picture] = [], place = 0
+                var pictures: [PictureViewer.Picture] = [], about: [PictureViewer.About?] = [], place = 0
                 for (one, load) in zip(photos, loads) {
                     var shown = PictureViewer.Picture.address(one.address)
                     if let load { guard let picture = await load.value else { continue }; shown = .image(picture) }
                     if one.id == media.id { place = pictures.count }
                     pictures.append(shown)
+                    about.append(person.chats.sender(of: one).map { PictureViewer.About(name: $0.name, words: ChatWords.moment($0.at)) })
                 }
-                if pictures.isEmpty { person.tell("This picture could not be opened.", isProblem: true) } else { viewed = Viewed(pictures: pictures, place: place) }
-            case .video: if let url = person.workspace.http.resolve(media.address) ?? URL(string: media.address) { film = Film(player: AVPlayer(playerItem: AVPlayerItem(asset: url.isFileURL ? AVURLAsset(url: url) : StoryPlayer.asset(url)))) }
+                if pictures.isEmpty { person.tell("This picture could not be opened.", isProblem: true) } else { viewed = Viewed(pictures: pictures, place: place, about: about) }
+            case .video: if let url = person.workspace.http.resolve(media.address) ?? URL(string: media.address) {
+                let about = person.chats.sender(of: media)
+                FilmRoom.show(url.isFileURL ? AVURLAsset(url: url) : StoryPlayer.asset(url), title: about?.name ?? "", words: about.map { ChatWords.moment($0.at) } ?? "") { person.tell("This video could not be played.", isProblem: true) }
+            }
             case .voice, .music: player.press(media)
             case .file:
                 if let url = URL(string: media.address), url.isFileURL { previewed = url; return }
@@ -208,12 +211,7 @@ struct ChatOpening: ViewModifier {
     @Bindable var opener: ChatOpener
     func body(content: Content) -> some View {
         content
-            .appCover(item: $opener.viewed) { PictureViewer(pictures: $0.pictures, shown: $0.place) }
-            .appCover(item: $opener.film) { one in
-                VideoPlayer(player: one.player).ignoresSafeArea().onAppear { one.player.play() }.onDisappear { one.player.pause() }
-                    .overlay(alignment: .topTrailing) { GlassCircle(title: "Close", icon: "xmark") { opener.film = nil }.padding(18) }
-                    .background { Color.black.ignoresSafeArea() }.swipesBack { opener.film = nil }
-            }
+            .appCover(item: $opener.viewed) { PictureViewer(pictures: $0.pictures, shown: $0.place, about: $0.about) }
             .quickLookPreview($opener.previewed)
     }
 }
@@ -419,6 +417,8 @@ struct SidePull: UIGestureRecognizerRepresentable {
             if speed.x > 0, pan.location(in: nil).x - pan.translation(in: nil).x < 32 { return false }
             return abs(speed.x) > abs(speed.y) * 1.6 && (!isLeftOnly || speed.x < 0)
         }
+        /// A finger on a wave moves the sound.
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool { other.name == SeekPull.name }
     }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Helper { Helper() }
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {

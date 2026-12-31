@@ -340,15 +340,22 @@ public enum ChatWords {
         return String(format: isThisYear ? "%02d/%02d" : "%02d/%02d/%02d", parts.day ?? 0, parts.month ?? 0, (parts.year ?? 0) % 100)
     }
 
-    /// In the list of chats: "Today, 1:39 PM", "Yesterday", "Tuesday", then "December 20".
+    /// In the list of chats: "Today, 1:39 PM", "Yesterday, 1:39 PM", "Tuesday", then "December 20".
     public static func listed(_ date: Date, now: Date = .now) -> String {
         let calendar = ErbilTime.calendar
         switch calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0 {
         case 0: return "Today, \(time(date))"
-        case 1: return "Yesterday"
+        case 1: return "Yesterday, \(time(date))"
         case 2 ..< 7: return date.formatted(style().weekday(.wide))
         default: return day(date, now: now)
         }
+    }
+
+    /// A day and its hour: "Today at 1:39 PM", "Yesterday at 1:39 PM", "December 30 at 1:39 PM".
+    public static func moment(_ date: Date, now: Date = .now) -> String {
+        let calendar = ErbilTime.calendar
+        let isYesterday = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day == 1
+        return "\(isYesterday ? "Yesterday" : day(date, now: now)) at \(time(date))"
     }
 
     /// Between the messages: "Today", "December 30".

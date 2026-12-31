@@ -29,6 +29,36 @@ struct ChatTalkTests {
         #expect(try JSONDecoder().decode(ChatTalk.self, from: Data(#"{"messages":[],"quotes":{},"revision":1,"hasMore":false}"#.utf8)).faces(besides: 1).isEmpty)
     }
 
+    @Test func whoHasReadAMessageIsKnownBeforeTheServerSaysWhen() throws {
+        var talk = ChatTalk()
+        talk.take(try page(answer([line("a", 1, from: 1), line("b", 2, from: 2), line("c", 3, from: 1)], seen: #""a":{"3":1798000100}"#, places: #"{"person":3,"message":"c"},{"person":4,"message":"a"},{"person":2,"message":"b"}"#)))
+        // Newest first where the time is known, then the others. Neither the reader nor the writer is in it.
+        #expect(talk.seen("a", me: 1) == [ChatSeen(person: 3, at: Date(timeIntervalSince1970: 1_798_000_100)), ChatSeen(person: 2), ChatSeen(person: 4)])
+        #expect(talk.seen("b", me: 1) == [ChatSeen(person: 3)])
+        #expect(talk.seen("c", me: 3).isEmpty && talk.seen("gone", me: 1).isEmpty)
+        // The answer about one message is put in the same order, and who asks is left out.
+        let told = try JSONDecoder().decode(ChatSeen.Answer.self, from: Data(#"{"seen":[{"person":3,"at":1798000100},{"person":1,"at":1798000200},{"person":4,"at":1798000300}]}"#.utf8))
+        #expect(told.all(besides: 1) == [ChatSeen(person: 4, at: Date(timeIntervalSince1970: 1_798_000_300)), ChatSeen(person: 3, at: Date(timeIntervalSince1970: 1_798_000_100))])
+    }
+
+    @Test func theCalendarKnowsItsDays() throws {
+        let days = try JSONDecoder().decode(ChatDay.Answer.self, from: Data(#"{"days":[{"day":"2026-12-02","message":"b","at":1764676800},{"day":"2026-12-01","message":"a","at":1764590400}]}"#.utf8)).all
+        #expect(days.map(\.message) == ["a", "b"])
+        #expect(days[0].day == ErbilTime.calendar.startOfDay(for: Date(timeIntervalSince1970: 1_764_590_400)))
+        // Without the server, the days that are on the phone.
+        var talk = ChatTalk()
+        talk.take(try page(answer([line("n", 1, from: nil), line("x", 2), line("y", 3), line("z", 90_000)])))
+        #expect(talk.days.map(\.message) == ["x", "z"])
+    }
+
+    @Test func voiceMessagesPlayOneAfterTheOther() throws {
+        var talk = ChatTalk()
+        func voice(_ id: String, _ kind: ChatMedia.Kind = .voice) -> ChatMessage { var one = ChatMessage(id: "m" + id, from: 2, text: ""); one.media = [ChatMedia(id: id, kind: kind, address: "/x")]; return one }
+        talk.messages = [voice("a"), ChatMessage(id: "words", from: 2, text: "Hello"), voice("b"), voice("song", .music), voice("c")]
+        #expect(talk.voice(after: "a")?.media.first?.id == "b" && talk.voice(after: "b")?.media.first?.id == "c")
+        #expect(talk.voice(after: "c") == nil && talk.voice(after: "song") == nil && talk.voice(after: "gone") == nil)
+    }
+
     @Test func aMessageOfTheServer() throws {
         let one = try #require(try page(answer([line("a", 7, #""reactions":[{"emoji":"👍","people":[1]}],"poll":{"question":"Q","options":[{"id":0,"text":"A","voters":[-5]}],"showsVoters":false,"allowsMany":false,"isChecklist":true},"spot":{"latitude":36.2,"longitude":44,"name":""},"media":[{"id":"f1","kind":"photo","address":"/x/files/f1","preview":"/x/files/f1/preview","name":"a.jpg","bytes":5,"width":10,"height":20,"seconds":null,"wave":[]}]"#)])).messages.first)
         #expect(one.seq == 7 && one.author == "Sara" && one.at == Date(timeIntervalSince1970: 1_798_000_007) && one.state == .sent)

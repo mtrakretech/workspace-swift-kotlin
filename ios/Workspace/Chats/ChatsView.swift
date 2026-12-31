@@ -160,8 +160,14 @@ struct ChatsView: View {
             }
             .padding(.horizontal, 18)
             if isSearch { ChatSearchField(words: Binding { words } set: { if isSearch { words = $0 } }, isTyping: isTyping).padding(.horizontal, 18).padding(.top, 12).transition(.move(edge: .top).combined(with: .opacity)) }
+            SoundBar(player: desk.player) { track in
+                guard let chat = track.chat else { return }
+                navigator.chatMessage = track.message
+                navigator.open(.chat(id: chat))
+            }.padding(.horizontal, 18).padding(.top, desk.player.track == nil ? 0 : 12)
             titles.padding(.top, 18)
         }
+        .animation(.snappy(duration: 0.3), value: desk.player.track == nil)
         .padding(.top, 2).padding(.bottom, 18)
         .background { LinearGradient(colors: [.black, ChatLook.dusk], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .top) }
     }

@@ -26,6 +26,30 @@ public struct ChatTalk: Codable, Sendable, Equatable {
         return faces
     }
 
+    /// Who has seen this message, as far as the phone knows: the last one first, then those whose time is not known here.
+    public func seen(_ id: String, me: Int) -> [ChatSeen] {
+        guard let place = messages.lastIndex(where: { $0.id == id }) else { return [] }
+        let one = messages[place], later = Set(messages[place...].map(\.id))
+        let there = Set((places ?? [:]).filter { later.contains($0.value) }.keys).union(one.seen.keys).subtracting([me, one.from].compactMap(\.self))
+        return there.map { ChatSeen(person: $0, at: one.seen[$0]) }.sorted()
+    }
+
+    /// The first message of every day that is on this phone.
+    public var days: [ChatDay] {
+        var days: [ChatDay] = []
+        for one in messages where !one.isNote && one.seq != nil {
+            let day = ErbilTime.calendar.startOfDay(for: one.at)
+            if days.last?.day != day { days.append(ChatDay(day: day, message: one.id)) }
+        }
+        return days
+    }
+
+    /// The voice message that comes after this one.
+    public func voice(after media: String) -> ChatMessage? {
+        guard let place = messages.firstIndex(where: { $0.media.contains { $0.id == media && $0.kind == .voice } }) else { return nil }
+        return messages[(place + 1)...].first { $0.media.contains { $0.kind == .voice } }
+    }
+
     public func message(_ id: String) -> ChatMessage? { messages.last { $0.id == id } ?? quotes[id] }
     /// Where the page before this one ends.
     public var oldest: Int? { messages.first { $0.seq != nil }?.seq }
@@ -69,6 +93,40 @@ public struct ChatTalk: Codable, Sendable, Equatable {
             }
         }
         return talk
+    }
+}
+
+/// Somebody who has seen a message, and when.
+public struct ChatSeen: Sendable, Hashable, Identifiable, Comparable {
+    public var person: Int, at: Date?
+    public var id: Int { person }
+    public init(person: Int, at: Date? = nil) { (self.person, self.at) = (person, at) }
+    /// The last one first. Whoever has no time stands at the end.
+    public static func < (one: ChatSeen, next: ChatSeen) -> Bool {
+        switch (one.at, next.at) {
+        case (let a?, let b?) where a != b: a > b
+        case (_?, nil): true
+        case (nil, _?): false
+        default: one.person < next.person
+        }
+    }
+
+    public struct Answer: Decodable, Sendable {
+        fileprivate struct Row: Decodable { var person: Int, at: Double }
+        fileprivate var seen: [Row]
+        public func all(besides me: Int) -> [ChatSeen] { seen.filter { $0.person != me }.map { ChatSeen(person: $0.person, at: Date(timeIntervalSince1970: $0.at)) }.sorted() }
+    }
+}
+
+/// A day on which something was written, and the first message of it.
+public struct ChatDay: Sendable, Hashable {
+    public var day: Date, message: String
+    public init(day: Date, message: String) { (self.day, self.message) = (day, message) }
+
+    public struct Answer: Decodable, Sendable {
+        fileprivate struct Row: Decodable { var message: String, at: Double }
+        fileprivate var days: [Row]
+        public var all: [ChatDay] { days.map { ChatDay(day: ErbilTime.calendar.startOfDay(for: Date(timeIntervalSince1970: $0.at)), message: $0.message) }.sorted { $0.day < $1.day } }
     }
 }
 
@@ -233,9 +291,20 @@ extension Workspace {
     public func keptTalk(_ chat: String) -> ChatTalk? { http.kept("talk-" + chat) }
     public func keep(_ talk: ChatTalk, of chat: String) { http.keep(talk.kept, as: "talk-" + chat) }
 
-    public func talk(_ chat: String, since: Int? = nil, before: Int? = nil) async throws -> ChatTalk.Page {
-        let raw: ChatTalk.Page.Raw = try await http.get("workspace/chats/\(chat)/messages", query: ["since": since.map(String.init), "before": before.map(String.init)])
+    /// With `to`, the page before a message reaches as far back as that one, in as few answers as possible.
+    public func talk(_ chat: String, since: Int? = nil, before: Int? = nil, to: String? = nil) async throws -> ChatTalk.Page {
+        let raw: ChatTalk.Page.Raw = try await http.get("workspace/chats/\(chat)/messages", query: ["since": since.map(String.init), "before": before.map(String.init), "to": to])
         return raw.at(place)
+    }
+    /// Everybody who has seen one message, also a message of somebody else.
+    public func seen(_ message: String, in chat: String, me: Int = 0) async throws -> [ChatSeen] {
+        let answer: ChatSeen.Answer = try await http.get("workspace/chats/\(chat)/messages/\(message)/seen")
+        return answer.all(besides: me)
+    }
+    /// The days with messages, the first one first.
+    public func chatDays(_ chat: String) async throws -> [ChatDay] {
+        let answer: ChatDay.Answer = try await http.get("workspace/chats/\(chat)/days")
+        return answer.all
     }
 
     /// Messages with these words in every chat, the newest first.

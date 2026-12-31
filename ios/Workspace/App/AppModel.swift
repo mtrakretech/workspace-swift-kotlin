@@ -212,6 +212,7 @@ final class AppModel {
     /// Nothing of a person stays on a phone that somebody else may use next.
     private func forget() {
         Ahead.stop()
+        ChatPlayer.forget()
         answers.clear()
         Pictures.shared.clear()
         SiteIcons.shared.clear()

@@ -55,6 +55,7 @@ private final class Phone: NSObject, Transport, URLSessionTaskDelegate {
         try await karo.readChats([(group, answer.id)])
         try await sara.edit(hello.id, "Hello Karo", in: group)
         try await sara.pin(hello.id, true, in: group)
+        #expect(try await sara.seen(hello.id, in: group).map(\.person) == [him])
         mine.take(try await sara.talk(group, since: 0))
         let now = try #require(mine.message(hello.id))
         // The search finds it for both, also in capitals, and not for somebody outside the group.
@@ -135,6 +136,14 @@ private final class Phone: NSObject, Transport, URLSessionTaskDelegate {
         let revision = talk.revision
         talk.take(try await sara.talk(group, before: talk.oldest), isOlder: true)
         #expect(!talk.hasMore && talk.revision == revision && talk.messages.filter { !$0.isNote }.map(\.text) == (1 ... 90).map(String.init))
+        // Far above: one answer reaches the message, the calendar knows it, and nobody has seen it yet.
+        let days = try await sara.chatDays(group)
+        #expect(days.count == 1 && days[0].message == talk.messages.first { !$0.isNote }?.id)
+        var far = ChatTalk()
+        far.take(try await sara.talk(group))
+        far.take(try await sara.talk(group, before: far.oldest, to: days[0].message), isOlder: true)
+        #expect(far.message(days[0].message) != nil)
+        #expect(try await sara.seen(days[0].message, in: group).isEmpty)
         try await sara.leaveChats([group])
     }
 }

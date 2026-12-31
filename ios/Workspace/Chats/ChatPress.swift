@@ -8,6 +8,8 @@ struct PressedMessage: Equatable {
     var isFirst: Bool
     /// From the key at a photo: no menu under it.
     var isOnlyReactions = false
+    /// From the small faces under it: at once the list of who has seen it.
+    var isSeenList = false
 }
 
 /// The message lifted off the page, with reactions over it and what can be done under it.
@@ -23,10 +25,22 @@ struct ChatPressView: View {
     var close: () -> Void
     @State private var isOpen = false
     @State private var isBook = false
-    @State private var isSeenList = false
+    @State private var isSeenList: Bool
+    @State private var seen: [ChatSeen]
+    /// The server has said when each of them saw it.
+    @State private var isTold = false
+    private var desk: ChatDesk
     @State private var menu = CGSize(width: 250, height: 330)
     private var isMine: Bool { pressed.message.from == me }
     private static let bar: CGFloat = 50
+    /// So many stand in the menu itself, the others in a list of their own.
+    private static let few = 3
+
+    init(pressed: PressedMessage, chat: Chat, desk: ChatDesk, quoted: ChatMessage?, react: @escaping (String) -> Void, act: @escaping (Act) -> Void, close: @escaping () -> Void) {
+        (self.pressed, self.chat, self.desk, me, self.quoted, player, self.react, self.act, self.close) = (pressed, chat, desk, desk.me, quoted, desk.player, react, act, close)
+        _isSeenList = State(initialValue: pressed.isSeenList)
+        _seen = State(initialValue: desk.seenHere(pressed.message.id, in: chat.id).filter { chat.person($0.person) != nil })
+    }
 
     var body: some View {
         GeometryReader { room in
@@ -57,6 +71,10 @@ struct ChatPressView: View {
                 }
             }
             .animation(.snappy(duration: 0.32, extraBounce: 0.06), value: isBook).animation(.snappy(duration: 0.28), value: isSeenList)
+        }
+        .task {
+            guard pressed.message.state == .sent, !pressed.isOnlyReactions, let all = await desk.seen(pressed.message.id, in: chat.id) else { return isTold = true }
+            withAnimation(.snappy(duration: 0.25)) { (seen, isTold) = (all.filter { chat.person($0.person) != nil }, true) }
         }
         .onAppear { withAnimation(.snappy(duration: 0.34, extraBounce: 0.12)) { isOpen = true } }
         .sensoryFeedback(.impact(weight: .medium), trigger: isOpen) { _, now in now }
@@ -107,18 +125,28 @@ struct ChatPressView: View {
 
     @ViewBuilder private var list: some View {
         let one = pressed.message
-        if isMine, !one.seen.isEmpty {
-            Button {
-                isSeenList = true
-            } label: {
-                HStack(spacing: 16) {
-                    Ticks(message: one).frame(width: 24)
-                    Text("\(one.seen.count) Seen").font(.text)
-                    Spacer(minLength: 0)
-                    HStack(spacing: -8) { ForEach(one.seen.keys.sorted().prefix(3), id: \.self) { id in Portrait(address: chat.person(id)?.photo, name: chat.person(id)?.name ?? "", size: 24, ring: .clear) } }
-                }
-                .padding(.horizontal, 18).frame(height: 44).contentShape(.rect)
-            }.buttonStyle(.plain)
+        if !seen.isEmpty {
+            // Like the rest of the menu it is there at once: who has seen it, and when.
+            ForEach(seen.prefix(Self.few)) { person($0, isSmall: true) }
+            if seen.count > Self.few {
+                Button { isSeenList = true } label: {
+                    HStack(spacing: 11) {
+                        TwoTicks().frame(width: 26)
+                        Text("All \(seen.count) who have seen it").font(.viola(15, .medium)).foregroundStyle(Look.cream)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(ChatLook.soft)
+                    }
+                    .padding(.horizontal, 16).frame(height: 38).contentShape(.rect)
+                }.buttonStyle(MenuRowStyle())
+            }
+            Divider().padding(.horizontal, 18).padding(.vertical, 5)
+        } else if isMine, one.state == .sent {
+            HStack(spacing: 11) {
+                Ticks(message: one).frame(width: 26)
+                Text("Not seen yet").font(.viola(15))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(ChatLook.soft).padding(.horizontal, 16).frame(height: 38)
             Divider().padding(.horizontal, 18).padding(.vertical, 5)
         }
         let isSent = one.state == .sent
@@ -150,30 +178,38 @@ struct ChatPressView: View {
 
     private var seenList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                isSeenList = false
-            } label: {
-                Label("Back", systemImage: "arrow.left").labelStyle(TightLabel()).font(.text).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).frame(height: 40).contentShape(.rect)
-            }.buttonStyle(.plain)
-            Divider().padding(.horizontal, 18)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(pressed.message.seen.sorted { $0.value > $1.value }, id: \.key) { id, at in
-                        HStack(spacing: 11) {
-                            Portrait(address: chat.person(id)?.photo, name: chat.person(id)?.name ?? "", size: 32, ring: .clear)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text((chat.person(id)?.name ?? "Somebody").sided).font(.text).lineLimit(1)
-                                Text("\(ChatWords.day(at).lowercased()) at \(ChatWords.time(at))").font(.viola(13)).foregroundStyle(ChatLook.soft)
-                            }
-                            Spacer(minLength: 0)
-                            ForEach(pressed.message.reactions(of: id), id: \.self) { Text($0).font(.system(size: 22)).fixedSize() }
-                        }.padding(.horizontal, 18).frame(height: 50).accessibilityElement(children: .combine)
-                    }
-                }
+            HStack(spacing: 11) {
+                if pressed.isSeenList { TwoTicks().frame(width: 26) } else { Image(systemName: "arrow.left").font(.system(size: 15, weight: .medium)).frame(width: 26) }
+                Text("\(seen.count) Seen").font(.viola(16, .semibold)).contentTransition(.numericText())
+                Spacer(minLength: 0)
             }
-            .scrollIndicators(.never).frame(height: min(300, CGFloat(pressed.message.seen.count) * 50))
+            .padding(.horizontal, 16).frame(height: 40).contentShape(.rect).onTapGesture { if !pressed.isSeenList { isSeenList = false } }.accessibilityAddTraits(pressed.isSeenList ? .isHeader : .isButton)
+            Divider().padding(.horizontal, 18).padding(.bottom, 4)
+            ScrollView { VStack(alignment: .leading, spacing: 0) { ForEach(seen) { person($0, isSmall: false) } } }
+                .scrollIndicators(.never).frame(height: min(312, CGFloat(max(1, seen.count)) * 52))
         }
     }
+
+    /// The face, the name, the time, and what this person answered with.
+    private func person(_ one: ChatSeen, isSmall: Bool) -> some View {
+        let who = chat.person(one.person)
+        return HStack(spacing: 11) {
+            Portrait(address: who?.photo, name: who?.name ?? "", size: isSmall ? 26 : 34, ring: .clear)
+            VStack(alignment: .leading, spacing: isSmall ? 0 : 1) {
+                Text((who?.name ?? "Somebody").sided).font(.viola(isSmall ? 15 : 17)).foregroundStyle(.white)
+                Text(one.at.map { ChatWords.moment($0) } ?? (isTold ? "Seen" : " ")).font(.viola(isSmall ? 12 : 13)).foregroundStyle(ChatLook.soft).contentTransition(.opacity)
+            }.lineLimit(1)
+            Spacer(minLength: 0)
+            ForEach(pressed.message.reactions(of: one.person), id: \.self) { Text($0).font(.system(size: isSmall ? 17 : 22)).fixedSize() }
+        }
+        .padding(.horizontal, 16).frame(height: isSmall ? 42 : 52).accessibilityElement(children: .combine)
+    }
+}
+
+/// The two ticks of a message that was seen.
+private struct TwoTicks: View {
+    private static let seen = { var one = ChatMessage(from: 0, text: ""); one.seen = [0: .distantPast]; return one }()
+    var body: some View { Ticks(message: Self.seen).foregroundStyle(Look.cream).accessibilityHidden(true) }
 }
 
 private struct MenuRowStyle: ButtonStyle {

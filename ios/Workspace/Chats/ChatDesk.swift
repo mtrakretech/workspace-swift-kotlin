@@ -58,6 +58,8 @@ final class ChatDesk {
     /// When something last happened in the chats, here or with somebody else.
     @ObservationIgnored private var stirred = ContinuousClock.now
     var quiet: Duration { stirred.duration(to: .now) }
+    /// One for all chats: what is heard goes on when a chat is left.
+    let player = ChatPlayer()
     @ObservationIgnored private var fetching: Set<String> = []
     /// One message after the other, so they arrive as they were written.
     @ObservationIgnored private var posts: [String: Task<Void, Never>] = [:]
@@ -66,6 +68,7 @@ final class ChatDesk {
 
     init(_ person: SignedIn) {
         (self.person, workspace, me) = (person, person.workspace, person.account.id)
+        listen()
         #if DEBUG
         if Demo.isOn {
             pretend()
@@ -111,6 +114,44 @@ final class ChatDesk {
     func hasMore(_ id: String) -> Bool { talks[id]?.hasMore ?? false }
     func isKnown(_ id: String) -> Bool { isSample || talks[id].map { $0.revision > 0 || chat(id)?.revision == 0 } ?? false }
     private func isFresh(_ id: String) -> Bool { isSample || isKnown(id) && (talks[id]?.revision ?? 0) >= (chat(id)?.revision ?? 0) }
+
+    // MARK: What is heard, seen and written when
+
+    private func listen() {
+        player.about = { [weak self] media in
+            guard let self, let (chat, one) = place(of: media) else { return ChatPlayer.Track(media: media, title: media.name) }
+            return track(media, of: one, in: chat)
+        }
+        // After a voice message the next one plays by itself.
+        player.next = { [weak self] track in
+            guard let self, track.media.kind == .voice, let chat = track.chat, let one = talks[chat]?.voice(after: track.media.id), let media = one.media.first(where: { $0.kind == .voice }) else { return nil }
+            return self.track(media, of: one, in: chat)
+        }
+        player.failed = { [weak self] in self?.person?.tell("This could not be played. Check your connection.", isProblem: true) }
+    }
+    private func track(_ media: ChatMedia, of one: ChatMessage, in id: String) -> ChatPlayer.Track {
+        let name = chat(id).map { self.name(of: one, in: $0) } ?? ""
+        return ChatPlayer.Track(media: media, title: media.kind == .voice ? name.ifEmpty("Voice message") : media.name.ifEmpty("Music"), chat: id, message: one.id)
+    }
+    private func place(of media: ChatMedia) -> (chat: String, message: ChatMessage)? {
+        let first = shown.flatMap { id in talks[id].map { [(id, $0)] } } ?? []
+        for (id, talk) in first + talks.map({ ($0.key, $0.value) }) { if let one = talk.messages.last(where: { $0.media.contains { $0.id == media.id } }) { return (id, one) } }
+        return nil
+    }
+    /// Who sent a file, and when.
+    func sender(of media: ChatMedia) -> (name: String, at: Date)? {
+        guard let (id, one) = place(of: media), let chat = chat(id) else { return nil }
+        return (name(of: one, in: chat), one.at)
+    }
+
+    /// What the phone knows of who has seen a message, before the server is asked.
+    func seenHere(_ message: String, in id: String) -> [ChatSeen] { talks[id]?.seen(message, me: me) ?? [] }
+    /// Everybody who has seen it. Nothing when the server did not say.
+    func seen(_ message: String, in id: String) async -> [ChatSeen]? { isSample ? nil : try? await workspace.seen(message, in: id, me: me) }
+
+    /// The days with messages that are on this phone, and those of the whole chat.
+    func daysHere(_ id: String) -> [ChatDay] { talks[id]?.days ?? [] }
+    func days(_ id: String) async -> [ChatDay]? { isSample ? nil : try? await workspace.chatDays(id) }
 
     // MARK: Staying up to date
 
@@ -258,10 +299,10 @@ final class ChatDesk {
 
     /// The page before the first message here. False when there is none, or no connection.
     @discardableResult
-    func older(_ id: String) async -> Bool {
+    func older(_ id: String, to message: String? = nil) async -> Bool {
         guard hasMore(id), let before = talks[id]?.oldest, fetching.insert(id).inserted else { return false }
         defer { fetching.remove(id) }
-        guard let page = try? await workspace.talk(id, before: before) else { return false }
+        guard let page = try? await workspace.talk(id, before: before, to: message) else { return false }
         talks[id]?.take(page, isOlder: true)
         return !page.messages.isEmpty
     }
@@ -272,7 +313,7 @@ final class ChatDesk {
         if let message, !messages(id).contains(where: { $0.id == message }) { await sync(id) }
         for _ in 0 ..< 30 {
             if let message, messages(id).contains(where: { $0.id == message }) { return }
-            guard !Task.isCancelled, await older(id) else { return }
+            guard !Task.isCancelled, await older(id, to: message) else { return }
         }
     }
 

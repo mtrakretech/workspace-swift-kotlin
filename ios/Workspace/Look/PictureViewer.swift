@@ -6,6 +6,9 @@ struct PictureViewer: View {
     enum Picture: Hashable { case address(String), image(UIImage) }
     var pictures: [Picture]
     @State var shown: Int
+    /// Who sent each picture, and when.
+    struct About: Hashable { var name: String, words: String }
+    var about: [About?] = []
     @Environment(\.dismiss) private var dismiss
     @State private var pull: CGFloat = 0
     @State private var isClose = false
@@ -20,6 +23,16 @@ struct PictureViewer: View {
         .overlay(alignment: .topTrailing) {
             Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 30).buttonStyle(.glass)
                 .buttonBorderShape(.circle).padding(18)
+        }
+        .overlay(alignment: .topLeading) {
+            if about.indices.contains(shown), let one = about[shown] {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(one.name.sided).font(.viola(17, .semibold)).foregroundStyle(.white)
+                    Text(one.words).font(.viola(13)).foregroundStyle(.white.opacity(0.75))
+                }
+                .lineLimit(1).shadow(color: .black.opacity(0.6), radius: 5).padding(.leading, 22).padding(.trailing, 80).padding(.top, 18).frame(height: 56, alignment: .center).allowsHitTesting(false)
+                .opacity(isClose || pull != 0 ? 0 : 1).animation(.smooth(duration: 0.2), value: isClose).accessibilityElement(children: .combine)
+            }
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 24).onChanged { drag in

@@ -8,7 +8,6 @@ struct ChatInfoView: View {
     var id: String
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
-    @State private var player = ChatPlayer()
     @State private var part = Part.members
     @State private var isWide = false
     @State private var isTight = false
@@ -17,11 +16,12 @@ struct ChatInfoView: View {
     @State private var isLeaving = false
     @State private var opener = ChatOpener()
     private var desk: ChatDesk { person.chats }
+    private var player: ChatPlayer { desk.player }
 
     var body: some View {
         ZStack { if let chat = desk.chat(id) { page(chat) } else { Color.clear } }
             .background { ChatPage(isLow: true) }.background { SwipeBack() }.environment(\.portraitGround, ChatLook.face)
-            .toolbarVisibility(.hidden, for: .navigationBar).onDisappear { player.stop() }
+            .toolbarVisibility(.hidden, for: .navigationBar)
             // The pictures, files and links of the whole conversation, not only of its last page.
             .task(id: part) { if part != .members { await desk.reach(nil, in: id) } }
     }
@@ -38,8 +38,8 @@ struct ChatInfoView: View {
                         switch part {
                         case .members: members(chat)
                         case .media: grid(media.filter(\.isSeen))
-                        case .files: rows(media.filter { $0.kind == .file || $0.kind == .music })
-                        case .voice: rows(media.filter { $0.kind == .voice })
+                        case .files: rows(messages, chat) { $0.kind == .file || $0.kind == .music }
+                        case .voice: rows(messages, chat) { $0.kind == .voice }
                         case .links: links(messages)
                         }
                     }
@@ -56,6 +56,13 @@ struct ChatInfoView: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isWide)
         .safeAreaInset(edge: .top, spacing: 0) { bar(chat, media) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SoundBar(player: player) { track in
+                guard let message = track.message, let chat = track.chat else { return }
+                navigator.chatMessage = message
+                if chat == id { navigator.back() } else { navigator.stacks[.chats] = [.chat(id: chat)] }
+            }.padding(.horizontal, 16).padding(.bottom, 6)
+        }
         .appSheet(isPresented: $isEditing) { ChatEditView(id: id) }
         .appSheet(isPresented: $isAdding) { AddPeopleView(chat: chat) }
         .modifier(ChatOpening(opener: opener))
@@ -145,9 +152,21 @@ struct ChatInfoView: View {
             }.padding(.horizontal, 16)
         }
     }
-    @ViewBuilder private func rows(_ media: [ChatMedia]) -> some View {
-        if media.isEmpty { nothing(part == .voice ? "No voice messages yet" : "No files yet", part == .voice ? "mic" : "doc") } else {
-            VStack(alignment: .leading, spacing: 14) { ForEach(media) { one in if one.kind == .voice { VoiceRow(media: one, player: player) } else { FileRow(media: one, player: player) { opener.open(one, among: media, person: person, player: player) } } } }.frame(maxWidth: .infinity, alignment: .leading).padding(16).chatCard().padding(.horizontal, 16)
+    /// Each with who sent it and when.
+    @ViewBuilder private func rows(_ messages: [ChatMessage], _ chat: Chat, _ fits: @escaping (ChatMedia) -> Bool) -> some View {
+        let all = messages.flatMap { one in one.media.filter(fits).map { (media: $0, message: one) } }
+        if all.isEmpty { nothing(part == .voice ? "No voice messages yet" : "No files yet", part == .voice ? "mic" : "doc") } else {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                ForEach(all, id: \.media.id) { one in
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 6) {
+                            Text(desk.name(of: one.message, in: chat).sided).font(.viola(14, .semibold)).foregroundStyle(one.message.from.map(ChatLook.name) ?? Look.cream)
+                            Text(ChatWords.moment(one.message.at)).font(.viola(13)).foregroundStyle(ChatLook.soft)
+                        }.lineLimit(1)
+                        if one.media.kind == .voice { VoiceRow(media: one.media, player: player) } else { FileRow(media: one.media, player: player) { opener.open(one.media, among: all.map(\.media), person: person, player: player) } }
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(16).chatCard().padding(.horizontal, 16)
         }
     }
     @ViewBuilder private func links(_ messages: [ChatMessage]) -> some View {

@@ -16,6 +16,7 @@ struct StoryViewer: View {
         }
         .task {
             guard player == nil else { return }
+            ChatPlayer.rest()
             let made = StoryPlayer(start, owner: person)
             player = made
             made.start()

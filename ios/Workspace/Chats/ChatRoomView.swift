@@ -7,12 +7,17 @@ struct ChatRoomView: View {
     var id: String
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
-    @State private var player = ChatPlayer()
     @State private var draft = ChatDraft()
     @State private var firstUnread: String?
     @State private var isReady = false
     @State private var place = ScrollPosition(idType: String.self)
     @State private var isAtEnd = true
+    /// Whether the sound bar was there when the page last came to rest. While it comes and goes the messages hold on to their lower edge.
+    @State private var hadSound = false
+    /// The sound bar lies over the messages: as part of the head it would push them away under the finger.
+    private var soundHigh: CGFloat { player.track != nil && search == nil ? SoundBar.high + ChatHead<EmptyView>.gap : 0 }
+    /// The upper edge of what can be read, for a line about 30 high.
+    private var topAnchor: UnitPoint { UnitPoint(x: 0.5, y: soundHigh / max(300, scroll.room - 30)) }
     /// The messages are shown once they stand where the reading begins.
     @State private var isPlaced = true
     @State private var scroll = TalkScroll()
@@ -38,6 +43,8 @@ struct ChatRoomView: View {
     private final class Taps { var opening: Task<Void, Never>?, pill = ContinuousClock.now - .seconds(9), heart = ContinuousClock.now - .seconds(9) }
     private struct Forwarded: Identifiable { let id = UUID(); var messages: [ChatMessage] }
     private var desk: ChatDesk { person.chats }
+    private var player: ChatPlayer { desk.player }
+    @State private var isCalendar = false
 
     var body: some View {
         ZStack {
@@ -63,7 +70,6 @@ struct ChatRoomView: View {
         .onChange(of: navigator.chatMessage) { goToAlert() }
         .onChange(of: navigator.chatSearch) { startSearch() }
         .onDisappear {
-            player.stop()
             desk.draft(draft.editing == nil ? draft.text : "", in: id)
             desk.close(id)
         }
@@ -107,7 +113,7 @@ struct ChatRoomView: View {
         for _ in 0 ..< 12 where scroll.isNearEnd {
             try? await Task.sleep(for: .milliseconds(40))
             isAtEnd = false
-            place.scrollTo(id: ChatLine.unread.id, anchor: .top)
+            place.scrollTo(id: ChatLine.unread.id, anchor: topAnchor)
         }
         withAnimation(.smooth(duration: 0.15)) { isPlaced = true }
     }
@@ -124,7 +130,7 @@ struct ChatRoomView: View {
         .overlay {
             if let pressed {
                 ChatPressView(
-                    pressed: pressed, chat: chat, me: desk.me, quoted: pressed.message.replyTo.flatMap { desk.message($0, in: id) }, player: player,
+                    pressed: pressed, chat: chat, desk: desk, quoted: pressed.message.replyTo.flatMap { desk.message($0, in: id) },
                     react: { react($0, pressed.message.id) }, act: { act($0, pressed.message, chat) }, close: { self.pressed = nil }
                 ).ignoresSafeArea(.keyboard)
             }
@@ -133,6 +139,7 @@ struct ChatRoomView: View {
             ChatForwardView(count: one.messages.count) { chats in forward(one.messages, to: chats, from: chat) }
         }
         .modifier(ChatOpening(opener: opener))
+        .appSheet(isPresented: $isCalendar) { ChatCalendar(chat: id, shown: scroll.day) { go(to: $0.message, onDay: $0.day) } }
         .confirmationDialog("Delete \(isDeleting?.count == 1 ? "this message" : "\(isDeleting?.count ?? 0) messages")?", isPresented: Binding { isDeleting != nil } set: { if !$0 { isDeleting = nil } }, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
                 let gone = isDeleting ?? []
@@ -152,20 +159,22 @@ struct ChatRoomView: View {
                 ForEach(desk.doing(in: chat)) { DoingBubble(group: $0).padding(.horizontal, 16).transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity)) }
                 Color.clear.frame(height: 0).id(Self.end)
             }
-            .scrollTargetLayout().padding(.top, 8)
+            .scrollTargetLayout().padding(.top, 8 + soundHigh)
         }
-        .scrollPosition($place).defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(isAtEnd ? .bottom : .top, for: .sizeChanges).defaultScrollAnchor(.bottom, for: .alignment)
+        .scrollPosition($place).defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(isAtEnd || hadSound != (soundHigh > 0) ? .bottom : .top, for: .sizeChanges).defaultScrollAnchor(.bottom, for: .alignment)
         .scrollDismissesKeyboard(.interactively).scrollIndicators(.never)
         .tapHidesKeyboard { draft.rest() }
         // Only a finger leaves the end. The keyboard, the emoji or a taller answer change the room, and the last message stays in sight.
         .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY < 60 } action: { scroll.isNearEnd = $1; if $1 || scroll.isMoving { isAtEnd = $1 } }
         .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentSize.height - $0.containerSize.height) } action: { scroll.end = $1 }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { scroll.room = $1 }
         .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.1) { seen in
             let seen = Set(seen)
             guard let first = messages.first(where: { seen.contains($0.id) }) else { return }
             let at = first.at
             scroll.topMessage = first.id
             let day = ErbilTime.calendar.startOfDay(for: at)
+            scroll.day = day
             // The day's own line is enough while it can be seen.
             let top = seen.contains(ChatLine.day(day).id) ? nil : day
             if scroll.topDay != top { scroll.topDay = top }
@@ -182,6 +191,10 @@ struct ChatRoomView: View {
         }
         .onChange(of: desk.doing(in: chat).count) { if isAtEnd { goToEnd() } }
         .onChange(of: draft.isRecording) { if draft.isRecording { player.stop() } }
+        .task(id: soundHigh > 0) {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { hadSound = soundHigh > 0 }
+        }
         // The writing bar comes back after a search or a selection, and would cover the last message.
         .onChange(of: search == nil && chosen == nil) { _, isPlain in
             if isPlain { settle(after: 60) }
@@ -191,7 +204,7 @@ struct ChatRoomView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in settle() }
         .opacity(isPlaced ? 1 : 0)
         .mask { TalkFade(edge: edge, isOn: search == nil).ignoresSafeArea(.container) }
-        .overlay(alignment: .top) { if !isAtEnd { FloatingDay(scroll: scroll) } }
+        .overlay(alignment: .top) { if !isAtEnd { FloatingDay(scroll: scroll) { openCalendar() }.padding(.top, soundHigh) } }
         .overlay(alignment: .bottomTrailing) {
             if !isAtEnd {
                 GlassCircle(title: "To the last message", icon: "chevron.down", action: goToEnd)
@@ -200,7 +213,7 @@ struct ChatRoomView: View {
         }
         .animation(.snappy(duration: 0.25), value: isAtEnd)
         // (A safeAreaBar moves the messages twice when the keyboard comes.)
-        .safeAreaInset(edge: .top, spacing: 0) { head(chat, messages) }
+        .safeAreaInset(edge: .top, spacing: 0) { head(chat, messages).padding(.bottom, -soundHigh) }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottom(chat, messages).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { edge.barTop = $0 } }
     }
 
@@ -245,7 +258,7 @@ struct ChatRoomView: View {
 
     @ViewBuilder private func row(_ line: ChatLine, _ chat: Chat, _ faces: [String: [Int]]) -> some View {
         switch line {
-        case .day(let date): DayCapsule(text: ChatWords.day(date)).padding(.vertical, 6)
+        case .day(let date): DayCapsule(text: ChatWords.day(date)) { scroll.day = date; openCalendar() }.padding(.vertical, 6)
         case .unread:
             HStack(spacing: 10) {
                 Look.cream.opacity(0.25).frame(height: 1)
@@ -269,6 +282,10 @@ struct ChatRoomView: View {
                     }),
                 canReply: chat.may(.send, desk.me) && one.state == .sent, sendAgain: { withAnimation(.snappy) { desk.sendAgain(one.id, in: id) } }, reply: { draft.reply(to: one) },
                 second: stay, heart: { heart(one) },
+                seen: { frame in
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    pressed = PressedMessage(message: one, frame: frame, isFirst: isFirst, isSeenList: true)
+                },
                 reactions: { frame in
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     pressed = PressedMessage(message: one, frame: frame, isFirst: isFirst, isOnlyReactions: true)
@@ -316,6 +333,28 @@ struct ChatRoomView: View {
     private func react(_ emoji: String, _ message: String) {
         guard desk.chat(id)?.rules.reactions != ChatRules.Reactions.none else { return }
         withAnimation(.snappy) { desk.react(emoji, to: message, in: id) }
+    }
+
+    private func openCalendar() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        ChatTap.play()
+        isCalendar = true
+    }
+
+    /// With a day, its line stands at the top and its messages under it.
+    private func go(to message: String, onDay day: Date) {
+        isAtEnd = false
+        Task {
+            await desk.reach(message, in: id)
+            guard desk.messages(id).contains(where: { $0.id == message }) else { return person.tell("This day could not be opened.", isProblem: true) }
+            // From far away the heights in between are only guessed. Once the page is there, the second try stands exactly.
+            for wait in [60, 320, 320] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                guard !scroll.isMoving else { return }
+                withAnimation(wait == 60 ? .smooth(duration: 0.3) : nil) { place.scrollTo(id: ChatLine.day(day).id, anchor: topAnchor) }
+            }
+            if scroll.isNearEnd { isAtEnd = true }
+        }
     }
 
     private func go(to message: String) {
@@ -387,7 +426,15 @@ struct ChatRoomView: View {
         ChatHead {
             if let search { searchBar(search, messages) } else { titleBar(chat) }
             if hasPinBar(chat) { pinBar(chat.pinned) }
+            if search == nil { SoundBar(player: player, isOnGlass: true, open: goToSound) }
         }
+    }
+
+    private func goToSound(_ track: ChatPlayer.Track) {
+        guard let message = track.message, let chat = track.chat else { return }
+        if chat == id { return go(to: message) }
+        navigator.chatMessage = message
+        navigator.stacks[.chats] = [.chat(id: chat)]
     }
 
     /// The picture and the name with who is here in the middle, the way back on the left, the search on the right.
@@ -486,6 +533,7 @@ struct ChatRoomView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(ChatLook.soft)
                 TextField("Search in this chat", text: Binding { words } set: { if search != nil { search = $0; hit = 0 } }, prompt: Text("Search in this chat").foregroundStyle(ChatLook.soft)).font(.text).focused($isSearching).task { try? await Task.sleep(for: .milliseconds(450)); isSearching = true }.submitLabel(.search).onSubmit { move(0) }.onChange(of: words) { move(0) }.sided(like: words)
+                if words.isEmpty { Button("Go to a day", systemImage: "calendar") { openCalendar() }.labelStyle(.iconOnly).font(.system(size: 18)).foregroundStyle(ChatLook.soft).frame(width: 34, height: ChatLook.key).contentShape(.rect).buttonStyle(.plain).padding(.trailing, -8) }
                 if !words.isEmpty { Text(found.isEmpty ? "None" : "\(hit + 1) of \(found.count)").font(.note).foregroundStyle(ChatLook.soft).fixedSize() }
             }
             .padding(.horizontal, 15).frame(height: ChatLook.key).background(ChatLook.onGlass, in: .capsule)
@@ -500,12 +548,16 @@ struct ChatRoomView: View {
 @Observable
 final class TalkScroll {
     var topDay: Date?
+    /// The day that is being read, for the calendar.
+    @ObservationIgnored var day: Date?
     /// A finger moves the messages.
     var isMoving = false
     @ObservationIgnored var isNearEnd = true
     /// How far down the page stands when its end is in sight.
     @ObservationIgnored var end: CGFloat = 0
     @ObservationIgnored var further = 0
+    /// How much of the page can be seen at once.
+    @ObservationIgnored var room: CGFloat = 0
     /// The first message in sight.
     @ObservationIgnored var topMessage: String?
 }
@@ -523,8 +575,9 @@ final class TalkLines {
 
 private struct FloatingDay: View {
     var scroll: TalkScroll
+    var press: () -> Void
     var body: some View {
-        ZStack { if scroll.isMoving, let day = scroll.topDay { DayCapsule(text: ChatWords.day(day), isFloating: true).padding(.top, 4).transition(.opacity) } }
+        ZStack { if scroll.isMoving, let day = scroll.topDay { DayCapsule(text: ChatWords.day(day), isFloating: true, press: press).padding(.top, 4).transition(.opacity) } }
     }
 }
 
@@ -532,9 +585,12 @@ struct DayCapsule: View {
     var text: String
     /// Over the messages it is glass, so that it never melts into one of them.
     var isFloating = false
+    /// Opens the calendar.
+    var press: () -> Void
     var body: some View {
         let words = Text(text).font(.viola(13, .semibold)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 6)
-        Group { if isFloating { words.glassEffect(ChatLook.glass, in: .capsule) } else { words.background(ChatLook.other, in: .capsule) } }.frame(maxWidth: .infinity)
+        Button(action: press) { Group { if isFloating { words.glassEffect(ChatLook.glass.interactive(), in: .capsule) } else { words.background(ChatLook.other, in: .capsule) } }.padding(8).contentShape(.rect).padding(-8) }
+            .buttonStyle(.press).frame(maxWidth: .infinity).accessibilityHint("Opens the calendar")
     }
 }
 
@@ -559,18 +615,20 @@ private struct MessageLine: View {
     var reply: () -> Void
     var second: () -> Void
     var heart: () -> Bool
+    var seen: (CGRect) -> Void
     var reactions: (CGRect) -> Void
     var hold: (CGRect) -> Void
     var choose: () -> Void
     @State private var size = CGSize.zero
     @State private var pull: CGFloat = 0
     @State private var hearts = 0
+    @State private var spot = BubbleSpot()
     private static let far: CGFloat = 56
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 5) {
             line
-            if !readers.isEmpty { SeenFaces(people: readers, chat: chat, glide: glide).transition(.opacity.animation(.easeOut(duration: 0.12))) }
+            if !readers.isEmpty { Button { seen(spot.frame) } label: { SeenFaces(people: readers, chat: chat, glide: glide).padding(9).contentShape(.rect).padding(-9) }.buttonStyle(.plain).disabled(isChosen != nil).accessibilityHint("Shows who has seen it, and when").transition(.opacity.animation(.easeOut(duration: 0.12))) }
         }
         .animation(.smooth(duration: 0.55, extraBounce: 0.12), value: readers)
     }
@@ -588,6 +646,7 @@ private struct MessageLine: View {
             VStack(alignment: .trailing, spacing: 4) {
                 ChatBubble(message: message, chat: chat, me: me, isFirst: isFirst, quoted: quoted, player: player, actions: actions)
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { spot.frame = $0 }
                     .contentShape(.rect)
                     // A picture or file inside is pressed too. It must not open when the finger is lifted.
                     .disabled(isLifted)
@@ -628,6 +687,9 @@ private struct MessageLine: View {
 nonisolated extension ChatMessage {
     fileprivate func takesReactions(in chat: Chat) -> Bool { state == .sent && chat.rules.reactions != .none }
 }
+
+/// Where a bubble stands on the screen. It moves with every scroll, so nothing is drawn again for it.
+private final class BubbleSpot { var frame = CGRect.zero }
 
 /// A large heart that comes up over the message and goes again.
 private struct HeartBurst: View {
