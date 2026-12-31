@@ -25,12 +25,17 @@ struct ChatRoomView: View {
     @State private var chosen: Set<String>?
     @State private var isDeleting: Set<String>?
     @State private var forwarded: Forwarded?
+    @State private var taps = Taps()
     @State private var opener = ChatOpener()
     @State private var search: String?
     @State private var hit = 0
+    /// The small faces glide from message to message in it.
+    @Namespace private var glide
     @FocusState private var isSearching: Bool
     @Environment(\.scenePhase) private var phase
 
+    /// A photo waits a moment before it opens: a second tap makes it a heart.
+    private final class Taps { var opening: Task<Void, Never>?, pill = ContinuousClock.now - .seconds(9), heart = ContinuousClock.now - .seconds(9) }
     private struct Forwarded: Identifiable { let id = UUID(); var messages: [ChatMessage] }
     private var desk: ChatDesk { person.chats }
 
@@ -241,16 +246,21 @@ struct ChatRoomView: View {
                 .background(ChatLook.other, in: .rect(cornerRadius: 14)).padding(.horizontal, 40).padding(.vertical, 5)
         case .message(let one, let isFirst, _):
             MessageLine(
-                message: one, chat: chat, me: desk.me, isFirst: isFirst, readers: faces[one.id] ?? [], quoted: one.replyTo.flatMap { desk.message($0, in: id) }, player: player, isFlashed: flashed == one.id,
+                message: one, chat: chat, me: desk.me, isFirst: isFirst, readers: faces[one.id] ?? [], glide: glide, quoted: one.replyTo.flatMap { desk.message($0, in: id) }, player: player, isFlashed: flashed == one.id,
                 isChosen: chosen.map { $0.contains(one.id) }, isLifted: pressed?.message.id == one.id,
                 actions: BubbleActions(
-                    react: { react($0, one.id) }, vote: { option in desk.vote(option, on: one.id, in: id) }, openReply: go, openMedia: { opener.open($0, among: one.media, person: person, player: player) },
+                    react: { taps.pill = .now; react($0, one.id) }, vote: { option in desk.vote(option, on: one.id, in: id) }, openReply: go, openMedia: { open($0, of: one, chat) },
                     openSpot: { spot in
                         var link = URLComponents(string: "https://maps.apple.com/")!
                         link.queryItems = [URLQueryItem(name: "ll", value: "\(spot.latitude),\(spot.longitude)"), URLQueryItem(name: "q", value: spot.name.ifEmpty("Location"))]
                         if let url = link.url { UIApplication.shared.open(url) }
                     }),
                 canReply: chat.may(.send, desk.me) && one.state == .sent, sendAgain: { withAnimation(.snappy) { desk.sendAgain(one.id, in: id) } }, reply: { draft.reply(to: one) },
+                second: stay, heart: { heart(one) },
+                reactions: { frame in
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    pressed = PressedMessage(message: one, frame: frame, isFirst: isFirst, isOnlyReactions: true)
+                },
                 hold: { frame in
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     pressed = PressedMessage(message: one, frame: frame, isFirst: isFirst)
@@ -263,6 +273,34 @@ struct ChatRoomView: View {
         }
     }
 
+    private func open(_ media: ChatMedia, of one: ChatMessage, _ chat: Chat) {
+        // The second tap presses the photo too.
+        let isSecond = taps.opening != nil || taps.heart.duration(to: .now) < .milliseconds(350)
+        taps.opening?.cancel()
+        taps.opening = nil
+        guard media.isSeen, one.takesReactions(in: chat) else { return opener.open(media, among: one.media, person: person, player: player) }
+        guard !isSecond else { return }
+        taps.opening = Task {
+            try? await Task.sleep(for: .milliseconds(240))
+            guard !Task.isCancelled else { return }
+            taps.opening = nil
+            opener.open(media, among: one.media, person: person, player: player)
+        }
+    }
+    /// A photo that was about to open stays closed.
+    private func stay() {
+        taps.opening?.cancel()
+        taps.opening = nil
+    }
+    /// True when it has a heart now that it had not before.
+    private func heart(_ one: ChatMessage) -> Bool {
+        stay()
+        taps.heart = .now
+        guard taps.pill.duration(to: .now) > .milliseconds(500) else { return false }
+        let had = one.reactions.contains { $0.emoji == "❤️" && $0.people.contains(desk.me) }
+        react("❤️", one.id)
+        return !had
+    }
     private func react(_ emoji: String, _ message: String) {
         guard desk.chat(id)?.rules.reactions != ChatRules.Reactions.none else { return }
         withAnimation(.snappy) { desk.react(emoji, to: message, in: id) }
@@ -496,6 +534,7 @@ private struct MessageLine: View {
     var isFirst: Bool
     /// Those who have read up to here.
     var readers: [Int]
+    var glide: Namespace.ID
     var quoted: ChatMessage?
     var player: ChatPlayer
     var isFlashed: Bool
@@ -506,22 +545,28 @@ private struct MessageLine: View {
     var canReply: Bool
     var sendAgain: () -> Void
     var reply: () -> Void
+    var second: () -> Void
+    var heart: () -> Bool
+    var reactions: (CGRect) -> Void
     var hold: (CGRect) -> Void
     var choose: () -> Void
     @State private var size = CGSize.zero
     @State private var pull: CGFloat = 0
+    @State private var hearts = 0
     private static let far: CGFloat = 56
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 5) {
             line
-            if !readers.isEmpty { SeenFaces(people: readers, chat: chat).transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity)) }
+            if !readers.isEmpty { SeenFaces(people: readers, chat: chat, glide: glide).transition(.opacity.animation(.easeOut(duration: 0.12))) }
         }
-        .animation(.snappy(duration: 0.3, extraBounce: 0.1), value: readers)
+        .animation(.smooth(duration: 0.55, extraBounce: 0.12), value: readers)
     }
 
     @ViewBuilder private var line: some View {
-        let isMine = message.from == me
+        let isMine = message.from == me, canReact = message.takesReactions(in: chat) && isChosen == nil
+        // Once I reacted, my reaction under the picture is enough.
+        let hasKey = canReact && message.media.contains(where: \.isSeen) && !message.reactions.contains { $0.people.contains(me) }
         HStack(alignment: .bottom, spacing: 8) {
             if let isChosen {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 24, weight: .light)).foregroundStyle(isChosen ? AnyShapeStyle(Look.cream) : AnyShapeStyle(.white.opacity(0.5)))
@@ -535,8 +580,14 @@ private struct MessageLine: View {
                     // A picture or file inside is pressed too. It must not open when the finger is lifted.
                     .disabled(isLifted)
                     .gesture(Hold(isOn: isChosen == nil) { origin in hold(CGRect(origin: origin, size: size)) })
+                    .gesture(Twice(isOn: canReact, second: second) { if heart() { hearts += 1 } })
                     .opacity(isLifted ? 0 : 1)
                     .accessibilityAction(named: "More") { hold(CGRect(origin: CGPoint(x: 60, y: 300), size: size)) }
+                    .accessibilityAction(named: "Heart") { if canReact { _ = heart() } }
+                    .overlay { HeartBurst(count: hearts) }
+                    // It hangs at the corner, away from the time that stands on the picture.
+                    .overlay { if hasKey, !isLifted { GeometryReader { room in ReactKey { reactions(room.frame(in: .global)) }.offset(x: isMine ? 6 : room.size.width - 44, y: room.size.height - 7) } } }
+                    .padding(.bottom, hasKey ? 20 : 0)
                 if message.state == .failed {
                     Button(action: sendAgain) { Label("Not sent. Send again", systemImage: "arrow.clockwise").font(.viola(13, .medium)).foregroundStyle(Look.late).padding(.horizontal, 6).frame(height: 30).contentShape(.rect) }.buttonStyle(.press)
                 }
@@ -562,17 +613,54 @@ private struct MessageLine: View {
     }
 }
 
+nonisolated extension ChatMessage {
+    fileprivate func takesReactions(in chat: Chat) -> Bool { state == .sent && chat.rules.reactions != .none }
+}
+
+/// A large heart that comes up over the message and goes again.
+private struct HeartBurst: View {
+    var count: Int
+    private struct Look { var size = 0.2, seen = 0.0 }
+    var body: some View {
+        // It plays each time the number changes, and nothing is seen in between.
+        Text("❤️").font(.system(size: 60)).fixedSize().keyframeAnimator(initialValue: Look(), trigger: count) { $0.scaleEffect($1.size).opacity($1.seen) } keyframes: { _ in
+            KeyframeTrack(\.size) { SpringKeyframe(1, duration: 0.42, spring: .bouncy(duration: 0.32, extraBounce: 0.2)); CubicKeyframe(1.35, duration: 0.26) }
+            KeyframeTrack(\.seen) { LinearKeyframe(1, duration: 0.08); LinearKeyframe(1, duration: 0.36); LinearKeyframe(0, duration: 0.24) }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// The small key at the lower corner of a photo or video.
+private struct ReactKey: View {
+    var press: () -> Void
+    var body: some View {
+        Button(action: press) {
+            ZStack {
+                Image(systemName: "face.smiling.inverse").font(.system(size: 15, weight: .medium)).offset(x: -2, y: 1)
+                Image(systemName: "plus").font(.system(size: 7.5, weight: .heavy)).offset(x: 9.5, y: -5)
+            }
+            .foregroundStyle(ChatLook.soft).frame(width: 34, height: 24).background(ChatLook.other, in: .capsule).padding(2).background(ChatLook.dusk, in: .capsule).padding(8).contentShape(.rect).padding(-8)
+        }
+        .buttonStyle(.press).accessibilityLabel("React")
+    }
+}
+
 /// Small round pictures at the right edge: how far each of the others has read.
 private struct SeenFaces: View {
     var people: [Int]
     var chat: Chat
+    var glide: Namespace.ID
+    @Environment(\.accessibilityReduceMotion) private var isStill
     private static let most = 8
 
     var body: some View {
         HStack(spacing: 3) {
             if people.count > Self.most { Text("+\(people.count - Self.most)").font(.viola(11, .medium)).foregroundStyle(ChatLook.soft).padding(.trailing, 2) }
             ForEach(people.suffix(Self.most), id: \.self) { id in
-                Portrait(address: chat.person(id)?.photo, name: chat.person(id)?.name ?? "", size: 17, ring: .clear).environment(\.portraitGround, ChatLook.name(id).mix(with: .black, by: 0.4)).transition(.scale(scale: 0.3).combined(with: .opacity))
+                Portrait(address: chat.person(id)?.photo, name: chat.person(id)?.name ?? "", size: 17, ring: .clear).environment(\.portraitGround, ChatLook.name(id).mix(with: .black, by: 0.4))
+                    // Who has read further glides from the message above to the next one.
+                    .matchedGeometryEffect(id: isStill ? "\(id) \(people)" : "\(id)", in: glide).transition(.opacity.animation(.easeOut(duration: 0.12)))
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("Seen by \(people.compactMap { chat.person($0)?.name }.joined(separator: ", "))")

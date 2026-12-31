@@ -438,12 +438,38 @@ struct SidePull: UIGestureRecognizerRepresentable {
     }
 }
 
+/// Two quick taps, also over a photo or another button, which would otherwise keep them for itself.
+struct Twice: UIGestureRecognizerRepresentable {
+    var isOn = true
+    /// The second finger is down. What the first tap began need not go on.
+    var second: () -> Void
+    var tapped: () -> Void
+    final class Watch: Hold.Beside {
+        var second: () -> Void = {}
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if touch.tapCount == 2 { second() }
+            return true
+        }
+    }
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Watch { Watch() }
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let taps = UITapGestureRecognizer()
+        taps.numberOfTapsRequired = 2
+        taps.delegate = context.coordinator
+        // What is under the finger is pressed as always.
+        (taps.cancelsTouchesInView, taps.delaysTouchesEnded) = (false, false)
+        return taps
+    }
+    func updateUIGestureRecognizer(_ taps: UITapGestureRecognizer, context: Context) { (taps.isEnabled, context.coordinator.second) = (isOn, second) }
+    func handleUIGestureRecognizerAction(_ taps: UITapGestureRecognizer, context: Context) { if taps.state == .ended { tapped() } }
+}
+
 /// A long press that knows where on the screen its view stands.
 struct Hold: UIGestureRecognizerRepresentable {
     var isOn = true
     var held: (CGPoint) -> Void
     /// The buttons inside would otherwise keep the finger for themselves.
-    final class Beside: NSObject, UIGestureRecognizerDelegate {
+    class Beside: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) }
     }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Beside { Beside() }

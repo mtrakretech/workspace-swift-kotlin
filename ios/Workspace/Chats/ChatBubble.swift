@@ -61,7 +61,7 @@ struct ChatBubble: View {
             if !hasTimeInWords, !isBare { foot }
         }
         .padding(.bottom, isBare ? 0 : 11).frame(width: seen.isEmpty ? nil : Self.wide)
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: timeIsLeft ? .bottomLeading : .bottomTrailing) {
             if isBare { time.foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.5), in: .capsule).padding(7) }
         }
         .background { ground }.clipShape(BubbleShape())
@@ -78,7 +78,6 @@ struct ChatBubble: View {
             Portrait(address: one?.photo, name: message.writer(in: chat), size: 22, ring: .clear).accessibilityHidden(true)
             Text(message.writer(in: chat).sided).font(.viola(14, .semibold)).foregroundStyle(ChatLook.name(from)).lineLimit(1)
             Spacer(minLength: 0)
-            if let tag = one?.tag ?? (one?.isClient == true ? "Client" : nil) { Text(tag).font(.viola(12, .regular, .caption1)).foregroundStyle(one?.standing == .member ? ChatLook.soft : Look.cream) }
         }
     }
 
@@ -120,11 +119,15 @@ struct ChatBubble: View {
         .fixedSize()
     }
 
+    /// The button for reactions hangs at the right corner of the pictures of others.
+    private var timeIsLeft: Bool { !seen.isEmpty && !isMine }
+
     private var foot: some View {
         HStack(alignment: .bottom, spacing: 10) {
             if !message.reactions.isEmpty { pills }
-            Spacer(minLength: 0)
+            if !timeIsLeft { Spacer(minLength: 0) }
             time.foregroundStyle(ChatLook.soft)
+            if timeIsLeft { Spacer(minLength: 0) }
         }
         .padding(.horizontal, 16)
     }

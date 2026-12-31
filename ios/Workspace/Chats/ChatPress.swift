@@ -6,6 +6,8 @@ struct PressedMessage: Equatable {
     var message: ChatMessage
     var frame: CGRect
     var isFirst: Bool
+    /// From the key at a photo: no menu under it.
+    var isOnlyReactions = false
 }
 
 /// The message lifted off the page, with reactions over it and what can be done under it.
@@ -31,7 +33,8 @@ struct ChatPressView: View {
             let all = room.frame(in: .global)
             let over = isBook ? 310 : Self.bar, most = room.size.height - over - 24
             // The whole of it fits between the edges; a very tall message goes under its menu.
-            let high = pressed.frame.height, stack = over + 10 + high + 10 + (isBook ? 0 : menu.height)
+            let hasMenu = !isBook && !pressed.isOnlyReactions
+            let high = pressed.frame.height, stack = over + 10 + high + 10 + (hasMenu ? menu.height : 0)
             let start = pressed.frame.minY - all.minY
             let lowest = room.size.height - (stack - over - 10) - 8
             let top = min(max(start, over + 10), max(over + 10, lowest))
@@ -47,7 +50,7 @@ struct ChatPressView: View {
                     reactions(height: over).frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading).padding(.horizontal, 12)
                         .scaleEffect(isOpen ? 1 : 0.4, anchor: isMine ? .bottomTrailing : .bottomLeading).opacity(isOpen ? 1 : 0).offset(y: y - over - 10)
                 }
-                if !isBook {
+                if hasMenu {
                     actions(most: most).onGeometryChange(for: CGSize.self) { $0.size } action: { menu = $0 }
                         .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading).padding(.horizontal, 12)
                         .scaleEffect(isOpen ? 1 : 0.3, anchor: isMine ? .topTrailing : .topLeading).opacity(isOpen ? 1 : 0).offset(y: menuTop)
