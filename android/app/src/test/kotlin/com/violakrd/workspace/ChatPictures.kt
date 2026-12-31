@@ -211,8 +211,7 @@ class ChatPictures : Pictures() {
         openPictures("chat-photo-react")
         // Somebody else's reaction must not push the time back over the button.
         fun check() {
-            val time = SemanticsMatcher("a time") { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("\\d\\d:\\d\\d").matches(it.text) } == true }
-            val times = rule.onAllNodes(time, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+            val times = times()
             val keys = rule.onAllNodesWithContentDescription("React").fetchSemanticsNodes().map { it.boundsInRoot }
             assertEquals(2, keys.size)
             for (key in keys) {
@@ -225,6 +224,15 @@ class ChatPictures : Pictures() {
         kotlinx.coroutines.MainScope().launch { person.chats.sync("t") }; settle()
         assertEquals(1, reactions("p1").size)
         shot("chat-photo-others"); check()
+    }
+
+    private fun times() = rule.onAllNodes(SemanticsMatcher("a time") { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("\\d{1,2}:\\d\\d [AP]M").matches(it.text) } == true }, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+
+    @Test fun `a reaction and the time stand on one centred line`() {
+        load(); room("chat-one-line")
+        val heart = rule.onAllNodesWithText("❤️", useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot
+        val time = times().minBy { kotlin.math.abs(it.center.y - heart.center.y) }
+        assertEquals(heart.center.y, time.center.y, 3f)
     }
 
     @Test fun `the button for reactions goes once I reacted and comes back when I take it off`() {

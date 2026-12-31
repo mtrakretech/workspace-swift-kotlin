@@ -84,7 +84,7 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
             if (seen.isNotEmpty()) Mosaic(seen, actions.openMedia)
             if (others.isNotEmpty() || message.poll != null || message.spot != null) Things(message, others, chat, me, player, tiles, hasHead, actions)
             if (message.text.isNotEmpty()) WordsAndTime(message.text, if ('@' in message.text) chat.people.map { it.name } else emptyList(), Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (hasHead || message.media.isNotEmpty()) 0.dp else 12.dp)) { if (hasTimeInWords) Time(message, isMine, ChatLook.soft) }
-            if (!hasTimeInWords && !isBare) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.Bottom) {
+            if (!hasTimeInWords && !isBare) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 if (message.reactions.isNotEmpty()) Pills(message, chat, me, actions.react)
                 if (!timeIsLeft) Spacer(Modifier.weight(1f))
                 Time(message, isMine, ChatLook.soft)

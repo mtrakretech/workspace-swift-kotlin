@@ -331,7 +331,7 @@ public sealed interface ChatLine {
 
 public object ChatWords {
     private fun style(pattern: String) = DateTimeFormatter.ofPattern(pattern, Locale.US)
-    private val hour = style("HH:mm")
+    private val hour = style("h:mm a")
     private val short = style("EEE"); private val long = style("EEEE")
     private val day = style("dd/MM"); private val dayAndYear = style("dd/MM/yy")
     private val month = style("MMMM d"); private val monthAndYear = style("MMMM d, yyyy")
@@ -346,7 +346,7 @@ public object ChatWords {
         else -> "${maxOf(1, bytes shr 10)} KB"
     }
 
-    /** The hour of the whole day. */
+    /** "1:39 PM" */
     public fun time(at: Instant): String = hour.format(at.atZone(WorkspaceZone))
 
     /** A time today, a weekday this week, then a date. */
@@ -359,7 +359,7 @@ public object ChatWords {
         }
     }
 
-    /** In the list of chats: "Today, 12:25", "Yesterday", "Tuesday", then "December 20". */
+    /** In the list of chats: "Today, 1:39 PM", "Yesterday", "Tuesday", then "December 20". */
     public fun listed(at: Instant, now: Instant = Instant.now()): String = when (ChronoUnit.DAYS.between(at.day(), now.day())) {
         0L -> "Today, ${time(at)}"
         1L -> "Yesterday"
