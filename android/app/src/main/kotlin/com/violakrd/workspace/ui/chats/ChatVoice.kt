@@ -39,6 +39,10 @@ internal class ChatPlayer(private val context: Context, private val client: OkHt
         private set
     var part by mutableFloatStateOf(0f)
         private set
+    private val store = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** How fast voice messages are played. It stays for the next one. */
+    var rate by mutableFloatStateOf(store.getFloat(RATE, 1f).takeIf { it in rates } ?: 1f)
+        private set
     private var player: ExoPlayer? = null
     private var clock: Job? = null
 
@@ -60,8 +64,17 @@ internal class ChatPlayer(private val context: Context, private val client: OkHt
             override fun onPlayWhenReadyChanged(plays: Boolean, reason: Int) { if (player === made) isPaused = !plays }
         })
         player = made; playing = media.id; isPaused = false; part = 0f
+        // Music is always heard as it was made.
+        if (media.kind == ChatMedia.Kind.Voice) made.setPlaybackSpeed(rate)
         made.setMediaItem(MediaItem.fromUri(address)); made.playWhenReady = true; made.prepare()
         clock = scope.launch { while (true) { part = if (made.duration > 0) (made.currentPosition.toFloat() / made.duration).coerceIn(0f, 1f) else 0f; delay(50) } }
+    }
+
+    /** From 1× to 1.5× to 2× and back. */
+    fun nextRate() {
+        rate = rates[(rates.indexOf(rate) + 1) % rates.size]
+        store.edit().putFloat(RATE, rate).apply()
+        player?.setPlaybackSpeed(rate)
     }
 
     fun seek(to: Float) { val now = player ?: return; if (now.duration > 0) { now.seekTo((now.duration * to.coerceIn(0f, .99f)).toLong()); part = to } }
@@ -72,6 +85,8 @@ internal class ChatPlayer(private val context: Context, private val client: OkHt
         old?.release()
         playing = null; isPaused = false; part = 0f
     }
+
+    private companion object { const val RATE = "chat-voice-rate"; val rates = listOf(1f, 1.5f, 2f) }
 }
 
 /** Takes up a voice message while the microphone is held. */

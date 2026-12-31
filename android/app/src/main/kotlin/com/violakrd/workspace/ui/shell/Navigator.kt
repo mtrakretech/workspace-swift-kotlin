@@ -124,6 +124,8 @@ class Navigator(private val selected: MutableState<Tab>, private val stacks: Map
     var isChoosingChats: Boolean by mutableStateOf(false)
     /** The chat that opens with its search. */
     var chatSearch: String? by mutableStateOf(null)
+    /** The message that the next chat opens at. */
+    var chatMessage: String? = null
 
     /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
     val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {

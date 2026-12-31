@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +67,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A message that is held: where it stood, and how it looked. */
@@ -88,6 +90,9 @@ fun ChatRoomScreen(person: SignedIn, id: String, navigator: Navigator) {
     var isReady by remember { mutableStateOf(false) }
     var firstUnread by remember { mutableStateOf<String?>(null) }
     var startsAtNew by remember { mutableStateOf(false) }
+    // A message that was found by a search is shown in its place.
+    val wanted = remember(id) { navigator.chatMessage.also { navigator.chatMessage = null } }
+    var isOpened by remember(id) { mutableStateOf(false) }
     var tries by remember { mutableIntStateOf(0) }
     // An alert may open the app with this chat before the list is here.
     LaunchedEffect(chat == null, tries) {
@@ -96,14 +101,15 @@ fun ChatRoomScreen(person: SignedIn, id: String, navigator: Navigator) {
         val first = desk.open(id)
         if (isReady) return@LaunchedEffect
         // With many new messages the reading begins at the first of them.
-        startsAtNew = unread > 6 && first != null
+        startsAtNew = wanted == null && unread > 6 && first != null
+        if (wanted != null && !isOpened) { isOpened = true; desk.reach(wanted, id); if (desk.messages(id).none { it.id == wanted }) person.tell("This message could not be opened.", isProblem = true) }
         firstUnread = first; isReady = true
     }
     DisposableEffect(id) { onDispose { desk.close(id) } }
     LifecycleResumeEffect(id) { desk.readShown(); onPauseOrDispose { } }
     Box(Modifier.fillMaxSize().background(ChatLook.low)) {
         when {
-            chat != null && isReady && desk.isKnown(id) -> Room(person, chat, navigator, firstUnread, startsAtNew)
+            chat != null && isReady && desk.isKnown(id) -> Room(person, chat, navigator, firstUnread, startsAtNew, wanted)
             chat != null && !isReady || chat == null && !desk.isReady -> Later { Box(Modifier.fillMaxSize(), Alignment.Center) { Waiting() } }
             chat != null -> Box(Modifier.fillMaxSize(), Alignment.Center) { Quiet(Icons.Offline, "This chat could not be loaded", desk.problem ?: "Check your connection.") { isReady = false; tries++ } }
             else -> Box(Modifier.fillMaxSize(), Alignment.Center) { Quiet(Icons.Message, "This chat is gone") }
@@ -121,7 +127,7 @@ private fun Later(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread: String?, startsAtNew: Boolean) {
+private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread: String?, startsAtNew: Boolean, wanted: String?) {
     val id = chat.id
     val desk = person.chats
     val context = LocalContext.current
@@ -194,6 +200,13 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     fun react(emoji: String, message: String) { if (desk.chat(id)?.rules?.reactions != ChatRules.Reactions.None) desk.react(emoji, message, id) }
     fun openMedia(media: ChatMedia, all: List<ChatMedia>) = openMedia(person, player, media) { viewed = all.filter { it.isSeen } to it }
 
+    var isShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (wanted == null || isShown) return@LaunchedEffect
+        isShown = true
+        snapshotFlow { roomHigh > 0 && headHigh > 0 && barHigh > 0 }.first { it }
+        go(wanted)
+    }
     LaunchedEffect(navigator.chatSearch) {
         if (navigator.chatSearch != id) return@LaunchedEffect
         navigator.chatSearch = null; search = ""
@@ -277,7 +290,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                     PressAct.Forward -> forwarded = listOf(one)
                     PressAct.Delete -> deleting = setOf(one.id)
                     PressAct.Select -> chosen = setOf(one.id)
-                    PressAct.Save -> one.media.filter { it.kind == ChatMedia.Kind.Photo }.forEach { photo -> person.workspace.file(photo.address)?.let { save(it, photo.name?.takeIf { '.' in it } ?: "photo.jpg") } }
+                    PressAct.Save -> one.media.filter { it.isSeen && !it.isHere }.forEach { file -> person.workspace.file(file.address)?.let { save(it, file.name?.takeIf { '.' in it } ?: if (file.kind == ChatMedia.Kind.Video) "video.mp4" else "photo.jpg") } }
                 }
             }
         }

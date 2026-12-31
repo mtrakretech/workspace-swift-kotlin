@@ -50,6 +50,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 /** What is being written, and to what it belongs. */
 @Stable
@@ -119,6 +122,18 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
     BackHandler(recorder.isOn) { stop(false) }
 
     Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(top = 6.dp, bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
+        // Who can be meant by the "@…" at the end of the words.
+        val called = remember(draft.text, chat.people) { ChatCall.offers(draft.text, chat.people, desk.me) }
+        if (called.isNotEmpty() && !recorder.isOn) LazyColumn(Modifier.padding(horizontal = 16.dp).fillMaxWidth().heightIn(max = 225.dp).chatGlass(RoundedCornerShape(22.dp))) {
+            items(called, { it.id }) { one ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(role = Role.Button) { draft.text = ChatCall.filled(draft.text, one) }.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    PersonFace(one, one.name, 34.dp, Modifier.clearAndSetSemantics {})
+                    Words(one.name, Modifier.weight(1f), letters(16, FontWeight.Medium), Color.White, 1)
+                    val tag = one.tag ?: if (one.isClient) "Client" else null
+                    if (tag != null) Text(tag, style = letters(14), color = ChatLook.soft, maxLines = 1)
+                }
+            }
+        }
         Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
             if (recorder.isOn) Recording(recorder, isLocked, slide.x, Modifier.weight(1f)) { stop(false) } else {
                 if (canMedia) GlassCircle(Icons.Plus, "Attach") { focus.clearFocus(); isEmoji = false; isAttaching = true }

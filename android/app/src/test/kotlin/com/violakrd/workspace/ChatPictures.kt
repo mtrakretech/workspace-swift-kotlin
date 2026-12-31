@@ -1,5 +1,6 @@
 package com.violakrd.workspace
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
@@ -127,6 +128,68 @@ class ChatPictures : Pictures() {
         assertEquals("سڵاو", person.chats.messages("g").last().text)
         rule.onNodeWithContentDescription("Record a voice message").assertExists()
         shot("chat-write")
+    }
+    @Test fun `somebody is called by name`() {
+        load(); room("chat-call")
+        val field = rule.onNodeWithContentDescription("Type something")
+        field.performTextInput("Hello @"); settle()
+        // Whoever writes is not in the list.
+        rule.onNode(hasText("Dilan Test") and hasText("Reels")).assertExists()
+        rule.onNode(hasText("Rona Test") and hasText("Founder") and hasClickAction()).assertDoesNotExist()
+        shot("chat-call")
+        field.performTextInput("sa"); settle()
+        rule.onNode(hasText("Dilan Test") and hasText("Reels")).assertDoesNotExist()
+        rule.onNode(hasText("Sara Test") and hasText("Editor") and hasClickAction()).performClick(); settle()
+        field.assertTextContains("Hello @Sara Test ", substring = true)
+        // The cursor stands behind the name.
+        field.performTextInput("come"); settle()
+        field.assertTextContains("Hello @Sara Test come", substring = true)
+        rule.onNodeWithContentDescription("Send").performClick(); settle()
+        assertEquals("Hello @Sara Test come", person.chats.messages("t").last().text)
+        shot("chat-called")
+    }
+    @Test fun `the search finds words in messages`() {
+        load()
+        web.answer("POST $base/search", """{"found":[{"chat":"t","message":${WorkspaceJson.encodeToString(ChatMessage.serializer(), messages[1])}},{"chat":"g","message":${WorkspaceJson.encodeToString(ChatMessage.serializer(), messages[2])}}]}""")
+        picture("chats-found", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
+        rule.onNodeWithContentDescription("Search").performClick(); settle()
+        rule.onNode(hasSetTextAction()).performTextInput("menu"); settle(2_000); settle()
+        until("the messages") { settle(200); rule.onAllNodesWithText("Messages").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Nothing found").assertDoesNotExist()
+        shot("chats-found")
+        rule.onNodeWithText("Good morning. The menu", substring = true).performClick()
+        assertEquals("m2", navigator.chatMessage)
+    }
+    @Test fun `a found message is shown in its place`() {
+        load()
+        picture("chat-found") { navigator = rememberNavigator(); remember { navigator.chatMessage = "m2" }; ChatRoomScreen(person, "t", navigator) }
+        settle(); settle()
+        // It is far from the end, so the button to the end is there, and the message stands inside the screen.
+        rule.onNodeWithContentDescription("To the last message").assertExists()
+        val spot = rule.onAllNodesWithText("Good morning. The menu", substring = true).fetchSemanticsNodes().minOf { it.boundsInRoot.top }
+        assertTrue("$spot", spot > 300f)
+        assertEquals(null, navigator.chatMessage)
+        shot("chat-found")
+    }
+    @Test fun `a search that fails says so`() {
+        load()
+        web.answer("POST $base/search", """{"message":"Too many searches."}""", 429)
+        picture("chats-not-found", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
+        rule.onNodeWithContentDescription("Search").performClick(); settle()
+        rule.onNode(hasSetTextAction()).performTextInput("zzz"); settle(2_000)
+        until("an end") { settle(200); rule.onAllNodes(hasContentDescription("Loading")).fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Nothing found").assertDoesNotExist()
+        shot("chats-not-found")
+    }
+    @Test fun `a voice message can be played faster`() {
+        load(); room("chat-speed")
+        rule.onNodeWithContentDescription("Play the voice message").performClick(); settle(300)
+        rule.onNodeWithContentDescription("Speed 1").performClick(); settle(300)
+        rule.onNodeWithContentDescription("Speed 1.5").assertExists()
+        shot("chat-speed")
+        rule.onNodeWithContentDescription("Speed 1.5").performClick(); settle(300)
+        rule.onNodeWithContentDescription("Speed 2").performClick(); settle(300)
+        rule.onNodeWithContentDescription("Speed 1").assertExists()
     }
     @Test fun info() { load(); room("chat-info", place = Place.ChatInfo("t")) }
     @Test fun search() {

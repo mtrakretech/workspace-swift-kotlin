@@ -52,6 +52,9 @@ class ChatServerTest {
         assertTrue(seen.isEdited && seen.isPinned && him in seen.seen)
         assertEquals(listOf(ChatReaction("👍", listOf(him))), seen.reactions)
 
+        assertTrue(karo.find("HELLO karo").any { it.chat == group && it.message.id == hello.id })
+        assertTrue(sara.find("100% nowhere_").isEmpty())
+
         // A file in two parts, whole again for the other one.
         val bytes = ByteArray(9_000_000) { (it * 31).toByte() }; val upload = ChatMessage.newId()
         sara.sendPart(upload, 0, bytes.size.toLong(), bytes.copyOfRange(0, ChatService.PART))

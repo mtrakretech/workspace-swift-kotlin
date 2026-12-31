@@ -54,6 +54,8 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlinx.coroutines.delay
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 
 /** The one look of all chat screens, as on the iPhone: black that ends in the app's cream, and cards in shades of it. */
 object ChatLook {
@@ -221,8 +223,12 @@ internal fun ChatField(
     action: ImeAction = ImeAction.Default, focus: FocusRequester? = null, enabled: Boolean = true, onAction: () -> Unit = {},
 ) {
     val isRight = remember(value) { value.readsFromRight }
+    // Words that are put in from outside, such as a name or an emoji, are followed by the cursor.
+    var held by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    val shown = if (held.text == value) held else TextFieldValue(value, TextRange(value.length))
+    SideEffect { if (held != shown) held = shown }
     BasicTextField(
-        value, { onChange(it.take(most)) }, modifier.then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint }, enabled,
+        shown, { next -> held = if (next.text.length > most) TextFieldValue(next.text.take(most), TextRange(minOf(next.selection.end, most))) else next; if (held.text != value) onChange(held.text) }, modifier.then(if (focus != null) Modifier.focusRequester(focus) else Modifier).semantics { contentDescription = hint }, enabled,
         textStyle = style.copy(color = if (enabled) Color.White else ChatLook.soft, textDirection = if (isRight) TextDirection.Rtl else TextDirection.Content), maxLines = lines, singleLine = lines == 1,
         visualTransformation = brandLetters(), cursorBrush = SolidColor(Viola.cream),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = action), keyboardActions = KeyboardActions { onAction() },

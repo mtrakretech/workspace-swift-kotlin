@@ -199,6 +199,9 @@ class ChatDesk(private val person: SignedIn) {
         }
     }
 
+    /** Messages with these words in all chats, the newest first. */
+    suspend fun find(words: String): List<ChatFound> = server.find(words)
+
     /** Chats with something new are read into the phone before they are opened, two at a time. */
     private fun fetchAhead() {
         val stale = ArrayDeque(chats.filter { !isFresh(it.id) && (it.last != null || it.revision > 0) }.sortedByDescending { it.last?.at ?: Instant.EPOCH }.take(40).map { it.id })

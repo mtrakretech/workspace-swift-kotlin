@@ -91,6 +91,22 @@ public data class ChatList(@Serializable(with = KnownChats::class) val chats: Li
 @Serializable
 private data class SentMessage(val message: ChatMessage)
 
+/** A message that a search found, and the chat it stands in. */
+@Serializable
+public data class ChatFound(val chat: String, val message: ChatMessage) {
+    /** The words of the message from a little before the place that was found, when that is far inside. */
+    public fun excerpt(words: String): String {
+        val whole = message.summary
+        val place = whole.indexOf(words, ignoreCase = true)
+        if (words.isEmpty() || place <= 40) return whole
+        val space = whole.indexOf(' ', place - 20)
+        return "…" + whole.substring(if (space in 0 until place) space + 1 else place - 20)
+    }
+
+    @Serializable
+    internal data class Answer(val found: List<ChatFound>)
+}
+
 private fun ChatMessage.sent() = copy(media = media.map { it.copy(source = it.id) })
 
 /** What the server says about a message that stands here already. The picture of this phone stays: loading the same one again would make it blink. */
@@ -136,6 +152,12 @@ public class ChatService(private val http: WorkspaceHttp) {
     public suspend fun all(): ChatList = http.get("workspace/chats", ChatList.serializer()).known()
     public suspend fun talk(chat: String, since: Int? = null, before: Long? = null): ChatTalk.Page =
         http.get("workspace/chats/$chat/messages", ChatTalk.Page.serializer(), mapOf("since" to since?.toString(), "before" to before?.toString()))
+
+    /** Messages with these words in every chat, the newest first. */
+    public suspend fun find(words: String): List<ChatFound> {
+        val answer = http.post("workspace/chats/search", texts("words" to words))
+        return (runCatching { WorkspaceJson.decodeFromJsonElement(ChatFound.Answer.serializer(), answer) }.getOrNull() ?: throw WorkspaceError.Unreadable()).found.map { it.copy(message = it.message.sent()) }
+    }
 
     /** One part of a file. The same part may be sent again. */
     public suspend fun sendPart(upload: String, offset: Long, size: Long, part: ByteArray, count: Int = part.size) {

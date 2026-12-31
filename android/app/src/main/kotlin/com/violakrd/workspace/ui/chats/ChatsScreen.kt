@@ -65,6 +65,8 @@ import com.violakrd.workspace.ui.theme.Words
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.text.style.TextAlign
+import java.io.IOException
 
 internal enum class ChatTab(val title: String) { Team("Team"), Clients("Clients"), Archive("Archived") }
 
@@ -109,6 +111,18 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
         rise.animateTo(1f, spring(.86f, 170f))
     }
     val shown = chats(shownTab, words)
+    // What the search found in the messages, and the words it was for.
+    val wanted = words.trim()
+    var found by remember { mutableStateOf(emptyList<ChatFound>()) }
+    var foundFor by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(wanted) {
+        problem = null
+        if (wanted.length < 2) { found = emptyList(); foundFor = ""; return@LaunchedEffect }
+        delay(350)
+        try { found = desk.find(wanted); foundFor = wanted } catch (_: WorkspaceError.SignedOut) { person.expired() } catch (error: IOException) { found = emptyList(); problem = error.message.orEmpty() }
+    }
+    val isLooking = wanted.length > 1 && foundFor != wanted && problem == null
 
     Box(Modifier.fillMaxSize().background(ChatLook.high)) {
         Column {
@@ -160,8 +174,20 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                 if (!desk.isReady) item("wait") {
                     val problem = desk.problem
                     Box(Modifier.fillMaxWidth().padding(vertical = 70.dp), Alignment.Center) { if (problem != null) Quiet(Icons.Offline, "The chats could not be loaded", problem) { desk.refresh() } else Waiting() }
-                } else if (shown.isEmpty()) item("none") {
+                } else if (shown.isEmpty() && found.isEmpty() && !isLooking && problem == null) item("none") {
                     Box(Modifier.fillMaxWidth().padding(vertical = 60.dp), Alignment.Center) { Text(if (words.isBlank()) "No chats here" else "Nothing found", style = letters(17), color = Color(0xB3FFFFFF)) }
+                }
+                if (wanted.length > 1 && desk.isReady && !isChoosing) {
+                    val wrong = problem
+                    if (wrong != null) item("wrong") { Text(wrong, Modifier.fillMaxWidth().padding(horizontal = 40.dp, vertical = 30.dp), style = letters(17), color = Color(0xB3FFFFFF), textAlign = TextAlign.Center) }
+                    else if (isLooking && found.isEmpty()) item("looking") { Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), Alignment.Center) { Waiting() } }
+                    else if (found.isNotEmpty()) {
+                        item("messages") { Text("Messages", Modifier.padding(start = 26.dp, end = 26.dp, top = 26.dp, bottom = 10.dp).semantics { heading() }, style = letters(22, FontWeight.SemiBold), color = Color.White) }
+                        items(found, { "found " + it.message.id }, { "found" }) { one ->
+                            val chat = desk.chat(one.chat)
+                            if (chat != null) FoundRow(one, foundFor, chat, desk.me) { navigator.chatMessage = one.message.id; navigator.chat(one.chat) }
+                        }
+                    }
                 }
             }
         }
@@ -179,6 +205,23 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
         Question(if (gone.size == 1) "Leave this chat?" else "Leave ${gone.size} chats?", { Text("It goes away from your list.", color = ChatLook.soft) }, "Leave and delete", isDanger = true, onNo = { leaving = null }) { leaving = null; desk.leave(gone); stop() }
     }
     if (isNew) NewGroupSheet(person, { isNew = false }) { id -> scope.launch { navigator.chat(id) } }
+}
+
+/** A message that was found: its chat, who wrote it, and the words. */
+@Composable
+private fun FoundRow(one: ChatFound, words: String, chat: Chat, me: Int, onClick: () -> Unit) = Row(
+    Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ChatLook.cards[0]).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+    Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
+) {
+    ChatFace(chat, 44.dp)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words(chat.name, Modifier.weight(1f), letters(16, FontWeight.SemiBold), Color.White, 1)
+            Text(ChatWords.listed(one.message.at), style = letters(13), color = ChatLook.soft, maxLines = 1)
+        }
+        Words(if (one.message.from == me) "You" else one.message.writer(chat), style = letters(14, FontWeight.Medium), color = Viola.cream, maxLines = 1)
+        Words(one.excerpt(words), style = letters(15), color = Color(0xD9FFFFFF), maxLines = 2)
+    }
 }
 
 @Composable
