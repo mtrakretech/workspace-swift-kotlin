@@ -108,41 +108,36 @@ final class SignedIn {
 
     /// Runs while the app is on screen. Push does the rest.
     func follow() async {
-        let minutes = Task { await countMinutes() }
-        defer { minutes.cancel() }
+        // The marks are watched beside everything else, so nothing that loads slowly keeps a new message waiting.
+        let beside = [Task { await countMinutes() }, Task { await watch() }]
+        defer { for one in beside { one.cancel() } }
         await refreshAll()
         Ahead.follow(self)
         await PhoneCards.report(app)
         await PhoneSound.follow(workspace)
-        var known: LiveMarks?
-        var failures = 0
-        var slow = Date.now
+        // A slow second way, for a change that the marks missed.
         while !Task.isCancelled {
-            do {
-                let marks = try await workspace.liveMarks()
-                let changed = marks.changed(since: known)
-                (known, failures) = (marks, 0)
-                if !changed.isEmpty {
-                    // A short wait of its own for each phone, so the whole team does not ask in the same moment.
-                    // Somebody in a chat waits for the answer.
-                    let isTalk = chats.shown != nil && changed.isSubset(of: ["chats", "chat-seen"])
-                    try await Task.sleep(for: .milliseconds(Int.random(in: 0 ..< (isTalk ? 200 : 1200))))
-                    await refresh(changed)
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                failures += 1
-            }
-            // A slow second way, for a change that the marks missed.
-            if Date.now.timeIntervalSince(slow) > 60 {
-                slow = .now
-                await refreshAll()
-                Ahead.follow(self)
-            }
-            // The marks cost the server next to nothing, so a chat on the screen looks more often.
-            try? await Task.sleep(for: .seconds(failures == 0 && chats.shown != nil ? 1 : min(60, 3 << min(failures, 5))))
+            try? await Task.sleep(for: .seconds(60))
+            guard !Task.isCancelled else { return }
+            await refreshAll()
+            Ahead.follow(self)
         }
+    }
+
+    private func watch() async {
+        // The marks cost the server next to nothing, so whoever is in the chats looks more often.
+        await LiveWatch(every: { self.chats.isWatched ? .seconds(1) : .seconds(3) }) { try await self.workspace.liveMarks() } began: {
+            // Something may have been written between the first pages and the first marks.
+            self.chats.moved(isOnlySeen: false)
+        } changed: { areas in
+            if areas.contains("chat-doing") { self.chats.lookWhoIsDoing() }
+            if !areas.isDisjoint(with: ["chats", "chat-seen"]) { self.chats.moved(isOnlySeen: !areas.contains("chats")) }
+            let others = areas.subtracting(["chats", "chat-seen", "chat-doing"])
+            for area in areas where area != "chat-doing" { self.changes[area, default: 0] += 1 }
+            guard !others.isEmpty else { return }
+            self.movedAreas.formUnion(others)
+            Task { await self.others.run() }
+        }.run()
     }
 
     /// The time in the app for Screen Time. Leaving the screen ends the count.
@@ -187,9 +182,20 @@ final class SignedIn {
     private(set) var changes: [String: Int] = [:]
     func moves(of areas: [String]) -> Int { areas.reduce(0) { $0 + (changes[$1] ?? 0) } }
 
+    /// The areas that moved and whose pages were not asked for yet.
+    @ObservationIgnored private var movedAreas: Set<String> = []
+    @ObservationIgnored private lazy var others = pagesToAsk()
+    private func pagesToAsk() -> Fetch { Fetch(pauses: []) { [weak self] in
+        // A short wait of its own for each phone, so the whole team does not ask in the same moment.
+        try? await Task.sleep(for: .milliseconds(Int.random(in: 0 ..< 1200)))
+        guard let self else { return true }
+        let areas = movedAreas
+        movedAreas = []
+        await refresh(areas)
+        return true
+    } }
+
     private func refresh(_ areas: Set<String>) async {
-        for area in areas { changes[area, default: 0] += 1 }
-        if !areas.isDisjoint(with: ["chats", "chat-seen"]) { await chats.moved(isOnlySeen: !areas.contains("chats")) }
         if !areas.isDisjoint(with: ["tasks", "clients", "people", "stories"]) {
             await home.refresh()
             await calendar.refresh()

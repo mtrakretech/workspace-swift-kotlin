@@ -137,6 +137,7 @@ struct ChatRoomView: View {
         }
         .scrollPosition($place).defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(isAtEnd ? .bottom : .top, for: .sizeChanges).defaultScrollAnchor(.bottom, for: .alignment)
         .scrollDismissesKeyboard(.interactively).scrollIndicators(.never)
+        .tapHidesKeyboard { draft.rest() }
         // Only a finger leaves the end. The keyboard, the emoji or a taller answer change the room, and the last message stays in sight.
         .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height - $0.visibleRect.maxY < 60 } action: { scroll.isNearEnd = $1; if $1 || scroll.isMoving { isAtEnd = $1 } }
         .onScrollGeometryChange(for: CGFloat.self) { max(0, $0.contentSize.height - $0.containerSize.height) } action: { scroll.end = $1 }
@@ -343,11 +344,15 @@ struct ChatRoomView: View {
                     ChatFace(chat: chat, size: 48)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(chat.name.sided).font(.viola(22, .semibold)).foregroundStyle(.white)
-                        Text(chosen.map { "\($0.count) selected" } ?? chat.crowd).font(.viola(14, .regular, .footnote)).foregroundStyle(ChatLook.soft).contentTransition(.numericText())
+                        if chosen == nil, let doing = desk.doing(in: chat) {
+                            DoingLine(words: doing, size: 14).transition(.opacity)
+                        } else {
+                            Text(chosen.map { "\($0.count) selected" } ?? chat.crowd).font(.viola(14, .regular, .footnote)).foregroundStyle(ChatLook.soft).contentTransition(.numericText()).transition(.opacity)
+                        }
                     }.lineLimit(1)
                 }.contentShape(.rect)
             }
-            .buttonStyle(.plain).padding(.horizontal, chosen == nil ? 56 : 90).accessibilityElement(children: .ignore).accessibilityLabel("\(chat.name), \(chosen.map { "\($0.count) selected" } ?? chat.crowd)").accessibilityAddTraits(.isButton)
+            .buttonStyle(.plain).padding(.horizontal, chosen == nil ? 56 : 90).accessibilityElement(children: .ignore).accessibilityLabel("\(chat.name), \(chosen.map { "\($0.count) selected" } ?? desk.doing(in: chat) ?? chat.crowd)").accessibilityAddTraits(.isButton)
             HStack {
                 if chosen != nil {
                     Button("Cancel") { withAnimation(.snappy) { chosen = nil } }.font(.viola(16, .semibold)).foregroundStyle(Look.cream).padding(.horizontal, 16).frame(height: ChatLook.key).contentShape(.capsule).background(ChatLook.onGlass, in: .capsule).buttonStyle(.press)

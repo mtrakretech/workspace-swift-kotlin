@@ -105,7 +105,7 @@ private struct AssistantTalkView: View {
             }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(isAtEnd ? .bottom : .top, for: .sizeChanges)
-        .scrollPosition($place).scrollDismissesKeyboard(.interactively).scrollIndicators(.never)
+        .scrollPosition($place).scrollDismissesKeyboard(.interactively).scrollIndicators(.never).tapHidesKeyboard()
         // No strip and no line behind the buttons above.
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Bool.self) {

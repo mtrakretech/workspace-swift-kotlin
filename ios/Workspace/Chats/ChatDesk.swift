@@ -39,10 +39,22 @@ final class ChatDesk {
     /// How far chats were read here while the server does not know it yet, as without a connection.
     @ObservationIgnored private var lostReads: [String: String?] = [:]
     @ObservationIgnored private var lastAct: Task<Void, Never>?
-    @ObservationIgnored private var refreshing: Task<Void, Never>?
-    @ObservationIgnored private var isAskedAgain = false
+    @ObservationIgnored private lazy var list = Fetch { [weak self] in await self?.ask() ?? true }
     @ObservationIgnored private var isListWaiting = false
-    @ObservationIgnored private var syncing: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var syncing: [String: Fetch] = [:]
+    /// Who is writing, recording or sending something right now.
+    private(set) var doing: [ChatDoing] = []
+    @ObservationIgnored private lazy var doings = Fetch(pauses: []) { [weak self] in await self?.askWhoIsDoing() ?? true }
+    @ObservationIgnored private var forgetting: Task<Void, Never>?
+    /// What this person does, as the others should see it, and what they were told last.
+    @ObservationIgnored private var saying: (what: ChatDoing.What?, chat: String)?
+    @ObservationIgnored private var said: (what: ChatDoing.What?, chat: String, at: ContinuousClock.Instant)?
+    @ObservationIgnored private lazy var teller = Fetch(pauses: []) { [weak self] in await self?.tellWhatIDo() ?? true }
+    @ObservationIgnored private var resting: Task<Void, Never>?
+    /// The list of the chats is on the screen.
+    @ObservationIgnored var isListed = false
+    /// Somebody looks at the chats, so what is new there should not wait.
+    var isWatched: Bool { isListed || shown != nil }
     @ObservationIgnored private var fetching: Set<String> = []
     /// One message after the other, so they arrive as they were written.
     @ObservationIgnored private var posts: [String: Task<Void, Never>] = [:]
@@ -102,37 +114,31 @@ final class ChatDesk {
     /// Asked while an answer is on its way, it asks once more: that answer may be older than the reason to ask.
     func refresh() async {
         guard !isSample else { return }
-        if let refreshing {
-            isAskedAgain = true
-            return await refreshing.value
-        }
-        let work = Task {
-            repeat {
-                isAskedAgain = false
-                await ask()
-            } while isAskedAgain && !Task.isCancelled
-        }
-        refreshing = work
-        await work.value
-        refreshing = nil
+        await list.run()
     }
 
-    private func ask() async {
+    /// True when there is nothing left to ask for.
+    private func ask() async -> Bool {
         let before = writes
         do {
             let list = try await workspace.chats()
-            // After the last change on its way the list is asked for again.
-            guard busy == 0, writes == before else { return }
-            if !lostReads.isEmpty { return tell(lostReads.map { ($0.key, $0.value) }, asksAfter: true) }
+            // It may be older than what was changed here meanwhile. After the last change on its way it is asked for again.
+            if busy > 0 { isAskedAfter = true; return true }
+            if writes != before { return await ask() }
+            if !lostReads.isEmpty { tell(lostReads.map { ($0.key, $0.value) }, asksAfter: true); return true }
             take(list)
             problem = nil
             sendWaiting()
             fetchAhead()
+            return true
         } catch {
             #if DEBUG
-            if case WorkspaceError.server(404, _) = error, chats.isEmpty { return pretend() }
+            if case WorkspaceError.server(404, _) = error, chats.isEmpty { pretend(); return true }
             #endif
-            if case WorkspaceError.signedOut = error { person?.app.expired() } else if !(error is CancellationError) { problem = error.localizedDescription }
+            if case WorkspaceError.signedOut = error { person?.app.expired(); return true }
+            if error is CancellationError { return true }
+            problem = error.localizedDescription
+            return false
         }
     }
 
@@ -150,14 +156,14 @@ final class ChatDesk {
     }
 
     /// Somebody wrote, or has read something.
-    func moved(isOnlySeen: Bool) async {
+    func moved(isOnlySeen: Bool) {
         guard !isSample else { return }
-        if let shown { await sync(shown) }
+        if let shown { Task { await sync(shown) } }
         guard !isOnlySeen, !isListWaiting else { return }
         // The host takes few connections at once. The chat on the screen comes first, and each phone asks for the list at a moment of its own.
         isListWaiting = true
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: shown == nil ? 0 ..< 400 : 500 ..< 2500)))
+            try? await Task.sleep(for: .milliseconds(Int.random(in: shown == nil ? 0 ..< 250 : 400 ..< 1500)))
             isListWaiting = false
             await refresh()
         }
@@ -166,27 +172,81 @@ final class ChatDesk {
     /// Brings what changed in a chat since the last time.
     func sync(_ id: String) async {
         guard !isSample else { return }
-        if let running = syncing[id] {
-            await running.value
-            if isFresh(id) { return }
-        }
-        if let running = syncing[id] { return await running.value }
-        let work = Task { await load(id) }
-        syncing[id] = work
-        await work.value
-        syncing[id] = nil
+        let fetch = syncing[id] ?? Fetch { [weak self] in await self?.load(id) ?? true }
+        syncing[id] = fetch
+        await fetch.run()
     }
 
-    private func load(_ id: String) async {
+    /// False when it should be tried again. Only the chat on the screen is worth that, the others come with the list.
+    private func load(_ id: String) async -> Bool {
         do {
             let page = try await workspace.talk(id, since: talks[id].flatMap { $0.revision > 0 ? $0.revision : nil })
             var talk = talks[id] ?? ChatTalk()
             talk.take(page)
             if talks[id] != talk { withAnimation(talks[id] == nil ? nil : .snappy(duration: 0.3)) { talks[id] = talk; settle(id) }; save(id) }
             if id == shown, page.messages.contains(where: { $0.from != me && !$0.isNote }) { readShown() }
+            // Who has just sent something is not writing any more.
+            let done = Set(page.messages.compactMap(\.from))
+            if doing.contains(where: { $0.chat == id && done.contains($0.person) }) { withAnimation(.snappy(duration: 0.3)) { doing.removeAll { $0.chat == id && done.contains($0.person) } } }
             let pictures = page.messages.suffix(12).flatMap(\.media).compactMap { $0.preview ?? ($0.kind == .photo ? $0.address : nil) }
             if !pictures.isEmpty { Task(priority: .utility) { await Pictures.shared.fetch(pictures, until: .now + 60) } }
-        } catch WorkspaceError.signedOut { person?.app.expired() } catch {}
+            return true
+        } catch WorkspaceError.signedOut { person?.app.expired(); return true } catch { return error is CancellationError || id != shown }
+    }
+
+    // MARK: Who is writing
+
+    /// Asked for only while somebody looks at the chats.
+    func lookWhoIsDoing() {
+        guard isWatched, !isSample else { return }
+        Task { await doings.run() }
+    }
+    private func askWhoIsDoing() async -> Bool {
+        // A lost answer leaves nobody writing for ever.
+        let now = (try? await workspace.chatDoings()) ?? []
+        if now != doing { withAnimation(.snappy(duration: 0.3)) { doing = now } }
+        forgetting?.cancel()
+        forgetting = now.isEmpty ? nil : Task { [weak self] in
+            try? await Task.sleep(for: .seconds(9))
+            guard !Task.isCancelled, let self else { return }
+            if isWatched { lookWhoIsDoing() } else { doing = [] }
+        }
+        return true
+    }
+    func doing(in chat: Chat) -> String? { doing.isEmpty ? nil : ChatDoing.words(doing, in: chat) }
+
+    /// Somebody changed the words. After a few quiet seconds they are not writing any more.
+    func writes(_ isWriting: Bool, in id: String) {
+        resting?.cancel()
+        guard isWriting else { return say(nil, in: id) }
+        say(.typing, in: id)
+        resting = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { self?.say(nil, in: id) }
+        }
+    }
+    /// What this person does in a chat, for the others to see. Nothing ends it.
+    func say(_ what: ChatDoing.What?, in id: String) {
+        guard !isSample else { return }
+        if let said, said.chat == id, said.what == what, what == nil || said.at.duration(to: .now) < ChatDoing.renewal { return }
+        if said == nil, what == nil { return }
+        said = (what, id, .now)
+        saying = (what, id)
+        Task { await teller.run() }
+    }
+    private func tellWhatIDo() async -> Bool {
+        guard let saying else { return true }
+        // Worth nothing a moment later, so a lost one is not sent again.
+        try? await workspace.say(saying.what, in: saying.chat)
+        return true
+    }
+    /// Runs while files are on their way.
+    private func saying<Value>(_ what: ChatDoing.What?, in id: String, _ work: () async throws -> Value) async rethrows -> Value {
+        guard let what else { return try await work() }
+        resting?.cancel()
+        let telling = Task { while !Task.isCancelled { say(what, in: id); try? await Task.sleep(for: ChatDoing.renewal) } }
+        defer { telling.cancel() }
+        return try await work()
     }
 
     /// The page before the first message here. False when there is none, or no connection.
@@ -279,7 +339,10 @@ final class ChatDesk {
         if chat.unread > 0 || chat.isMarkedUnread { read([id], asksAfter: false) }
         return unread
     }
-    func close(_ id: String) { if shown == id { shown = nil } }
+    func close(_ id: String) {
+        writes(false, in: id)
+        if shown == id { shown = nil }
+    }
 
     /// New messages in the chat on the screen, or the app came back to it.
     func readShown() {
@@ -432,6 +495,9 @@ final class ChatDesk {
     }
 
     func send(_ message: ChatMessage, in chat: String) {
+        // The message itself ends the writing for the others.
+        resting?.cancel()
+        said = nil
         var message = message
         message.state = .sending
         talks[chat, default: ChatTalk()].messages.append(message)
@@ -476,10 +542,13 @@ final class ChatDesk {
         guard let message = isWanted() else { return }
         do {
             var uploads: [String: String] = [:]
-            for one in message.media where one.source == nil { uploads[one.id] = try await upload(one) }
+            let new = message.media.filter { $0.source == nil }
+            try await saying(new.first?.kind.doing, in: chat) { for one in new { uploads[one.id] = try await upload(one) } }
             // It may have been deleted while its files were on their way.
             guard isWanted() != nil else { return }
             let sent = try await patiently { try await self.workspace.send(message, uploads: uploads, in: chat) }
+            // The server ended it with the message.
+            if said?.chat == chat, said?.what != nil { said = nil }
             talks[chat]?.confirm(sent)
             settle(chat)
             save(chat)
@@ -487,6 +556,7 @@ final class ChatDesk {
             waiting.append((id, chat))
         } catch {
             edit(id, in: chat) { $0.state = .failed }
+            say(nil, in: chat)
             save(chat)
             report(error)
         }

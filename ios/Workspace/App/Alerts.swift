@@ -160,7 +160,7 @@ extension Alerts: UNUserNotificationCenterDelegate {
             guard case .chat(let id) = Destination(link ?? ""), case .signedIn(let person)? = app?.state else { return answer([.banner, .list, .sound]) }
             // The message comes into the chat that is open, so nothing covers it.
             answer(person.chats.shown == id ? [] : [.banner, .list, .sound])
-            await person.chats.moved(isOnlySeen: false)
+            person.chats.moved(isOnlySeen: false)
         }
     }
 

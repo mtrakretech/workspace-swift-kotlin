@@ -10,6 +10,9 @@ final class ChatDraft {
     private(set) var editing: ChatMessage?
     /// Goes up when the field should be written in.
     private(set) var calls = 0
+    /// Goes up when the writing rests, as after a tap beside the field.
+    private(set) var rests = 0
+    func rest() { rests += 1 }
 
     func reply(to one: ChatMessage) { withAnimation(.snappy(duration: 0.28)) { if editing != nil { text = "" }; (reply, editing) = (one, nil) }; calls += 1 }
     func edit(_ one: ChatMessage) { withAnimation(.snappy(duration: 0.28)) { (reply, editing, text) = (nil, one, one.text) }; calls += 1 }
@@ -64,6 +67,13 @@ struct ChatComposer: View {
         }
         .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: isHint).animation(.snappy(duration: 0.22), value: called.map(\.id))
         .onChange(of: draft.calls) { isEmoji = false; isWriting = true }
+        .onChange(of: draft.rests) { isEmoji = false }
+        // The others see that something is being written. Words that were kept from the last time are not.
+        .onChange(of: draft.text) { if isWriting || isEmoji { desk.writes(!words.isEmpty && draft.editing == nil, in: chat.id) } }
+        .task(id: recorder.isOn) {
+            guard recorder.isOn else { return }
+            while !Task.isCancelled { desk.say(.recording, in: chat.id); try? await Task.sleep(for: ChatDoing.renewal) }
+        }
         .onChange(of: isWriting) { if isWriting { isEmoji = false } }
         .appSheet(isPresented: $isAttaching) { ChatAttachView(chat: chat) { ChatTap.play(); send($0) } }
         .confirmationDialog("Forward", isPresented: $isParcel) {
@@ -215,7 +225,7 @@ struct ChatComposer: View {
     private func stop(keeps: Bool) {
         let voice = recorder.finish(keeps: keeps)
         withAnimation(.snappy) { (isLocked, slide) = (false, .zero) }
-        guard let voice else { return }
+        guard let voice else { return desk.say(nil, in: chat.id) }
         var message = ChatMessage(from: desk.me)
         message.media = [voice]
         send(message)

@@ -63,6 +63,8 @@ struct ChatsView: View {
             // The search comes out when the list is pulled down, and goes away with the first scroll.
             if y < -46, !isSearch { withAnimation(.snappy(duration: 0.3)) { isSearch = true } } else if y > 70, isSearch, words.isEmpty { withAnimation(.snappy(duration: 0.3)) { isSearch = false; isTyping = false } }
         }
+        // Only the list: a tap into the field itself keeps the keyboard.
+        .scrollDismissesKeyboard(.interactively).tapHidesKeyboard()
         .safeAreaInset(edge: .top, spacing: 0) { top }
         .overlay(alignment: .bottom) { if isEditing { tools.transition(.move(edge: .bottom).combined(with: .opacity)) } }
         .background {
@@ -75,7 +77,8 @@ struct ChatsView: View {
             Button("Leave and delete", role: .destructive) { withAnimation(.snappy) { desk.leave(leaving ?? []) }; stopEditing() }
         }
         .onChange(of: tabs) { if !tabs.contains(tab) { choose(.team) } }
-        .onDisappear { navigator.isChoosingChats = false }
+        .onAppear { desk.isListed = true; desk.lookWhoIsDoing() }
+        .onDisappear { desk.isListed = false; navigator.isChoosingChats = false }
         .task(id: wanted) { await look() }
         // Quick taps on two titles: only the last one brings its cards.
         .task(id: tab) {
@@ -198,7 +201,7 @@ struct ChatsView: View {
         Button {
             if isEditing { if chosen.remove(chat.id) == nil { chosen.insert(chat.id) } } else { ChatTap.play(); navigator.open(.chat(id: chat.id)) }
         } label: {
-            ChatCard(chat: chat, me: desk.me, place: place, isLast: place == all - 1, under: isApart ? 96 : 0, isChosen: isEditing ? chosen.contains(chat.id) : nil)
+            ChatCard(chat: chat, me: desk.me, doing: desk.doing(in: chat), place: place, isLast: place == all - 1, under: isApart ? 96 : 0, isChosen: isEditing ? chosen.contains(chat.id) : nil)
         }
         .buttonStyle(CardStyle()).padding(.horizontal, 22)
         // The pinned ones have a handle there, and all cards stay equally wide.
@@ -269,6 +272,7 @@ private struct CardStyle: ButtonStyle {
 private struct ChatCard: View {
     var chat: Chat
     var me: Int
+    var doing: String?
     var place: Int
     var isLast: Bool
     /// How far it goes on under the next card while the cards are apart.
@@ -289,7 +293,7 @@ private struct ChatCard: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 14) {
-                ChatPreview(chat: chat, me: me, tone: .white.opacity(0.72)).frame(maxWidth: .infinity, alignment: .leading)
+                ChatPreview(chat: chat, me: me, tone: .white.opacity(0.72), doing: doing).frame(maxWidth: .infinity, alignment: .leading)
                 if let last = chat.last {
                     HStack(spacing: 4) { if last.from == me { Ticks(message: last) }; Text(ChatWords.listed(last.at)) }.font(.viola(15)).foregroundStyle(.white.opacity(0.72)).fixedSize()
                 }
@@ -360,9 +364,13 @@ struct ChatPreview: View {
     var chat: Chat
     var me: Int
     var tone = ChatLook.soft
+    /// Who is writing there right now.
+    var doing: String?
 
     var body: some View {
-        if !chat.draft.isEmpty {
+        if let doing {
+            DoingLine(words: doing).transition(.opacity)
+        } else if !chat.draft.isEmpty {
             Text("\(Text("Draft: ").foregroundStyle(Look.late))\(chat.draft.sided)").font(.viola(15)).foregroundStyle(tone).lineLimit(1)
         } else if let last = chat.last {
             HStack(spacing: 7) {

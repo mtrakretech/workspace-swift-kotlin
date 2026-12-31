@@ -507,3 +507,34 @@ struct GlassCircle: View {
         .accessibilityLabel(title)
     }
 }
+
+/// "Sara is typing…" with three dots that breathe, in place of what stands there otherwise.
+struct DoingLine: View {
+    var words: String
+    var size: CGFloat = 15
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: isCalm)) { time in
+                HStack(spacing: size * 0.18) {
+                    ForEach(0 ..< 3) { dot in
+                        let wave = isCalm ? 0.5 : (sin(time.date.timeIntervalSinceReferenceDate * 6 - Double(dot) * 0.9) + 1) / 2
+                        Circle().frame(width: size * 0.3, height: size * 0.3).opacity(0.35 + 0.65 * wave).offset(y: isCalm ? 0 : size * 0.1 * (0.5 - wave))
+                    }
+                }
+            }.accessibilityHidden(true)
+            Text(words.sided).font(.viola(size, .medium)).lineLimit(1)
+        }.foregroundStyle(Look.cream)
+    }
+}
+
+extension View {
+    /// A tap beside the field takes the keyboard away. What lies under the finger still gets its tap.
+    func tapHidesKeyboard(_ also: @escaping () -> Void = {}) -> some View {
+        contentShape(.rect).simultaneousGesture(TapGesture().onEnded {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            also()
+        })
+    }
+}
