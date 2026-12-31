@@ -127,10 +127,12 @@ struct ChatRoomView: View {
 
     /// The messages. They pass behind the glass of the head and fade away behind the field.
     private func talk(_ chat: Chat, _ messages: [ChatMessage]) -> some View {
-        ScrollView {
+        let faces = desk.faces(id)
+        return ScrollView {
             LazyVStack(spacing: 9) {
                 if desk.hasMore(id) { ProgressView().tint(ChatLook.soft).frame(maxWidth: .infinity).frame(height: 34) }
-                ForEach(lines.of(messages, firstUnread: firstUnread)) { line in row(line, chat).padding(.horizontal, 16).id(line.id) }
+                ForEach(lines.of(messages, firstUnread: firstUnread)) { line in row(line, chat, faces).padding(.horizontal, 16).id(line.id) }
+                ForEach(desk.doing(in: chat)) { DoingBubble(group: $0).padding(.horizontal, 16).transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity)) }
                 Color.clear.frame(height: 0).id(Self.end)
             }
             .scrollTargetLayout().padding(.top, 8)
@@ -161,6 +163,8 @@ struct ChatRoomView: View {
             guard messages.last?.from == desk.me || isAtEnd else { return }
             goToEnd()
         }
+        .onChange(of: desk.doing(in: chat).count) { if isAtEnd { goToEnd() } }
+        .onChange(of: draft.isRecording) { if draft.isRecording { player.stop() } }
         // The writing bar comes back after a search or a selection, and would cover the last message.
         .onChange(of: search == nil && chosen == nil) { _, isPlain in
             if isPlain { settle(after: 60) }
@@ -222,7 +226,7 @@ struct ChatRoomView: View {
 
     // MARK: Rows
 
-    @ViewBuilder private func row(_ line: ChatLine, _ chat: Chat) -> some View {
+    @ViewBuilder private func row(_ line: ChatLine, _ chat: Chat, _ faces: [String: [Int]]) -> some View {
         switch line {
         case .day(let date): DayCapsule(text: ChatWords.day(date)).padding(.vertical, 6)
         case .unread:
@@ -237,7 +241,7 @@ struct ChatRoomView: View {
                 .background(ChatLook.other, in: .rect(cornerRadius: 14)).padding(.horizontal, 40).padding(.vertical, 5)
         case .message(let one, let isFirst, _):
             MessageLine(
-                message: one, chat: chat, me: desk.me, isFirst: isFirst, quoted: one.replyTo.flatMap { desk.message($0, in: id) }, player: player, isFlashed: flashed == one.id,
+                message: one, chat: chat, me: desk.me, isFirst: isFirst, readers: faces[one.id] ?? [], quoted: one.replyTo.flatMap { desk.message($0, in: id) }, player: player, isFlashed: flashed == one.id,
                 isChosen: chosen.map { $0.contains(one.id) }, isLifted: pressed?.message.id == one.id,
                 actions: BubbleActions(
                     react: { react($0, one.id) }, vote: { option in desk.vote(option, on: one.id, in: id) }, openReply: go, openMedia: { opener.open($0, among: one.media, person: person, player: player) },
@@ -344,15 +348,15 @@ struct ChatRoomView: View {
                     ChatFace(chat: chat, size: 48)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(chat.name.sided).font(.viola(22, .semibold)).foregroundStyle(.white)
-                        if chosen == nil, let doing = desk.doing(in: chat) {
-                            DoingLine(words: doing, size: 14).transition(.opacity)
+                        if chosen == nil, let doing = desk.doing(in: chat).first {
+                            DoingLine(group: doing, size: 14)
                         } else {
                             Text(chosen.map { "\($0.count) selected" } ?? chat.crowd).font(.viola(14, .regular, .footnote)).foregroundStyle(ChatLook.soft).contentTransition(.numericText()).transition(.opacity)
                         }
                     }.lineLimit(1)
                 }.contentShape(.rect)
             }
-            .buttonStyle(.plain).padding(.horizontal, chosen == nil ? 56 : 90).accessibilityElement(children: .ignore).accessibilityLabel("\(chat.name), \(chosen.map { "\($0.count) selected" } ?? desk.doing(in: chat) ?? chat.crowd)").accessibilityAddTraits(.isButton)
+            .buttonStyle(.plain).padding(.horizontal, chosen == nil ? 56 : 90).accessibilityElement(children: .ignore).accessibilityLabel("\(chat.name), \(chosen.map { "\($0.count) selected" } ?? desk.doing(in: chat).first?.words ?? chat.crowd)").accessibilityAddTraits(.isButton)
             HStack {
                 if chosen != nil {
                     Button("Cancel") { withAnimation(.snappy) { chosen = nil } }.font(.viola(16, .semibold)).foregroundStyle(Look.cream).padding(.horizontal, 16).frame(height: ChatLook.key).contentShape(.capsule).background(ChatLook.onGlass, in: .capsule).buttonStyle(.press)
@@ -490,6 +494,8 @@ private struct MessageLine: View {
     var chat: Chat
     var me: Int
     var isFirst: Bool
+    /// Those who have read up to here.
+    var readers: [Int]
     var quoted: ChatMessage?
     var player: ChatPlayer
     var isFlashed: Bool
@@ -507,6 +513,14 @@ private struct MessageLine: View {
     private static let far: CGFloat = 56
 
     var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            line
+            if !readers.isEmpty { SeenFaces(people: readers, chat: chat).transition(.scale(scale: 0.4, anchor: .trailing).combined(with: .opacity)) }
+        }
+        .animation(.snappy(duration: 0.3, extraBounce: 0.1), value: readers)
+    }
+
+    @ViewBuilder private var line: some View {
         let isMine = message.from == me
         HStack(alignment: .bottom, spacing: 8) {
             if let isChosen {
@@ -548,10 +562,27 @@ private struct MessageLine: View {
     }
 }
 
+/// Small round pictures at the right edge: how far each of the others has read.
+private struct SeenFaces: View {
+    var people: [Int]
+    var chat: Chat
+    private static let most = 8
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if people.count > Self.most { Text("+\(people.count - Self.most)").font(.viola(11, .medium)).foregroundStyle(ChatLook.soft).padding(.trailing, 2) }
+            ForEach(people.suffix(Self.most), id: \.self) { id in
+                Portrait(address: chat.person(id)?.photo, name: chat.person(id)?.name ?? "", size: 17, ring: .clear).environment(\.portraitGround, ChatLook.name(id).mix(with: .black, by: 0.4)).transition(.scale(scale: 0.3).combined(with: .opacity))
+            }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel("Seen by \(people.compactMap { chat.person($0)?.name }.joined(separator: ", "))")
+    }
+}
+
 /// A message is drawn again only when something in it changed.
 extension MessageLine: Equatable {
     nonisolated static func == (one: MessageLine, next: MessageLine) -> Bool {
-        one.message == next.message && one.isFirst == next.isFirst && one.isFlashed == next.isFlashed && one.isChosen == next.isChosen && one.isLifted == next.isLifted
+        one.message == next.message && one.isFirst == next.isFirst && one.readers == next.readers && one.isFlashed == next.isFlashed && one.isChosen == next.isChosen && one.isLifted == next.isLifted
             && one.canReply == next.canReply && one.me == next.me && one.quoted == next.quoted && one.chat.people == next.chat.people && one.chat.rules == next.chat.rules
     }
 }

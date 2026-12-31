@@ -12,8 +12,21 @@ struct ChatTalkTests {
         fields.merge(try! JSONSerialization.jsonObject(with: Data("{\(more)}".utf8)) as! [String: Any]) { $1 }
         return String(decoding: try! JSONSerialization.data(withJSONObject: fields), as: UTF8.self)
     }
-    private func answer(_ lines: [String], revision: Int = 1, more: Bool = false, isWhole: Bool = true, gone: String = "", seen: String = "", quotes: [String] = []) -> String {
-        #"{"messages":[\#(lines.joined(separator: ","))],"quotes":[\#(quotes.joined(separator: ","))],"gone":[\#(gone)],"more":\#(more),"isWhole":\#(isWhole),"revision":\#(revision),"seen":{\#(seen)}}"#
+    private func answer(_ lines: [String], revision: Int = 1, more: Bool = false, isWhole: Bool = true, gone: String = "", seen: String = "", quotes: [String] = [], places: String = "") -> String {
+        #"{"messages":[\#(lines.joined(separator: ","))],"quotes":[\#(quotes.joined(separator: ","))],"gone":[\#(gone)],"more":\#(more),"isWhole":\#(isWhole),"revision":\#(revision),"seen":{\#(seen)},"places":[\#(places)]}"#
+    }
+
+    @Test func eachPersonStandsUnderTheLastMessageTheyHaveSeen() throws {
+        var talk = ChatTalk()
+        talk.take(try page(answer([line("a", 1, from: 1), line("b", 2, from: 2), line("c", 3, from: 1)], places: #"{"person":3,"message":"c"},{"person":2,"message":"c"},{"person":4,"message":"a"}"#)))
+        #expect(talk.faces(besides: 1) == ["c": [2, 3], "a": [4]])
+        #expect(talk.faces(besides: 2) == ["c": [3], "a": [4]])
+        // Whoever writes has seen everything before it: no face under their own words, nor under older ones.
+        talk.take(try page(answer([line("d", 4, from: 2)], isWhole: false, places: #"{"person":2,"message":"c"},{"person":3,"message":"d"},{"person":4,"message":"a"}"#)))
+        #expect(talk.faces(besides: 1) == ["d": [3], "a": [4]])
+        // It is kept, and what an older app kept can still be read.
+        #expect(try JSONDecoder().decode(ChatTalk.self, from: JSONEncoder().encode(talk)).faces(besides: 1) == ["d": [3], "a": [4]])
+        #expect(try JSONDecoder().decode(ChatTalk.self, from: Data(#"{"messages":[],"quotes":{},"revision":1,"hasMore":false}"#.utf8)).faces(besides: 1).isEmpty)
     }
 
     @Test func aMessageOfTheServer() throws {

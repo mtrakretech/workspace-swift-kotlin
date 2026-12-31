@@ -75,6 +75,9 @@ import Foundation
         }
     }
 
+    /// The marks cost the server next to nothing. Whoever looks at chats where something just happened asks most often.
+    public nonisolated static func pace(isWatched: Bool, quiet: Duration) -> Duration { !isWatched ? .seconds(3) : quiet < .seconds(45) ? .milliseconds(350) : .milliseconds(600) }
+
     /// One lost answer is asked for again at once. Only a server that stays away is asked less and less.
     nonisolated static func pause(_ every: Duration, after failures: Int) -> Duration { min(.seconds(30), every * (1 << max(0, min(failures, 6) - 1))) }
 }

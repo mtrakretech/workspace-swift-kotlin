@@ -9,14 +9,29 @@ public struct ChatTalk: Codable, Sendable, Equatable {
     /// Everything up to this change of the chat is in here.
     public private(set) var revision = 0
     public private(set) var hasMore = false
+    /// The last message each of the others has seen. Older apps kept a talk without it.
+    private var places: [Int: String]?
     public init() {}
+
+    /// Who has read up to which message: each person stands once, under the last one they have seen. Whoever wrote that one or something later needs no face there.
+    public func faces(besides me: Int) -> [String: [Int]] {
+        guard let places, !places.isEmpty else { return [:] }
+        var wrote: Set<Int> = [], faces: [String: [Int]] = [:]
+        let people = Dictionary(grouping: places.keys) { places[$0]! }
+        for one in messages.reversed() {
+            if let from = one.from { wrote.insert(from) }
+            guard let here = people[one.id]?.filter({ $0 != me && !wrote.contains($0) }), !here.isEmpty else { continue }
+            faces[one.id] = here.sorted()
+        }
+        return faces
+    }
 
     public func message(_ id: String) -> ChatMessage? { messages.last { $0.id == id } ?? quotes[id] }
     /// Where the page before this one ends.
     public var oldest: Int? { messages.first { $0.seq != nil }?.seq }
 
     public struct Page: Sendable {
-        public var messages: [ChatMessage], quotes: [ChatMessage], gone: [String], more: Bool, isWhole: Bool, revision: Int, seen: [String: [Int: Date]]
+        public var messages: [ChatMessage], quotes: [ChatMessage], gone: [String], more: Bool, isWhole: Bool, revision: Int, seen: [String: [Int: Date]], places: [Int: String]?
     }
 
     /// Puts an answer of the server into the conversation. An older page comes before the rest and says nothing about later changes.
@@ -31,7 +46,7 @@ public struct ChatTalk: Codable, Sendable, Equatable {
         for one in page.quotes { quotes[one.id] = one }
         for id in page.gone { quotes[id] = nil }
         if isOlder || page.isWhole { hasMore = page.more }
-        if !isOlder { revision = page.revision }
+        if !isOlder { (revision, places) = (page.revision, page.places ?? places) }
     }
 
     /// The server has this one now. Changes by others are asked for separately, so the revision stays.
@@ -145,11 +160,12 @@ extension ChatReaction { fileprivate struct Wire: Decodable { var emoji: String,
 extension ChatTalk.Page {
     /// The answer before its addresses are whole.
     public struct Raw: Decodable, Sendable {
-        fileprivate var messages: [ChatMessage.Wire], quotes: [ChatMessage.Wire], gone: [String], more: Bool, isWhole: Bool, revision: Int, seen: [String: [String: Double]]
+        fileprivate var messages: [ChatMessage.Wire], quotes: [ChatMessage.Wire], gone: [String], more: Bool, isWhole: Bool, revision: Int, seen: [String: [String: Double]], places: [Place]?
+        fileprivate struct Place: Decodable { var person: Int, message: String }
         public func at(_ site: URL) -> ChatTalk.Page {
             ChatTalk.Page(
                 messages: messages.map { $0.message(site) }, quotes: quotes.map { $0.message(site) }, gone: gone, more: more, isWhole: isWhole, revision: revision,
-                seen: seen.mapValues { all in Dictionary(all.compactMap { id, at in Int(id).map { ($0, Date(timeIntervalSince1970: at)) } }) { $1 } })
+                seen: seen.mapValues { all in Dictionary(all.compactMap { id, at in Int(id).map { ($0, Date(timeIntervalSince1970: at)) } }) { $1 } }, places: places.map { Dictionary($0.map { ($0.person, $0.message) }) { $1 } })
         }
     }
 }

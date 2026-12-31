@@ -126,7 +126,7 @@ final class SignedIn {
 
     private func watch() async {
         // The marks cost the server next to nothing, so whoever is in the chats looks more often.
-        await LiveWatch(every: { self.chats.isWatched ? .seconds(1) : .seconds(3) }) { try await self.workspace.liveMarks() } began: {
+        await LiveWatch(every: { LiveWatch.pace(isWatched: self.chats.isWatched, quiet: self.chats.quiet) }) { try await self.workspace.liveMarks() } began: {
             // Something may have been written between the first pages and the first marks.
             self.chats.moved(isOnlySeen: false)
         } changed: { areas in

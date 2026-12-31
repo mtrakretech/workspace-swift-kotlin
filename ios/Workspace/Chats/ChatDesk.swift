@@ -52,9 +52,12 @@ final class ChatDesk {
     @ObservationIgnored private lazy var teller = Fetch(pauses: []) { [weak self] in await self?.tellWhatIDo() ?? true }
     @ObservationIgnored private var resting: Task<Void, Never>?
     /// The list of the chats is on the screen.
-    @ObservationIgnored var isListed = false
+    @ObservationIgnored var isListed = false { didSet { if isListed { stirred = .now } } }
     /// Somebody looks at the chats, so what is new there should not wait.
     var isWatched: Bool { isListed || shown != nil }
+    /// When something last happened in the chats, here or with somebody else.
+    @ObservationIgnored private var stirred = ContinuousClock.now
+    var quiet: Duration { stirred.duration(to: .now) }
     @ObservationIgnored private var fetching: Set<String> = []
     /// One message after the other, so they arrive as they were written.
     @ObservationIgnored private var posts: [String: Task<Void, Never>] = [:]
@@ -102,6 +105,8 @@ final class ChatDesk {
     func chat(_ id: String) -> Chat? { chats.first { $0.id == id } }
     func messages(_ id: String) -> [ChatMessage] { talks[id]?.messages ?? [] }
     func message(_ id: String, in chat: String) -> ChatMessage? { talks[chat]?.message(id) }
+    /// The others, each under the last message they have seen.
+    func faces(_ id: String) -> [String: [Int]] { talks[id]?.faces(besides: me) ?? [:] }
     func name(of message: ChatMessage, in chat: Chat) -> String { message.from == me ? "You" : message.writer(in: chat) }
     func hasMore(_ id: String) -> Bool { talks[id]?.hasMore ?? false }
     func isKnown(_ id: String) -> Bool { isSample || talks[id].map { $0.revision > 0 || chat(id)?.revision == 0 } ?? false }
@@ -158,12 +163,13 @@ final class ChatDesk {
     /// Somebody wrote, or has read something.
     func moved(isOnlySeen: Bool) {
         guard !isSample else { return }
+        stirred = .now
         if let shown { Task { await sync(shown) } }
         guard !isOnlySeen, !isListWaiting else { return }
         // The host takes few connections at once. The chat on the screen comes first, and each phone asks for the list at a moment of its own.
         isListWaiting = true
         Task {
-            try? await Task.sleep(for: .milliseconds(Int.random(in: shown == nil ? 0 ..< 250 : 400 ..< 1500)))
+            try? await Task.sleep(for: .milliseconds(Int.random(in: shown == nil ? 0 ..< 120 : 400 ..< 1500)))
             isListWaiting = false
             await refresh()
         }
@@ -199,6 +205,7 @@ final class ChatDesk {
     /// Asked for only while somebody looks at the chats.
     func lookWhoIsDoing() {
         guard isWatched, !isSample else { return }
+        stirred = .now
         Task { await doings.run() }
     }
     private func askWhoIsDoing() async -> Bool {
@@ -213,7 +220,7 @@ final class ChatDesk {
         }
         return true
     }
-    func doing(in chat: Chat) -> String? { doing.isEmpty ? nil : ChatDoing.words(doing, in: chat) }
+    func doing(in chat: Chat) -> [ChatDoing.Group] { doing.isEmpty ? [] : ChatDoing.groups(doing, in: chat) }
 
     /// Somebody changed the words. After a few quiet seconds they are not writing any more.
     func writes(_ isWriting: Bool, in id: String) {
@@ -230,7 +237,7 @@ final class ChatDesk {
         guard !isSample else { return }
         if let said, said.chat == id, said.what == what, what == nil || said.at.duration(to: .now) < ChatDoing.renewal { return }
         if said == nil, what == nil { return }
-        said = (what, id, .now)
+        (said, stirred) = ((what, id, .now), .now)
         saying = (what, id)
         Task { await teller.run() }
     }
@@ -326,13 +333,16 @@ final class ChatDesk {
 
     /// The first message that was not read yet. The chat counts as read from here on.
     func open(_ id: String) async -> String? {
-        shown = id
+        (shown, stirred) = (id, .now)
         if !isFresh(id) {
             let work = Task { await sync(id) }
             // What is here already is shown at once. Only for new messages it is worth a short wait, as the reading begins at them.
             if !isKnown(id) { await work.value } else if (chat(id)?.unread ?? 0) > 0 {
                 for _ in 0 ..< 12 where !isFresh(id) { try? await Task.sleep(for: .milliseconds(100)) }
             }
+        } else {
+            // The list does not tell how far the others have read.
+            Task { await sync(id) }
         }
         guard let chat = chat(id) else { return nil }
         let unread = chat.unread > 0 ? messages(id).filter { $0.from != me && !$0.isNote }.suffix(chat.unread).first?.id : nil

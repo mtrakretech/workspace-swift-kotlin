@@ -62,11 +62,11 @@ struct NoteView: View {
             case .camera:
                 CameraView { picture in
                     adding = nil; if let data = picture?.fitted(2400).jpegData(compressionQuality: 0.88) { Task { await upload(data, "photo.jpg", "image/jpeg") } }
-                }.ignoresSafeArea()
+                }.ignoresSafeArea().swipesBack { adding = nil }
             case .scan:
                 ScanView { pdf in
                     adding = nil; if let pdf { Task { await upload(pdf, "scan.pdf", "application/pdf") } }
-                }.ignoresSafeArea()
+                }.ignoresSafeArea().swipesBack { adding = nil }
             }
         }
         .photosPicker(isPresented: $isChoosingPhoto, selection: $photo, matching: .images)

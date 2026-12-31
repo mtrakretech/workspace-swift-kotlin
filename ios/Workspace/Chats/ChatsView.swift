@@ -22,6 +22,8 @@ struct ChatsView: View {
     @State private var chosen: Set<String> = []
     @State private var isNew = false
     @State private var leaving: Set<String>?
+    /// The card that is pulled to a side. It is a card of its own then, and nothing looks out behind its corners.
+    @State private var pulled: String?
     /// What the search found in the messages, and the words it was for.
     @State private var found: [ChatFound] = []
     @State private var foundFor = ""
@@ -46,8 +48,8 @@ struct ChatsView: View {
         let places = Dictionary(shown.enumerated().map { ($1.id, $0) }) { first, _ in first }
         List {
             Group {
-                ForEach(shown.filter(\.isPinned)) { row($0, at: places[$0.id] ?? 0, of: shown.count, hasPins: hasPins) }.onMove { desk.movePinned(shown.filter(\.isPinned).map(\.id), from: $0, to: $1) }.moveDisabled(!isEditing)
-                ForEach(shown.filter { !$0.isPinned }) { row($0, at: places[$0.id] ?? 0, of: shown.count, hasPins: hasPins) }.moveDisabled(true)
+                ForEach(shown.filter(\.isPinned)) { row($0, at: places[$0.id] ?? 0, among: shown, hasPins: hasPins) }.onMove { desk.movePinned(shown.filter(\.isPinned).map(\.id), from: $0, to: $1) }.moveDisabled(!isEditing)
+                ForEach(shown.filter { !$0.isPinned }) { row($0, at: places[$0.id] ?? 0, among: shown, hasPins: hasPins) }.moveDisabled(true)
                 if !desk.isReady {
                     if let problem = desk.problem { Quiet(icon: "wifi.slash", title: "The chats could not be loaded", words: problem, retry: desk.refreshSoon).padding(.vertical, 60) } else { ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 90) }
                 } else if shown.isEmpty, found.isEmpty, !isLooking, searchProblem == nil { Text(words.isEmpty ? "No chats here" : "Nothing found").font(.text).foregroundStyle(.white.opacity(0.7)).frame(maxWidth: .infinity).padding(.vertical, 60) }
@@ -197,13 +199,18 @@ struct ChatsView: View {
 
     // MARK: Cards
 
-    private func row(_ chat: Chat, at place: Int, of all: Int, hasPins: Bool) -> some View {
-        Button {
+    private func row(_ chat: Chat, at place: Int, among shown: [Chat], hasPins: Bool) -> some View {
+        let here = pulled.flatMap { id in shown.firstIndex { $0.id == id } }
+        return Button {
             if isEditing { if chosen.remove(chat.id) == nil { chosen.insert(chat.id) } } else { ChatTap.play(); navigator.open(.chat(id: chat.id)) }
         } label: {
-            ChatCard(chat: chat, me: desk.me, doing: desk.doing(in: chat), place: place, isLast: place == all - 1, under: isApart ? 96 : 0, isChosen: isEditing ? chosen.contains(chat.id) : nil)
+            ChatCard(chat: chat, me: desk.me, doing: desk.doing(in: chat).first, place: place, isLast: place == shown.count - 1, isClear: here == place || here.map { $0 + 1 } == place, isWhole: here == place || here.map { $0 - 1 } == place, under: isApart ? 96 : 0, isChosen: isEditing ? chosen.contains(chat.id) : nil)
         }
-        .buttonStyle(CardStyle()).padding(.horizontal, 22)
+        .buttonStyle(CardStyle())
+        .onGeometryChange(for: Bool.self) { abs($0.frame(in: .global).minX - 22) > 1 } action: { isAway in
+            if isAway, !isEditing { pulled = chat.id } else if pulled == chat.id { pulled = nil }
+        }
+        .padding(.horizontal, 22)
         // The pinned ones have a handle there, and all cards stay equally wide.
         .padding(.trailing, isEditing && !chat.isPinned && hasPins ? 44 : 0)
         .opacity(stage == .standing ? 1 : 0).offset(y: stage == .waiting ? 62 + CGFloat(min(place, 6)) * 34 : 0)
@@ -272,9 +279,13 @@ private struct CardStyle: ButtonStyle {
 private struct ChatCard: View {
     var chat: Chat
     var me: Int
-    var doing: String?
+    var doing: ChatDoing.Group?
     var place: Int
     var isLast: Bool
+    /// Behind its round corners the page is seen and not the card above.
+    var isClear: Bool
+    /// Round below too.
+    var isWhole: Bool
     /// How far it goes on under the next card while the cards are apart.
     var under: CGFloat
     /// Nothing while no chats are being chosen.
@@ -309,11 +320,12 @@ private struct ChatCard: View {
         }
         .foregroundStyle(.white).padding(.horizontal, 22).padding(.top, 21).padding(.bottom, 16).frame(height: 172)
         .background {
-            let end = isLast || isChosen != nil ? Self.round : 0, own = ChatLook.card(place)
+            let end = isLast || isWhole || isChosen != nil ? Self.round : 0, own = ChatLook.card(place)
             UnevenRoundedRectangle(topLeadingRadius: Self.round, bottomLeadingRadius: end, bottomTrailingRadius: end, topTrailingRadius: Self.round, style: .continuous)
                 .fill(LinearGradient(colors: [own, own.mix(with: ChatLook.cards[0], by: 0.12)], startPoint: .top, endPoint: .bottom))
                 .padding(.bottom, isLast ? 0 : -under)
-                .background(alignment: .top) { if place > 0, isChosen == nil { ChatLook.card(place - 1).mix(with: ChatLook.cards[0], by: 0.12).frame(height: Self.round * 1.6) } }
+                .background(alignment: .top) { if place > 0, isChosen == nil { ChatLook.card(place - 1).mix(with: ChatLook.cards[0], by: 0.12).frame(height: Self.round * 1.6).opacity(isClear ? 0 : 1) } }
+                .animation(.smooth(duration: 0.18), value: isClear).animation(.smooth(duration: 0.18), value: isWhole)
         }
         .contentShape(.rect).accessibilityElement(children: .combine).accessibilityAddTraits(isChosen == true ? .isSelected : [])
     }
@@ -365,11 +377,11 @@ struct ChatPreview: View {
     var me: Int
     var tone = ChatLook.soft
     /// Who is writing there right now.
-    var doing: String?
+    var doing: ChatDoing.Group?
 
     var body: some View {
         if let doing {
-            DoingLine(words: doing).transition(.opacity)
+            DoingPill(group: doing).offset(y: -5).id(doing.what).transition(.blurReplace)
         } else if !chat.draft.isEmpty {
             Text("\(Text("Draft: ").foregroundStyle(Look.late))\(chat.draft.sided)").font(.viola(15)).foregroundStyle(tone).lineLimit(1)
         } else if let last = chat.last {

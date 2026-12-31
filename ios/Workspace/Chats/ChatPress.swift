@@ -162,7 +162,9 @@ struct ChatPressView: View {
                                 Text((chat.person(id)?.name ?? "Somebody").sided).font(.text).lineLimit(1)
                                 Text("\(ChatWords.day(at).lowercased()) at \(ChatWords.time(at))").font(.viola(13)).foregroundStyle(ChatLook.soft)
                             }
-                        }.padding(.horizontal, 18).frame(height: 50)
+                            Spacer(minLength: 0)
+                            ForEach(pressed.message.reactions(of: id), id: \.self) { Text($0).font(.system(size: 22)).fixedSize() }
+                        }.padding(.horizontal, 18).frame(height: 50).accessibilityElement(children: .combine)
                     }
                 }
             }

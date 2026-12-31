@@ -173,7 +173,7 @@ private struct GalleryPart: View {
         .appCover(isPresented: $isTaking) { CameraView { picture in
             isTaking = false
             Task { if let picture, let photo = await ChatFiles.photo(picture.fitted(2400)) { taken(photo) } }
-        }.ignoresSafeArea() }
+        }.ignoresSafeArea().swipesBack { isTaking = false } }
     }
 
     private static func small(_ room: CGFloat) -> CGFloat { max(0, (room - 32 - gap * 2) / 3) }

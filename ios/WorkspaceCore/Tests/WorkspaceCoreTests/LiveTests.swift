@@ -60,15 +60,48 @@ import Testing
         #expect(LiveWatch.pause(.seconds(3), after: 40) == .seconds(30))
     }
 
+    @Test func whoeverLooksAtAMovingChatWaitsLeast() {
+        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(2)) == .milliseconds(350))
+        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(60)) == .milliseconds(600))
+        #expect(LiveWatch.pace(isWatched: false, quiet: .zero) == .seconds(3))
+    }
+
     @Test func saysWhoIsDoingWhat() {
         let chat = Chat(id: "a", kind: .group, name: "Shoot", people: [ChatPerson(id: 1, name: "Sara Ali"), ChatPerson(id: 2, name: "Karo"), ChatPerson(id: 3, name: "Rona")])
-        func words(_ all: (Int, ChatDoing.What)...) -> String? { ChatDoing.words(all.map { ChatDoing(chat: "a", person: $0.0, what: $0.1) }, in: chat) }
-        #expect(words() == nil && words((9, .typing)) == nil && ChatDoing.words([ChatDoing(chat: "b", person: 1, what: .typing)], in: chat) == nil)
-        #expect(words((1, .typing)) == "Sara is typing…")
-        #expect(words((1, .typing), (2, .typing)) == "Sara and Karo are typing…")
-        #expect(words((1, .typing), (2, .typing), (3, .typing)) == "3 people are typing…")
-        #expect(words((2, .recording), (1, .typing)) == "Karo is recording…")
-        #expect(words((3, .photo)) == "Rona is sending a photo…" && words((3, .file)) == "Rona is sending a file…")
+        func groups(_ all: (Int, ChatDoing.What)...) -> [ChatDoing.Group] { ChatDoing.groups(all.map { ChatDoing(chat: "a", person: $0.0, what: $0.1) }, in: chat) }
+        #expect(groups().isEmpty && groups((9, .typing)).isEmpty && ChatDoing.groups([ChatDoing(chat: "b", person: 1, what: .typing)], in: chat).isEmpty)
+        #expect(groups((1, .typing)).map(\.words) == ["Sara is typing"])
+        #expect(groups((1, .typing), (2, .typing)).map(\.words) == ["Sara and Karo are typing"])
+        #expect(groups((1, .typing), (2, .typing), (3, .typing)).map(\.words) == ["3 people are typing"])
+        #expect(groups((3, .photo), (3, .file)).map(\.words) == ["Rona is sending a photo", "Rona is sending a file"])
+        // Everybody has a place in the chat, each kind once.
+        let both = groups((2, .recording), (1, .typing), (3, .recording))
+        #expect(both.map(\.what) == [.recording, .typing] && both[0].people.map(\.id) == [2, 3])
         #expect(ChatMedia.Kind.video.doing == .video && ChatMedia.Kind.voice.doing == .voice)
+    }
+
+    @Test func aPressAndAHoldBothRecord() {
+        var hold = VoiceHold()
+        #expect(hold.down() == .start && hold.down() == nil)
+        // A short press goes on without the finger, until it is sent or thrown away.
+        #expect(hold.up(after: 0.1) == .lock && hold.isLocked && hold.up(after: 3) == nil)
+        hold.end()
+        // Held, it ends with the finger.
+        #expect(hold.down() == .start && hold.up(after: 2) == .send && !hold.isLocked)
+    }
+
+    @Test func aHeldVoiceMessageIsThrownAwayOrLockedBySliding() {
+        var hold = VoiceHold()
+        _ = hold.down()
+        #expect(hold.moved(x: -60, y: -20) == nil && hold.moved(x: -121, y: 0) == .cancel)
+        // The finger is still there: nothing more comes from it.
+        #expect(hold.moved(x: 0, y: -90) == nil && hold.up(after: 2) == nil)
+        #expect(hold.down() == .start && hold.moved(x: 0, y: -81) == .lock && hold.moved(x: -130, y: 0) == nil && hold.up(after: 2) == nil && hold.isLocked)
+    }
+
+    @Test func aReactionStandsBesideItsPerson() {
+        var one = ChatMessage(from: 1, text: "Hi")
+        one.react("❤️", by: 2); one.react("🙏", by: 3)
+        #expect(one.reactions(of: 2) == ["❤️"] && one.reactions(of: 3) == ["🙏"] && one.reactions(of: 4).isEmpty)
     }
 }

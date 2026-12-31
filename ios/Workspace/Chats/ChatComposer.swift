@@ -1,3 +1,4 @@
+import AVFAudio
 import Observation
 import SwiftUI
 import WorkspaceCore
@@ -13,6 +14,8 @@ final class ChatDraft {
     /// Goes up when the writing rests, as after a tap beside the field.
     private(set) var rests = 0
     func rest() { rests += 1 }
+    /// A voice message that is being heard would be recorded too.
+    var isRecording = false
 
     func reply(to one: ChatMessage) { withAnimation(.snappy(duration: 0.28)) { if editing != nil { text = "" }; (reply, editing) = (one, nil) }; calls += 1 }
     func edit(_ one: ChatMessage) { withAnimation(.snappy(duration: 0.28)) { (reply, editing, text) = (nil, one, one.text) }; calls += 1 }
@@ -29,9 +32,10 @@ struct ChatComposer: View {
     @State private var isEmoji = false
     @State private var isParcel = false
     @State private var slide = CGSize.zero
-    @State private var isHeld = false
-    @State private var isLocked = false
-    @State private var isHint = false
+    @State private var hold = VoiceHold()
+    @State private var touched = Date.now
+    @GestureState private var isTouched = false
+    @State private var hint: String?
     @FocusState private var isWriting: Bool
     private static let side = ChatLook.key
     private var desk: ChatDesk { person.chats }
@@ -63,9 +67,9 @@ struct ChatComposer: View {
         }
         .padding(.bottom, 8).padding(.top, 6)
         .overlay(alignment: .topTrailing) {
-            if isHint { Text("Hold to record, let go to send").font(.note).padding(.horizontal, 14).frame(height: 36).glassEffect(ChatLook.glass, in: .capsule).offset(y: -40).padding(.trailing, 12).transition(.opacity) }
+            if let hint { Text(hint).font(.note).padding(.horizontal, 14).frame(height: 36).glassEffect(ChatLook.glass, in: .capsule).offset(y: -40).padding(.trailing, 12).transition(.opacity) }
         }
-        .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: isHint).animation(.snappy(duration: 0.22), value: called.map(\.id))
+        .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: hint).animation(.snappy(duration: 0.22), value: called.map(\.id))
         .onChange(of: draft.calls) { isEmoji = false; isWriting = true }
         .onChange(of: draft.rests) { isEmoji = false }
         // The others see that something is being written. Words that were kept from the last time are not.
@@ -80,7 +84,7 @@ struct ChatComposer: View {
             Button(parcel?.hidesNames == true ? "Show the sender's name" : "Hide the sender's name") { desk.parcels[chat.id]?.hidesNames.toggle() }
             Button("Do not forward", role: .destructive) { withAnimation(.snappy) { desk.parcels[chat.id] = nil } }
         }
-        .onDisappear { _ = recorder.finish(keeps: false) }
+        .onDisappear { Task { _ = await recorder.finish(keeps: false) } }
     }
 
     // MARK: Calling somebody
@@ -166,10 +170,10 @@ struct ChatComposer: View {
 
     // MARK: The microphone
 
-    /// Held to record. To the left throws it away, up keeps it going without the finger.
+    /// It records from the touch on. Held it ends with the finger, after a short press it goes on by itself. To the left throws it away, up keeps it going too.
     private var microphone: some View {
         ZStack {
-            if isLocked {
+            if hold.isLocked {
                 GlassCircle(title: "Send", icon: "paperplane.fill", size: Self.side, isMain: true) { stop(keeps: true) }
             } else {
                 Image(systemName: "mic").font(.system(size: 22)).foregroundStyle(recorder.isOn ? Look.onCream : .white).frame(width: Self.side, height: Self.side).glassEffect(recorder.isOn ? .identity : ChatLook.glass, in: .circle)
@@ -180,55 +184,65 @@ struct ChatComposer: View {
                         if recorder.isOn { Image(systemName: "lock.open").font(.system(size: 15)).foregroundStyle(.white).frame(width: 40, height: 58).glassEffect(ChatLook.glass, in: .capsule).offset(y: -100 + min(0, slide.height) * 0.2).transition(.move(edge: .bottom).combined(with: .opacity)) }
                     }
                     .contentShape(.circle)
-                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged(hold).onEnded { _ in letGo() })
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).updating($isTouched) { _, isTouched, _ in isTouched = true }.onChanged { drag in
+                        slide = recorder.isOn ? drag.translation : .zero
+                        withAnimation(.snappy) { obey(hold.moved(x: drag.translation.width, y: drag.translation.height)) }
+                    })
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: recorder.isOn).sensoryFeedback(.impact(weight: .light), trigger: isLocked)
+        // Also a call or the edge of the screen may take the finger away.
+        .onChange(of: isTouched) { withAnimation(.snappy(duration: 0.2)) { obey(isTouched ? hold.down() : hold.up(after: Date.now.timeIntervalSince(touched))) } }
+        .sensoryFeedback(.impact(weight: .medium), trigger: recorder.isOn).sensoryFeedback(.impact(weight: .light), trigger: hold.isLocked)
         .accessibilityElement(children: .ignore).accessibilityLabel(recorder.isOn ? "Send the voice message" : "Record a voice message").accessibilityAddTraits(.isButton)
-        .accessibilityAction { if recorder.isOn { stop(keeps: true) } else { isLocked = true; begin() } }
+        .accessibilityAction { if recorder.isOn { stop(keeps: true) } else { obey(hold.down()); obey(hold.up(after: 0)) } }
     }
 
-    private func hold(_ drag: DragGesture.Value) {
-        slide = drag.translation
-        if !isHeld {
-            isHeld = true
-            begin()
-        } else if recorder.isOn, slide.width < -120 {
-            stop(keeps: false)
-        } else if recorder.isOn, slide.height < -80 {
-            withAnimation(.snappy) { isLocked = true }
+    private func obey(_ act: VoiceHold.Act?) {
+        switch act {
+        case .start: begin()
+        case .send: stop(keeps: true)
+        case .cancel: stop(keeps: false)
+        case .lock: slide = .zero
+        case nil: break
         }
     }
 
     private func begin() {
-        Task {
-            // A short press only says how it works.
-            try? await Task.sleep(for: .milliseconds(180))
-            guard isHeld || isLocked else { return }
-            if await !recorder.start() {
-                isLocked = false
-                person.tell("Allow the microphone in Settings to record.", isProblem: true)
-            }
+        touched = .now
+        draft.isRecording = true
+        switch recorder.start(failed: { giveUp("The microphone cannot be used now.") }) {
+        case .on: return
+        case .refused: giveUp("Allow the microphone in Settings to record.")
+        case .asked:
+            giveUp(nil)
+            Task { if await AVAudioApplication.requestRecordPermission() { tell("Now press or hold to record") } else { person.tell("Allow the microphone in Settings to record.", isProblem: true) } }
         }
     }
 
-    private func letGo() {
-        isHeld = false
-        if isLocked { return slide = .zero }
-        if recorder.isOn { return stop(keeps: true) }
-        _ = recorder.finish(keeps: false)
-        slide = .zero
-        isHint = true
-        Task { try? await Task.sleep(for: .seconds(1.8)); isHint = false }
+    private func giveUp(_ why: String?) {
+        (hold, slide, draft.isRecording) = (VoiceHold(), .zero, false)
+        if let why { person.tell(why, isProblem: true) }
     }
 
     private func stop(keeps: Bool) {
-        let voice = recorder.finish(keeps: keeps)
-        withAnimation(.snappy) { (isLocked, slide) = (false, .zero) }
-        guard let voice else { return desk.say(nil, in: chat.id) }
-        var message = ChatMessage(from: desk.me)
-        message.media = [voice]
-        send(message)
+        // A finger that is still on it after a slide must not begin anew.
+        withAnimation(.snappy) { if hold.isLocked { hold.end() }; slide = .zero }
+        draft.isRecording = false
+        Task {
+            guard let voice = await recorder.finish(keeps: keeps) else {
+                desk.say(nil, in: chat.id)
+                if keeps { tell("Hold a little longer to record") }
+                return
+            }
+            var message = ChatMessage(from: desk.me)
+            message.media = [voice]
+            send(message)
+        }
+    }
+
+    private func tell(_ words: String) {
+        hint = words
+        Task { try? await Task.sleep(for: .seconds(1.8)); if hint == words { hint = nil } }
     }
 
     private var recording: some View {
@@ -236,12 +250,12 @@ struct ChatComposer: View {
             TimelineView(.periodic(from: .now, by: 0.6)) { time in Circle().fill(Look.reel).frame(width: 10, height: 10).opacity(Int(time.date.timeIntervalSinceReferenceDate / 0.6).isMultiple(of: 2) ? 1 : 0.25) }
             Text(ChatWords.length(recorder.seconds)).font(.text).monospacedDigit()
             Spacer(minLength: 0)
-            if isLocked {
+            if hold.isLocked {
                 Button("Cancel") { stop(keeps: false) }.font(.strong).foregroundStyle(Look.cream)
             } else {
                 Label("Slide to cancel", systemImage: "chevron.left").labelStyle(TightLabel()).font(.note).foregroundStyle(ChatLook.soft).offset(x: min(0, slide.width) * 0.5).opacity(1 + Double(slide.width) / 130)
             }
-            Spacer(minLength: isLocked ? 0 : 34)
+            Spacer(minLength: hold.isLocked ? 0 : 34)
         }
         .padding(.horizontal, 16).frame(height: Self.side).frame(maxWidth: .infinity).glassEffect(ChatLook.glass, in: .capsule)
     }

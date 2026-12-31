@@ -28,7 +28,7 @@ struct PictureViewer: View {
                 if !isClose, abs(pull) > 120 || abs(drag.predictedEndTranslation.height) > 420, pull != 0 { dismiss() } else { withAnimation(.snappy) { pull = 0 } }
             }
         )
-        .presentationBackground(.clear).preferredColorScheme(.dark)
+        .swipesBack { dismiss() }.preferredColorScheme(.dark)
     }
 }
 

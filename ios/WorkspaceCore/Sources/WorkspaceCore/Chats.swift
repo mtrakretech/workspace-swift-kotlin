@@ -226,6 +226,9 @@ public struct ChatMessage: Codable, Sendable, Hashable, Identifiable {
         reactions.removeAll { $0.people.isEmpty }
     }
 
+    /// What this person answered with.
+    public func reactions(of person: Int) -> [String] { reactions.filter { $0.people.contains(person) }.map(\.emoji) }
+
     /// One to three emoji alone stand large and without a bubble.
     public var isLargeEmoji: Bool {
         let letters = text.trimmingCharacters(in: .whitespacesAndNewlines)

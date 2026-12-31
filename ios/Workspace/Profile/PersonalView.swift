@@ -127,7 +127,7 @@ struct PhotoButton: View {
         .appCover(isPresented: $isTaking) {
             CameraView { picture in
                 isTaking = false; if let picture { cutting = Cutting(picture: picture) }
-            }.ignoresSafeArea()
+            }.ignoresSafeArea().swipesBack { isTaking = false }
         }
         .appCover(item: $cutting) { one in
             CircleCut(picture: one.picture) { jpeg in
@@ -190,7 +190,8 @@ struct CircleCut: View {
                 Color.black.ignoresSafeArea()
                 Image(uiImage: picture).resizable().frame(width: picture.size.width * base * scale, height: picture.size.height * base * scale).offset(at)
                 Rectangle().fill(.black.opacity(0.6)).mask { Rectangle().overlay { Circle().frame(width: side, height: side).blendMode(.destinationOut) }.compositingGroup() }
-                    .ignoresSafeArea().allowsHitTesting(false)
+                    // As far on every side, so its middle stays the middle of the circle that is cut.
+                    .padding(-200).allowsHitTesting(false)
                 Circle().strokeBorder(.white.opacity(0.7)).frame(width: side, height: side).allowsHitTesting(false)
             }
             .frame(width: space.size.width, height: space.size.height).contentShape(.rect)
@@ -213,7 +214,7 @@ struct CircleCut: View {
                 .padding(24)
             }
         }
-        .background(.black).statusBarHidden()
+        .background(.black).statusBarHidden().swipesBack { finish(nil) }
     }
 
     /// The photo always covers the whole circle.

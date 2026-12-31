@@ -133,7 +133,7 @@ struct StoryMaker: View {
                 )
                 .transition(.opacity)
             } else if hasBegun {
-                StoryCameraView(can: can, take: open, share: share).transition(.opacity)
+                StoryCameraView(can: can, take: open, share: share).swipesBack(follows: false) { dismiss() }.transition(.opacity)
             }
         }
         .foregroundStyle(.white).statusBarHidden()

@@ -356,7 +356,9 @@ struct StoryEditor: View {
             Text("What you made is lost.")
         }
         .sensoryFeedback(.selection, trigger: isOverBin)
+        .swipesBack(isOn: !model.isTyping && !model.isDrawing, follows: false, back)
     }
+    private func back() { if model.stickers.isEmpty, model.draft.lines.isEmpty, !model.hasWords { leave() } else { isLeaving = true } }
 
     private func page(_ size: CGSize) -> some View {
         VStack(spacing: 0) {
@@ -398,8 +400,7 @@ struct StoryEditor: View {
 
     private var top: some View {
         HStack {
-            Button("Back", systemImage: "xmark") { if model.stickers.isEmpty, model.draft.lines.isEmpty, !model.hasWords { leave() } else { isLeaving = true } }.modifier(
-                CameraKnob())
+            Button("Back", systemImage: "xmark", action: back).modifier(CameraKnob())
             Spacer()
             Button {
                 Task { await model.share(share) }

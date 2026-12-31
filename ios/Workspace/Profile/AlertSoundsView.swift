@@ -76,7 +76,7 @@ struct AlertSoundsView: View {
     private func listen(_ sound: AlertSound) {
         player?.pause()
         guard playing != sound.id, let id = sound.id else { return playing = nil }
-        let made = AVPlayer(url: AppModel.site.appending(path: "clients-calendar/workspace/notification-sounds/file/\(id).wav"))
+        let made = AVPlayer(playerItem: AVPlayerItem(asset: StoryPlayer.asset(AppModel.site.appending(path: "clients-calendar/workspace/notification-sounds/file/\(id).wav"))))
         (player, playing) = (made, id)
         made.play()
         Task {

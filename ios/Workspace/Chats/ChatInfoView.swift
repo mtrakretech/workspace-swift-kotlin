@@ -44,7 +44,7 @@ struct ChatInfoView: View {
                         }
                     }
                     .id(part).transition(.opacity).frame(minHeight: 420, alignment: .top).contentShape(.rect)
-                    .gesture(SidePull(isLeftOnly: false, moved: { _ in }, ended: { way in if abs(way) > 60 { step(way < 0 ? 1 : -1) } }))
+                    .gesture(SidePull(isLeftOnly: part == .members, moved: { _ in }, ended: { way in if abs(way) > 60 { step(way < 0 ? 1 : -1) } }))
                 } header: { tabs }
             }.padding(.bottom, 40)
         }

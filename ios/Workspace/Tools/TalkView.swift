@@ -372,7 +372,7 @@ private struct AskSheet: View {
         .appCover(isPresented: $isTaking) {
             CameraView { picture in
                 isTaking = false; if let picture { photo = picture }
-            }.ignoresSafeArea()
+            }.ignoresSafeArea().swipesBack { isTaking = false }
         }
     }
 

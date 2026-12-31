@@ -11,13 +11,24 @@ public struct ChatDoing: Sendable, Equatable {
     /// The server forgets it after twelve seconds, so it is said again before that.
     public static let renewal: Duration = .seconds(6)
 
-    /// One short line for all of them, as "Sara is typing…". Nothing when nobody here does anything.
-    public static func words(_ all: [ChatDoing], in chat: Chat) -> String? {
-        let here = all.compactMap { one in one.chat == chat.id ? chat.person(one.person).map { (name: $0.name.split(separator: " ").first.map(String.init) ?? $0.name, what: one.what) } : nil }
-        guard let first = here.first else { return nil }
-        let same = here.filter { $0.what == first.what }
-        let who = switch same.count { case 1: "\(first.name) is"; case 2: "\(first.name) and \(same[1].name) are"; default: "\(same.count) people are" }
-        return "\(who) \(first.what.words)…"
+    /// Those who do the same thing in one chat, as "Sara and Karo are typing".
+    public struct Group: Identifiable, Sendable, Equatable {
+        public var what: What
+        public var people: [ChatPerson]
+        public var id: What { what }
+        public var words: String {
+            func first(_ one: ChatPerson) -> String { one.name.split(separator: " ").first.map(String.init) ?? one.name }
+            let who = switch people.count { case 1: "\(first(people[0])) is"; case 2: "\(first(people[0])) and \(first(people[1])) are"; default: "\(people.count) people are" }
+            return "\(who) \(what.words)"
+        }
+    }
+
+    /// Everybody who does something in this chat, each kind once, in the order in which the server names them.
+    public static func groups(_ all: [ChatDoing], in chat: Chat) -> [Group] {
+        all.reduce(into: []) { groups, one in
+            guard one.chat == chat.id, let person = chat.person(one.person) else { return }
+            if let place = groups.firstIndex(where: { $0.what == one.what }) { groups[place].people.append(person) } else { groups.append(Group(what: one.what, people: [person])) }
+        }
     }
 }
 

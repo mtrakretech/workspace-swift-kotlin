@@ -83,57 +83,95 @@ final class ChatPlayer {
 /// Takes up a voice message while the microphone is held.
 @Observable
 final class ChatRecorder {
+    enum Start { case on, asked, refused }
+    /// True from the touch on, also while the microphone is still waking up.
     private(set) var isOn = false
     private(set) var seconds = 0.0
     private(set) var loudness = 0.0
-    @ObservationIgnored private var recorder: AVAudioRecorder?
+    @ObservationIgnored private let microphone = Microphone()
     @ObservationIgnored private var wave: [Int] = []
     @ObservationIgnored private var clock: Task<Void, Never>?
-    /// Let go before the microphone was ready: nothing may start after that.
-    @ObservationIgnored private var turn = 0
 
-    /// False when the microphone may not be used.
-    func start() async -> Bool {
-        turn += 1
-        let turn = turn
-        guard await AVAudioApplication.requestRecordPermission() else { return false }
-        guard turn == self.turn else { return true }
-        let file = ChatFiles.new("voice.m4a")
-        let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 24_000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000]
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
-        try? AVAudioSession.sharedInstance().setActive(true)
-        guard let made = try? AVAudioRecorder(url: file, settings: settings) else { return false }
-        made.isMeteringEnabled = true
-        guard made.record() else { return false }
-        (recorder, isOn, seconds, wave) = (made, true, 0, [])
+    /// Shows at once that it records and wakes the microphone beside it. `failed` is told when the phone does not let it.
+    func start(failed: @escaping () -> Void) -> Start {
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: break
+        case .undetermined: return .asked
+        default: return .refused
+        }
+        guard !isOn else { return .on }
+        (isOn, seconds, loudness, wave) = (true, 0, 0, [])
+        let file = ChatFiles.new("voice.m4a"), microphone = microphone
         clock = Task { [weak self] in
-            while !Task.isCancelled, let self, let recorder = self.recorder {
-                recorder.updateMeters()
-                let level = max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50))
-                (self.seconds, self.loudness) = (recorder.currentTime, level)
-                self.wave.append(Int(level * 100))
+            guard await microphone.start(file) else {
+                guard let self, isOn, !Task.isCancelled else { return }
+                (isOn, clock) = (false, nil)
+                return failed()
+            }
+            while !Task.isCancelled, let now = await microphone.now(), let self {
+                guard !Task.isCancelled else { return }
+                (seconds, loudness) = (now.seconds, now.loudness)
+                wave.append(Int(now.loudness * 100))
                 try? await Task.sleep(for: .milliseconds(80))
             }
         }
-        return true
+        return .on
     }
 
-    /// The message, or nothing when it was thrown away or is shorter than a second.
-    func finish(keeps: Bool) -> ChatMedia? {
-        turn += 1
-        guard let recorder else { return nil }
-        let file = recorder.url, seconds = recorder.currentTime, wave = wave
+    /// The message, or nothing when it was thrown away or there is nothing to hear in it.
+    func finish(keeps: Bool) async -> ChatMedia? {
+        guard isOn else { return nil }
+        let wave = wave
         clock?.cancel()
-        recorder.stop()
-        (self.recorder, isOn, clock, loudness) = (nil, false, nil, 0)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        guard keeps, seconds >= 0.8 else {
+        (isOn, clock, loudness) = (false, nil, 0)
+        guard let (file, seconds) = await microphone.stop() else { return nil }
+        guard keeps, seconds >= 0.3 else {
             try? FileManager.default.removeItem(at: file)
             return nil
         }
         let bars = 42, size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let small = (0 ..< bars).map { wave.isEmpty ? 0 : wave[min(wave.count - 1, $0 * wave.count / bars)] }
         return ChatMedia(kind: .voice, address: file.absoluteString, name: "voice.m4a", bytes: size, seconds: seconds, wave: small)
+    }
+}
+
+/// The microphone itself. Waking it takes the phone a moment, so that happens beside the screen and one after the other.
+private actor Microphone {
+    private var recorder: AVAudioRecorder?
+    /// A call may stop the recording, and then the recorder has forgotten how long it was.
+    private var seconds = 0.0
+
+    func start(_ file: URL) -> Bool {
+        // Let go before it began.
+        guard !Task.isCancelled else { return false }
+        let settings: [String: Any] = [AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 24_000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000]
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
+        try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        try? session.setActive(true)
+        guard let made = try? AVAudioRecorder(url: file, settings: settings) else { return rest() }
+        made.isMeteringEnabled = true
+        guard made.record() else { return rest() }
+        (recorder, seconds) = (made, 0)
+        return true
+    }
+    func now() -> (seconds: Double, loudness: Double)? {
+        guard let recorder else { return nil }
+        recorder.updateMeters()
+        seconds = max(seconds, recorder.currentTime)
+        return (seconds, max(0, min(1, (Double(recorder.averagePower(forChannel: 0)) + 50) / 50)))
+    }
+    func stop() -> (file: URL, seconds: Double)? {
+        guard let recorder else { return nil }
+        let length = max(seconds, recorder.currentTime)
+        recorder.stop()
+        self.recorder = nil
+        _ = rest()
+        return (recorder.url, length)
+    }
+    private func rest() -> Bool {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        return false
     }
 }
 

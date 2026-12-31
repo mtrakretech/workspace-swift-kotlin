@@ -151,6 +151,7 @@ struct BioPreview: View {
             }
             .padding(8).glassEffect(.regular.tint(.black.opacity(0.5)), in: .capsule).padding(.bottom, 8)
         }
+        .swipesBack { dismiss() }
     }
 }
 

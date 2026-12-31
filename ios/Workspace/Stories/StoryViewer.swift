@@ -69,6 +69,7 @@ private struct StoryStage: View {
             PullAway(
                 isAllowed: !isWriting && !isPicking, isPulled: $isPulled,
                 hold: { player.hold(.dragging, $0) }, up: openUp, away: { dismiss() }))
+        .swipesBack(isOn: !isWriting && !isPicking, follows: false) { dismiss() }
         .onChange(of: player.who?.id, initial: true) { _, id in
             guard id != side else { return }
             if side == nil || isCalm { side = id } else { withAnimation(.snappy(duration: 0.45)) { side = id } }

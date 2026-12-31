@@ -193,7 +193,7 @@ final class ChatOpener {
                     pictures.append(shown)
                 }
                 if pictures.isEmpty { person.tell("This picture could not be opened.", isProblem: true) } else { viewed = Viewed(pictures: pictures, place: place) }
-            case .video: if let url = person.workspace.http.resolve(media.address) ?? URL(string: media.address) { film = Film(player: AVPlayer(url: url)) }
+            case .video: if let url = person.workspace.http.resolve(media.address) ?? URL(string: media.address) { film = Film(player: AVPlayer(playerItem: AVPlayerItem(asset: url.isFileURL ? AVURLAsset(url: url) : StoryPlayer.asset(url)))) }
             case .voice, .music: player.press(media)
             case .file:
                 if let url = URL(string: media.address), url.isFileURL { previewed = url; return }
@@ -212,6 +212,7 @@ struct ChatOpening: ViewModifier {
             .appCover(item: $opener.film) { one in
                 VideoPlayer(player: one.player).ignoresSafeArea().onAppear { one.player.play() }.onDisappear { one.player.pause() }
                     .overlay(alignment: .topTrailing) { GlassCircle(title: "Close", icon: "xmark") { opener.film = nil }.padding(18) }
+                    .background { Color.black.ignoresSafeArea() }.swipesBack { opener.film = nil }
             }
             .quickLookPreview($opener.previewed)
     }
@@ -414,6 +415,8 @@ struct SidePull: UIGestureRecognizerRepresentable {
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
             guard let pan = gesture as? UIPanGestureRecognizer else { return false }
             let speed = pan.velocity(in: pan.view)
+            // From the edge it is the way back, on every page.
+            if speed.x > 0, pan.location(in: nil).x - pan.translation(in: nil).x < 32 { return false }
             return abs(speed.x) > abs(speed.y) * 1.6 && (!isLeftOnly || speed.x < 0)
         }
     }
@@ -424,7 +427,7 @@ struct SidePull: UIGestureRecognizerRepresentable {
         pan.delegate = context.coordinator
         return pan
     }
-    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { pan.isEnabled = isOn }
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) { (pan.isEnabled, context.coordinator.isLeftOnly) = (isOn, isLeftOnly) }
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         let way = pan.translation(in: pan.view).x
         switch pan.state {
@@ -508,25 +511,114 @@ struct GlassCircle: View {
     }
 }
 
-/// "Sara is typing…" with three dots that breathe, in place of what stands there otherwise.
-struct DoingLine: View {
-    var words: String
+/// What somebody does right now, as a small moving sign: dots that roll for words, a voice that swings, an arrow that rises.
+struct DoingMark: View {
+    var what: ChatDoing.What
     var size: CGFloat = 15
     @Environment(\.accessibilityReduceMotion) private var isCalm
 
     var body: some View {
-        HStack(spacing: 6) {
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: isCalm)) { time in
-                HStack(spacing: size * 0.18) {
-                    ForEach(0 ..< 3) { dot in
-                        let wave = isCalm ? 0.5 : (sin(time.date.timeIntervalSinceReferenceDate * 6 - Double(dot) * 0.9) + 1) / 2
-                        Circle().frame(width: size * 0.3, height: size * 0.3).opacity(0.35 + 0.65 * wave).offset(y: isCalm ? 0 : size * 0.1 * (0.5 - wave))
-                    }
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: isCalm)) { time in
+            let now = isCalm ? 0.4 : time.date.timeIntervalSinceReferenceDate
+            Canvas { canvas, room in
+                switch what {
+                case .typing: dots(canvas, room, now)
+                case .recording, .voice: voice(canvas, room, now)
+                case .photo, .video, .file: arrow(canvas, room, now)
                 }
-            }.accessibilityHidden(true)
-            Text(words.sided).font(.viola(size, .medium)).lineLimit(1)
-        }.foregroundStyle(Look.cream)
+            }
+        }
+        .frame(width: size * 1.5, height: size).foregroundStyle(Look.cream).accessibilityHidden(true)
     }
+
+    /// One after the other they hop and rest until the next round.
+    private func dots(_ canvas: GraphicsContext, _ room: CGSize, _ now: Double) {
+        let wide = size * 0.32, step = (room.width - wide) / 2
+        for dot in 0 ..< 3 {
+            let part = (now / 1.15 - Double(dot) * 0.13).truncatingRemainder(dividingBy: 1), hop = part < 0.45 ? sin(part / 0.45 * .pi) : 0
+            let place = CGRect(x: CGFloat(dot) * step, y: (room.height - wide) / 2 + size * 0.12 - hop * size * 0.3, width: wide, height: wide)
+            canvas.fill(Path(ellipseIn: place), with: .color(Look.cream.opacity(0.45 + 0.55 * hop)))
+        }
+    }
+    private func voice(_ canvas: GraphicsContext, _ room: CGSize, _ now: Double) {
+        let wide = size * 0.15, step = (room.width - wide) / 4
+        for bar in 0 ..< 5 {
+            let swing = abs(sin(now * (3.1 + Double(bar % 3) * 0.9) + Double(bar) * 1.7)), high = room.height * (0.24 + 0.72 * swing)
+            canvas.fill(Path(roundedRect: CGRect(x: CGFloat(bar) * step, y: (room.height - high) / 2, width: wide, height: high), cornerRadius: wide / 2), with: .color(Look.cream.opacity(0.6 + 0.4 * swing)))
+        }
+    }
+    /// In a ring that goes round, an arrow comes up from below and leaves at the top.
+    private func arrow(_ canvas: GraphicsContext, _ room: CGSize, _ now: Double) {
+        let line = max(1.4, size * 0.1), middle = CGPoint(x: room.width / 2, y: room.height / 2), round = min(room.width, room.height) / 2 - line / 2
+        var ring = Path()
+        ring.addArc(center: middle, radius: round, startAngle: .radians(now * 4), endAngle: .radians(now * 4 + 4.2), clockwise: false)
+        canvas.stroke(ring, with: .color(Look.cream), style: StrokeStyle(lineWidth: line, lineCap: .round))
+        let part = (now / 1.2).truncatingRemainder(dividingBy: 1), high = round * 0.5
+        let y = middle.y + (isCalm ? 0 : (0.5 - part) * round * 1.1)
+        var sign = Path()
+        sign.move(to: CGPoint(x: middle.x, y: y + high)); sign.addLine(to: CGPoint(x: middle.x, y: y - high))
+        sign.move(to: CGPoint(x: middle.x - high * 0.8, y: y - high * 0.2)); sign.addLine(to: CGPoint(x: middle.x, y: y - high)); sign.addLine(to: CGPoint(x: middle.x + high * 0.8, y: y - high * 0.2))
+        canvas.stroke(sign, with: .color(Look.cream.opacity(isCalm ? 1 : sin(part * .pi))), style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+    }
+}
+
+/// "Sara is typing" behind its sign, in place of what stands there otherwise.
+struct DoingLine: View {
+    var group: ChatDoing.Group
+    var size: CGFloat = 15
+
+    var body: some View {
+        HStack(spacing: 7) {
+            DoingMark(what: group.what, size: size * 0.95)
+            Text(group.words.sided).font(.viola(size, .medium)).lineLimit(1).foregroundStyle(Look.cream)
+        }.id(group.what).transition(.blurReplace)
+    }
+}
+
+/// On a card in the list: the faces, the sign and the words in one small light field.
+struct DoingPill: View {
+    var group: ChatDoing.Group
+
+    var body: some View {
+        HStack(spacing: 8) {
+            DoingFaces(people: group.people, size: 22)
+            DoingLine(group: group)
+        }
+        .padding(.leading, 4).padding(.trailing, 13).frame(height: 30).background(Look.cream.opacity(0.13), in: .capsule)
+        .accessibilityElement(children: .ignore).accessibilityLabel(group.words)
+    }
+}
+
+/// At the end of the talk, where the message will come: a bubble with the sign in it.
+struct DoingBubble: View {
+    var group: ChatDoing.Group
+    private var words: String? {
+        switch group.what {
+        case .typing: nil
+        case .recording: "Recording"
+        case .photo: "Photo"
+        case .video: "Video"
+        case .file: "File"
+        case .voice: "Voice message"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 11) {
+            DoingFaces(people: group.people, size: 26)
+            DoingMark(what: group.what, size: 20)
+            if let words { Text(words).font(.viola(15, .medium)).foregroundStyle(ChatLook.soft) }
+        }
+        .padding(.leading, 9).padding(.trailing, 17).frame(height: 44).background(ChatLook.other).clipShape(BubbleShape())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore).accessibilityLabel(group.words)
+    }
+}
+
+private struct DoingFaces: View {
+    var people: [ChatPerson]
+    var size: CGFloat
+    var body: some View { HStack(spacing: -size * 0.32) { ForEach(people.prefix(3)) { Portrait(address: $0.photo, name: $0.name, size: size, ring: .clear) } } }
 }
 
 extension View {
