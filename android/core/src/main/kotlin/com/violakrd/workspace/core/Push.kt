@@ -9,7 +9,16 @@ import kotlin.io.encoding.Base64
 /** What a push message asks the phone to do. The server sends plain fields and leaves the drawing to the app. */
 public sealed interface PushMessage {
     /** [id] is the announcement's, so the same one never lies there twice. [sound] is null for a server that names none. */
-    public data class Alert(val id: String?, val title: String, val body: String, val url: String?, val isSilent: Boolean, val sound: AlertSound?) : PushMessage
+    public data class Alert(val id: String?, val title: String, val body: String, val url: String?, val isSilent: Boolean, val sound: AlertSound?, val face: Face? = null) : PushMessage {
+        /** The chat it comes from. The server wraps the link of every alert once more, so it is read and not searched for words. */
+        public val chat: String? get() = (Destination.parse(url) as? Destination.ChatRoom)?.id
+    }
+    /** The picture of a chat on its alert. Without an [address] the phone draws the sign or the letters itself. [look] is team, client, group or photo. */
+    public data class Face(val chat: String, val look: String, val address: String? = null) {
+        /** The picture under a name that changes only with it. */
+        public val file: String? get() = address?.let(name::find)?.let { "${it.groupValues[1]}-${it.groupValues[2]}" }
+        private companion object { val name = Regex("/chats/face/([0-9a-f-]{36})/([0-9a-f]{12})/") }
+    }
     /** The whole list of today's reminder cards, as JSON text. An older one than the last is out of date. */
     public data class Reminders(val at: Long, val cards: String) : PushMessage
     public data class ReminderLogo(val name: String, val logo: String) : PushMessage
@@ -34,6 +43,7 @@ public sealed interface PushMessage {
             return Alert(
                 fields["id"]?.ifBlank { null }, title.ifBlank { "Viola Workspace" }, body, fields["url"]?.ifBlank { null }, fields["silent"] == "1",
                 fields["sound_id"]?.toIntOrNull()?.let { AlertSound(it, fields["sound_url"]) },
+                fields["chat"]?.ifBlank { null }?.let { Face(it, fields["look"] ?: "group", fields["face"]?.ifBlank { null }) },
             )
         }
     }

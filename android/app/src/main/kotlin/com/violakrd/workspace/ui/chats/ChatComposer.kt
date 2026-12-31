@@ -47,9 +47,7 @@ import com.violakrd.workspace.ui.theme.Icons
 import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.Words
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +68,8 @@ internal class ChatDraft(text: String = "") {
     var rests by mutableIntStateOf(0)
         private set
     fun rest() { rests++ }
+    /** A voice message that is being heard would be recorded too. */
+    var isRecording by mutableStateOf(false)
 
     fun answer(one: ChatMessage) { if (editing != null) text = ""; reply = one; editing = null; calls++ }
     fun edit(one: ChatMessage) { reply = null; editing = one; text = one.text; calls++ }
@@ -89,8 +89,9 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
     val recorder = remember { ChatRecorder(context, scope) }
     var isEmoji by remember { mutableStateOf(false) }
     var isAttaching by remember { mutableStateOf(false) }
+    val hold = remember { VoiceHold() }
     var isLocked by remember { mutableStateOf(false) }
-    var isHint by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf<String?>(null) }
     var slide by remember { mutableStateOf(Offset.Zero) }
     val words = draft.text.trim()
     val parcel = desk.parcels[chat.id]
@@ -113,17 +114,32 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
         draft.text = ""
         if (parcel != null) desk.send(parcel, chat.id) { it.forwardedFrom.orEmpty() }
     }
+    fun giveUp() { hold.end(); isLocked = false; slide = Offset.Zero; draft.isRecording = false }
     fun stop(keeps: Boolean) {
-        val voice = recorder.finish(keeps)
-        isLocked = false; slide = Offset.Zero
-        if (voice != null) send(ChatMessage(from = desk.me, media = listOf(voice))) else desk.say(null, chat.id)
+        // A finger that is still on it after a slide must not begin anew.
+        if (hold.isLocked) hold.end()
+        isLocked = false; slide = Offset.Zero; draft.isRecording = false
+        recorder.finish(keeps) { voice ->
+            if (voice != null) return@finish send(ChatMessage(from = desk.me, media = listOf(voice)))
+            desk.say(null, chat.id)
+            if (keeps) hint = "Hold a little longer to record"
+        }
     }
-    val ask = rememberLauncherForActivityResult(RequestPermission()) { if (!it) person.tell("Allow the microphone in Settings to record.", isProblem = true) }
-    fun begin(): Boolean {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { ask.launch(Manifest.permission.RECORD_AUDIO); return false }
-        if (!recorder.start()) { person.tell("The microphone cannot be used now.", isProblem = true); return false }
+    val ask = rememberLauncherForActivityResult(RequestPermission()) { if (it) hint = "Now press or hold to record" else person.tell("Allow the microphone in Settings to record.", isProblem = true) }
+    fun begin() {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { giveUp(); return ask.launch(Manifest.permission.RECORD_AUDIO) }
         view.success()
-        return true
+        draft.isRecording = true
+        recorder.start { giveUp(); person.tell("The microphone cannot be used now.", isProblem = true) }
+    }
+    fun obey(act: VoiceHold.Act?) {
+        when (act) {
+            VoiceHold.Act.Start -> begin()
+            VoiceHold.Act.Send -> stop(true)
+            VoiceHold.Act.Cancel -> stop(false)
+            VoiceHold.Act.Lock -> { slide = Offset.Zero; isLocked = true; view.success() }
+            null -> {}
+        }
     }
 
     DisposableEffect(recorder) { onDispose { recorder.finish(false) } }
@@ -131,7 +147,7 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
     LaunchedEffect(draft.rests) { isEmoji = false }
     // The others see that a voice message is being recorded.
     LaunchedEffect(recorder.isOn) { while (recorder.isOn) { desk.say(ChatDoing.What.Recording, chat.id); delay(ChatDoing.RENEWAL) } }
-    LaunchedEffect(isHint) { if (isHint) { delay(1_800); isHint = false } }
+    LaunchedEffect(hint) { if (hint != null) { delay(1_800); hint = null } }
     BackHandler(isEmoji) { isEmoji = false }
     BackHandler(recorder.isOn) { stop(false) }
 
@@ -176,9 +192,9 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
             if (canSend && !recorder.isOn) GlassCircle(if (draft.editing == null) Icons.Up else Icons.Check, if (draft.editing == null) "Send" else "Save", look = Glassy.Main, enabled = draft.editing == null || words.isNotEmpty(), onClick = ::send)
             else if (isLocked) GlassCircle(Icons.Send, "Send", look = Glassy.Main) { stop(true) }
             else if (canMedia) Box {
-                if (isHint) Text("Hold to record, let go to send", Modifier.align(Alignment.TopEnd).wrapContentSize(Alignment.BottomEnd, unbounded = true).offset(y = (-48).dp).clip(CircleShape).background(ChatLook.cards[1]).padding(horizontal = 14.dp, vertical = 8.dp), style = letters(14), color = Color.White, maxLines = 1)
+                hint?.let { Text(it, Modifier.align(Alignment.TopEnd).wrapContentSize(Alignment.BottomEnd, unbounded = true).offset(y = (-48).dp).clip(CircleShape).background(ChatLook.cards[1]).padding(horizontal = 14.dp, vertical = 8.dp), style = letters(14), color = Color.White, maxLines = 1) }
                 if (recorder.isOn) Box(Modifier.align(Alignment.TopCenter).wrapContentSize(unbounded = true).offset { IntOffset(0, (-84).dp.roundToPx() + (slide.y.coerceAtMost(0f) * .2f).roundToInt()) }.size(40.dp, 58.dp).clip(CircleShape).background(ChatLook.cards[0]), Alignment.Center) { Icon(Icons.Unlock, null, Modifier.size(18.dp), Color.White) }
-                // Held to record. To the left throws it away, up keeps it going without the finger.
+                // It records from the touch on. Held it ends with the finger, after a short press it goes on by itself. To the left throws it away, up keeps it going too.
                 Box(
                     Modifier.offset { if (recorder.isOn) IntOffset((slide.x.coerceAtMost(0f) * .6f).roundToInt(), (slide.y.coerceAtMost(0f) * .6f).roundToInt()) else IntOffset.Zero }.size(ChatLook.key)
                         .then(if (recorder.isOn) Modifier.drawBehind { drawCircle(Viola.cream.copy(alpha = .3f), size.width * (.95f + recorder.loudness * .4f)); drawCircle(Viola.cream, size.width * .85f) } else Modifier.chatGlass(CircleShape))
@@ -186,25 +202,22 @@ internal fun ChatComposer(person: SignedIn, chat: Chat, draft: ChatDraft) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
                                 down.consume()
-                                // A short press only says how it works.
-                                val start: Job = scope.launch { delay(180); begin() }
-                                var isDone = false
+                                obey(hold.down())
+                                var last = down.uptimeMillis
                                 while (true) {
                                     val one = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                     one.consume()
+                                    last = one.uptimeMillis
                                     if (!one.pressed) break
-                                    if (isDone) continue
                                     // The button itself moves with the finger, so its own way is added.
                                     val by = one.position - down.position + if (recorder.isOn) Offset(slide.x.coerceAtMost(0f) * .6f, slide.y.coerceAtMost(0f) * .6f) else Offset.Zero
-                                    slide = by
-                                    if (recorder.isOn && by.x < -120.dp.toPx()) { stop(false); isDone = true } else if (recorder.isOn && by.y < -80.dp.toPx()) { isLocked = true; isDone = true }
+                                    slide = if (recorder.isOn) by else Offset.Zero
+                                    obey(hold.moved(by.x / density, by.y / density))
                                 }
-                                val wasShort = start.isActive
-                                start.cancel()
-                                if (!isDone) { if (recorder.isOn) stop(true) else if (wasShort) isHint = true }
+                                obey(hold.up(last - down.uptimeMillis))
                                 slide = Offset.Zero
                             }
-                        }.semantics { contentDescription = if (recorder.isOn) "Send the voice message" else "Record a voice message"; role = Role.Button; onClick { if (recorder.isOn) stop(true) else if (begin()) isLocked = true; true } },
+                        }.semantics { contentDescription = if (recorder.isOn) "Send the voice message" else "Record a voice message"; role = Role.Button; onClick { if (recorder.isOn) stop(true) else { obey(hold.down()); obey(hold.up(0)) }; true } },
                     Alignment.Center,
                 ) { Icon(Icons.Mic, null, Modifier.size(23.dp), if (recorder.isOn) Viola.onCream else Color.White) }
             }

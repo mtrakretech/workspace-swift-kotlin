@@ -3,6 +3,9 @@ package com.violakrd.workspace
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.core.app.NotificationCompat
+import androidx.core.content.pm.ShortcutManagerCompat
 import com.violakrd.workspace.alerts.AlertShade
 import com.violakrd.workspace.alerts.AlertState
 import com.violakrd.workspace.alerts.PhoneAlerts
@@ -49,6 +52,7 @@ class AlertsTest {
     private val known = CopyOnWriteArrayList<String>()
     private var belongsToAnother: String? = null
     private var sound = ByteArray(0)
+    private var face = ByteArray(0)
 
     private val tokens = object : PushTokens {
         var number = 1
@@ -69,6 +73,7 @@ class AlertsTest {
                     "unsubscribe" -> { known -= address; 200 to """{"ok":true}""" }
                     "android" -> 200 to """{"at":50,"cards":${ReminderStack.write(listOf(card("r12", 60), card("t5", 90)))},"logos":{"0123456789ab":"UklG"}}"""
                     "test" -> 202 to """{"ok":true}"""
+                    "proof" -> return MockResponse.Builder().code(200).body(Buffer().write(face)).build()
                     "4.wav" -> return MockResponse.Builder().code(200).body(Buffer().write(sound)).build()
                     else -> 200 to """{"token":"t"}"""
                 }
@@ -180,6 +185,40 @@ class AlertsTest {
         assertEquals("com.violakrd.workspace.MainActivity", shadowOf(first.contentIntent).savedIntent.component?.className)
         shade.clear()
         assertTrue(shown.isEmpty())
+    }
+
+    @Test fun `a chat rings with the phone's own sound and wears its picture`() = runBlocking {
+        face = java.io.ByteArrayOutputStream().also { Bitmap.createBitmap(90, 60, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF3366CC.toInt()) }.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val id = "7ec5c68e-0775-4b03-b486-d6920a91f3a9"
+        fun said(words: String) = alert("title" to "Rose", "body" to words, "url" to "/?destination=%2F%3Fchat%3D$id", "chat" to id, "look" to "client", "face" to "/clients-calendar/workspace/chats/face/$id/0123456789ab/1800000000/proof")
+        val alerts = alerts()
+        alerts.look(7)
+        alerts.received(said("Sara: Come"), 1_000)
+        alerts.received(said("Karo: Yes"), 2_000)
+        // One place for each chat, with what was said in it.
+        val note = shown.single()
+        assertEquals(AlertShade.CHATS, note.channelId)
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(note)!!
+        assertEquals(listOf("Sara: Come", "Karo: Yes"), style.messages.map { it.text.toString() })
+        assertEquals(listOf("Rose", "Rose"), style.messages.map { it.person?.name.toString() })
+        assertNotNull(style.messages.last().person?.icon)
+        // The phone draws the picture of the shortcut large and the sign of the app small on it.
+        assertEquals("chat-$id", note.shortcutId)
+        assertEquals(listOf("chat-$id"), ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id })
+        assertEquals(1, asked.count { it.startsWith("proof") })
+        alerts.leave()
+        assertTrue(shown.isEmpty())
+        assertTrue(ShortcutManagerCompat.getDynamicShortcuts(context).isEmpty())
+        assertFalse(context.cacheDir.resolve("chat-faces").exists())
+    }
+    @Test fun `a chat without its picture still rings`() = runBlocking {
+        val alerts = alerts()
+        alerts.look(7)
+        val id = "7ec5c68e-0775-4b03-b486-d6920a91f3a9"
+        alerts.received(alert("url" to "/?destination=%2F%3Fchat%3D$id"), 0)
+        alerts.received(alert("url" to "/?chat=$id", "chat" to id, "look" to "photo", "face" to "https://example.com/face/$id/0123456789ab/1/proof"), 0)
+        assertEquals(setOf(AlertShade.CHATS), shown.map { it.channelId }.toSet())
+        assertEquals(0, asked.count { it.startsWith("proof") })
     }
 
     @Test fun `a chosen sound gets its own channel, and a broken one changes nothing`() = runBlocking {

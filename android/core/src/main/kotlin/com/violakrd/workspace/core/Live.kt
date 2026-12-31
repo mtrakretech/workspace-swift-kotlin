@@ -49,4 +49,9 @@ public class Live(
             delay(minOf(30_000, every() shl (minOf(failures, 6) - 1).coerceAtLeast(0)))
         }
     }
+
+    public companion object {
+        /** The marks cost the server next to nothing. Whoever looks at chats where something just happened asks most often. */
+        public fun pace(isWatched: Boolean, quiet: Long): Long = if (!isWatched) 3_000 else if (quiet < 45_000) 350 else 600
+    }
 }

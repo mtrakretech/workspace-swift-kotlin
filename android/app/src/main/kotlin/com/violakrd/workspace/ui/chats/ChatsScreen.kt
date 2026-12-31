@@ -158,15 +158,18 @@ fun ChatsScreen(person: SignedIn, navigator: Navigator) {
                     }
                 }
             }
+            // The card that is pulled to a side is a card of its own, and nothing looks out behind its corners.
+            var pulled by remember { mutableStateOf<String?>(null) }
+            val away = pulled?.let { id -> shown.indexOfFirst { it.id == id }.takeIf { it >= 0 } }
             LazyColumn(Modifier.fillMaxSize().tapHidesKeyboard().graphicsLayer { alpha = light.value }, contentPadding = PaddingValues(bottom = LocalRoom.current.calculateBottomPadding() + 20.dp)) {
                 itemsIndexed(shown, { _, one -> one.id }, { _, _ -> "card" }) { place, chat ->
                     val pins = shown.takeWhile { it.isPinned }.map { it.id }
                     SwipeCard(
-                        chat, isChoosing, open == chat.id, { open = if (it) chat.id else null }, desk, { leaving = setOf(chat.id) },
+                        chat, isChoosing, open == chat.id, { open = if (it) chat.id else null }, desk, { leaving = setOf(chat.id) }, { if (it) pulled = chat.id else if (pulled == chat.id) pulled = null },
                         Modifier.animateItem().graphicsLayer { translationY = (1 - rise.value) * (62 + minOf(place, 6) * 34).dp.toPx() },
                     ) {
                         ChatCard(
-                            chat, desk.draft(chat.id), desk.me, place, isLast = place == shown.lastIndex, isApart = rise.value < 1f, isChosen = if (isChoosing) chat.id in chosen else null, doing = desk.doing(chat),
+                            chat, desk.draft(chat.id), desk.me, place, isLast = place == shown.lastIndex, isClear = away != null && place - away in 0..1, isWhole = away != null && away - place in 0..1, isApart = rise.value < 1f, isChosen = if (isChoosing) chat.id in chosen else null, doing = desk.doing(chat).firstOrNull(),
                             onMove = if (isChoosing && chat.isPinned && pins.size > 1 && words.isBlank()) ({ by -> val to = place + by; if (to in pins.indices) { view.tick(); desk.movePinned(place, to, pins) } }) else null,
                         ) { if (isChoosing) chosen = if (chat.id in chosen) chosen - chat.id else chosen + chat.id else if (open != null) open = null else { view.tick(); navigator.chat(chat.id) } }
                     }
@@ -231,7 +234,7 @@ private fun ToolWord(text: String, enabled: Boolean = true, onClick: () -> Unit)
 
 /** A card that can be pulled aside, with what can be done to the chat under it. */
 @Composable
-private fun SwipeCard(chat: Chat, isStill: Boolean, isOpen: Boolean, onOpen: (Boolean) -> Unit, desk: ChatDesk, onLeave: () -> Unit, modifier: Modifier, card: @Composable () -> Unit) {
+private fun SwipeCard(chat: Chat, isStill: Boolean, isOpen: Boolean, onOpen: (Boolean) -> Unit, desk: ChatDesk, onLeave: () -> Unit, onAway: (Boolean) -> Unit, modifier: Modifier, card: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val pull = remember { Animatable(0f) }
@@ -239,6 +242,10 @@ private fun SwipeCard(chat: Chat, isStill: Boolean, isOpen: Boolean, onOpen: (Bo
     val right = 2 * key
     val left = (if (chat.kind == Chat.Kind.Group) 3 else 2) * key
     LaunchedEffect(isOpen, isStill) { if (!isOpen || isStill) pull.animateTo(0f, spring(.9f, 500f)) }
+    val isAway by remember { derivedStateOf { pull.value != 0f } }
+    val tellAway by rememberUpdatedState(onAway)
+    LaunchedEffect(isAway) { tellAway(isAway) }
+    DisposableEffect(Unit) { onDispose { tellAway(false) } }
     val isUnread = chat.unread > 0 || chat.isMarkedUnread
     fun act(what: () -> Unit) { view.tick(); onOpen(false); what() }
     val read = { if (isUnread) desk.read(setOf(chat.id)) else desk.markUnread(chat.id) }
@@ -280,14 +287,16 @@ private fun SwipeKey(words: String, icon: ImageVector, color: Color, onClick: ()
 
 /** A chat on its card. The card under it looks out behind the round corners of the next one. */
 @Composable
-internal fun ChatCard(chat: Chat, draft: String, me: Int, place: Int, isLast: Boolean, isApart: Boolean = false, isChosen: Boolean? = null, doing: String? = null, onMove: ((Int) -> Unit)? = null, onClick: () -> Unit) {
+internal fun ChatCard(chat: Chat, draft: String, me: Int, place: Int, isLast: Boolean, isClear: Boolean = false, isWhole: Boolean = false, isApart: Boolean = false, isChosen: Boolean? = null, doing: ChatDoing.Group? = null, onMove: ((Int) -> Unit)? = null, onClick: () -> Unit) {
     val isAlone = isLast || isChosen != null || isApart
+    val behind by animateFloatAsState(if (isClear) 0f else 1f, tween(180), label = "behind")
+    val below by animateFloatAsState(if (isWhole) 1f else 0f, tween(180), label = "below")
     Column(
         Modifier.fillMaxWidth().heightIn(min = 172.dp).drawBehind {
             val round = 38.dp.toPx()
             val own = ChatLook.card(place)
-            if (place > 0 && isChosen == null && !isApart) drawRect(lerp(ChatLook.card(place - 1), ChatLook.cards[0], .12f), size = Size(size.width, round * 1.6f))
-            val end = CornerRadius(if (isAlone) round else 0f)
+            if (place > 0 && isChosen == null && !isApart) drawRect(lerp(ChatLook.card(place - 1), ChatLook.cards[0], .12f), size = Size(size.width, round * 1.6f), alpha = behind)
+            val end = CornerRadius(if (isAlone) round else round * below)
             drawPath(Path().apply { addRoundRect(RoundRect(Rect(0f, 0f, size.width, size.height), CornerRadius(round), CornerRadius(round), end, end)) }, Brush.verticalGradient(listOf(own, lerp(own, ChatLook.cards[0], .12f))))
         }.clip(RoundedCornerShape(38.dp)).clickable(onClick = onClick).semantics(true) { if (isChosen != null) selected = isChosen }.padding(start = 22.dp, end = 22.dp, top = 21.dp, bottom = 16.dp),
     ) {

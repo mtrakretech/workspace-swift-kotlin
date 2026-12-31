@@ -61,6 +61,15 @@ class ChatDeskTest {
         assertEquals("m3", web.sent("POST $base/read").first()["chats"]!!.jsonArray[0].jsonObject["upTo"]!!.jsonPrimitive.content)
     }
 
+    @Test fun `opening a chat asks how far the others have read, also without anything new`() {
+        load()
+        assertTrue(desk.faces("t").isEmpty())
+        web.answer("GET $base/t/messages", """{"messages":[],"revision":3,"isWhole":false,"more":false,"places":[{"person":2,"message":"m3"},{"person":9,"message":"m3"}]}""")
+        person.scope.launch { desk.open("t") }
+        until("the faces") { desk.faces("t") == mapOf("m3" to listOf(9)) }
+        assertEquals(listOf("m1", "m2", "m3"), texts())
+    }
+
     @Test fun `a message stands there at once and is confirmed by the server`() {
         load()
         val mine = ChatMessage(id = "new", from = 7, text = "Hello")
@@ -191,11 +200,11 @@ class ChatDeskTest {
         desk.isListed = true
         web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"typing"},{"chat":"t","person":2,"what":"dancing"}]}""")
         desk.lookWhoIsDoing()
-        until("Karo") { desk.doing(desk.chat("t")!!) == "Karo is typing…" }
+        until("Karo") { desk.doing(desk.chat("t")!!).map { it.words } == listOf("Karo is typing") }
         web.answer("GET $base/doing", """{"doing":[]}""")
         web.answer("GET $base/t/messages?since=3", page(4, message("m4", 4), whole = false))
         person.scope.launch { desk.sync("t") }
         until("the message") { texts().last() == "m4" }
-        assertNull(desk.doing(desk.chat("t")!!))
+        assertEquals(emptyList<Any>(), desk.doing(desk.chat("t")!!))
     }
 }

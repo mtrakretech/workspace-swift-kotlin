@@ -27,6 +27,8 @@ import java.io.File
 import java.util.UUID
 import kotlin.math.log10
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
 /** Plays one voice message at a time. */
@@ -89,26 +91,46 @@ internal class ChatPlayer(private val context: Context, private val client: OkHt
     private companion object { const val RATE = "chat-voice-rate"; val rates = listOf(1f, 1.5f, 2f) }
 }
 
-/** Takes up a voice message while the microphone is held. */
+/** Takes up a voice message. Waking the microphone takes the phone a moment, so that happens beside the screen and one after the other. */
 @Stable
 internal class ChatRecorder(private val context: Context, private val scope: CoroutineScope) {
+    /** True from the touch on, also while the microphone is still waking up. */
     var isOn by mutableStateOf(false)
         private set
     var seconds by mutableDoubleStateOf(0.0)
         private set
     var loudness by mutableFloatStateOf(0f)
         private set
+    private var clock: Job? = null
+    private var wave = mutableListOf<Int>()
+    private val beside = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val turn = Mutex()
+    // Touched only while it is one's turn.
     private var recorder: MediaRecorder? = null
     private var file: File? = null
-    private val wave = mutableListOf<Int>()
-    private var from = 0L
-    private var clock: Job? = null
+    @Volatile private var from = 0L
     private val sound = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focus: Any? = null
 
-    /** False when the phone does not let it record now. */
-    fun start(): Boolean {
-        if (isOn) return true
+    /** `onFail` is told when the phone does not let it record now. */
+    fun start(onFail: () -> Unit) {
+        if (isOn) return
+        isOn = true; seconds = 0.0; loudness = 0f
+        val wave = mutableListOf<Int>().also { wave = it }
+        clock = scope.launch {
+            val made = withContext(beside.coroutineContext) { turn.withLock { wake() } }
+            if (made == null) { isOn = false; onFail(); return@launch }
+            while (true) {
+                delay(80)
+                val level = runCatching { made.maxAmplitude }.getOrDefault(0)
+                loudness = if (level <= 0) 0f else ((20 * log10(level / 32767f) + 50) / 50).coerceIn(0f, 1f)
+                seconds = (System.nanoTime() - from) / 1e9
+                wave += (loudness * 100).toInt()
+            }
+        }
+    }
+
+    private fun wake(): MediaRecorder? {
         val into = ChatFiles.new(context, "voice.m4a")
         @Suppress("DEPRECATION") val made = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
         try {
@@ -118,31 +140,30 @@ internal class ChatRecorder(private val context: Context, private val scope: Cor
             made.setAudioChannels(1); made.setAudioSamplingRate(24_000); made.setAudioEncodingBitRate(32_000)
             made.setOutputFile(into.path)
             made.prepare(); quiet(true); made.start()
-        } catch (_: Exception) { made.release(); quiet(false); into.delete(); return false }
-        recorder = made; file = into; wave.clear(); from = System.nanoTime(); seconds = 0.0; isOn = true
-        clock = scope.launch {
-            while (true) {
-                delay(80)
-                val level = runCatching { made.maxAmplitude }.getOrDefault(0)
-                loudness = if (level <= 0) 0f else ((20 * log10(level / 32767f) + 50) / 50).coerceIn(0f, 1f)
-                seconds = (System.nanoTime() - from) / 1e9
-                wave += (loudness * 100).toInt()
-            }
-        }
-        return true
+        } catch (_: Exception) { made.release(); quiet(false); into.delete(); return null }
+        recorder = made; file = into; from = System.nanoTime()
+        return made
     }
 
-    /** The message, or nothing when it was thrown away or is shorter than a second. */
-    fun finish(keeps: Boolean): ChatMedia? {
+    /** The message, or nothing when it was thrown away or there is nothing to hear in it. Also after the screen is gone nothing goes on recording. */
+    fun finish(keeps: Boolean, then: (ChatMedia?) -> Unit = {}) {
+        if (!isOn) return
+        clock?.cancel(); clock = null; isOn = false; loudness = 0f
+        val bars = small(wave, 42)
+        val end = beside.async { turn.withLock { rest(keeps, bars) } }
+        scope.launch { then(end.await()) }
+    }
+
+    private fun rest(keeps: Boolean, bars: List<Int>): ChatMedia? {
         val made = recorder ?: return null
         val into = file
-        clock?.cancel(); recorder = null; file = null; isOn = false; loudness = 0f
+        recorder = null; file = null
         val length = (System.nanoTime() - from) / 1e9
         // Stopped right after its start it throws, and there is nothing in the file.
         val isWhole = runCatching { made.stop() }.isSuccess
         made.release(); quiet(false)
-        if (!keeps || !isWhole || into == null || length < .8) { into?.delete(); return null }
-        return ChatMedia(kind = ChatMedia.Kind.Voice, address = ChatFiles.address(into), name = "voice.m4a", bytes = into.length(), seconds = length, wave = small(wave, 42))
+        if (!keeps || !isWhole || into == null || length < .3) { into?.delete(); return null }
+        return ChatMedia(kind = ChatMedia.Kind.Voice, address = ChatFiles.address(into), name = "voice.m4a", bytes = into.length(), seconds = length, wave = bars)
     }
 
     /** Music of another app rests while somebody speaks. */

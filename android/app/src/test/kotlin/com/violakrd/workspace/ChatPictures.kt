@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.violakrd.workspace.alerts.ChatAlertFace
 import com.violakrd.workspace.core.*
 import com.violakrd.workspace.session.SignedIn
 import com.violakrd.workspace.ui.chats.*
@@ -53,7 +54,7 @@ class ChatPictures : Pictures() {
         said(3) { copy(media = listOf(ChatMedia(kind = ChatMedia.Kind.File, address = "/f", name = "Winter menu final.pdf", bytes = 2_400_000))) },
         said(7, "🎉"),
         said(4) { copy(poll = ChatPoll("Before Thursday", listOf(ChatPoll.Option(0, "Photos of the cakes", listOf(2)), ChatPoll.Option(1, "Edit the reel")), isChecklist = true)) },
-        said(7, "I will be there at five") { copy(forwardedFrom = "Karo Test", isPinned = true, seen = mapOf(2 to Instant.now())) },
+        said(7, "I will be there at five") { copy(forwardedFrom = "Karo Test", isPinned = true, seen = mapOf(2 to Instant.now()), reactions = listOf(ChatReaction("❤️", listOf(2)))) },
     )
     private fun chats() = listOf(
         Chat("t", Chat.Kind.Team, "Viola Team", people, last = messages.last(), revision = 9, isPinned = true, pinned = listOf(messages.last()), about = "Everybody of Viola", unread = 0),
@@ -64,7 +65,7 @@ class ChatPictures : Pictures() {
 
     private fun load(account: Account = admin) {
         web.answer("GET $base", """{"chats":${WorkspaceJson.encodeToString(ListSerializer(Chat.serializer()), chats())},"people":${WorkspaceJson.encodeToString(ListSerializer(ChatPerson.serializer()), people + ChatPerson(9, "Lana Test", tag = "Writer"))}}""")
-        for (id in listOf("t", "g", "h", "c")) web.answer("GET $base/$id/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), messages)},"revision":9,"isWhole":true,"more":false}""")
+        for (id in listOf("t", "g", "h", "c")) web.answer("GET $base/$id/messages", """{"messages":${WorkspaceJson.encodeToString(ListSerializer(ChatMessage.serializer()), messages)},"revision":9,"isWhole":true,"more":false,"places":[{"person":2,"message":"m9"},{"person":3,"message":"m9"},{"person":5,"message":"m8"},{"person":4,"message":"m2"}]}""")
         web.answer("POST $base/read", "{}")
         web.answer("GET /clients-calendar/workspace/csrf", """{"token":"t"}""")
         person = web.person(account)
@@ -121,15 +122,51 @@ class ChatPictures : Pictures() {
         load()
         web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"recording"}]}""")
         picture("chats-writing", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }
-        until("the line") { settle(200); rule.onAllNodesWithText("is recording…", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        until("the line") { settle(200); rule.onAllNodesWithText("Karo is recording", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         shot("chats-writing")
     }
     @Test fun `who sends something is shown in the open chat`() {
         load(); room("chat-writing")
         web.answer("GET $base/doing", """{"doing":[{"chat":"t","person":2,"what":"photo"}]}""")
         person.chats.lookWhoIsDoing()
-        until("the line") { settle(200); rule.onAllNodesWithText("is sending a photo…", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        until("the line") { settle(200); rule.onAllNodesWithText("is sending a photo", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Karo is sending a photo", useUnmergedTree = true).assertExists(); settle(900)
         shot("chat-writing")
+    }
+    @Test fun `a card that is pulled aside has clear corners`() {
+        load(); picture("chats-pulled", tab = Tab.Chats) { navigator = rememberNavigator(); ChatsScreen(person, navigator) }; settle()
+        rule.onNodeWithText("Reels", useUnmergedTree = true).performTouchInput { down(center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(40f, 0f)) } }
+        settle(600)
+        shot("chats-pulled")
+    }
+    @Test fun `the pictures on alerts`() {
+        load()
+        val logo = android.graphics.Bitmap.createBitmap(200, 80, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFFCC3344.toInt()) }
+        val photo = android.graphics.Bitmap.createBitmap(200, 300, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF3366CC.toInt()) }
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val all = listOf(PushMessage.Face("a", "team") to null, PushMessage.Face("b", "client") to logo, PushMessage.Face("c", "photo") to photo, PushMessage.Face("d", "group") to null).map { (face, picture) -> ChatAlertFace.draw(context, face, "Reels Team", picture) }
+        val sheet = android.graphics.Bitmap.createBitmap(all.sumOf { it.width }, all[0].height, android.graphics.Bitmap.Config.ARGB_8888)
+        all.forEachIndexed { place, one -> android.graphics.Canvas(sheet).drawBitmap(one, place * one.width.toFloat(), 0f, null) }
+        java.io.File("build/pictures/chat-alert-faces.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        // The middle of each: cream around the sign, the logo, the photo, white letters on a colour.
+        assertEquals(0xFF3366CC.toInt(), all[2].getPixel(all[2].width / 2, all[2].height / 2))
+        assertEquals(0xFFCC3344.toInt(), all[1].getPixel(all[1].width / 2, all[1].height / 2))
+    }
+    @Test fun `small faces show how far each person has read`() {
+        load(); room("chat-places")
+        rule.onNodeWithContentDescription("Seen by Karo Test, Sara Test").assertExists()
+        rule.onNodeWithContentDescription("Seen by هێمن تاقیکردنەوە").assertExists()
+        // Who wrote later has seen the older ones.
+        rule.onNodeWithContentDescription("Seen by Dilan Test").assertDoesNotExist()
+    }
+    @Test fun `the seen list shows the reaction of each person`() {
+        load(); room("chat-seen")
+        rule.onAllNodesWithText("I will be there at five", substring = true, useUnmergedTree = true).onFirst().performTouchInput { down(center) }
+        settle(800)
+        rule.onAllNodes(isRoot()).onFirst().performTouchInput { up() }; settle()
+        rule.onNodeWithText("1 Seen").performClick(); settle()
+        rule.onNodeWithText("Back").assertExists()
+        shot("chat-seen")
     }
     @Test fun `a tap on the messages takes the keyboard away and keeps the words`() {
         load(); room("chat-tap")

@@ -160,10 +160,11 @@ private fun SeenList(one: ChatMessage, chat: Chat, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 18.dp), Arrangement.spacedBy(11.dp), Alignment.CenterVertically) {
                 val name = chat.person(id)?.name ?: "Somebody"
                 PersonFace(chat.person(id), name, 32.dp, Modifier.clearAndSetSemantics {})
-                Column {
+                Column(Modifier.weight(1f)) {
                     Words(name, style = letters(16), color = Color.White, maxLines = 1)
                     Text("${ChatWords.day(at.atZone(WorkspaceZone).toLocalDate()).lowercase()} at ${ChatWords.time(at)}", style = letters(13), color = ChatLook.soft)
                 }
+                for (emoji in one.reactionsOf(id)) Text(emoji, fontSize = 21.sp, color = Color.White)
             }
         }
     }

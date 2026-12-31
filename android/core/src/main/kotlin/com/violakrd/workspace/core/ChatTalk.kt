@@ -23,7 +23,24 @@ public data class ChatTalk(
     /** Everything up to this change of the chat is in here. */
     val revision: Int = 0,
     val hasMore: Boolean = false,
+    /** The last message each of the others has seen. */
+    val places: List<Place> = emptyList(),
 ) {
+    @Serializable
+    public data class Place(val person: Int, val message: String)
+
+    /** Who has read up to which message: each person stands once, under the last one they have seen. Whoever wrote that one or something later needs no face there. */
+    public fun faces(me: Int): Map<String, List<Int>> {
+        if (places.isEmpty()) return emptyMap()
+        val people = places.filter { it.person != me }.groupBy({ it.message }, { it.person }); val wrote = mutableSetOf<Int>()
+        return buildMap {
+            for (one in messages.asReversed()) {
+                one.from?.let(wrote::add)
+                people[one.id]?.filter { it !in wrote }?.takeIf { it.isNotEmpty() }?.let { put(one.id, it.sorted()) }
+            }
+        }
+    }
+
     public fun message(id: String): ChatMessage? = messages.lastOrNull { it.id == id } ?: quotes[id]
     /** Where the page before this one ends. */
     public val oldest: Long? get() = messages.firstOrNull { it.seq != null }?.seq
@@ -32,6 +49,7 @@ public data class ChatTalk(
     public data class Page(
         val messages: List<ChatMessage>, val quotes: List<ChatMessage> = emptyList(), val gone: List<String> = emptyList(), val more: Boolean = false, val isWhole: Boolean = false, val revision: Int,
         @Serializable(with = Looks::class) val seen: Map<String, @Serializable(with = Times::class) Map<String, Double>> = emptyMap(),
+        val places: List<Place>? = null,
     )
 
     /** Puts an answer of the server into the conversation. An older page comes before the rest and says nothing about later changes. */
@@ -44,7 +62,7 @@ public data class ChatTalk(
             messages = (there.sortedBy { it.seq } + waiting).map { one -> page.seen[one.id]?.let { seen -> one.copy(seen = seen.mapNotNull { (id, at) -> id.toIntOrNull()?.let { it to Instant.ofEpochMilli((at * 1000).toLong()) } }.toMap()) } ?: one },
             quotes = quotes + page.quotes.associate { it.id to it.sent() } - page.gone.toSet(),
             hasMore = if (isOlder || page.isWhole) page.more else hasMore,
-            revision = if (isOlder) revision else page.revision,
+            revision = if (isOlder) revision else page.revision, places = if (isOlder) places else page.places ?: places,
         )
     }
 

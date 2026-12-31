@@ -85,8 +85,14 @@ class ChatDesk(private val person: SignedIn) {
     private var resting: Job? = null
     /** The list of the chats is on the screen. */
     var isListed = false
+        set(value) { field = value; if (value) stirred = now() }
     /** Somebody looks at the chats, so what is new there should not wait. */
     val isWatched: Boolean get() = isListed || shown != null
+    /** When something last happened in the chats, here or with somebody else. */
+    private var stirred = now()
+    /** How long ago that was, in milliseconds. */
+    val quiet: Long get() = now() - stirred
+    private fun now() = System.nanoTime() / 1_000_000
     private val fetching = mutableSetOf<String>()
     /** One message after the other, so they arrive as they were written. */
     private val posts = mutableMapOf<String, Job>()
@@ -109,6 +115,8 @@ class ChatDesk(private val person: SignedIn) {
     fun chat(id: String): Chat? = chats.firstOrNull { it.id == id }
     fun messages(id: String): List<ChatMessage> = talks[id]?.messages.orEmpty()
     fun message(id: String, chat: String): ChatMessage? = talks[chat]?.message(id)
+    /** The others, each under the last message they have seen. */
+    fun faces(id: String): Map<String, List<Int>> = talks[id]?.faces(me).orEmpty()
     fun nameOf(message: ChatMessage, chat: Chat): String = if (message.from == me) "You" else message.writer(chat)
     fun hasMore(id: String): Boolean = talks[id]?.hasMore == true
     fun isKnown(id: String): Boolean = talks[id]?.let { it.revision > 0 || chat(id)?.revision == 0 } == true
@@ -153,12 +161,13 @@ class ChatDesk(private val person: SignedIn) {
 
     /** Somebody wrote, or has read something. */
     fun moved(isOnlySeen: Boolean) {
+        stirred = now()
         shown?.let { scope.launch { sync(it) } }
         if (isOnlySeen || isListWaiting) return
         // The host takes few connections at once. The chat on the screen comes first, and each phone asks for the list at a moment of its own.
         isListWaiting = true
         scope.launch {
-            delay(if (shown == null) Random.nextLong(250) else Random.nextLong(400, 1_500))
+            delay(if (shown == null) Random.nextLong(120) else Random.nextLong(400, 1_500))
             isListWaiting = false
             refresh()
         }
@@ -188,7 +197,7 @@ class ChatDesk(private val person: SignedIn) {
     // Who is writing
 
     /** Asked for only while somebody looks at the chats. */
-    fun lookWhoIsDoing() { if (isWatched) doings.run() }
+    fun lookWhoIsDoing() { if (isWatched) { stirred = now(); doings.run() } }
 
     private suspend fun askWhoIsDoing() {
         // A lost answer leaves nobody writing for ever.
@@ -197,7 +206,7 @@ class ChatDesk(private val person: SignedIn) {
         forgetting?.cancel()
         forgetting = if (now.isEmpty()) null else scope.launch { delay(9_000); if (isWatched) lookWhoIsDoing() else doing = emptyList() }
     }
-    fun doing(chat: Chat): String? = if (doing.isEmpty()) null else ChatDoing.words(doing, chat)
+    fun doing(chat: Chat): List<ChatDoing.Group> = if (doing.isEmpty()) emptyList() else ChatDoing.groups(doing, chat)
 
     /** Somebody changed the words. After a few quiet seconds they are not writing any more. */
     fun writes(isWriting: Boolean, id: String) {
@@ -208,10 +217,10 @@ class ChatDesk(private val person: SignedIn) {
     }
     /** What this person does in a chat, for the others to see. Nothing ends it. */
     fun say(what: ChatDoing.What?, id: String) {
-        val now = System.nanoTime() / 1_000_000
+        val now = now()
         said?.let { (last, chat, at) -> if (chat == id && last == what && (what == null || now - at < ChatDoing.RENEWAL - 200)) return }
         if (said == null && what == null) return
-        said = Triple(what, id, now)
+        said = Triple(what, id, now); stirred = now
         saying = what to id
         teller.run()
     }
@@ -302,7 +311,7 @@ class ChatDesk(private val person: SignedIn) {
             val work = scope.launch { sync(id) }
             // What is here already is shown at once. Only for new messages it is worth a short wait, as the reading begins at them.
             if (!isKnown(id)) work.join() else if ((chat(id)?.unread ?: 0) > 0) { var tries = 0; while (!isFresh(id) && tries++ < 12) delay(100) }
-        }
+        } else scope.launch { sync(id) } // The list does not tell how far the others have read.
         val chat = chat(id) ?: return null
         val unread = if (chat.unread > 0) messages(id).filter { it.from != me && !it.isNote }.takeLast(chat.unread).firstOrNull()?.id else null
         if (chat.unread > 0 || chat.isMarkedUnread) read(setOf(id), asksAfter = false)

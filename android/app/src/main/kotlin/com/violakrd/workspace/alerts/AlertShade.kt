@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -13,6 +14,10 @@ import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import com.violakrd.workspace.MainActivity
@@ -66,12 +71,15 @@ class AlertShade(private val context: Context) {
         )
     }
 
-    fun show(alert: PushMessage.Alert, sentAt: Long) {
+    /** [face] is the picture of the chat the alert comes from, when it has one. */
+    fun show(alert: PushMessage.Alert, sentAt: Long, face: Bitmap? = null) {
         if (!isAllowed) return
-        val tag = ALERT + (alert.id ?: UUID.randomUUID().toString())
+        val chat = alert.chat
+        // Each chat has one place, with the last things said in it.
+        val tag = ALERT + (alert.id ?: chat?.let { "chat-$it" } ?: UUID.randomUUID().toString())
         val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra("url", alert.url ?: "/?notifications=1")
-        val channel = channel(alert.isSilent, isChat = "?chat=" in alert.url.orEmpty())
+        val channel = channel(alert.isSilent, isChat = chat != null)
         // The right to read the sound file ends when the phone restarts, and then the alert would be silent.
         lendSound()
         val note = NotificationCompat.Builder(context, channel)
@@ -88,10 +96,34 @@ class AlertShade(private val context: Context) {
             .setOnlyAlertOnce(alert.id != null)
             .setContentIntent(PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         if (sentAt > 0) note.setWhen(sentAt).setShowWhen(true)
+        if (chat != null) talk(note, chat, tag, alert, if (sentAt > 0) sentAt else System.currentTimeMillis(), face, open)
         try {
             shade.notify(tag, 1, note.build())
         } catch (_: SecurityException) {
             // The person took the permission back at this very moment.
+        }
+    }
+
+    /** The way of a messenger: the picture of the chat large and round, the sign of the app small at its edge. */
+    private fun talk(note: NotificationCompat.Builder, chat: String, tag: String, alert: PushMessage.Alert, at: Long, face: Bitmap?, open: Intent) {
+        val picture = face?.let(IconCompat::createWithAdaptiveBitmap)
+        val room = Person.Builder().setKey(chat).setName(alert.title).setIcon(picture).build()
+        val before = shade.activeNotifications.firstOrNull { it.tag == tag }?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it.notification) }
+        val talk = NotificationCompat.MessagingStyle(Person.Builder().setName("You").build())
+        before?.messages?.takeLast(6)?.forEach { talk.addMessage(it.text, it.timestamp, room) }
+        note.setStyle(talk.addMessage(alert.body, at, room)).setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        // Android takes the large picture of a conversation from a shortcut of the same name.
+        val name = "chat-$chat"
+        val made = ShortcutInfoCompat.Builder(context, name).setShortLabel(alert.title).setLongLived(true).setPerson(room)
+            .setIntent(Intent(open).setAction(Intent.ACTION_VIEW)).apply { if (picture != null) setIcon(picture) }.build()
+        if (runCatching { ShortcutManagerCompat.pushDynamicShortcut(context, made) }.getOrDefault(false)) note.setShortcutId(name)
+    }
+
+    /** After a sign-out nothing on the phone names the chats any more. */
+    fun forgetChats() {
+        runCatching {
+            ShortcutManagerCompat.removeLongLivedShortcuts(context, ShortcutManagerCompat.getDynamicShortcuts(context).map { it.id })
+            ShortcutManagerCompat.removeAllDynamicShortcuts(context)
         }
     }
 

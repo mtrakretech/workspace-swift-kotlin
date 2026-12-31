@@ -22,13 +22,17 @@ public data class ChatDoing(val chat: String, val person: Int, val what: What) {
         /** The server forgets it after twelve seconds, so it is said again before that. */
         public const val RENEWAL: Long = 6_000
 
-        /** One short line for all of them, as "Sara is typing…". Nothing when nobody here does anything. */
-        public fun words(all: List<ChatDoing>, chat: Chat): String? {
-            val here = all.filter { it.chat == chat.id }.mapNotNull { one -> chat.person(one.person)?.let { it.name.trim().substringBefore(' ') to one.what } }
-            val (name, what) = here.firstOrNull() ?: return null
-            val same = here.filter { it.second == what }
-            val who = when (same.size) { 1 -> "$name is"; 2 -> "$name and ${same[1].first} are"; else -> "${same.size} people are" }
-            return "$who ${what.words}…"
+        /** Everybody who does something in this chat, each kind once, in the order in which the server names them. */
+        public fun groups(all: List<ChatDoing>, chat: Chat): List<Group> = all.filter { it.chat == chat.id }.mapNotNull { one -> chat.person(one.person)?.let { one.what to it } }
+            .groupBy({ it.first }, { it.second }).map { (what, people) -> Group(what, people) }
+    }
+
+    /** Those who do the same thing in one chat, as "Sara and Karo are typing". */
+    public data class Group(val what: What, val people: List<ChatPerson>) {
+        public val words: String get() {
+            fun first(one: ChatPerson) = one.name.trim().substringBefore(' ')
+            val who = when (people.size) { 1 -> "${first(people[0])} is"; 2 -> "${first(people[0])} and ${first(people[1])} are"; else -> "${people.size} people are" }
+            return "$who ${what.words}"
         }
     }
 }

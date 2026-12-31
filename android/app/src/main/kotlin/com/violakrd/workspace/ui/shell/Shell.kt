@@ -19,6 +19,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +56,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEvent
 import com.violakrd.workspace.core.Area
 import com.violakrd.workspace.core.Tool
 import com.violakrd.workspace.core.unread
@@ -177,7 +181,11 @@ fun Shell(person: SignedIn) {
             sceneStrategies = columns,
             transitionSpec = { fadeIn(tween(260)) + scaleIn(tween(320), 0.97f) togetherWith fadeOut(tween(140)) },
             popTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f) },
-            predictivePopTransitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.92f) },
+            // Pulled back from an edge the page goes with the finger, and the one before it comes along underneath.
+            predictivePopTransitionSpec = { edge ->
+                val way = if (edge == NavigationEvent.EDGE_RIGHT) -1 else 1
+                (slideInHorizontally(tween(300, easing = LinearEasing)) { -way * it / 4 } + fadeIn(tween(300, easing = LinearEasing), .5f) togetherWith slideOutHorizontally(tween(300, easing = LinearEasing)) { way * it }).apply { targetContentZIndex = -1f }
+            },
             onBack = navigator::back,
         )
 

@@ -1,9 +1,11 @@
 package com.violakrd.workspace.ui.chats
 
+import androidx.compose.animation.*
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,16 +13,17 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -44,6 +47,7 @@ import com.violakrd.workspace.ui.theme.Viola
 import com.violakrd.workspace.ui.theme.ViolaLogo
 import com.violakrd.workspace.ui.theme.Words
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 /** The picture of a chat. A client's logo stands whole inside its circle and is never cut. */
@@ -109,9 +113,9 @@ internal fun PersonRow(one: ChatPerson, modifier: Modifier = Modifier) = Row(mod
 
 /** The last words of a chat, after the small face of who wrote them. */
 @Composable
-internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier = Modifier, doing: String? = null) = Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier = Modifier, doing: ChatDoing.Group? = null) = Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
     val last = chat.last
-    if (doing != null) DoingLine(doing) else if (draft.isNotBlank()) {
+    if (doing != null) DoingPill(doing) else if (draft.isNotBlank()) {
         Text("Draft:", style = letters(15), color = Viola.late)
         Words(draft.replace('\n', ' '), style = letters(15), color = ChatLook.soft, maxLines = 1)
     } else if (last != null) {
@@ -126,19 +130,89 @@ internal fun ChatPreview(chat: Chat, draft: String, me: Int, modifier: Modifier 
     }
 }
 
-/** "Sara is typing…" with three dots that breathe, in place of what stands there otherwise. */
+/** What somebody does right now, as a small moving sign: dots that roll for words, a voice that swings, an arrow that rises. */
 @Composable
-internal fun DoingLine(words: String, size: Float = 15f, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-    val beat by rememberInfiniteTransition(label = "writing").animateFloat(0f, 1f, infiniteRepeatable(tween(1_050, easing = LinearEasing)), label = "dots")
-    Box(Modifier.size((size * 1.26f).dp, (size * .5f).dp).drawBehind {
-        val dot = this.size.width / 4.2f
-        for (one in 0..2) {
-            val wave = (sin((beat * 2 * PI - one * .9).toFloat()) + 1) / 2
-            drawCircle(Viola.cream.copy(alpha = .35f + .65f * wave), dot / 2, Offset(dot / 2 + one * dot * 1.6f, this.size.height * (.62f - .24f * wave)))
+internal fun DoingMark(what: ChatDoing.What, size: Dp) {
+    val now by rememberInfiniteTransition(label = "doing").animateFloat(0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "seconds")
+    Canvas(Modifier.size(size * 1.5f, size).clearAndSetSemantics {}) {
+        val unit = this.size.height
+        when (what) {
+            // One after the other they hop and rest until the next round.
+            ChatDoing.What.Typing -> {
+                val wide = unit * .32f; val step = (this.size.width - wide) / 2
+                for (dot in 0..2) {
+                    val part = (now / 1.15f - dot * .13f).mod(1f)
+                    val hop = if (part < .45f) sin(part / .45f * PI.toFloat()) else 0f
+                    drawCircle(Viola.cream.copy(alpha = .45f + .55f * hop), wide / 2, Offset(wide / 2 + dot * step, unit / 2 + unit * .12f - hop * unit * .3f))
+                }
+            }
+            ChatDoing.What.Recording, ChatDoing.What.Voice -> {
+                val wide = unit * .15f; val step = (this.size.width - wide) / 4
+                for (bar in 0..4) {
+                    val swing = abs(sin(now * (3.1f + bar % 3 * .9f) + bar * 1.7f)); val high = unit * (.24f + .72f * swing)
+                    drawRoundRect(Viola.cream.copy(alpha = .6f + .4f * swing), Offset(bar * step, (unit - high) / 2), Size(wide, high), CornerRadius(wide / 2))
+                }
+            }
+            // In a ring that goes round, an arrow comes up from below and leaves at the top.
+            ChatDoing.What.Photo, ChatDoing.What.Video, ChatDoing.What.File -> {
+                val line = maxOf(1.4.dp.toPx(), unit * .1f); val round = unit / 2 - line / 2
+                val stroke = Stroke(line, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                drawArc(Viola.cream, (now * 230f).mod(360f), 240f, false, Offset(center.x - round, center.y - round), Size(round * 2, round * 2), style = stroke)
+                val part = (now / 1.2f).mod(1f); val high = round * .5f; val y = center.y + (.5f - part) * round * 1.1f
+                drawPath(Path().apply { moveTo(center.x, y + high); lineTo(center.x, y - high); moveTo(center.x - high * .8f, y - high * .2f); lineTo(center.x, y - high); lineTo(center.x + high * .8f, y - high * .2f) }, Viola.cream.copy(alpha = sin(part * PI.toFloat()).coerceIn(0f, 1f)), style = stroke)
+            }
         }
-    })
-    Words(words, style = letters(size, FontWeight.Medium), color = Viola.cream, maxLines = 1)
+    }
 }
+
+/** "Sara is typing" behind its sign, in place of what stands there otherwise. */
+@Composable
+internal fun DoingLine(group: ChatDoing.Group, size: Float = 15f, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(7.dp), Alignment.CenterVertically) {
+    DoingMark(group.what, (size * .95f).dp)
+    Words(group.words, style = letters(size, FontWeight.Medium), color = Viola.cream, maxLines = 1)
+}
+
+/** On a card in the list: the faces, the sign and the words in one small light field. It is higher than the line and moves nothing. */
+@Composable
+internal fun DoingPill(group: ChatDoing.Group) = Box(Modifier.height(22.dp).wrapContentHeight(unbounded = true).offset(y = (-5).dp)) {
+    Row(Modifier.heightIn(min = 30.dp).clip(CircleShape).background(Viola.cream.copy(alpha = .13f)).padding(start = 4.dp, end = 13.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        DoingFaces(group.people, 22.dp)
+        DoingLine(group)
+    }
+}
+
+/** Under the last message, where the next one will come: a bubble with the sign in it for each thing that is being done. */
+@Composable
+internal fun DoingBubbles(groups: List<ChatDoing.Group>) = Column {
+    for (what in ChatDoing.What.entries) {
+        val group = groups.firstOrNull { it.what == what }
+        var shown by remember { mutableStateOf(group) }
+        if (group != null) shown = group
+        AnimatedVisibility(group != null, enter = expandVertically(spring(.9f, 420f)) + fadeIn() + scaleIn(initialScale = .6f, transformOrigin = TransformOrigin(0f, 1f)), exit = shrinkVertically(spring(.95f, 500f)) + fadeOut()) {
+            shown?.let { DoingBubble(it) }
+        }
+    }
+}
+
+@Composable
+private fun DoingBubble(group: ChatDoing.Group) = Row(
+    Modifier.padding(top = 9.dp).height(44.dp).clip(RoundedCornerShape(22.dp)).background(ChatLook.other).padding(start = 9.dp, end = 17.dp).clearAndSetSemantics { contentDescription = group.words }, Arrangement.spacedBy(11.dp), Alignment.CenterVertically,
+) {
+    DoingFaces(group.people, 26.dp)
+    DoingMark(group.what, 20.dp)
+    val words = when (group.what) {
+        ChatDoing.What.Typing -> null
+        ChatDoing.What.Recording -> "Recording"
+        ChatDoing.What.Photo -> "Photo"
+        ChatDoing.What.Video -> "Video"
+        ChatDoing.What.File -> "File"
+        ChatDoing.What.Voice -> "Voice message"
+    }
+    if (words != null) Text(words, style = letters(15, FontWeight.Medium), color = ChatLook.soft, maxLines = 1)
+}
+
+@Composable
+private fun DoingFaces(people: List<ChatPerson>, size: Dp) = Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(size * -.32f)) { for (one in people.take(3)) PersonFace(one, one.name, size) }
 
 /** A tap beside the field takes the keyboard away. What lies under the finger still gets its tap. */
 @Composable

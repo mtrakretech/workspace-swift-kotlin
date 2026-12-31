@@ -142,6 +142,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
     val draft = remember(id) { ChatDraft(desk.draft(id)) }
     val messages = desk.messages(id)
     // From the newest on: the list stands on its end, so the keyboard or an older page never moves what is being read.
+    val faces by remember(id) { derivedStateOf { desk.faces(id) } }
     val lines = remember(messages, firstUnread) { ChatLine.lines(messages, firstUnread).asReversed() }
     val now by rememberUpdatedState(lines)
     var headHigh by remember { mutableIntStateOf(0) }
@@ -186,6 +187,8 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         }
     }
 
+    LaunchedEffect(draft.isRecording) { if (draft.isRecording) player.stop() }
+
     fun go(message: String) { scope.launch {
         // A pinned message or an answered one may be older than what is here.
         desk.reach(message, id)
@@ -222,8 +225,8 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
             reverseLayout = true, verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.Bottom),
         ) {
             items(lines, { it.id }, { it::class }) { line ->
-                Box(Modifier.animateItem(fadeInSpec = tween(180), placementSpec = spring(.95f, 420f)).fillMaxWidth()) {
-                    when (line) {
+                Column(Modifier.animateItem(fadeInSpec = tween(180), placementSpec = spring(.95f, 420f)).fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth()) { when (line) {
                         is ChatLine.Day -> DayCapsule(ChatWords.day(line.day), Modifier.align(Alignment.Center).padding(vertical = 6.dp))
                         ChatLine.Unread -> Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             Box(Modifier.weight(1f).height(1.dp).background(Viola.cream.copy(alpha = .25f)))
@@ -243,7 +246,10 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
                                 onHold = { focus.clearFocus(); pressed = PressedMessage(one, it, line.isFirst) }, onChoose = { chosen = chosen?.let { if (one.id in it) it - one.id else it + one.id } },
                             )
                         }
-                    }
+                    } }
+                    if (line is ChatLine.Said) SeenFaces(faces[line.message.id].orEmpty(), chat)
+                    // No lines of their own: the places of the messages stay as they are.
+                    if (line == lines.first()) DoingBubbles(desk.doing(chat))
                 }
             }
             if (desk.hasMore(id)) item("older") { Box(Modifier.fillMaxWidth().height(34.dp), Alignment.Center) { Waiting() } }
@@ -257,7 +263,7 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
             ) {
                 val words = search
                 if (words != null) SearchBar(words, messages, { search = it }, ::go) { focus.clearFocus(); search = null }
-                else TitleBar(chat, desk.doing(chat), chosen?.size, unread, navigator::back, { chosen = null }, { navigator.open(Place.ChatInfo(id)) }) { navigator.chatSearch = id }
+                else TitleBar(chat, desk.doing(chat).firstOrNull(), chosen?.size, unread, navigator::back, { chosen = null }, { navigator.open(Place.ChatInfo(id)) }) { navigator.chatSearch = id }
                 if (words == null) PinBar(chat.pinned, ::go)
             }
             FloatingDay(list, now, headHigh, Modifier.align(Alignment.TopCenter))
@@ -355,7 +361,7 @@ private fun FloatingDay(list: LazyListState, lines: List<ChatLine>, headHigh: In
 
 /** The picture and the name with who is here in the middle, the way back on the left, the search on the right. */
 @Composable
-private fun TitleBar(chat: Chat, doing: String?, chosen: Int?, unread: Int, onBack: () -> Unit, onCancel: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+private fun TitleBar(chat: Chat, doing: ChatDoing.Group?, chosen: Int?, unread: Int, onBack: () -> Unit, onCancel: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     if (chosen != null) GlassWord("Cancel", look = Glassy.OnGlass, color = Viola.cream, onClick = onCancel) else Box {
         GlassCircle(Icons.Left, "Back", look = Glassy.OnGlass, onClick = onBack)
         if (unread > 0) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-3).dp).defaultMinSize(20.dp, 20.dp).clip(CircleShape).background(Viola.cream).padding(horizontal = 5.dp).clearAndSetSemantics {}, Alignment.Center) { Text("$unread", style = letters(12, FontWeight.SemiBold), color = Viola.onCream, maxLines = 1) }
@@ -427,6 +433,22 @@ private fun Modifier.held(isOn: Boolean, onHold: () -> Unit): Modifier = if (!is
         while (true) { val event = awaitPointerEvent(PointerEventPass.Initial); event.changes.forEach { it.consume() }; if (event.changes.none { it.pressed }) break }
     }
 }
+
+/** Small round pictures at the right edge: how far each of the others has read. */
+@Composable
+private fun SeenFaces(people: List<Int>, chat: Chat) {
+    AnimatedVisibility(people.isNotEmpty(), Modifier.fillMaxWidth(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+        // While it goes away the faces stay as they were.
+        var shown by remember { mutableStateOf(people) }
+        if (people.isNotEmpty()) shown = people
+        val names = shown.mapNotNull { chat.person(it)?.name }.joinToString(", ")
+        Row(Modifier.fillMaxWidth().padding(top = 5.dp).clearAndSetSemantics { contentDescription = "Seen by $names" }, Arrangement.spacedBy(3.dp, Alignment.End), Alignment.CenterVertically) {
+            if (shown.size > MOST_FACES) Text("+${shown.size - MOST_FACES}", Modifier.padding(end = 2.dp), style = letters(11, FontWeight.Medium), color = ChatLook.soft)
+            for (id in shown.takeLast(MOST_FACES)) key(id) { com.violakrd.workspace.ui.parts.Portrait(chat.person(id)?.photo, chat.person(id)?.name.orEmpty(), 17.dp, ring = Color.Transparent, fill = androidx.compose.ui.graphics.lerp(ChatLook.name(id), Color.Black, .4f)) }
+        }
+    }
+}
+private const val MOST_FACES = 8
 
 /** A bubble in its place: pulled to the left for an answer, held for the menu. */
 @Composable

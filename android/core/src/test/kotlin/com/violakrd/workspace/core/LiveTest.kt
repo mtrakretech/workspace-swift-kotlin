@@ -2,7 +2,9 @@ package com.violakrd.workspace.core
 
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
@@ -51,15 +53,48 @@ class LiveTest {
         assertEquals(3_000L, currentTime)
     }
 
+    @Test fun `whoever looks at a moving chat waits least`() {
+        assertEquals(350L, Live.pace(isWatched = true, quiet = 2_000))
+        assertEquals(600L, Live.pace(isWatched = true, quiet = 60_000))
+        assertEquals(3_000L, Live.pace(isWatched = false, quiet = 0))
+    }
+
     @Test fun `says who is doing what`() {
         val chat = Chat("a", Chat.Kind.Group, "Shoot", people = listOf(ChatPerson(1, "Sara Ali"), ChatPerson(2, "Karo"), ChatPerson(3, "Rona")))
-        fun words(vararg all: Pair<Int, ChatDoing.What>) = ChatDoing.words(all.map { ChatDoing("a", it.first, it.second) }, chat)
-        assertNull(words()); assertNull(words(9 to ChatDoing.What.Typing)); assertNull(ChatDoing.words(listOf(ChatDoing("b", 1, ChatDoing.What.Typing)), chat))
-        assertEquals("Sara is typing…", words(1 to ChatDoing.What.Typing))
-        assertEquals("Sara and Karo are typing…", words(1 to ChatDoing.What.Typing, 2 to ChatDoing.What.Typing))
-        assertEquals("3 people are typing…", words(1 to ChatDoing.What.Typing, 2 to ChatDoing.What.Typing, 3 to ChatDoing.What.Typing))
-        assertEquals("Karo is recording…", words(2 to ChatDoing.What.Recording, 1 to ChatDoing.What.Typing))
-        assertEquals("Rona is sending a photo…", words(3 to ChatDoing.What.Photo))
+        fun groups(vararg all: Pair<Int, ChatDoing.What>) = ChatDoing.groups(all.map { ChatDoing("a", it.first, it.second) }, chat)
+        fun words(vararg all: Pair<Int, ChatDoing.What>) = groups(*all).map { it.words }
+        assertEquals(emptyList<String>(), words() + words(9 to ChatDoing.What.Typing)); assertTrue(ChatDoing.groups(listOf(ChatDoing("b", 1, ChatDoing.What.Typing)), chat).isEmpty())
+        assertEquals(listOf("Sara is typing"), words(1 to ChatDoing.What.Typing))
+        assertEquals(listOf("Sara and Karo are typing"), words(1 to ChatDoing.What.Typing, 2 to ChatDoing.What.Typing))
+        assertEquals(listOf("3 people are typing"), words(1 to ChatDoing.What.Typing, 2 to ChatDoing.What.Typing, 3 to ChatDoing.What.Typing))
+        assertEquals(listOf("Rona is sending a photo", "Rona is sending a file"), words(3 to ChatDoing.What.Photo, 3 to ChatDoing.What.File))
+        // Everybody has a place in the chat, each kind once.
+        val both = groups(2 to ChatDoing.What.Recording, 1 to ChatDoing.What.Typing, 3 to ChatDoing.What.Recording)
+        assertEquals(listOf(ChatDoing.What.Recording to listOf(2, 3), ChatDoing.What.Typing to listOf(1)), both.map { it.what to it.people.map { one -> one.id } })
         assertEquals(ChatDoing.What.Video, ChatMedia.Kind.Video.doing)
+    }
+
+    @Test fun `a press and a hold both record`() {
+        val hold = VoiceHold()
+        assertEquals(VoiceHold.Act.Start, hold.down()); assertNull(hold.down())
+        // A short press goes on without the finger, until it is sent or thrown away.
+        assertEquals(VoiceHold.Act.Lock, hold.up(100)); assertTrue(hold.isLocked); assertNull(hold.up(3_000))
+        hold.end()
+        // Held, it ends with the finger.
+        assertEquals(VoiceHold.Act.Start, hold.down()); assertEquals(VoiceHold.Act.Send, hold.up(2_000)); assertFalse(hold.isLocked)
+    }
+
+    @Test fun `a held voice message is thrown away or locked by sliding`() {
+        val hold = VoiceHold()
+        hold.down()
+        assertNull(hold.moved(-60f, -20f)); assertEquals(VoiceHold.Act.Cancel, hold.moved(-121f, 0f))
+        // The finger is still there: nothing more comes from it.
+        assertNull(hold.moved(0f, -90f)); assertNull(hold.up(2_000))
+        assertEquals(VoiceHold.Act.Start, hold.down()); assertEquals(VoiceHold.Act.Lock, hold.moved(0f, -81f)); assertNull(hold.moved(-130f, 0f)); assertNull(hold.up(2_000)); assertTrue(hold.isLocked)
+    }
+
+    @Test fun `a reaction stands beside its person`() {
+        val one = ChatMessage(from = 1, text = "Hi", reactions = listOf(ChatReaction("❤️", listOf(2)), ChatReaction("🙏", listOf(3))))
+        assertEquals(listOf("❤️"), one.reactionsOf(2)); assertEquals(listOf("🙏"), one.reactionsOf(3)); assertTrue(one.reactionsOf(4).isEmpty())
     }
 }

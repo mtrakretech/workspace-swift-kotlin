@@ -18,8 +18,8 @@ class ChatTalkTest {
         val base = """{"id":"$id","seq":$seq,"from":$from,"text":"$id","at":${1_798_000_000 + seq},"author":"Sara","media":[],"poll":null,"spot":null,"replyTo":null,"forwardedFrom":null,"reactions":[],"isEdited":false,"isPinned":false}"""
         return JsonObject(WorkspaceJson.parseToJsonElement(base).jsonObject + WorkspaceJson.parseToJsonElement("{$more}").jsonObject).toString()
     }
-    private fun page(vararg lines: String, revision: Int = 1, more: Boolean = false, isWhole: Boolean = true, gone: String = "", seen: String = "{}", quotes: String = ""): ChatTalk.Page = WorkspaceJson.decodeFromString(
-        ChatTalk.Page.serializer(), """{"messages":[${lines.joinToString(",")}],"quotes":[$quotes],"gone":[$gone],"more":$more,"isWhole":$isWhole,"revision":$revision,"seen":$seen}""")
+    private fun page(vararg lines: String, revision: Int = 1, more: Boolean = false, isWhole: Boolean = true, gone: String = "", seen: String = "{}", quotes: String = "", places: String = ""): ChatTalk.Page = WorkspaceJson.decodeFromString(
+        ChatTalk.Page.serializer(), """{"messages":[${lines.joinToString(",")}],"quotes":[$quotes],"gone":[$gone],"more":$more,"isWhole":$isWhole,"revision":$revision,"seen":$seen,"places":[$places]}""")
     private fun file(id: String, kind: String = "photo") = """"media":[{"id":"$id","kind":"$kind","address":"/x/$id","preview":"/x/$id/preview","name":"a.jpg","bytes":5,"width":10,"height":20,"seconds":null,"wave":[]}]"""
     private val ChatTalk.ids get() = messages.map { it.id }
 
@@ -70,6 +70,15 @@ class ChatTalkTest {
     @Test fun `a long talk is kept short`() {
         val talk = ChatTalk().taking(page(*(1..120).map { line("m$it", it) }.toTypedArray()))
         assertTrue(talk.kept.hasMore); assertEquals(80, talk.kept.messages.size); assertEquals(41L, talk.kept.oldest)
+    }
+
+    @Test fun `each person stands under the last message they have seen`() {
+        val talk = ChatTalk().taking(page(line("a", 1, 1), line("b", 2, 2), line("c", 3, 1), places = """{"person":3,"message":"c"},{"person":2,"message":"c"},{"person":4,"message":"a"}"""))
+        assertEquals(mapOf("c" to listOf(2, 3), "a" to listOf(4)), talk.faces(1))
+        assertEquals(mapOf("c" to listOf(3), "a" to listOf(4)), talk.faces(2))
+        // Whoever writes has seen everything before it: no face under their own words, nor under older ones.
+        val next = talk.taking(page(line("d", 4, 2), isWhole = false, places = """{"person":2,"message":"c"},{"person":3,"message":"d"},{"person":4,"message":"a"}"""))
+        assertEquals(mapOf("d" to listOf(3), "a" to listOf(4)), next.faces(1))
     }
 
     @Test fun `who has seen it, also when nobody has`() {

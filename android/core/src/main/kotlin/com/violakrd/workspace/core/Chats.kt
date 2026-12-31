@@ -235,6 +235,9 @@ public data class ChatMessage(
         return copy(reactions = all.filter { it.people.isNotEmpty() })
     }
 
+    /** What this person answered with. */
+    public fun reactionsOf(person: Int): List<String> = reactions.filter { person in it.people }.map { it.emoji }
+
     /** One to three emoji alone stand large and without a bubble. */
     public val isLargeEmoji: Boolean get() {
         val words = text.trim()

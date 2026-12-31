@@ -1,6 +1,8 @@
 package com.violakrd.workspace.alerts
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,10 +14,14 @@ import com.violakrd.workspace.core.Workspace
 import com.violakrd.workspace.core.WorkspaceError
 import com.violakrd.workspace.core.soundAddress
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
+import okhttp3.Request
 
 /** Where the phone's push address comes from. */
 interface PushTokens {
@@ -37,7 +43,7 @@ enum class AlertState {
 }
 
 /** Whether alerts reach this phone, and for whom. */
-class PhoneAlerts(context: Context, private val workspace: Workspace, private val shade: AlertShade, private val reminders: ReminderShade, private val tokens: PushTokens?, private val onStories: (String) -> Unit = {}) {
+class PhoneAlerts(private val context: Context, private val workspace: Workspace, private val shade: AlertShade, private val reminders: ReminderShade, private val tokens: PushTokens?, private val onStories: (String) -> Unit = {}) {
     private val store = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val line = Mutex()
 
@@ -153,6 +159,8 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
         owner = 0
         receiver = 0
         shade.clear()
+        shade.forgetChats()
+        withContext(Dispatchers.IO) { faces.deleteRecursively() }
         reminders.clear()
         if (tokens != null) state = AlertState.Checking
         return if (had) withTimeoutOrNull(4_000) { try { address() } catch (_: IOException) { null } } else null
@@ -186,13 +194,37 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
                 // A new sound may come with its first alert. The alert does not wait long for it.
                 if (isOff(owner) || isRead(message.url)) return
                 message.sound?.let { sound -> withTimeoutOrNull(8_000) { shade.use(sound, workspace.soundAddress(sound), workspace.http.client) } }
-                shade.show(message, sentAt)
+                shade.show(message, sentAt, message.face?.let { picture(it, message.title) })
             }
             is PushMessage.Reminders -> ReminderStack.read(message.cards)?.let { reminders.take(message.at, it) }
             is PushMessage.ReminderLogo -> reminders.keepLogo(message.name, message.logo)
             is PushMessage.Stories -> onStories(message.ticket)
             PushMessage.Unknown -> Unit
         }
+    }
+
+    private val faces = context.cacheDir.resolve("chat-faces")
+
+    /** Each picture is loaded once. An alert waits for it a few seconds and rings without it then. */
+    private suspend fun picture(face: PushMessage.Face, name: String): Bitmap = withContext(Dispatchers.IO) {
+        val from = workspace.http.resolve(face.address)?.takeIf { it.host == workspace.http.site.host }
+        val file = face.file?.let(faces::resolve)
+        if (from != null && file != null && !file.exists()) withTimeoutOrNull(6_000) {
+            runInterruptible {
+                try {
+                    workspace.http.client.newCall(Request.Builder().url(from).build()).execute().use { answer ->
+                        val source = answer.body.source()
+                        if (!answer.isSuccessful || source.request(LARGEST_FACE + 1)) return@use
+                        faces.mkdirs()
+                        // An older picture of the same chat goes.
+                        faces.listFiles()?.filter { it.name.startsWith(face.chat) }?.forEach { it.delete() }
+                        faces.resolve("new-${file.name}").run { writeBytes(source.readByteArray()); renameTo(file) }
+                    }
+                } catch (_: IOException) {
+                }
+            }
+        }
+        ChatAlertFace.draw(context, face, name, file?.takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) })
     }
 
     suspend fun learnSound() {
@@ -204,4 +236,6 @@ class PhoneAlerts(context: Context, private val workspace: Workspace, private va
             // Asked again at the next start, and every alert names its sound as well.
         }
     }
+
+    private companion object { const val LARGEST_FACE = 4L * 1024 * 1024 }
 }

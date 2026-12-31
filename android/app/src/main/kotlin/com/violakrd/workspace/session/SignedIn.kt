@@ -168,7 +168,7 @@ class SignedIn(val graph: AppGraph, account: Account) {
         }
         launch {
             // Whoever is in the chats sees what is new there at once. Something may have been written between the first pages and the first marks.
-            Live({ if (chats.isWatched) 1_000 else 3_000 }, { 0 }, { chats.moved(isOnlySeen = false) }) { workspace.liveMarks() }.changes().collect { areas ->
+            Live({ Live.pace(chats.isWatched, chats.quiet) }, { 0 }, { chats.moved(isOnlySeen = false) }) { workspace.liveMarks() }.changes().collect { areas ->
                 if ("chat-doing" in areas) chats.lookWhoIsDoing()
                 if (areas.any { it == "chats" || it == "chat-seen" }) chats.moved(isOnlySeen = "chats" !in areas)
                 moved += areas - setOf("chats", "chat-seen", "chat-doing")
