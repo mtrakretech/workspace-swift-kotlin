@@ -11,11 +11,11 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 127
+    const val number = 128
     val lines get() = listOf(
-        Line(Icons.At, "Call somebody by name", "Write @ and choose a name. It rings for them, also in a muted chat."),
-        Line(Icons.Search, "Search in messages", "The search in Chats finds words in all your chats."),
-        Line(Icons.Mic, "Faster voice messages", "Tap the speed to listen at 1.5× or 2×."),
-        Line(Icons.Download, "Save videos", "Hold a video in a chat to save it to your phone."),
+        Line(Icons.Bell, "Chats have their own sound", "They ring with your phone’s own sound, so you know it is a message."),
+        Line(Icons.Pictures, "A photo for every group", "Administrators can choose a picture for each chat, also for the team."),
+        Line(Icons.Hand, "Feel it", "A light tap when a chat opens and when something is sent."),
+        Line(Icons.People, "A cleaner member list", "Only the names and who is online."),
     )
 }
