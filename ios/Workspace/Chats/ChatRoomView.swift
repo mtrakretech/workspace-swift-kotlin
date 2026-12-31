@@ -60,6 +60,7 @@ struct ChatRoomView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .task(id: desk.chat(id) == nil) { await begin() }
         .onChange(of: phase) { if phase == .active { desk.readShown() } }
+        .onChange(of: navigator.chatMessage) { goToAlert() }
         .onChange(of: navigator.chatSearch) { startSearch() }
         .onDisappear {
             player.stop()
@@ -70,6 +71,17 @@ struct ChatRoomView: View {
 
     private var back: some View {
         GlassCircle(title: "Back", icon: "chevron.left", isClear: true) { navigator.back() }.padding(.leading, 16).padding(.top, 2).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// An alert about a message, while this chat is open already.
+    private func goToAlert() {
+        guard isReady, navigator.stacks[.chats]?.last == .chat(id: id), let wanted = navigator.chatMessage else { return }
+        navigator.chatMessage = nil
+        Task {
+            await desk.reach(wanted, in: id)
+            guard desk.messages(id).contains(where: { $0.id == wanted }) else { return person.tell("This message could not be opened.", isProblem: true) }
+            go(to: wanted)
+        }
     }
 
     private func begin() async {

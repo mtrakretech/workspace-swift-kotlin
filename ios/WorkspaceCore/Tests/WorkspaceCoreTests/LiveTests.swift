@@ -61,9 +61,9 @@ import Testing
     }
 
     @Test func whoeverLooksAtAMovingChatWaitsLeast() {
-        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(2)) == .milliseconds(350))
-        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(60)) == .milliseconds(600))
-        #expect(LiveWatch.pace(isWatched: false, quiet: .zero) == .seconds(3))
+        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(2)) == .milliseconds(250))
+        #expect(LiveWatch.pace(isWatched: true, quiet: .seconds(60)) == .milliseconds(400))
+        #expect(LiveWatch.pace(isWatched: false, quiet: .zero) == .seconds(2))
     }
 
     @Test func saysWhoIsDoingWhat() {

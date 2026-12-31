@@ -220,10 +220,11 @@ final class Navigator {
         case .clientAssets(let id): return go(.clientAssets, .client(id: id))
         case .story: return go(.home)
         case .supportThread(let id): return go(.support, .supportTalk(id: id))
-        case .chat(let id):
+        case .chat(let id, let message):
             // The list stands behind it, also when the alert came while another chat was open.
             tab = .chats
             stacks[.chats] = []
+            chatMessage = message
             open(.chat(id: id), on: .chats)
             return true
         case .approvals: return go(.users)

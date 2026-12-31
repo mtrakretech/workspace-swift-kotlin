@@ -150,6 +150,7 @@ struct ChatTalkTests {
     }
 
     @Test func anAlertLeadsToItsChat() {
+        #expect(Destination("/?chat=a1&message=m7") == .chat("a1", message: "m7"))
         #expect(Destination("/?chat=9F1C2B7E-3D44-4A55-8B66-0C77D88E99FA") == .chat("9F1C2B7E-3D44-4A55-8B66-0C77D88E99FA"))
         #expect(Destination("/?chat=") == .unknown && Destination("https://evil.example/?chat=1") == .unknown)
     }

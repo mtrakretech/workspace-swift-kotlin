@@ -157,7 +157,7 @@ extension Alerts: UNUserNotificationCenterDelegate {
         nonisolated(unsafe) let answer = answer
         let link = notification.request.content.userInfo["url"] as? String
         Task { @MainActor in
-            guard case .chat(let id) = Destination(link ?? ""), case .signedIn(let person)? = app?.state else { return answer([.banner, .list, .sound]) }
+            guard case .chat(let id, _) = Destination(link ?? ""), case .signedIn(let person)? = app?.state else { return answer([.banner, .list, .sound]) }
             // The message comes into the chat that is open, so nothing covers it.
             answer(person.chats.shown == id ? [] : [.banner, .list, .sound])
             person.chats.moved(isOnlySeen: false)

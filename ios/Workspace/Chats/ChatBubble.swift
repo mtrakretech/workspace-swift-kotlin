@@ -60,7 +60,7 @@ struct ChatBubble: View {
             if !message.text.isEmpty { words }
             if !hasTimeInWords, !isBare { foot }
         }
-        .padding(.bottom, isBare ? 0 : 11).frame(width: seen.isEmpty ? nil : Self.wide)
+        .padding(.bottom, isBare ? 0 : message.reactions.isEmpty ? 11 : 8).frame(width: seen.isEmpty ? nil : Self.wide)
         .overlay(alignment: timeIsLeft ? .bottomLeading : .bottomTrailing) {
             if isBare { time.foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.5), in: .capsule).padding(7) }
         }
@@ -119,17 +119,19 @@ struct ChatBubble: View {
         .fixedSize()
     }
 
-    /// The button for reactions hangs at the right corner of the pictures of others.
-    private var timeIsLeft: Bool { !seen.isEmpty && !isMine }
+    /// The button for reactions hangs at the right corner of the pictures of others, until I reacted.
+    private var timeIsLeft: Bool { !seen.isEmpty && !isMine && !message.reactions.contains { $0.people.contains(me) } }
 
+    /// The same space on every side of the reactions, and the first picture stands under the first letter.
     private var foot: some View {
-        HStack(spacing: 10) {
+        let hasPills = !message.reactions.isEmpty
+        return HStack(spacing: 10) {
             if !message.reactions.isEmpty { pills }
             if !timeIsLeft { Spacer(minLength: 0) }
             time.foregroundStyle(ChatLook.soft)
             if timeIsLeft { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, hasPills ? 8 : 16).padding(.trailing, 16).padding(.top, hasPills && message.text.isEmpty ? 3 : 0)
     }
 
     private var pills: some View {

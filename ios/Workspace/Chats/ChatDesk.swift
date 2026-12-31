@@ -268,6 +268,8 @@ final class ChatDesk {
 
     /// Goes back page by page until this message is here. For a search and the lists of files: everything there is, up to a limit.
     func reach(_ message: String?, in id: String) async {
+        // An alert may be faster than its message.
+        if let message, !messages(id).contains(where: { $0.id == message }) { await sync(id) }
         for _ in 0 ..< 30 {
             if let message, messages(id).contains(where: { $0.id == message }) { return }
             guard !Task.isCancelled, await older(id) else { return }
