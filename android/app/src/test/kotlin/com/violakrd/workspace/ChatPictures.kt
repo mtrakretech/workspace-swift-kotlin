@@ -77,7 +77,8 @@ class ChatPictures : Pictures() {
         person.chats.refresh()
         until("the chats") { person.chats.isReady && person.chats.isKnown("t") && person.chats.isKnown("g") }
     }
-    private fun settle(ms: Long = 1_200) { repeat(8) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); rule.mainClock.advanceTimeBy(ms / 8) } }
+    /** The invented server answers in real time and the page moves on the pretend clock, so both get some. */
+    private fun settle(ms: Long = 1_200) { repeat(8) { Thread.sleep(6); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20)); rule.mainClock.advanceTimeBy(ms / 8) } }
     private fun shot(name: String) {
         rule.onAllNodes(isRoot()).onLast().captureRoboImage("build/pictures/$name.png")
         val problems = rule.touchProblems()
@@ -247,6 +248,7 @@ class ChatPictures : Pictures() {
         assertTrue("$time is not at the right", time.left > fire.right + 200)
         shot("chat-photo-reacted")
         person.chats.react("🔥", id, "t"); settle()
+        assertTrue("${reactions(id)}", reactions(id).isEmpty())
         rule.onAllNodesWithContentDescription("React").assertCountEquals(2)
     }
 
