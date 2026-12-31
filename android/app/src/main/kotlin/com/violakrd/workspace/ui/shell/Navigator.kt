@@ -125,7 +125,7 @@ class Navigator(private val selected: MutableState<Tab>, private val stacks: Map
     /** The chat that opens with its search. */
     var chatSearch: String? by mutableStateOf(null)
     /** The message that the next chat opens at. */
-    var chatMessage: String? = null
+    var chatMessage: String? by mutableStateOf(null)
 
     /** Which part of the calendar tab is open: the calendar itself, Production, Spaces or Reports. */
     val section: Area get() = when (stacks.getValue(Tab.Calendar).getOrNull(1)) {
@@ -290,7 +290,7 @@ fun Navigator.follow(destination: Destination, access: Access, openDay: (String?
         }
         is Destination.Board -> go(Area.Spaces, Place.Board(destination.space, card = destination.card))
         is Destination.Conversation -> access.canOpen(Area.Assistant).also { if (it) { chat(); openChat(destination.id) } }
-        is Destination.ChatRoom -> { chat(destination.id); true }
+        is Destination.ChatRoom -> { chatMessage = destination.message; chat(destination.id); true }
         is Destination.Story -> { home(); openStory(destination.id); true }
         is Destination.SupportThread -> go(Area.Support, Place.SupportTalk(destination.id))
         Destination.Approvals -> go(Area.Users)

@@ -15,7 +15,7 @@ internal object Marks : PhpMapSerializer<JsonPrimitive>(JsonPrimitive.serializer
 
 /**
  * The server marks each kind of saved change with a number. Asking for the numbers costs it no database work, so the
- * open app asks every three seconds or sooner and reloads only the screens whose number moved.
+ * open app asks every two seconds or sooner and reloads only the screens whose number moved.
  */
 public class Live(
     /** Asked again for each round, as an open chat wants to know sooner. */
@@ -52,6 +52,6 @@ public class Live(
 
     public companion object {
         /** The marks cost the server next to nothing. Whoever looks at chats where something just happened asks most often. */
-        public fun pace(isWatched: Boolean, quiet: Long): Long = if (!isWatched) 3_000 else if (quiet < 45_000) 350 else 600
+        public fun pace(isWatched: Boolean, quiet: Long): Long = if (!isWatched) 2_000 else if (quiet < 45_000) 250 else 400
     }
 }

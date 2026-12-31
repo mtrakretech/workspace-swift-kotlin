@@ -12,6 +12,7 @@ import com.violakrd.workspace.ui.chats.*
 import com.violakrd.workspace.ui.shell.Navigator
 import com.violakrd.workspace.ui.shell.Place
 import com.violakrd.workspace.ui.shell.Tab
+import com.violakrd.workspace.ui.shell.follow
 import com.violakrd.workspace.ui.shell.rememberNavigator
 import java.time.Instant
 import kotlinx.coroutines.cancel
@@ -240,6 +241,10 @@ class ChatPictures : Pictures() {
         val id = person.chats.messages("t").first { m -> m.media.any { it.isSeen } }.id
         person.chats.react("🔥", id, "t"); settle()
         rule.onAllNodesWithContentDescription("React").assertCountEquals(1)
+        // The corner is free now, so the time goes there.
+        val fire = rule.onAllNodesWithText("🔥", useUnmergedTree = true).onLast().fetchSemanticsNode().boundsInRoot
+        val time = times().minBy { kotlin.math.abs(it.center.y - fire.center.y) }
+        assertTrue("$time is not at the right", time.left > fire.right + 200)
         shot("chat-photo-reacted")
         person.chats.react("🔥", id, "t"); settle()
         rule.onAllNodesWithContentDescription("React").assertCountEquals(2)
@@ -317,6 +322,24 @@ class ChatPictures : Pictures() {
         assertTrue("$spot", spot > 300f)
         assertEquals(null, navigator.chatMessage)
         shot("chat-found")
+    }
+    @Test fun `an alert about a message of the open chat moves to that message`() {
+        load(); lateinit var navigator: Navigator
+        picture("chat-alert") { navigator = rememberNavigator(); remember { navigator.follow(Destination.parse("/?chat=t"), person.access, { _, _ -> }, {}) }; ChatRoomScreen(person, "t", navigator) }
+        settle(); rule.onNodeWithContentDescription("To the last message").assertDoesNotExist()
+        rule.runOnIdle { navigator.follow(Destination.parse("/?chat=t&message=m2"), person.access, { _, _ -> }, {}); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }; settle(); settle()
+        rule.onNodeWithContentDescription("To the last message").assertExists()
+        assertEquals(null, navigator.chatMessage)
+    }
+    @Test fun `an alert that is faster than its message still opens it`() {
+        load()
+        picture("chat-alert-new") { navigator = rememberNavigator(); ChatRoomScreen(person, "t", navigator) }
+        settle()
+        web.answer("GET $base/t/messages", """{"messages":[${WorkspaceJson.encodeToString(ChatMessage.serializer(), messages.last().copy(id = "new", from = 2, text = "Just now", media = emptyList(), reactions = emptyList(), seq = (messages.mapNotNull { it.seq }.maxOrNull() ?: 0) + 1))}],"revision":10,"isWhole":false,"more":false,"places":[]}""")
+        val scope = kotlinx.coroutines.MainScope()
+        scope.launch { person.chats.reach("new", "t") }
+        until("the new message") { person.chats.messages("t").any { it.id == "new" } }
+        scope.cancel()
     }
     @Test fun `a search that fails says so`() {
         load()

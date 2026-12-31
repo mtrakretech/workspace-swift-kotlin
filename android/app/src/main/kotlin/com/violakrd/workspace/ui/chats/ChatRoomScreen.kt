@@ -224,6 +224,17 @@ private fun Room(person: SignedIn, chat: Chat, navigator: Navigator, firstUnread
         snapshotFlow { roomHigh > 0 && headHigh > 0 && barHigh > 0 }.first { it }
         go(wanted)
     }
+    // An alert about a message, while this chat is open already.
+    LaunchedEffect(navigator.chatMessage) {
+        val next = navigator.chatMessage ?: return@LaunchedEffect
+        if (navigator.top != Place.ChatRoom(id)) return@LaunchedEffect
+        navigator.chatMessage = null
+        scope.launch {
+            snapshotFlow { roomHigh > 0 && headHigh > 0 && barHigh > 0 }.first { it }
+            desk.reach(next, id)
+            if (desk.messages(id).none { it.id == next }) person.tell("This message could not be opened.", isProblem = true) else go(next)
+        }
+    }
     LaunchedEffect(navigator.chatSearch) {
         if (navigator.chatSearch != id) return@LaunchedEffect
         navigator.chatSearch = null; search = ""

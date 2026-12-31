@@ -68,13 +68,14 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
     val others = remember(message.media) { message.media.filter { !it.isSeen } }
     // Pictures alone fill the whole bubble, and the time stands on them.
     val isBare = seen.isNotEmpty() && others.isEmpty() && message.text.isEmpty() && message.reactions.isEmpty()
-    // The button for reactions hangs at the right corner of the pictures of others.
-    val timeIsLeft = seen.isNotEmpty() && !isMine
+    // The button for reactions hangs at the right corner of the pictures of others, until I reacted.
+    val timeIsLeft = seen.isNotEmpty() && !isMine && message.reactions.none { me in it.people }
+    val hasPills = message.reactions.isNotEmpty()
     val hasTimeInWords = message.text.isNotEmpty() && message.reactions.isEmpty()
     val hasHead = isFirst && !isMine || message.forwardedFrom != null || quoted != null
     val shape = RoundedCornerShape(22.dp)
     Box(modifier.clip(shape).then(if (isMine) Modifier.ownGround() else Modifier.background(ChatLook.other))) {
-        Column(Modifier.widthIn(max = Wide).then(if (seen.isEmpty()) Modifier.width(IntrinsicSize.Max) else Modifier.width(Wide)).padding(bottom = if (isBare) 0.dp else 11.dp), Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.widthIn(max = Wide).then(if (seen.isEmpty()) Modifier.width(IntrinsicSize.Max) else Modifier.width(Wide)).padding(bottom = if (isBare) 0.dp else if (hasPills) 8.dp else 11.dp), Arrangement.spacedBy(5.dp)) {
             if (hasHead) Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 11.dp), Arrangement.spacedBy(3.dp)) {
                 val from = message.from
                 if (isFirst && !isMine && from != null) Head(from, message, chat)
@@ -84,8 +85,11 @@ internal fun ChatBubble(message: ChatMessage, chat: Chat, me: Int, isFirst: Bool
             if (seen.isNotEmpty()) Mosaic(seen, actions.openMedia)
             if (others.isNotEmpty() || message.poll != null || message.spot != null) Things(message, others, chat, me, player, tiles, hasHead, actions)
             if (message.text.isNotEmpty()) WordsAndTime(message.text, if ('@' in message.text) chat.people.map { it.name } else emptyList(), Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = if (hasHead || message.media.isNotEmpty()) 0.dp else 12.dp)) { if (hasTimeInWords) Time(message, isMine, ChatLook.soft) }
-            if (!hasTimeInWords && !isBare) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                if (message.reactions.isNotEmpty()) Pills(message, chat, me, actions.react)
+            if (!hasTimeInWords && !isBare) Row(
+                // The same space on every side of the reactions, and the first picture stands under the first letter.
+                Modifier.fillMaxWidth().padding(start = if (hasPills) 8.dp else 16.dp, end = 16.dp, top = if (hasPills && message.text.isEmpty()) 3.dp else 0.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            ) {
+                if (hasPills) Pills(message, chat, me, actions.react)
                 if (!timeIsLeft) Spacer(Modifier.weight(1f))
                 Time(message, isMine, ChatLook.soft)
             }

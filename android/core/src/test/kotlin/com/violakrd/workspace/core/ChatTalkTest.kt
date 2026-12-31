@@ -112,6 +112,7 @@ class ChatTalkTest {
 
     @Test fun `an alert leads to its chat`() {
         assertEquals(Destination.ChatRoom("9f1c"), Destination.parse("/?chat=9f1c"))
+        assertEquals(Destination.ChatRoom("9f1c", "77"), Destination.parse("/?chat=9f1c&message=77"))
         assertEquals(Destination.Unknown, Destination.parse("/?chat=")); assertEquals(Destination.Unknown, Destination.parse("https://evil.example/?chat=1"))
     }
 }

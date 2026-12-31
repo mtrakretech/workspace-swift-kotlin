@@ -180,6 +180,14 @@ class BehaviourTest {
         assertEquals(Tab.Home, navigator.tab)
     }
 
+    @Test fun `an alert about one message opens the chat at that message`() {
+        val navigator = navigator()
+        assertTrue(navigator.to("/?chat=a1&message=m7", client))
+        assertEquals(Place.ChatRoom("a1"), navigator.top); assertEquals("m7", navigator.chatMessage)
+        // An ordinary message opens where the reading stopped.
+        assertTrue(navigator.to("/?chat=a1", client)); assertEquals(null, navigator.chatMessage)
+    }
+
     @Test fun `an alert of a chat opens it over the list, also from another chat`() {
         val navigator = navigator()
         assertTrue(navigator.to("/?chat=a1", client))

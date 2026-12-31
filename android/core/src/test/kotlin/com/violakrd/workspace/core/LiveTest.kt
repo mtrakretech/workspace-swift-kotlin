@@ -54,9 +54,9 @@ class LiveTest {
     }
 
     @Test fun `whoever looks at a moving chat waits least`() {
-        assertEquals(350L, Live.pace(isWatched = true, quiet = 2_000))
-        assertEquals(600L, Live.pace(isWatched = true, quiet = 60_000))
-        assertEquals(3_000L, Live.pace(isWatched = false, quiet = 0))
+        assertEquals(250L, Live.pace(isWatched = true, quiet = 2_000))
+        assertEquals(400L, Live.pace(isWatched = true, quiet = 60_000))
+        assertEquals(2_000L, Live.pace(isWatched = false, quiet = 0))
     }
 
     @Test fun `says who is doing what`() {

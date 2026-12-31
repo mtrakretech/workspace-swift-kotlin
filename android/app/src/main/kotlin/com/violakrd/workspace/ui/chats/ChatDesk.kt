@@ -259,6 +259,8 @@ class ChatDesk(private val person: SignedIn) {
 
     /** Goes back page by page until this message is here. For a search and the lists of files: everything there is, up to a limit. */
     suspend fun reach(message: String?, id: String) {
+        // An alert may be faster than its message.
+        if (message != null && messages(id).none { it.id == message }) sync(id)
         repeat(30) {
             if (message != null && messages(id).any { it.id == message }) return
             if (!older(id)) return

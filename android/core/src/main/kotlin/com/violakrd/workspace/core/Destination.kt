@@ -16,8 +16,8 @@ public sealed interface Destination {
     public data class CalendarDay(val date: String?, val task: Int? = null) : Destination
     /** A conversation with Viola AI. */
     public data class Conversation(val id: String) : Destination
-    /** A group of the chats. */
-    public data class ChatRoom(val id: String) : Destination
+    /** A group of the chats, at one of its messages when one is named. */
+    public data class ChatRoom(val id: String, val message: String? = null) : Destination
     public data class ProductionClient(val clientId: Int, val month: String?) : Destination
     public data class ClientAssets(val clientId: Int, val section: String? = null) : Destination
     /** A whiteboard, with one of its cards in the middle when one is named. */
@@ -50,7 +50,7 @@ public sealed interface Destination {
             url.queryParameter("story")?.toIntOrNull()?.let { return Story(it) }
             url.queryParameter("support")?.ifBlank { null }?.let { return SupportThread(it) }
             url.queryParameter("conversation")?.ifBlank { null }?.let { return Conversation(it) }
-            url.queryParameter("chat")?.ifBlank { null }?.let { return ChatRoom(it) }
+            url.queryParameter("chat")?.ifBlank { null }?.let { return ChatRoom(it, url.queryParameter("message")?.ifBlank { null }) }
             if (url.queryParameter("approvals") == "1") return Approvals
             if (url.queryParameter("notifications") == "1") return Open(Area.Inbox)
             val tool = url.queryParameter("tool") ?: return if (url.querySize == 0) Open(Area.Home) else Unknown
