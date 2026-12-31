@@ -181,6 +181,27 @@ extension ChatList {
     }
 }
 
+/// A message that a search found, and the chat it stands in.
+public struct ChatFound: Sendable, Hashable, Identifiable {
+    public var chat: String, message: ChatMessage
+    public var id: String { message.id }
+    public init(chat: String, message: ChatMessage) { (self.chat, self.message) = (chat, message) }
+
+    /// The words of the message from a little before the place that was found, when that is far inside.
+    public func excerpt(_ words: String) -> String {
+        let whole = message.summary
+        guard let place = whole.range(of: words, options: [.caseInsensitive, .diacriticInsensitive]), whole.distance(from: whole.startIndex, to: place.lowerBound) > 40 else { return whole }
+        let near = whole.index(place.lowerBound, offsetBy: -20)
+        return "…" + whole[(whole[near ..< place.lowerBound].firstIndex(of: " ").map(whole.index(after:)) ?? near)...]
+    }
+
+    public struct Answer: Decodable, Sendable {
+        fileprivate struct Row: Decodable { var chat: String, message: ChatMessage.Wire }
+        fileprivate var found: [Row]
+        public func at(_ site: URL) -> [ChatFound] { found.map { ChatFound(chat: $0.chat, message: $0.message.message(site)) } }
+    }
+}
+
 // MARK: What is asked
 
 extension Workspace {
@@ -199,6 +220,13 @@ extension Workspace {
     public func talk(_ chat: String, since: Int? = nil, before: Int? = nil) async throws -> ChatTalk.Page {
         let raw: ChatTalk.Page.Raw = try await http.get("workspace/chats/\(chat)/messages", query: ["since": since.map(String.init), "before": before.map(String.init)])
         return raw.at(place)
+    }
+
+    /// Messages with these words in every chat, the newest first.
+    public func findInChats(_ words: String) async throws -> [ChatFound] {
+        let answer = try await http.post("workspace/chats/search", ["words": .string(words)])
+        guard let found = try? JSONDecoder().decode(ChatFound.Answer.self, from: answer) else { throw WorkspaceError.unreadable }
+        return found.at(place)
     }
 
     /// One part of a file. The same part may be sent again.

@@ -72,6 +72,16 @@ struct ChatRoomView: View {
         guard desk.chat(id) != nil else { return }
         let unread = desk.chat(id)?.unread ?? 0, first = await desk.open(id)
         guard !Task.isCancelled, !isReady else { return }
+        // A message that was found by a search is shown in its place.
+        if let wanted = navigator.chatMessage {
+            navigator.chatMessage = nil
+            await desk.reach(wanted, in: id)
+            guard !Task.isCancelled else { return }
+            (firstUnread, isReady) = (first, true)
+            guard desk.messages(id).contains(where: { $0.id == wanted }) else { return person.tell("This message could not be opened.", isProblem: true) }
+            try? await Task.sleep(for: .milliseconds(120))
+            return go(to: wanted)
+        }
         // With many new messages the reading begins at the first of them.
         let startsAtNew = unread > 6 && first != nil
         (firstUnread, isPlaced, isReady) = (first, !startsAtNew, true)
@@ -162,7 +172,7 @@ struct ChatRoomView: View {
         .overlay(alignment: .top) { if !isAtEnd { FloatingDay(scroll: scroll) } }
         .overlay(alignment: .bottomTrailing) {
             if !isAtEnd {
-                GlassCircle(title: "To the last message", icon: "chevron.down") { goToEnd() }
+                GlassCircle(title: "To the last message", icon: "chevron.down", action: goToEnd)
                     .padding(.trailing, 16).padding(.bottom, 8).transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
@@ -283,8 +293,15 @@ struct ChatRoomView: View {
                     for photo in one.media where photo.kind == .photo {
                         if let data = await ChatPicture.load(photo.address, side: 4000)?.jpegData(compressionQuality: 0.95) { try await PhotoAlbum.add(photo: data) }
                     }
+                    for film in one.media where film.kind == .video {
+                        guard let url = URL(string: film.address, relativeTo: AppModel.site)?.absoluteURL else { continue }
+                        if url.isFileURL { try await PhotoAlbum.add(film: url); continue }
+                        let file = try await Downloads.file(url, named: (film.name as NSString).pathExtension.isEmpty ? "video.mp4" : film.name)
+                        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+                        try await PhotoAlbum.add(film: file)
+                    }
                     person.tell("Saved to your photos.")
-                } catch { person.tell("The picture could not be saved.", isProblem: true) }
+                } catch { person.tell(one.media.contains { $0.kind == .video } ? "The video could not be saved." : "The picture could not be saved.", isProblem: true) }
             }
         }
     }

@@ -102,6 +102,8 @@ final class Navigator {
     var isChoosingChats = false
     /// The chat that opens with its search.
     var chatSearch: String?
+    /// The message that the next chat opens at.
+    var chatMessage: String?
     var stacks: [AppTab: [Place]] = [:]
     /// Calendar's small menu of the parts beside it.
     var isMenuOpen = false

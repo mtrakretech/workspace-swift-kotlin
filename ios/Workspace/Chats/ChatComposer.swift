@@ -38,6 +38,7 @@ struct ChatComposer: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            if !called.isEmpty, !recorder.isOn { callList.transition(.move(edge: .bottom).combined(with: .opacity)) }
             GlassEffectContainer(spacing: 8) {
                 HStack(alignment: .bottom, spacing: 8) {
                     if recorder.isOn {
@@ -61,7 +62,7 @@ struct ChatComposer: View {
         .overlay(alignment: .topTrailing) {
             if isHint { Text("Hold to record, let go to send").font(.note).padding(.horizontal, 14).frame(height: 36).glassEffect(ChatLook.glass, in: .capsule).offset(y: -40).padding(.trailing, 12).transition(.opacity) }
         }
-        .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: isHint)
+        .animation(.snappy(duration: 0.24, extraBounce: 0.08), value: canSend).animation(.snappy(duration: 0.28), value: recorder.isOn).animation(.snappy(duration: 0.28), value: isEmoji).animation(.snappy, value: isHint).animation(.snappy(duration: 0.22), value: called.map(\.id))
         .onChange(of: draft.calls) { isEmoji = false; isWriting = true }
         .onChange(of: isWriting) { if isWriting { isEmoji = false } }
         .appSheet(isPresented: $isAttaching) { ChatAttachView(chat: chat) { send($0) } }
@@ -70,6 +71,34 @@ struct ChatComposer: View {
             Button("Do not forward", role: .destructive) { withAnimation(.snappy) { desk.parcels[chat.id] = nil } }
         }
         .onDisappear { _ = recorder.finish(keeps: false) }
+    }
+
+    // MARK: Calling somebody
+
+    /// Who can be meant by the "@…" at the end of the words.
+    private var called: [ChatPerson] { ChatCall.offers(for: draft.text, among: chat.people, me: desk.me) }
+
+    private var callList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(called) { one in
+                    Button {
+                        draft.text = ChatCall.filled(draft.text, with: one)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Portrait(address: one.photo, name: one.name, size: 34, ring: .clear).accessibilityHidden(true)
+                            Text(one.name.sided).font(.viola(16, .medium)).foregroundStyle(.white).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if let tag = one.tag ?? (one.isClient ? "Client" : nil) { Text(tag).font(.note).foregroundStyle(ChatLook.soft).lineLimit(1) }
+                        }
+                        .padding(.horizontal, 16).frame(height: 50).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize).frame(height: min(CGFloat(called.count), 4.5) * 50).clipShape(.rect(cornerRadius: 22))
+        .glassEffect(ChatLook.glass, in: .rect(cornerRadius: 22)).padding(.horizontal, 16)
     }
 
     // MARK: Writing

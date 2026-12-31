@@ -22,6 +22,12 @@ struct ChatsView: View {
     @State private var chosen: Set<String> = []
     @State private var isNew = false
     @State private var leaving: Set<String>?
+    /// What the search found in the messages, and the words it was for.
+    @State private var found: [ChatFound] = []
+    @State private var foundFor = ""
+    @State private var searchProblem: String?
+    private var wanted: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isLooking: Bool { wanted.count > 1 && foundFor != wanted && searchProblem == nil }
     private var desk: ChatDesk { person.chats }
     private var isEditing: Bool { navigator.isChoosingChats }
     private var isArchive: Bool { shownTab == .archive }
@@ -44,7 +50,8 @@ struct ChatsView: View {
                 ForEach(shown.filter { !$0.isPinned }) { row($0, at: places[$0.id] ?? 0, of: shown.count, hasPins: hasPins) }.moveDisabled(true)
                 if !desk.isReady {
                     if let problem = desk.problem { Quiet(icon: "wifi.slash", title: "The chats could not be loaded", words: problem, retry: desk.refreshSoon).padding(.vertical, 60) } else { ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 90) }
-                } else if shown.isEmpty { Text(words.isEmpty ? "No chats here" : "Nothing found").font(.text).foregroundStyle(.white.opacity(0.7)).frame(maxWidth: .infinity).padding(.vertical, 60) }
+                } else if shown.isEmpty, found.isEmpty, !isLooking, searchProblem == nil { Text(words.isEmpty ? "No chats here" : "Nothing found").font(.text).foregroundStyle(.white.opacity(0.7)).frame(maxWidth: .infinity).padding(.vertical, 60) }
+                if wanted.count > 1, desk.isReady, !isEditing { messages }
                 if desk.isSample, words.isEmpty { Text("These are invented chats to try the design.\nNothing you do here is sent to anybody.").font(.small).multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.65)).frame(maxWidth: .infinity).padding(.vertical, 18).opacity(stage == .standing ? 1 : 0).animation(.smooth(duration: 0.25).delay(stage == .standing ? 0.7 : 0), value: stage) }
             }
             .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
@@ -69,6 +76,7 @@ struct ChatsView: View {
         }
         .onChange(of: tabs) { if !tabs.contains(tab) { choose(.team) } }
         .onDisappear { navigator.isChoosingChats = false }
+        .task(id: wanted) { await look() }
         // Quick taps on two titles: only the last one brings its cards.
         .task(id: tab) {
             guard tab != shownTab else { isApart = false; return stage = .standing }
@@ -84,6 +92,40 @@ struct ChatsView: View {
             stage = .standing
             try? await Task.sleep(for: .milliseconds(850))
             if !Task.isCancelled { isApart = false }
+        }
+    }
+
+    /// Looks through the messages once the writing rests.
+    private func look() async {
+        let words = wanted
+        searchProblem = nil
+        guard words.count > 1 else { return (found, foundFor) = ([], "") }
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+        do {
+            let all = try await desk.find(words)
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.2)) { (found, foundFor) = (all, words) } }
+        } catch {
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.2)) { (found, searchProblem) = ([], error.localizedDescription) } }
+        }
+    }
+
+    @ViewBuilder private var messages: some View {
+        if let searchProblem {
+            Text(searchProblem).font(.text).foregroundStyle(.white.opacity(0.7)).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.horizontal, 40).padding(.vertical, 30)
+        } else if isLooking, found.isEmpty {
+            ProgressView().tint(.white).frame(maxWidth: .infinity).padding(.vertical, 30)
+        } else if !found.isEmpty {
+            Text("Messages").font(.viola(22, .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 26).padding(.top, 26).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
+            ForEach(found) { one in
+                if let chat = desk.chat(one.chat) {
+                    Button {
+                        navigator.chatMessage = one.id
+                        navigator.open(.chat(id: one.chat))
+                    } label: { FoundRow(one: one.message, words: one.excerpt(foundFor), chat: chat, me: desk.me) }
+                    .buttonStyle(CardStyle()).padding(.horizontal, 22).padding(.bottom, 8)
+                }
+            }
         }
     }
 
@@ -185,6 +227,29 @@ struct ChatsView: View {
         }.padding(.horizontal, 18).padding(.bottom, 10)
     }
     private func tool(_ title: String, _ press: @escaping () -> Void) -> some View { ToolCapsule(title: title, press: press) }
+}
+
+/// A message that was found: its chat, who wrote it, and the words.
+private struct FoundRow: View {
+    var one: ChatMessage
+    var words: String
+    var chat: Chat
+    var me: Int
+
+    var body: some View {
+        HStack(spacing: 13) {
+            ChatFace(chat: chat, size: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(chat.name.sided).font(.viola(16, .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(ChatWords.listed(one.at)).font(.viola(13)).foregroundStyle(ChatLook.soft).fixedSize()
+                }.lineLimit(1)
+                Text((one.from == me ? "You" : one.writer(in: chat)).sided).font(.viola(14, .medium)).foregroundStyle(Look.cream).lineLimit(1)
+                Text(words.sided).font(.viola(15)).foregroundStyle(.white.opacity(0.85)).lineLimit(2).multilineTextAlignment(.leading)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13).background(ChatLook.cards[0], in: .rect(cornerRadius: 22)).contentShape(.rect).accessibilityElement(children: .combine)
+    }
 }
 
 private struct ToolCapsule: View {

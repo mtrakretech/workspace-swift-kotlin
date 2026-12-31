@@ -9,6 +9,8 @@ final class ChatPlayer {
     private(set) var playing: String?
     private(set) var isPaused = false
     private(set) var part = 0.0
+    /// How fast voice messages are played. It stays for the next one.
+    private(set) var rate = Rates.kept
     @ObservationIgnored private var player: AVAudioPlayer?
     /// Two quick presses: only the last one is played.
     @ObservationIgnored private var turn = 0
@@ -26,6 +28,8 @@ final class ChatPlayer {
             guard let file = await Self.file(media), turn == self.turn, let made = try? AVAudioPlayer(contentsOf: file) else { return }
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
+            // Music is always heard as it was made.
+            (made.enableRate, made.rate) = (true, media.kind == .voice ? Float(rate) : 1)
             (player, playing, isPaused, part) = (made, media.id, false, 0)
             made.play()
             clock = Task { [weak self] in
@@ -36,6 +40,19 @@ final class ChatPlayer {
                 }
             }
         }
+    }
+
+    private enum Rates {
+        static let all = [1, 1.5, 2]
+        static let key = "chat-voice-rate"
+        static var kept: Double { let one = UserDefaults.standard.double(forKey: key); return all.contains(one) ? one : 1 }
+    }
+
+    /// From 1× to 1.5× to 2× and back.
+    func nextRate() {
+        rate = Rates.all[((Rates.all.firstIndex(of: rate) ?? 0) + 1) % Rates.all.count]
+        UserDefaults.standard.set(rate, forKey: Rates.key)
+        player?.rate = Float(rate)
     }
 
     func seek(_ part: Double) {

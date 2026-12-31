@@ -104,7 +104,7 @@ struct ChatBubble: View {
     private var words: some View {
         let isFromRight = message.text.readsFromRight, font = UIFont.viola(17)
         return WordsAndTime(isFromRight: isFromRight, line: font.lineHeight) {
-            ChatText.dressed(message.text).font(Font(font)).lineSpacing(4).tint(isMine ? .white : Look.cream).multilineTextAlignment(.leading)
+            ChatText.dressed(message.text, names: message.text.contains("@") ? chat.people.map(\.name) : []).font(Font(font)).lineSpacing(4).tint(isMine ? .white : Look.cream).multilineTextAlignment(.leading)
                 .environment(\.layoutDirection, isFromRight ? .rightToLeft : .leftToRight).accessibilityLabel(message.text)
             Group { if hasTimeInWords { time.foregroundStyle(ChatLook.soft) } else { Color.clear.frame(width: 0, height: 0) } }
         }
@@ -186,11 +186,21 @@ enum ChatText {
     private static let known = NSCache<NSString, Box>()
     private final class Box { let text: AttributedString; init(_ text: AttributedString) { self.text = text } }
 
-    static func dressed(_ words: String) -> Text { Text(attributed(words)) }
+    /// The names of the people here, so that somebody who is called stands out.
+    static func dressed(_ words: String, names: [String] = []) -> Text { Text(attributed(words, names)) }
 
-    private static func attributed(_ words: String) -> AttributedString {
-        if let known = known.object(forKey: words as NSString) { return known.text }
+    private static func attributed(_ words: String, _ names: [String]) -> AttributedString {
+        let key = (names.isEmpty ? words : ([words] + names).joined(separator: "\u{0}")) as NSString
+        if let known = known.object(forKey: key) { return known.text }
         var text = AttributedString(words.sided)
+        if !names.isEmpty {
+            let plain = String(text.characters)
+            for place in ChatCall.ranges(in: plain, names: names) {
+                guard let range = Range(place, in: text) else { continue }
+                text[range].foregroundColor = Look.cream
+                text[range].font = .viola(17, .semibold)
+            }
+        }
         if words.contains("."), let finder = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
             let plain = String(text.characters)
             for found in finder.matches(in: plain, range: NSRange(plain.startIndex..., in: plain)) {
@@ -199,7 +209,7 @@ enum ChatText {
                 text[range].underlineStyle = .single
             }
         }
-        known.setObject(Box(text), forKey: words as NSString)
+        known.setObject(Box(text), forKey: key)
         return text
     }
 }
@@ -271,7 +281,18 @@ struct VoiceRow: View {
                 }
                 .frame(height: 23, alignment: .bottom).contentShape(.rect)
                 .gesture(SpatialTapGesture().onEnded { tap in if isOn { player.seek(tap.location.x / (CGFloat(media.wave.count) * 4.4)) } })
-                Text(ChatWords.length(isOn ? (media.seconds ?? 0) * part : media.seconds ?? 0)).font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
+                HStack(spacing: 8) {
+                    Text(ChatWords.length(isOn ? (media.seconds ?? 0) * part : media.seconds ?? 0)).font(.viola(12, .regular, .caption1)).monospacedDigit().foregroundStyle(ChatLook.soft)
+                    if isOn {
+                        let rate = player.rate.formatted(.number.locale(Locale(identifier: "en")))
+                        Button { player.nextRate() } label: {
+                            Text(rate + "×").font(.viola(12, .semibold, .caption1)).monospacedDigit().foregroundStyle(Look.cream).padding(.horizontal, 9).frame(height: 20).background(Look.cream.opacity(0.18), in: .capsule)
+                                .padding(.vertical, 10).padding(.horizontal, 6).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain).padding(.vertical, -10).padding(.horizontal, -6).accessibilityLabel("Speed \(rate)").transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
+                .animation(.snappy(duration: 0.2), value: isOn)
             }
         }
         .padding(.trailing, 4)

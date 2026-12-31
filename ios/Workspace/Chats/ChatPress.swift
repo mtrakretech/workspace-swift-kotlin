@@ -124,7 +124,7 @@ struct ChatPressView: View {
         if !one.text.isEmpty { row("Copy", "doc.on.doc", .copy) }
         if isSent, isMine, !one.text.isEmpty, one.forwardedFrom == nil { row("Edit", "square.and.pencil", .edit) }
         if isSent, chat.may(.pin, me) { row(one.isPinned ? "Unpin" : "Pin", one.isPinned ? "pin.slash" : "pin", .pin) }
-        if one.media.contains(where: { $0.kind == .photo }) { row("Save Image", "square.and.arrow.down", .save) }
+        if one.media.contains(where: \.isSeen) { row(one.media.contains { $0.kind == .video } ? (one.media.contains { $0.kind == .photo } ? "Save All" : "Save Video") : "Save Image", "square.and.arrow.down", .save) }
         if isSent { row("Forward", "arrowshape.turn.up.right", .forward) }
         if isMine || chat.may(.manage, me) { row("Delete", "trash", .delete, color: Look.late) }
         Divider().padding(.horizontal, 18).padding(.vertical, 5)

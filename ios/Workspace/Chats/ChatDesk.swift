@@ -207,6 +207,12 @@ final class ChatDesk {
         }
     }
 
+    /// Messages with these words in all chats, the newest first.
+    func find(_ words: String) async throws -> [ChatFound] {
+        guard isSample else { return try await workspace.findInChats(words) }
+        return talks.flatMap { chat, talk in talk.messages.filter { !$0.isNote && $0.text.localizedStandardContains(words) }.map { ChatFound(chat: chat, message: $0) } }.sorted { $0.message.at > $1.message.at }
+    }
+
     /// Chats with something new are read into the phone before they are opened, two at a time.
     private func fetchAhead() {
         let stale = chats.filter { !isFresh($0.id) && ($0.last != nil || $0.revision > 0) }.sorted { ($0.last?.at ?? .distantPast) > ($1.last?.at ?? .distantPast) }.prefix(40).map(\.id)

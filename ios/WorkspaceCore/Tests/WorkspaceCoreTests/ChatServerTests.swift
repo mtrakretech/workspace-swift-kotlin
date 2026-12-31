@@ -57,6 +57,10 @@ private final class Phone: NSObject, Transport, URLSessionTaskDelegate {
         try await sara.pin(hello.id, true, in: group)
         mine.take(try await sara.talk(group, since: 0))
         let now = try #require(mine.message(hello.id))
+        // The search finds it for both, also in capitals, and not for somebody outside the group.
+        #expect(try await karo.findInChats("HELLO karo").contains { $0.chat == group && $0.message.id == hello.id })
+        #expect(try await sara.findInChats("100% nowhere_").isEmpty)
+        #expect(try await !admin.findInChats("Hello Karo").contains { $0.message.id == hello.id })
         #expect(now.text == "Hello Karo" && now.isEdited && now.isPinned && now.reactions == [ChatReaction(emoji: "👍", people: [him])] && now.seen[him] != nil)
         #expect(mine.message(answer.id)?.replyTo == hello.id)
         #expect(try await sara.chats().chats.first { $0.id == group }?.pinned.map(\.id) == [hello.id])
