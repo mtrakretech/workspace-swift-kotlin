@@ -201,8 +201,8 @@ final class ChatKeeper {
         var request = URLRequest(url: url)
         request.setValue(Browser.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        // Only our own site is told anything.
-        if url.host() == AppModel.site.host() { request.setValue(WorkspaceHTTP.chatMark.value, forHTTPHeaderField: WorkspaceHTTP.chatMark.name) }
+        // Only our own site is told anything. It speaks HTTP/3, which slows down less on a weak line; without it the phone takes the older way by itself.
+        if url.host() == AppModel.site.host() { request.setValue(WorkspaceHTTP.chatMark.value, forHTTPHeaderField: WorkspaceHTTP.chatMark.name); request.assumesHTTP3Capable = true }
         let load = ChatLoad(request, to: parts.appending(path: Self.safe(key)), name: Self.name(media)) { news in
             DispatchQueue.main.async { MainActor.assumeIsolated { ChatKeeper.shared.hear(news, of: key) } }
         }
