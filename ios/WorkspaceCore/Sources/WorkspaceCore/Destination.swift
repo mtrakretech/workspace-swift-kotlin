@@ -5,6 +5,7 @@ public enum Destination: Equatable, Sendable {
     case open(Area)
     case story(Int)
     case supportThread(String)
+    case chat(String)
     /// People who signed up and wait for an administrator.
     case approvals
     /// Home, with this reminder in view when one is named. `r12` is a calendar reminder and `t5` a task's.
@@ -43,6 +44,8 @@ public enum Destination: Equatable, Sendable {
             self = .story(story)
         } else if let thread = query["support"], !thread.isEmpty {
             self = .supportThread(thread)
+        } else if let chat = query["chat"], !chat.isEmpty {
+            self = .chat(chat)
         } else if query["approvals"] == "1" {
             self = .approvals
         } else if let tool = query["tool"] {

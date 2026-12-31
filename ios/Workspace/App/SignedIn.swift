@@ -32,6 +32,7 @@ final class SignedIn {
     @ObservationIgnored private(set) lazy var studio = StudioModel(person: self)
     @ObservationIgnored private(set) lazy var bio = BioDesk(person: self)
     @ObservationIgnored private(set) lazy var assistant = AssistantModel(self)
+    @ObservationIgnored private(set) lazy var chats = ChatDesk(self)
     @ObservationIgnored private(set) lazy var poster = StoryPoster(self)
     /// When the attendance answer came, so the time at work can go on counting between two answers.
     private(set) var attendanceAt: Date?
@@ -54,7 +55,8 @@ final class SignedIn {
         clients = ClientsModel(person: self)
         reports = ReportsModel(person: self)
         // The pages behind Home are read from the phone right after it, so that each of them opens full.
-        Task { [calendar, clients, production, reports] in
+        Task { [calendar, clients, production, reports, weak self] in
+            _ = self?.chats
             await calendar?.warm()
             await clients?.page.warm()
             await production?.board.warm()
@@ -122,7 +124,9 @@ final class SignedIn {
                 (known, failures) = (marks, 0)
                 if !changed.isEmpty {
                     // A short wait of its own for each phone, so the whole team does not ask in the same moment.
-                    try await Task.sleep(for: .milliseconds(Int.random(in: 0 ..< 1200)))
+                    // Somebody in a chat waits for the answer.
+                    let isTalk = chats.shown != nil && changed.isSubset(of: ["chats", "chat-seen"])
+                    try await Task.sleep(for: .milliseconds(Int.random(in: 0 ..< (isTalk ? 200 : 1200))))
                     await refresh(changed)
                 }
             } catch is CancellationError {
@@ -136,7 +140,8 @@ final class SignedIn {
                 await refreshAll()
                 Ahead.follow(self)
             }
-            try? await Task.sleep(for: .seconds(min(60, 3 << min(failures, 5))))
+            // The marks cost the server next to nothing, so a chat on the screen looks more often.
+            try? await Task.sleep(for: .seconds(failures == 0 && chats.shown != nil ? 1 : min(60, 3 << min(failures, 5))))
         }
     }
 
@@ -159,7 +164,8 @@ final class SignedIn {
         async let order: Void = toolOrder.refresh()
         async let month: Void = calendar.refresh()
         async let people: Void = refreshWaiting()
-        _ = await (home, inbox, updates, order, month, people)
+        async let talks: Void = chats.refresh()
+        _ = await (home, inbox, updates, order, month, people, talks)
     }
 
     private func refreshWaiting() async { if access.isAdmin { await waiting.refresh() } }
@@ -183,6 +189,7 @@ final class SignedIn {
 
     private func refresh(_ areas: Set<String>) async {
         for area in areas { changes[area, default: 0] += 1 }
+        if !areas.isDisjoint(with: ["chats", "chat-seen"]) { await chats.moved(isOnlySeen: !areas.contains("chats")) }
         if !areas.isDisjoint(with: ["tasks", "clients", "people", "stories"]) {
             await home.refresh()
             await calendar.refresh()

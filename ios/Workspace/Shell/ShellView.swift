@@ -1,7 +1,7 @@
 import SwiftUI
 import WorkspaceCore
 
-/// Home, Calendar, Tools and Profile in the dock, and Viola AI in a circle of its own beside it.
+/// Home, Calendar, Tools and Profile in the dock, and the chats in a circle of its own beside it.
 struct ShellView: View {
     @Environment(AppModel.self) private var app
     @Environment(SignedIn.self) private var person
@@ -51,11 +51,11 @@ struct ShellView: View {
     }
 
     private var top: Place? { navigator.stacks[navigator.tab]?.last }
-    private var hasTopBar: Bool { top == nil && navigator.tab != .assistant }
+    private var hasTopBar: Bool { top == nil && navigator.tab != .chats }
     private var hasDock: Bool {
         switch top {
-        case .space, .talk: return false  // A board needs the whole screen, and a conversation its lower edge for writing.
-        case nil where navigator.tab == .assistant: return false
+        case .space, .talk, .violaAI, .chat, .chatInfo: return false  // A board needs the whole screen, and a conversation its lower edge for writing.
+        case nil where navigator.isChoosingChats: return false
         default: return !isWriting && !navigator.isSearching
         }
     }
@@ -66,14 +66,13 @@ struct ShellView: View {
         case .calendar: CalendarView()
         case .tools: ToolsView()
         case .profile: ProfileView()
-        case .assistant: AssistantView()
+        case .chats: ChatsView()
         }
     }
 
     private func stack(_ tab: AppTab) -> some View {
         NavigationStack(path: navigator.stack(tab)) {
-            root(tab)
-                .page(hasTopBar: tab != .assistant, hasDock: tab != .assistant)
+            Group { if tab == .chats { root(tab) } else { root(tab).page(hasTopBar: true) } }
                 .navigationDestination(for: Place.self) { place in
                     Group {
                         switch place {
@@ -129,6 +128,9 @@ struct ShellView: View {
                         case .siteWords: SiteWordsView()
                         case .storage: StorageView()
                         case .about: AboutView()
+                        case .violaAI: AssistantView()
+                        case .chat(let id): ChatRoomView(id: id).id(id)
+                        case .chatInfo(let id): ChatInfoView(id: id)
                         case .spaces: SpacesView()
                         case .space(let id, let name): BoardView(id: id, name: name).id(id)
                         case .assistantNotes: AssistantNotesView()
@@ -145,7 +147,7 @@ struct ShellView: View {
                         case .bioPage(let slug): BioEditorView(slug: slug)
                         }
                     }
-                    .page(hasDock: place != .talk)
+                    .modifier(PlacePage(place: place))
                 }
         }
     }
@@ -181,5 +183,17 @@ struct NoticeCard: View {
         }
         .animation(.smooth(duration: 0.3), value: person.notice)
         .sensoryFeedback(trigger: person.notice) { _, now in now.map { $0.isProblem ? .error : .success } }
+    }
+}
+
+/// A conversation draws its own bars and reaches from edge to edge. Every other screen is a page.
+private struct PlacePage: ViewModifier {
+    var place: Place
+    func body(content: Content) -> some View {
+        switch place {
+        case .chat, .chatInfo, .violaAI: content
+        case .talk: content.page(hasDock: false)
+        default: content.page()
+        }
     }
 }

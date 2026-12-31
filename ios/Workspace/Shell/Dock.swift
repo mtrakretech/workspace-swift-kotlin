@@ -1,7 +1,7 @@
 import SwiftUI
 import WorkspaceCore
 
-/// Home, Calendar, Tools and Profile in one capsule, and Viola AI in a circle of its own. Scrolling down leaves only the
+/// Home, Calendar, Tools and Profile in one capsule, and the chats in a circle of their own. Scrolling down leaves only the
 /// open circle at the left. Calendar opens a small menu of the parts beside it.
 struct Dock: View {
     @Environment(SignedIn.self) private var person
@@ -28,7 +28,7 @@ struct Dock: View {
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: navigator.isMenuOpen ? 30 : 34))
                 .glassEffectID("capsule", in: glass)
                 if !isSmall {
-                    assistant.glassEffect(.regular.interactive(), in: .circle).glassEffectID("assistant", in: glass)
+                    chats.glassEffect(.regular.interactive(), in: .circle).glassEffectID("chats", in: glass)
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -43,8 +43,8 @@ struct Dock: View {
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar)
     }
 
-    /// Viola AI has no place in the capsule, so the small dock shows Home while it is open.
-    private var shownTab: AppTab { navigator.tab == .assistant ? .home : navigator.tab }
+    /// The chats have no place in the capsule, so the small dock shows Home while they are open.
+    private var shownTab: AppTab { navigator.tab == .chats ? .home : navigator.tab }
 
     private func item(_ tab: AppTab) -> some View {
         let isOpen = navigator.isMenuOpen ? tab == .calendar : tab == navigator.tab
@@ -67,7 +67,7 @@ struct Dock: View {
 
     private func icon(of tab: AppTab) -> DockIcon {
         switch tab {
-        case .home, .assistant: .home
+        case .home, .chats: .home
         case .tools: .tools
         case .profile: .profile
         case .calendar:
@@ -81,17 +81,17 @@ struct Dock: View {
         }
     }
 
-    private var assistant: some View {
-        let isOpen = navigator.tab == .assistant
+    private var chats: some View {
+        let isOpen = navigator.tab == .chats
         return Button {
-            navigator.press(.assistant, hasMenu: false)
+            navigator.press(.chats, hasMenu: false)
         } label: {
-            ViolaFace().fill(isOpen ? Look.onCream : Look.cream).frame(width: 27, height: 27)
+            DockGlyph(icon: .chats, isFilled: isOpen, size: 26).foregroundStyle(isOpen ? Look.onCream : .white)
                 .frame(width: circle, height: circle)
                 .background { if isOpen { Circle().fill(Look.cream) } }
-                .padding(7).contentShape(.circle)
+                .padding(7).overlay(alignment: .topTrailing) { Unread(count: person.chats.chats.unread).offset(x: -5, y: 7) }.contentShape(.circle)
         }
-        .buttonStyle(.plain).accessibilityLabel("Viola AI").accessibilityAddTraits(isOpen ? .isSelected : [])
+        .buttonStyle(.plain).accessibilityLabel("Chats").accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 
     private struct PartOfCalendar: Identifiable {

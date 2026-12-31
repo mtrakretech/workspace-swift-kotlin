@@ -10,12 +10,18 @@ public enum MarkdownBlock: Sendable, Equatable {
     case table(head: [String], rows: [[String]])
     case rule
 
+    // Made once: a pattern that is written inside the loop is built again for every line.
+    nonisolated(unsafe) private static let title = /(#{1,6})\s+(.*?)\s*#*/
+    nonisolated(unsafe) private static let line = /(\*\s*){3,}|(-\s*){3,}|(_\s*){3,}/
+    nonisolated(unsafe) private static let under = /\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?/
+    nonisolated(unsafe) private static let point = /(\s*)([-*+]|\d{1,9}[.)])\s+(.*)/
+
     public static func read(_ source: String) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = [], lines = source.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")[...], words: [String] = []
         func trimmed(_ line: String) -> String { line.trimmingCharacters(in: .whitespaces) }
         func close() { if !words.isEmpty { blocks.append(.text(words.joined(separator: "\n"))); words = [] } }
         while let line = lines.popFirst() {
-            let plain = trimmed(line)
+            let plain = trimmed(line), first = plain.first
             if plain.hasPrefix("```") || plain.hasPrefix("~~~") {
                 close()
                 let fence = String(plain.prefix(3)), language = trimmed(String(plain.drop { $0 == "`" || $0 == "~" }))
@@ -25,11 +31,11 @@ public enum MarkdownBlock: Sendable, Equatable {
                 blocks.append(.code(language: language, text: code.joined(separator: "\n")))
             } else if plain.isEmpty {
                 close()
-            } else if let found = plain.wholeMatch(of: /(#{1,6})\s+(.*?)\s*#*/) {
+            } else if first == "#", let found = plain.wholeMatch(of: Self.title) {
                 close(); blocks.append(.heading(found.1.count, String(found.2)))
-            } else if plain.wholeMatch(of: /(\*\s*){3,}|(-\s*){3,}|(_\s*){3,}/) != nil {
+            } else if first == "*" || first == "-" || first == "_", plain.wholeMatch(of: Self.line) != nil {
                 close(); blocks.append(.rule)
-            } else if plain.contains("|"), let under = lines.first.map(trimmed), under.contains("-"), under.wholeMatch(of: /\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?/) != nil {
+            } else if plain.contains("|"), let under = lines.first.map(trimmed), under.contains("-"), under.wholeMatch(of: Self.under) != nil {
                 close()
                 lines.removeFirst()
                 let head = cells(plain)
@@ -38,7 +44,7 @@ public enum MarkdownBlock: Sendable, Equatable {
                     lines.removeFirst(); let row = cells(next); rows.append((0 ..< head.count).map { $0 < row.count ? row[$0] : "" })
                 }
                 blocks.append(.table(head: head, rows: rows))
-            } else if let found = line.wholeMatch(of: /(\s*)([-*+]|\d{1,9}[.)])\s+(.*)/) {
+            } else if first.map({ "-*+".contains($0) || $0.isNumber }) == true, let found = line.wholeMatch(of: Self.point) {
                 close()
                 blocks.append(
                     .item(depth: min(4, found.1.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) } / 2), mark: "-*+".contains(found.2) ? "•" : String(found.2), text: String(found.3)))

@@ -13,7 +13,9 @@ import WorkspaceCore
     private(set) var before: String?
     private(set) var alternatives: [AssistantAlternative] = []
     private(set) var papers: [AssistantPaper] = []
-    private(set) var reply: AssistantReply?
+    /// The answer that grows, many times a second. Whoever only needs to know that there is one looks at `isAnswering`.
+    private(set) var reply: AssistantReply? { didSet { if isAnswering != (reply != nil) { isAnswering = reply != nil } } }
+    private(set) var isAnswering = false
     private(set) var isLoading = false
     private(set) var isAttaching = false
     var problem: String?
@@ -34,8 +36,7 @@ import WorkspaceCore
         clients = Remote(person.app, keeps: true) { try await workspace.assistantClients() }
     }
 
-    var isAnswering: Bool { reply != nil }
-    var isEmpty: Bool { messages.isEmpty && reply == nil }
+    var isEmpty: Bool { messages.isEmpty && !isAnswering }
     var canSend: Bool {
         let hasWords = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return !isAnswering && !isLoading && !isAttaching && (hasWords || (making == nil && !files.isEmpty)) && files.allSatisfy(\.isReady) && (!isWork || client != nil)
@@ -204,9 +205,16 @@ import WorkspaceCore
 
     private(set) var spoken: String?
     @ObservationIgnored private let voice = AVSpeechSynthesizer()
-    @ObservationIgnored private lazy var ear = Ear { [weak self] in self?.spoken = nil }
+    @ObservationIgnored private lazy var ear = Ear { [weak self] in self?.spoken = nil; self?.rest() }
+    /// Music of another app comes back to its full sound.
+    private func rest() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            if spoken == nil { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        }
+    }
     func speak(_ message: AssistantMessage) {
-        if spoken == message.id { voice.stopSpeaking(at: .immediate); spoken = nil; return }
+        if spoken == message.id { voice.stopSpeaking(at: .immediate); spoken = nil; return rest() }
         voice.stopSpeaking(at: .immediate)
         voice.delegate = ear
         let words = MarkdownBlock.read(message.content).map(\.plain).joined(separator: "\n"), said = AVSpeechUtterance(string: words)

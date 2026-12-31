@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WorkspaceCore
 
-/// Viola AI: one talk, with the others behind the clock.
+/// Viola AI: one talk, with the others behind the three dots. It looks like the chats, under a bar of its own.
 struct AssistantView: View {
     @Environment(SignedIn.self) private var person
     @Environment(Navigator.self) private var navigator
@@ -13,10 +13,12 @@ struct AssistantView: View {
     var body: some View {
         @Bindable var model = person.assistant
         AssistantTalkView(model: model)
+            .background { AssistantPage(model: model) }
             .navigationTitle(model.title.ifEmpty("Viola AI")).navigationBarTitleDisplayMode(.inline)
+            // The kind of a talk is chosen before it begins. After that nothing stands over the messages.
+            .toolbar(removing: hasTalk ? .title : nil)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Leave Viola AI", systemImage: "chevron.backward") { navigator.leaveAssistant() }.tint(.white) }
-                if !person.access.isClient {
+                if !person.access.isClient, !hasTalk {
                     ToolbarItem(placement: .principal) {
                         Picker(
                             "Kind of talk",
@@ -59,11 +61,16 @@ struct AssistantView: View {
 private struct AssistantTalkView: View {
     @Bindable var model: AssistantModel
     @Environment(SignedIn.self) private var person
-    @State private var place = ScrollPosition(edge: .bottom)
+    @State private var place = ScrollPosition(idType: String.self)
     @State private var isAtEnd = true
+    @State private var edge = TalkEdge()
     @State private var editing: AssistantMessage?
     @State private var saving: AssistantMessage?
     @State private var paper: AssistantPaper?
+
+    private static let end = "end"
+    /// The system's own "bottom edge" counts the keyboard twice, so the end is a line of its own.
+    private func toEnd() { place.scrollTo(id: Self.end, anchor: .bottom) }
 
     var body: some View {
         ScrollView {
@@ -79,37 +86,46 @@ private struct AssistantTalkView: View {
                             }
                         } label: {
                             Label("\(model.alternatives.count) other \(model.alternatives.count == 1 ? "version" : "versions")", systemImage: "arrow.triangle.branch").font(.note)
-                                .foregroundStyle(Look.quiet)
+                                .foregroundStyle(ChatLook.soft)
                         }.disabled(model.isAnswering)
                     }
                     ForEach(model.messages.filter(\.isShown)) { message in
                         MessageRow(model: model, message: message, edit: { editing = message }, keep: { saving = message }, open: { paper = AssistantPaper(name: $0) })
                     }
-                    if let reply = model.reply { ReplyRow(reply: reply) { paper = AssistantPaper(name: $0) } }
-                    let linked = Set(model.messages.flatMap { MarkdownBlock.papers(in: $0.content) }), free = model.papers.filter { !linked.contains($0.name) }
-                    if !free.isEmpty, model.reply == nil { VStack(alignment: .leading, spacing: 8) { ForEach(free) { one in PaperRow(name: one.name) { paper = one } } } }
+                    if model.isAnswering { GrowingReply(model: model) { paper = AssistantPaper(name: $0) } }
+                    if !model.isAnswering, !model.papers.isEmpty {
+                        let linked = Set(model.messages.flatMap { MarkdownText.papers(in: $0.content) }), free = model.papers.filter { !linked.contains($0.name) }
+                        if !free.isEmpty { VStack(alignment: .leading, spacing: 8) { ForEach(free) { one in PaperRow(name: one.name) { paper = one } } } }
+                    }
                     if model.isUnanswered, let last = model.messages.last { QuietButton(title: "Ask again", icon: "arrow.clockwise") { model.ask(again: last, last.content) } }
                     if let problem = model.problem { Message(text: problem, isProblem: true) }
+                    Color.clear.frame(height: 0).id(Self.end)
                 }
-                .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: 760).frame(maxWidth: .infinity)
+                .scrollTargetLayout().padding(.horizontal, 16).padding(.top, 12).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }
         }
         .defaultScrollAnchor(.bottom, for: .initialOffset).defaultScrollAnchor(isAtEnd ? .bottom : .top, for: .sizeChanges)
-        .scrollPosition($place).scrollDismissesKeyboard(.interactively)
+        .scrollPosition($place).scrollDismissesKeyboard(.interactively).scrollIndicators(.never)
+        // No strip and no line behind the buttons above.
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .onScrollGeometryChange(for: Bool.self) {
             $0.contentSize.height - $0.visibleRect.maxY < 90
         } action: {
             isAtEnd = $1
         }
-        .onChange(of: model.messages.count) { if model.isAnswering { withAnimation(.smooth) { place.scrollTo(edge: .bottom) } } }
-        .overlay(alignment: .bottom) {
+        .onChange(of: model.messages.count) { if model.isAnswering { withAnimation(.smooth) { toEnd() } } }
+        .mask { TalkFade(edge: edge).ignoresSafeArea(.container) }
+        .overlay(alignment: .bottomTrailing) {
             if !isAtEnd, !model.isEmpty {
-                Button("To the last message", systemImage: "arrow.down") { withAnimation(.smooth) { place.scrollTo(edge: .bottom) } }.labelStyle(.iconOnly).foregroundStyle(.white)
-                    .frame(width: 42, height: 42).glassEffect(.regular.interactive(), in: .circle).padding(.bottom, 12).transition(.scale.combined(with: .opacity))
+                GlassCircle(title: "To the last message", icon: "chevron.down") { withAnimation(.smooth) { toEnd() } }
+                    .padding(.trailing, 16).padding(.bottom, 8).transition(.scale(scale: 0.5).combined(with: .opacity))
             }
         }
-        .animation(.snappy, value: isAtEnd)
-        .safeAreaInset(edge: .bottom, spacing: 0) { AssistantComposer(model: model).padding(.horizontal, 14).padding(.bottom, 8).frame(maxWidth: 760) }
+        .animation(.snappy(duration: 0.25), value: isAtEnd)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AssistantComposer(model: model).padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 8).frame(maxWidth: 760)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { edge.barTop = $0 }
+        }
         .overlay { if model.isLoading, model.messages.isEmpty { ProgressView().controlSize(.large) } }
         .appSheet(item: $editing) { message in EditSheet(text: message.content) { model.ask(again: message, $0) } }
         .appSheet(item: $saving) { SummarySheet(model: model, message: $0) }
@@ -121,11 +137,11 @@ private struct AssistantTalkView: View {
             ViolaBot(width: 250)
             TypedLines().foregroundStyle(Look.cream)
             if model.isWork, model.client == nil {
-                Text("Choose a client. Viola AI then answers with what the team knows about them.").font(.note).foregroundStyle(Look.quiet).multilineTextAlignment(.center)
+                Text("Choose a client. Viola AI then answers with what the team knows about them.").font(.note).foregroundStyle(ChatLook.soft).multilineTextAlignment(.center)
             }
             if let problem = model.problem ?? model.talks.error { Message(text: problem, isProblem: true).padding(.top, 8) }
         }
-        .padding(.horizontal, 24).containerRelativeFrame(.vertical, alignment: .center) { length, _ in max(420, length * 0.92) }.frame(maxWidth: .infinity)
+        .padding(.horizontal, 24).containerRelativeFrame(.vertical, alignment: .center) { length, _ in max(420, length) }.frame(maxWidth: .infinity)
     }
 }
 
@@ -144,19 +160,20 @@ private struct MessageRow: View {
         if message.role == .user {
             VStack(alignment: .trailing, spacing: 7) {
                 if !message.files.isEmpty { FileShelf(files: message.files) }
-                Paragraph(message.content, isWide: false).font(.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(
-                    .vertical, 12
-                )
-                .background(Look.cream.opacity(0.11), in: .rect(cornerRadius: 20))
-                .contextMenu { actions }
+                Paragraph(message.content, isWide: false).font(.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    // The colours of an answer shine through it.
+                    .background { OwnGround().opacity(model.isAnswering ? 0.45 : 1).animation(.smooth(duration: 1.2), value: model.isAnswering) }.clipShape(BubbleShape()).contentShape([.interaction, .contextMenuPreview], BubbleShape())
+                    .contextMenu { actions }
             }
             .padding(.leading, 44).frame(maxWidth: .infinity, alignment: .trailing)
         } else {
+            // An answer lies on the page itself, without a card.
             VStack(alignment: .leading, spacing: 12) {
-                if let seconds = message.seconds { Text(seconds == 1 ? "1 second" : "\(seconds) seconds").font(.small).foregroundStyle(Look.faint) }
+                if let seconds = message.seconds { Text(seconds == 1 ? "1 second" : "\(seconds) seconds").font(.small).foregroundStyle(ChatLook.faint) }
                 if !message.files.isEmpty { FileShelf(files: message.files, isLarge: true) }
                 if !message.content.isEmpty { MarkdownView(text: message.content, openPaper: open) }
-                ForEach(MarkdownBlock.papers(in: message.content), id: \.self) { name in PaperRow(name: name) { open(name) } }
+                ForEach(MarkdownText.papers(in: message.content), id: \.self) { name in PaperRow(name: name) { open(name) } }
                 HStack(spacing: 4) {
                     icon(isCopied ? "Copied" : "Copy", isCopied ? "checkmark" : "doc.on.doc", copy)
                     icon(model.spoken == message.id ? "Stop reading" : "Read aloud", model.spoken == message.id ? "stop.fill" : "speaker.wave.2") { model.speak(message) }
@@ -169,7 +186,7 @@ private struct MessageRow: View {
                         }.accessibilityLabel("More")
                     }
                 }
-                .font(.system(size: 14)).foregroundStyle(Look.quiet).buttonStyle(.plain).padding(.leading, -10)
+                .font(.system(size: 14)).foregroundStyle(ChatLook.soft).buttonStyle(.plain).padding(.leading, -10)
             }
         }
     }
@@ -193,13 +210,20 @@ private struct MessageRow: View {
     }
 }
 
+/// The page around it stays as it is while the words come.
+private struct GrowingReply: View {
+    var model: AssistantModel
+    var open: (String) -> Void
+    var body: some View { if let reply = model.reply { ReplyRow(reply: reply, open: open) } }
+}
+
 private struct ReplyRow: View {
     var reply: AssistantReply
     var open: (String) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if !reply.files.isEmpty { FileShelf(files: reply.files, isLarge: true) }
-            if !reply.text.isEmpty { MarkdownView(text: reply.text, openPaper: open) }
+            if !reply.text.isEmpty { MarkdownView(text: reply.text, isGrowing: true, openPaper: open) }
             if let activity = reply.activity ?? (reply.text.isEmpty ? .thinking : nil) {
                 if activity == .picture { PictureWait() }
                 Waiting(text: activity.title)
@@ -218,12 +242,12 @@ private struct Waiting: View {
             let way = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.7) / 1.7 * 1.8 - 0.4
             Text(text).font(.strong).foregroundStyle(
                 isStill
-                    ? AnyShapeStyle(Look.quiet)
+                    ? AnyShapeStyle(ChatLook.soft)
                     : AnyShapeStyle(
                         LinearGradient(
                             stops: [
-                                .init(color: Look.faint, location: max(0, min(1, way - 0.28))), .init(color: Look.cream, location: max(0, min(1, way))),
-                                .init(color: Look.faint, location: max(0, min(1, way + 0.28)))
+                                .init(color: ChatLook.faint, location: max(0, min(1, way - 0.28))), .init(color: Look.cream, location: max(0, min(1, way))),
+                                .init(color: ChatLook.faint, location: max(0, min(1, way + 0.28)))
                             ], startPoint: .leading, endPoint: .trailing)))
         }
     }
@@ -244,7 +268,7 @@ private struct PictureWait: View {
                 }
             }
         }
-        .frame(maxWidth: 300).aspectRatio(1, contentMode: .fit).background(Look.inset, in: .rect(cornerRadius: 20)).accessibilityHidden(true)
+        .frame(maxWidth: 300).aspectRatio(1, contentMode: .fit).background(.white.opacity(0.06), in: .rect(cornerRadius: 22)).accessibilityHidden(true)
     }
 }
 
@@ -277,7 +301,7 @@ private struct FileShelf: View {
                         do { previewed = try await Downloads.file(url, named: one.originalName) } catch { person.tell("This file could not be opened.", isProblem: true) }
                     }
                 } label: {
-                    Label(one.originalName, systemImage: "doc").font(.note).lineLimit(1).padding(.horizontal, 13).frame(height: 40).background(Look.inset, in: .capsule)
+                    Label(one.originalName, systemImage: "doc").font(.note).lineLimit(1).padding(.horizontal, 13).frame(height: 40).background(ChatLook.cards[1], in: .capsule)
                 }.buttonStyle(.press)
             }
         }
@@ -294,12 +318,12 @@ struct PaperRow: View {
                 Text((name as NSString).pathExtension.uppercased().prefix(4)).font(.small).foregroundStyle(Look.onCream).frame(width: 44, height: 50).background(
                     Look.cream, in: .rect(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(name).font(.strong).lineLimit(2).multilineTextAlignment(.leading); Text("Open, change or share").font(.small).foregroundStyle(Look.quiet)
+                    Text(name).font(.strong).lineLimit(2).multilineTextAlignment(.leading); Text("Open, change or share").font(.small).foregroundStyle(ChatLook.soft)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Look.faint)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(ChatLook.faint)
             }
-            .padding(11).background(Look.inset, in: .rect(cornerRadius: 17)).overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(Look.line) }
+            .padding(11).background(ChatLook.other, in: .rect(cornerRadius: 22))
         }
         .buttonStyle(.press)
     }
@@ -316,53 +340,18 @@ private struct AssistantComposer: View {
     @FocusState private var isWriting: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 0) {
-                if model.isWork { ClientChip(model: model).padding([.leading, .top], 9).transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading))) }
-                if !model.files.isEmpty || model.isAttaching {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(model.files) { file in chip(file) }; if model.isAttaching { ProgressView().frame(width: 44, height: 44) }
-                        }.padding(.horizontal, 12).padding(.top, 11)
-                    }.scrollIndicators(.hidden)
-                }
-                if let making = model.making {
-                    Button {
-                        withAnimation(.snappy) { model.making = nil }
-                    } label: {
-                        Label(making == .picture ? "Make a picture" : "Make a PDF", systemImage: "xmark").labelStyle(TightLabel()).font(.small).foregroundStyle(Look.onCream)
-                            .padding(.horizontal, 12).frame(height: 30).background(Look.cream, in: .capsule)
-                    }.buttonStyle(.press).padding([.leading, .top], 11)
-                }
-                HStack(alignment: .bottom, spacing: 2) {
-                    Menu("Add", systemImage: "plus") {
-                        Button("Photos", systemImage: "photo") { isPhotos = true }
-                        Button("Files", systemImage: "folder") { isFiles = true }
-                        Button("Make a picture", systemImage: "sparkles") {
-                            withAnimation(.snappy) { model.making = .picture }; isWriting = true
-                        }
-                        Button("Make a PDF", systemImage: "doc.richtext") {
-                            withAnimation(.snappy) { model.making = .pdf }; isWriting = true
-                        }
-                    }
-                    .labelStyle(.iconOnly).font(.system(size: 18, weight: .medium)).foregroundStyle(.white).frame(width: 40, height: 40).padding(5).disabled(model.isAnswering)
-                    TextField("Ask Viola AI…", text: $model.draft.limited(to: 20_000), axis: .vertical).lineLimit(1 ... 7).font(.text).padding(.vertical, 14).focused($isWriting)
-                        .sided(like: model.draft)
-                    Button {
-                        if model.isAnswering { model.stop() } else { isWriting = false; model.send() }
-                    } label: {
-                        let isOn = model.canSend || model.isAnswering
-                        Image(systemName: model.isAnswering ? "stop.fill" : "arrow.up").font(.system(size: model.isAnswering ? 13 : 16, weight: .bold)).contentTransition(
-                            .symbolEffect(.replace)
-                        )
-                        .foregroundStyle(isOn ? Look.onCream : Look.quiet).frame(width: 38, height: 38).background(
-                            isOn ? AnyShapeStyle(Look.cream) : AnyShapeStyle(Look.inset), in: .circle)
-                    }
-                    .buttonStyle(.press).disabled(!model.canSend && !model.isAnswering).padding(6).accessibilityLabel(model.isAnswering ? "Stop" : "Send")
+        GlassEffectContainer(spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8) {
+                add
+                field
+                if model.isAnswering {
+                    GlassCircle(title: "Stop", icon: "stop.fill", isMain: true) { model.stop() }
+                } else {
+                    GlassCircle(title: "Send", icon: "arrow.up", isMain: model.canSend) { isWriting = false; model.send() }.disabled(!model.canSend)
                 }
             }
-            .glassEffect(.regular, in: .rect(cornerRadius: 26))
         }
+        .animation(.snappy(duration: 0.24), value: model.canSend).animation(.snappy(duration: 0.24), value: model.isAnswering)
         .photosPicker(isPresented: $isPhotos, selection: $photos, maxSelectionCount: 5, matching: .images)
         .fileImporter(isPresented: $isFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let places) = result else { return }
@@ -386,6 +375,47 @@ private struct AssistantComposer: View {
         }
     }
 
+    private var add: some View {
+        Menu {
+            Button("Photos", systemImage: "photo") { isPhotos = true }
+            Button("Files", systemImage: "folder") { isFiles = true }
+            Button("Make a picture", systemImage: "sparkles") {
+                withAnimation(.snappy) { model.making = .picture }; isWriting = true
+            }
+            Button("Make a PDF", systemImage: "doc.richtext") {
+                withAnimation(.snappy) { model.making = .pdf }; isWriting = true
+            }
+        } label: {
+            Image(systemName: "plus").font(.system(size: ChatLook.key * 0.4, weight: .medium)).foregroundStyle(.white).opacity(model.isAnswering ? 0.4 : 1).frame(width: ChatLook.key, height: ChatLook.key).contentShape(.circle)
+        }
+        .glassEffect(ChatLook.glass.interactive(), in: .circle).disabled(model.isAnswering).accessibilityLabel("Add")
+    }
+
+    /// The client, the files and what is to be made lie over the words, in the same field.
+    private var field: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if model.isWork { ClientChip(model: model).padding(.leading, 8).padding(.top, 5).transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading))) }
+            if !model.files.isEmpty || model.isAttaching {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(model.files) { file in chip(file) }; if model.isAttaching { ProgressView().frame(width: 44, height: 44) }
+                    }.padding(.horizontal, 10).padding(.top, 10)
+                }.scrollIndicators(.never)
+            }
+            if let making = model.making {
+                Button {
+                    withAnimation(.snappy) { model.making = nil }
+                } label: {
+                    Label(making == .picture ? "Make a picture" : "Make a PDF", systemImage: "xmark").labelStyle(TightLabel()).font(.small).foregroundStyle(Look.onCream)
+                        .padding(.horizontal, 12).frame(height: 30).background(Look.cream, in: .capsule)
+                }.buttonStyle(.press).padding([.leading, .top], 10)
+            }
+            TextField("Ask Viola AI…", text: $model.draft.limited(to: 20_000), prompt: Text("Ask Viola AI…").foregroundStyle(ChatLook.soft), axis: .vertical).lineLimit(1 ... 7).font(.viola(17)).focused($isWriting)
+                .sided(like: model.draft).padding(.horizontal, 16).padding(.vertical, 11)
+        }
+        .clipShape(.rect(cornerRadius: 22)).glassEffect(ChatLook.glass, in: .rect(cornerRadius: 22))
+    }
+
     private static func read(_ place: URL) -> Upload? {
         let isOpen = place.startAccessingSecurityScopedResource()
         defer { if isOpen { place.stopAccessingSecurityScopedResource() } }
@@ -403,16 +433,14 @@ private struct AssistantComposer: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(file.originalName).font(.small).lineLimit(1).frame(maxWidth: 130, alignment: .leading);
                 if file.processing == true {
-                    Text("Being read").font(.small).foregroundStyle(Look.quiet)
+                    Text("Being read").font(.small).foregroundStyle(ChatLook.soft)
                 } else if !file.isReady {
                     Text("Can't be read").font(.small).foregroundStyle(Look.late)
                 }
             }
-            Button("Remove", systemImage: "xmark") { withAnimation(.snappy) { model.remove(file) } }.labelStyle(.iconOnly).font(.system(size: 10, weight: .bold)).foregroundStyle(
-                Look.quiet
-            ).frame(width: 24, height: 24)
+            Button("Remove", systemImage: "xmark") { withAnimation(.snappy) { model.remove(file) } }.labelStyle(.iconOnly).font(.system(size: 10, weight: .bold)).foregroundStyle(ChatLook.soft).frame(width: 24, height: 24)
         }
-        .padding(.leading, 6).padding(.trailing, 4).frame(height: 46).background(Look.inset, in: .rect(cornerRadius: 13))
+        .padding(.leading, 6).padding(.trailing, 4).frame(height: 46).background(ChatLook.onGlass, in: .rect(cornerRadius: 14))
     }
 }
 
@@ -447,7 +475,7 @@ private struct ClientChip: View {
                     model.client.map { [$0.id] } ?? []
                 } set: { ids in
                     withAnimation(.smooth(duration: 0.25)) { model.client = model.clients.value?.first { ids.contains($0.id) } }
-                })
+                }).environment(\.rowGround, ChatLook.cards[0])
         }
     }
 }
@@ -465,8 +493,9 @@ private struct EditSheet: View {
                 TextField("", text: $text.limited(to: 20_000), axis: .vertical).sided(like: text).lineLimit(4 ... 20)
             } footer: {
                 Text("Viola AI answers again. What came after it stays under the other versions.")
-            }
+            }.listRowBackground(ChatLook.cards[0])
         }
+        .scrollContentBackground(.hidden).chatSheet()
     }
 }
 
@@ -487,7 +516,7 @@ private struct SummarySheet: View {
                 if let problem { Label(problem, systemImage: "exclamationmark.circle").foregroundStyle(Look.late) }
                 Section {
                     ChoiceRow(title: "Client", options: (model.clients.value ?? []).map { .init(id: $0.id, name: $0.name, picture: $0.logo, isClient: true) }, one: $client).disabled(isBusy)
-                }
+                }.listRowBackground(ChatLook.cards[0])
                 if let summary {
                     Section {
                         MarkdownView(text: summary.summary)
@@ -495,22 +524,22 @@ private struct SummarySheet: View {
                         Text("What will be saved")
                     } footer: {
                         Text(model.isWork ? "The team can use it in Client." : "Only your own talks use it.")
-                    }
+                    }.listRowBackground(ChatLook.cards[0])
                 } else if isBusy {
                     Section {
                         HStack {
-                            ProgressView(); Text("Making it short").foregroundStyle(Look.quiet)
+                            ProgressView(); Text("Making it short").foregroundStyle(ChatLook.soft)
                         }
-                    }
+                    }.listRowBackground(ChatLook.cards[0])
                 }
             }
-            .font(.text).navigationTitle("Save to notes").navigationBarTitleDisplayMode(.inline)
+            .font(.text).scrollContentBackground(.hidden).navigationTitle("Save to notes").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", systemImage: "checkmark", role: .confirm) { save() }.disabled(summary?.approval == nil || isBusy) }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large]).chatSheet()
         .onAppear { client = model.client?.id }
         .task(id: client) {
             summary = nil
@@ -543,7 +572,9 @@ private struct AssistantHistoryView: View {
     @State private var deleting: AssistantTalk?
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 14) {
+            ChatSheetHead(title: "Your talks") { dismiss() }
+            ChatSearchField(words: $search).padding(.horizontal, 16)
             List {
                 let talks = (model.talks.value ?? []).filter { search.isEmpty || $0.title.localizedStandardContains(search) }
                 ForEach(groups(talks), id: \.title) { group in
@@ -559,8 +590,9 @@ private struct AssistantHistoryView: View {
                                             Text(model.clients.value?.first { $0.id == id }?.name ?? "Client").font(.small).foregroundStyle(Look.cream)
                                         }
                                     }; Spacer(); if talk.id == model.talk { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
-                                }
+                                }.frame(minHeight: 34).contentShape(.rect)
                             }
+                            .listRowBackground(ChatLook.cards[0]).listRowSeparatorTint(.white.opacity(0.1))
                             .swipeActions {
                                 Button("Delete", systemImage: "trash", role: .destructive) { deleting = talk };
                                 Button("Rename", systemImage: "pencil") { rename(talk) }.tint(Look.gold)
@@ -583,9 +615,7 @@ private struct AssistantHistoryView: View {
                     }
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search your talks").refreshable { await model.talks.refresh() }
-            .navigationTitle("Your talks").navigationBarTitleDisplayMode(.inline).disabled(model.isAnswering)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } } }
+            .scrollContentBackground(.hidden).contentMargins(.top, 0, for: .scrollContent).contentMargins(.horizontal, 16, for: .scrollContent).scrollDismissesKeyboard(.interactively).refreshable { await model.talks.refresh() }.disabled(model.isAnswering)
             .alert(
                 "Rename",
                 isPresented: Binding {
@@ -613,7 +643,7 @@ private struct AssistantHistoryView: View {
                 Text("Its messages and files are gone for good.")
             }
         }
-        .task { await model.talks.refresh() }
+        .chatSheet().task { await model.talks.refresh() }
     }
     private func rename(_ talk: AssistantTalk) { name = talk.title; renaming = talk }
     private func groups(_ talks: [AssistantTalk]) -> [(title: String, talks: [AssistantTalk])] {
@@ -649,7 +679,7 @@ struct PaperSheet: View {
                     Button("Look at it", systemImage: "eye") { fetch { previewed = $0 } }
                     Button("Share or save it", systemImage: "square.and.arrow.up") { fetch { shared = Shared(id: $0) } }
                 }
-                .disabled(isBusy)
+                .disabled(isBusy).listRowBackground(ChatLook.cards[0])
                 if paper != nil {
                     Section {
                         TextField("", text: $text, axis: .vertical).font(.system(.footnote, design: .monospaced)).lineLimit(8 ... 60).autocorrectionDisabled()
@@ -658,12 +688,12 @@ struct PaperSheet: View {
                         Text("Its text")
                     } footer: {
                         if paper?.isMade == true { Text("The file is made from this text.") }
-                    }
+                    }.listRowBackground(ChatLook.cards[0])
                 } else if problem == nil {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            .font(.text).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+            .font(.text).scrollContentBackground(.hidden).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", role: .close) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -672,6 +702,7 @@ struct PaperSheet: View {
             }
             .quickLookPreview($previewed).appSheet(item: $shared) { ShareSheet(items: [$0.id]) }
         }
+        .chatSheet()
         .task { do { paper = try await person.workspace.assistantPaper(name, in: talk); text = paper?.content ?? "" } catch { problem = error.localizedDescription } }
     }
     private func fetch(_ done: @escaping (URL) -> Void) {

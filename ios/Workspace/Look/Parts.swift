@@ -147,6 +147,13 @@ nonisolated extension String {
     }
 }
 
+extension EnvironmentValues {
+    /// The circle under the first letters of a name.
+    @Entry var portraitGround = Color(hex: 0x26282B)
+    /// Under the rows of a list. Without one they are as the system draws them.
+    @Entry var rowGround: Color?
+}
+
 /// A person's photo in a circle. The first letters stand in until it is there. A client has a ``Logo``, which is never cut.
 struct Portrait: View {
     var address: String?
@@ -155,10 +162,11 @@ struct Portrait: View {
     var ring: Color = Look.line
     @State private var picture: UIImage?
     @Environment(\.displayScale) private var scale
+    @Environment(\.portraitGround) private var ground
 
     var body: some View {
         ZStack {
-            Circle().fill(Color(hex: 0x26282B))
+            Circle().fill(ground)
             if let picture = picture ?? Pictures.shared.known(address, side: size * scale) {
                 Image(uiImage: picture).resizable().scaledToFill()
             } else {

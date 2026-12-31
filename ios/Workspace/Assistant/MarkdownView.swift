@@ -4,11 +4,13 @@ import WorkspaceCore
 /// An answer with its headings, lists, tables and code.
 struct MarkdownView: View {
     var text: String
+    /// More words are coming, so this state of it is not worth keeping.
+    var isGrowing = false
     /// A link to a file that Viola AI made.
     var openPaper: (String) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) { ForEach(Array(MarkdownBlock.read(text).enumerated()), id: \.offset) { MarkdownPart(block: $1) } }
+        VStack(alignment: .leading, spacing: 11) { ForEach(Array(MarkdownText.blocks(text, keeps: !isGrowing).enumerated()), id: \.offset) { MarkdownPart(block: $1) } }
             .font(.text).tint(Look.cream).textSelection(.enabled)
             .environment(
                 \.openURL,
@@ -16,6 +18,27 @@ struct MarkdownView: View {
                     if let paper = MarkdownBlock.paper(in: url.absoluteString) { openPaper(paper.name); return .handled }
                     return ["http", "https", "mailto", "tel"].contains(url.scheme ?? "") ? .systemAction : .discarded
                 })
+    }
+}
+
+/// Every answer is read once, and not again with each drawing.
+enum MarkdownText {
+    private final class Box<Kept> { let kept: Kept; init(_ kept: Kept) { self.kept = kept } }
+    private static let read = { let all = NSCache<NSString, Box<[MarkdownBlock]>>(); all.countLimit = 120; return all }()
+    private static let linked = { let all = NSCache<NSString, Box<[String]>>(); all.countLimit = 400; return all }()
+
+    static func blocks(_ text: String, keeps: Bool = true) -> [MarkdownBlock] {
+        if let known = read.object(forKey: text as NSString) { return known.kept }
+        let made = MarkdownBlock.read(text)
+        if keeps { read.setObject(Box(made), forKey: text as NSString) }
+        return made
+    }
+    static func papers(in text: String) -> [String] {
+        guard text.contains("/artifacts") else { return [] }
+        if let known = linked.object(forKey: text as NSString) { return known.kept }
+        let made = MarkdownBlock.papers(in: text)
+        linked.setObject(Box(made), forKey: text as NSString)
+        return made
     }
 }
 
@@ -33,7 +56,7 @@ private struct MarkdownPart: View {
                 Text(mark).font(mark == "•" ? .text : .note).foregroundStyle(Look.cream); line(text).lineSpacing(3)
             }
             .padding(.leading, CGFloat(depth) * 17).environment(\.layoutDirection, isRight ? .rightToLeft : .leftToRight)
-        case .quote(let text): line(text).foregroundStyle(Look.quiet).padding(.leading, 13).overlay(alignment: .leading) { Capsule().fill(Look.cream.opacity(0.5)).frame(width: 3) }
+        case .quote(let text): line(text).foregroundStyle(ChatLook.soft).padding(.leading, 13).overlay(alignment: .leading) { Capsule().fill(Look.cream.opacity(0.5)).frame(width: 3) }
         case .code(let language, let text): CodeBox(language: language, text: text)
         case .table(let head, let rows): TableBox(head: head, rows: rows)
         case .rule: Rectangle().fill(Look.line).frame(height: 1).padding(.vertical, 4)
@@ -52,7 +75,7 @@ private struct CodeBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(language.ifEmpty("Text")).font(.small).foregroundStyle(Look.quiet)
+                Text(language.ifEmpty("Text")).font(.small).foregroundStyle(ChatLook.soft)
                 Spacer()
                 Button(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
                     UIPasteboard.general.string = text; isCopied = true;
@@ -65,7 +88,7 @@ private struct CodeBox: View {
             Rectangle().fill(Look.line).frame(height: 1)
             ScrollView(.horizontal) { Text(text).font(.system(.footnote, design: .monospaced)).padding(13) }.scrollIndicators(.hidden)
         }
-        .background(Look.inset, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Look.line) }.environment(\.layoutDirection, .leftToRight)
+        .background(.white.opacity(0.06), in: .rect(cornerRadius: 16)).environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -83,7 +106,7 @@ private struct TableBox: View {
             }
             .padding(.horizontal, 14)
         }
-        .scrollIndicators(.hidden).background(Look.inset, in: .rect(cornerRadius: 14)).overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Look.line) }
+        .scrollIndicators(.hidden).background(.white.opacity(0.06), in: .rect(cornerRadius: 16))
         .environment(\.layoutDirection, head.joined().readsFromRight ? .rightToLeft : .leftToRight)
     }
     private func cell(_ text: String) -> some View {

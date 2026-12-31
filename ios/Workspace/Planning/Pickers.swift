@@ -71,8 +71,12 @@ struct ChoiceList<ID: Hashable>: View {
     @Binding var chosen: Set<ID>
     @State private var search = ""
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rowGround) private var ground
 
-    var body: some View {
+    /// Opened from a chat it looks like one.
+    var body: some View { if ground == nil { list } else { list.scrollContentBackground(.hidden).chatSheet() } }
+
+    private var list: some View {
         NavigationStack {
             List {
                 ForEach(options.filter { search.isEmpty || $0.name.localizedStandardContains(search) }) { one in
@@ -94,7 +98,7 @@ struct ChoiceList<ID: Hashable>: View {
                             if isChosen { Image(systemName: "checkmark").foregroundStyle(Look.cream) }
                         }
                     }
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    .accessibilityAddTraits(isChosen ? .isSelected : []).listRowBackground(ground)
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name")

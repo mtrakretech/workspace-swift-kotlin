@@ -92,11 +92,6 @@ struct ViolaBot: View {
     ]
 
     private static func draw(_ canvas: inout GraphicsContext, at now: Double) {
-        var glow = canvas
-        glow.addFilter(.blur(radius: 18))
-        glow.fill(
-            Path(ellipseIn: CGRect(x: 58, y: 238, width: 224, height: 51)),
-            with: .radialGradient(Gradient(colors: [gold.opacity(0.18), .clear]), center: CGPoint(x: 170, y: 263), startRadius: 0, endRadius: 100))
         for ring in rings {
             let pose = pose(ring.poses, now), side = 138 * pose.scale
             guard pose.shine > 0.01 else { continue }

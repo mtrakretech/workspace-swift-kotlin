@@ -155,7 +155,13 @@ extension Alerts: UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler answer: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         nonisolated(unsafe) let answer = answer
-        Task { @MainActor in answer([.banner, .list, .sound]) }
+        let link = notification.request.content.userInfo["url"] as? String
+        Task { @MainActor in
+            guard case .chat(let id) = Destination(link ?? ""), case .signedIn(let person)? = app?.state else { return answer([.banner, .list, .sound]) }
+            // The message comes into the chat that is open, so nothing covers it.
+            answer(person.chats.shown == id ? [] : [.banner, .list, .sound])
+            await person.chats.moved(isOnlySeen: false)
+        }
     }
 
     nonisolated func userNotificationCenter(
@@ -181,41 +187,39 @@ extension Alerts: UNUserNotificationCenterDelegate {
     }
 }
 
-/// The website's own red card: what the alerts are for, before the system asks.
+/// What the alerts are for, before the system asks: a card of clear glass over the page.
 struct AlertsInvite: View {
     @Environment(SignedIn.self) private var person
+    @Environment(\.accessibilityReduceTransparency) private var isPlain
     private var alerts: Alerts { .shared }
+    private var name: String { person.account.name.split(separator: " ").first.map(String.init) ?? person.account.name }
 
     var body: some View {
         ZStack {
             if alerts.isInviting {
-                Color.black.opacity(0.6).ignoresSafeArea().transition(.opacity)
-                VStack(alignment: .leading, spacing: 14) {
-                    Image(systemName: "bell.badge").font(.system(size: 22)).foregroundStyle(Color(hex: 0xFFB4BC)).frame(width: 54, height: 54).background(
-                        .white.opacity(0.07), in: .rect(cornerRadius: 16)
-                    ).overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.18)) }
-                    Text("Enable notifications").font(.heading).padding(.top, 8)
-                    Text(
-                        "Hi \(person.account.name.split(separator: " ").first.map(String.init) ?? person.account.name), turn on alerts and sounds so you don’t miss important tasks, reminders and updates."
-                    ).font(.note).foregroundStyle(.white.opacity(0.78)).lineSpacing(3)
+                // Light enough for the glass to show the page behind it.
+                Color.black.opacity(isPlain ? 0.6 : 0.4).ignoresSafeArea().transition(.opacity)
+                VStack(spacing: 0) {
+                    Image(systemName: "bell.badge.fill").font(.system(size: 28)).foregroundStyle(Look.onCream).frame(width: 68, height: 68)
+                        .background(Look.cream, in: .circle).accessibilityHidden(true)
+                    Text("Enable notifications").font(.heading).padding(.top, 20)
+                    Text("Hi \(name), turn on alerts and sounds so you don’t miss important tasks, reminders and updates.")
+                        .font(.note).foregroundStyle(.white.opacity(0.85)).lineSpacing(3).padding(.top, 8)
                     Button {
                         Task { await alerts.turnOn() }
                     } label: {
-                        Text("Enable Notifications").font(.strong).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 48).background(
-                            Look.cream, in: .rect(cornerRadius: 14))
-                    }.buttonStyle(.press).padding(.top, 6)
+                        Text("Enable Notifications").font(.strong).foregroundStyle(Look.onCream).frame(maxWidth: .infinity, minHeight: 52).background(Look.cream, in: .capsule)
+                    }.buttonStyle(.press).padding(.top, 24)
                     Button {
                         alerts.later()
                     } label: {
-                        Text("Close").font(.strong).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 48).overlay {
-                            RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.18))
-                        }.contentShape(.rect)
-                    }.buttonStyle(.press)
+                        Text("Close").font(.strong).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 52).background(.white.opacity(0.12), in: .capsule)
+                    }.buttonStyle(.press).padding(.top, 10)
                 }
-                .padding(28)
-                .background(LinearGradient(colors: [Color(hex: 0x5C2129), Color(hex: 0x351317)], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 28))
-                .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color(hex: 0xA34B57).opacity(0.6)) }
-                .padding(24).frame(maxWidth: 460).transition(.scale(scale: 0.92).combined(with: .opacity))
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .glassEffect(.regular, in: .rect(cornerRadius: 40))
+                .padding(28).frame(maxWidth: 440).transition(.scale(scale: 0.92).combined(with: .opacity))
                 .accessibilityAddTraits(.isModal)
             }
         }

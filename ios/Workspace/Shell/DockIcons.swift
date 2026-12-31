@@ -3,7 +3,7 @@ import WorkspaceCore
 
 /// The website's own icons for the dock: an outline, and a filled one with cut-outs for the part that is open.
 enum DockIcon: String, CaseIterable {
-    case home, calendar, tools, profile, production, spaces, reports
+    case home, calendar, tools, profile, production, spaces, reports, chats
 
     fileprivate struct Piece {
         enum Ink { case line, body, detail, dot }
@@ -34,6 +34,11 @@ enum DockIcon: String, CaseIterable {
             Piece(.body, "M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"),
             Piece(.body, "M16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z"),
             Piece(.line, "M6.5 10v5a2.5 2.5 0 0 0 2.5 2.5h5M10 6.5h5a2.5 2.5 0 0 1 2.5 2.5v5")
+        ],
+        .chats: [
+            Piece(.body, "M12 3.6C17.2 3.6 21 7 21 11.4C21 15.8 17.2 19.2 12 19.2C10.9 19.2 9.9 19.05 9 18.8C7.7 19.7 6.1 20.4 4.4 20.4C3.9 20.4 3.7 19.85 4 19.5C4.7 18.7 5.2 17.8 5.4 16.8C3.9 15.4 3 13.5 3 11.4C3 7 6.8 3.6 12 3.6Z"),
+            Piece(.dot, "M6.95 11.4a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0Z"), Piece(.dot, "M10.85 11.4a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0Z"),
+            Piece(.dot, "M14.75 11.4a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0Z")
         ],
         .reports: [
             Piece(.line, "M3 3v18h18"), Piece(.body, "M8 12a1 1 0 0 1 1 1v3a1 1 0 0 1-2 0v-3a1 1 0 0 1 1-1Z"), Piece(.body, "M13 6a1 1 0 0 1 1 1v9a1 1 0 0 1-2 0V7a1 1 0 0 1 1-1Z"),

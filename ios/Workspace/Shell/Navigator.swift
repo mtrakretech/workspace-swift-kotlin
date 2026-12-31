@@ -58,6 +58,10 @@ enum Place: Hashable {
     case siteWords
     case storage
     case about
+    /// Viola AI stands in the chats.
+    case violaAI
+    case chat(id: String)
+    case chatInfo(id: String)
     case spaces
     case space(id: Int, name: String)
     case assistantNotes
@@ -76,7 +80,7 @@ enum Place: Hashable {
 }
 
 enum AppTab: String, Hashable, CaseIterable {
-    case home, calendar, tools, profile, assistant
+    case home, calendar, tools, profile, chats
     static let capsule: [AppTab] = [.home, .calendar, .tools, .profile]
 
     var title: String {
@@ -85,7 +89,7 @@ enum AppTab: String, Hashable, CaseIterable {
         case .calendar: "Calendar"
         case .tools: "Tools"
         case .profile: "Profile"
-        case .assistant: "Viola AI"
+        case .chats: "Chats"
         }
     }
 }
@@ -93,9 +97,11 @@ enum AppTab: String, Hashable, CaseIterable {
 /// One stack for each tab, so a tab is where the person left it.
 @Observable
 final class Navigator {
-    var tab = AppTab.home { didSet { if tab == .assistant, oldValue != .assistant { beforeAssistant = oldValue } } }
-    /// Where Back goes from Viola AI, which stands without the dock.
-    @ObservationIgnored private var beforeAssistant = AppTab.home
+    var tab = AppTab.home
+    /// Chats are being chosen, and the buttons for them stand in place of the dock.
+    var isChoosingChats = false
+    /// The chat that opens with its search.
+    var chatSearch: String?
     var stacks: [AppTab: [Place]] = [:]
     /// Calendar's small menu of the parts beside it.
     var isMenuOpen = false
@@ -186,8 +192,6 @@ final class Navigator {
 
     func back() { _ = stacks[tab]?.popLast() }
 
-    func leaveAssistant() { tab = beforeAssistant }
-
     func open(_ area: Area) {
         if area == .search { return search() }
         closeSearch()
@@ -214,6 +218,12 @@ final class Navigator {
         case .clientAssets(let id): return go(.clientAssets, .client(id: id))
         case .story: return go(.home)
         case .supportThread(let id): return go(.support, .supportTalk(id: id))
+        case .chat(let id):
+            // The list stands behind it, also when the alert came while another chat was open.
+            tab = .chats
+            stacks[.chats] = []
+            open(.chat(id: id), on: .chats)
+            return true
         case .approvals: return go(.users)
         case .unknown: return go(.inbox)
         }
@@ -228,7 +238,7 @@ extension Area {
         case .calendar: (.calendar, nil)
         case .tools: (.tools, nil)
         case .profile: (.profile, nil)
-        case .assistant: (.assistant, nil)
+        case .assistant: (.chats, .violaAI)
         case .inbox: (.home, .inbox)
         case .search: (.home, nil)
         case .production: (.calendar, .production)
