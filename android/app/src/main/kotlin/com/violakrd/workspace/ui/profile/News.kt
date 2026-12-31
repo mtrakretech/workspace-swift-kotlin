@@ -11,7 +11,7 @@ import com.violakrd.workspace.ui.theme.Icons
 object News {
     class Line(val icon: ImageVector, val title: String, val words: String)
 
-    const val number = 131
+    const val number = 132
     val lines get() = listOf(
         Line(Icons.Upload, "Big files", "Send up to 1700 MB. Others see the message at once, and it goes on when you leave the app."),
         Line(Icons.Play, "Videos start at once", "They play while they load. What you opened stays on your phone."),

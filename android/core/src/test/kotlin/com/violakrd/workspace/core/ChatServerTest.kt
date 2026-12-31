@@ -2,6 +2,7 @@ package com.violakrd.workspace.core
 
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -91,5 +92,39 @@ class ChatServerTest {
         sara.leave(listOf(group))
         assertFalse(sara.all().chats.any { it.id == group })
         refused { sara.leave(listOf(team.id)) }
+    }
+
+    @Test fun `a big file is seen before it is there`() = runBlocking {
+        assumeTrue(site != null)
+        val hers = signedIn("sara"); val his = signedIn("karo")
+        val sara = hers.chats; val karo = his.chats
+        val team = sara.all().chats.first { it.kind == Chat.Kind.Team }
+        val me = team.people.first { it.name.startsWith("Sara") }.id; val him = team.people.first { it.name.startsWith("Karo") }.id
+        val group = ChatMessage.newId()
+        sara.make(group, "Big files", listOf(him))
+        val bytes = ByteArray(45_000_000).also { kotlin.random.Random(7).nextBytes(it) }
+        val file = java.io.File.createTempFile("big", ".bin").apply { writeBytes(bytes); deleteOnExit() }
+        val message = ChatMessage(from = me, text = "Plan", media = listOf(ChatMedia(id = "x", address = file.toURI().toString(), name = "گەورە.bin", bytes = file.length())))
+        val out = ChatOutgoing.of(group, message, knowsParts = true)
+        assertTrue(out.waits)
+        val sender = ChatSender(sara)
+        assertEquals(0, sender.place(out) { }.media.single().waiting)
+        suspend fun seen() = ChatTalk().taking(karo.talk(group)).message(message.id)!!
+        assertTrue(seen().isWaiting && seen().text == "Plan")
+        // The last part is there already, as after a closed app: only the others go.
+        val parts = ChatParts(file.length()); val last = parts.count - 1
+        sara.sendPart(out.uploads.values.single(), parts.offset(last), file.length(), bytes.copyOfRange(parts.offset(last).toInt(), bytes.size))
+        assertEquals(listOf(last), sara.uploaded(out.uploads.values.single()).parts)
+        val told = mutableListOf<Int>()
+        sender.fill(out, { told += it }) { }
+        assertTrue(told.first() > 0 && told.last() == 100)
+        val there = withTimeout(60_000) { var now = seen(); while (now.isWaiting) { kotlinx.coroutines.delay(500); now = seen() }; now.media.single() }
+        assertEquals("گەورە.bin", there.name); assertEquals(file.length(), there.bytes)
+        val address = his.file(there.address)!!
+        his.http.client.newCall(okhttp3.Request.Builder().url(address).build()).execute().use { assertArrayEquals(bytes, it.body.bytes()) }
+        his.http.client.newCall(okhttp3.Request.Builder().url(address).header("Range", "bytes=30000000-30999999").build()).execute().use {
+            assertEquals(206, it.code); assertArrayEquals(bytes.copyOfRange(30_000_000, 31_000_000), it.body.bytes())
+        }
+        sara.leave(listOf(group))
     }
 }
