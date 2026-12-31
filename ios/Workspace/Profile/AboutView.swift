@@ -5,9 +5,10 @@ import WorkspaceCore
 ///
 /// For every release that people should hear of: raise `number` to its build number and write its lines anew. Android has the same in `News.kt`.
 enum News {
-    static let number = 212
+    static let number = 213
     static let seenKey = "seen-news"
     static let lines: [(icon: String, title: String, words: String)] = [
+        ("arrow.down.circle", "Faster downloads", "Photos, videos and files in chats arrive sooner."),
         ("arrow.up.circle", "Big files", "Send up to 1700 MB. Others see the message at once, and it goes on when you leave the app."),
         ("play.rectangle", "Videos start at once", "They play while they load. What you opened stays on your phone."),
         ("internaldrive", "Storage", "See what chats keep on this phone and clear it. It is in the + menu of Chats.")
